@@ -3,11 +3,6 @@ on:
   schedule:
     - cron: '17 4 * * *'
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/market-snapshots.yml'
-      - 'tool/market_snapshot/**'
 
 permissions:
   contents: write

@@ -289,7 +289,7 @@ Future<void> main(List<String> args) async {
             }
             final quote = quotes['$id']!;
             if (valid && stock == quote[0]) {
-              items['$id'] = [nowMs(), quote[1], tiers];
+              items['$id'] = [start, quote[1], tiers];
               changed++;
             }
           }
@@ -304,41 +304,68 @@ Future<void> main(List<String> args) async {
         quotes[e.key as String] = (e.value as List).cast<int>();
       }
       final since = saved['at'] as int;
-      for (final e in quotes.entries) {
-        if ((items[e.key]?[0] ?? 0) >= since) continue;
+      final pending = quotes.keys
+          .where((id) => (items[id]?[0] ?? 0) < since)
+          .toList();
+      for (final group in groups(pending, 24)) {
         if (market.paused) break;
-        await Future<void>.delayed(const Duration(milliseconds: 1450));
-        final bytes = await market.read(
-          '/Trademarket/GetBiddingInfoList',
-          body: {'keyType': 0, 'mainKey': int.parse(e.key), 'subKey': 0},
+        final observedAt = nowMs();
+        final summary = decode(
+          await market.read(
+            '/Trademarket/GetWorldMarketSearchList',
+            body: {'searchResult': group.join(',')},
+          ),
         );
-        if (bytes == null) continue;
-        try {
-          final book = decodeOpportunityOrderBook(
-            bytes: bytes,
-            itemId: e.key,
-            fetchedAt: DateTime.now(),
+        final bases = <String, int>{};
+        if (summary case {'resultCode': 0, 'resultMsg': final String msg}) {
+          for (final row in msg.split('|')) {
+            final fields = row.split('-');
+            if (fields.length != 4 || !group.contains(fields.first)) continue;
+            final base = int.tryParse(fields[2]);
+            if (base != null && base > 0) bases[fields.first] = base;
+          }
+        }
+        for (final e in bases.entries) {
+          if (market.paused) break;
+          await Future<void>.delayed(const Duration(milliseconds: 1450));
+          final bytes = await market.read(
+            '/Trademarket/GetBiddingInfoList',
+            body: {'keyType': 0, 'mainKey': int.parse(e.key), 'subKey': 0},
           );
-          final prices = <int, List<int>>{};
-          for (final l in book.asks!) {
-            (prices[l.price] ??= [l.price, 0, 0])[1] = l.quantity;
-          }
-          for (final l in book.bids!) {
-            (prices[l.price] ??= [l.price, 0, 0])[2] = l.quantity;
-          }
-          // Pair the independent observations only while stock quantities agree.
-          if (book.asks!.fold<int>(0, (s, l) => s + l.quantity) != e.value[0])
+          if (bytes == null) continue;
+          try {
+            final book = decodeOpportunityOrderBook(
+              bytes: bytes,
+              itemId: e.key,
+              fetchedAt: DateTime.now(),
+            );
+            final prices = <int, List<int>>{};
+            for (final l in book.asks!) {
+              (prices[l.price] ??= [l.price, 0, 0])[1] = l.quantity;
+            }
+            for (final l in book.bids!) {
+              (prices[l.price] ??= [l.price, 0, 0])[2] = l.quantity;
+            }
+            // This book is the publisher's own level-by-level observation. The
+            // nearby summary supplies its base price. Use the book for actual
+            // stock, including when an order filled between these two readings.
+            items[e.key] = [observedAt, e.value, prices.values.toList()];
+            changed++;
+          } on FormatException {
             continue;
-          items[e.key] = [since, e.value[1], prices.values.toList()];
-          changed++;
-        } on FormatException {
-          continue;
+          }
         }
       }
     }
     if (items.isEmpty && finish)
       throw StateError('No exact listings for $region');
     data['checkedAt'] = start;
+    data['coverage'] = {
+      'quoted': quotes.length,
+      'withListings': items.length,
+      'readThisPass': changed,
+    };
+
     final temp = File('${path.path}.tmp');
     temp.writeAsBytesSync(
       gzip.encode(utf8.encode(jsonEncode(data))),
