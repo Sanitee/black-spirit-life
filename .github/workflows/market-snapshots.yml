@@ -1,0 +1,65 @@
+name: Daily EU and NA market prices
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/market-snapshots.yml'
+      - 'tool/market_snapshot/**'
+
+permissions:
+  contents: write
+concurrency:
+  group: daily-market-snapshots
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: |
+            tool/market_snapshot
+            assets/data/app-data.json
+            lib/data/opportunities/market_eligibility.dart
+            lib/data/opportunities/opportunity_market_codec.dart
+            lib/domain/opportunities/opportunity_market_models.dart
+            lib/domain/catalog/enhanceable_market_items.dart
+            lib/domain/catalog/temporarily_archived_items.dart
+            lib/domain/catalog/superseded_boss_materials.dart
+          sparse-checkout-cone-mode: false
+      - uses: dart-lang/setup-dart@2286a0c042b44434fe26d292bbce8d34f7ec662b
+        with:
+          sdk: '3.12.2'
+      - name: Restore previous observations
+        run: |
+          mkdir -p "$RUNNER_TEMP/prices"
+          if git ls-remote --exit-code origin refs/heads/market-snapshots; then
+            git fetch --depth=1 origin refs/heads/market-snapshots:refs/remotes/origin/market-snapshots
+            for region in eu na; do
+              if git cat-file -e "origin/market-snapshots:v1/$region.json.gz"; then
+                git show "origin/market-snapshots:v1/$region.json.gz" > "$RUNNER_TEMP/prices/$region.json.gz"
+              fi
+            done
+          else
+            test "$?" -eq 2
+          fi
+      - name: Collect and publish regional books
+        shell: bash
+        run: |
+          set -euo pipefail
+          finished=0
+          for pass in batch finish; do
+            dart tool/market_snapshot/collect.dart eu "$pass" "$RUNNER_TEMP/prices" & eu=$!
+            dart tool/market_snapshot/collect.dart na "$pass" "$RUNNER_TEMP/prices" & na=$!
+            status=0
+            wait "$eu" || status=1
+            wait "$na" || status=1
+            python3 tool/market_snapshot/publish.py "$RUNNER_TEMP/prices"
+            if [ "$status" != 0 ]; then finished=1; fi
+          done
+          exit "$finished"
