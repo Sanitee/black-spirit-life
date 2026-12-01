@@ -4,15 +4,34 @@ on:
     # Allow for setup and the 43-minute collection window before the next hour.
     - cron: '15 * * * *'
   workflow_dispatch:
+    inputs:
+      recovery:
+        description: Skip a collection already covered this hour
+        default: false
+        type: boolean
 
 permissions:
   contents: write
-concurrency:
-  group: daily-market-snapshots
-  cancel-in-progress: false
 
 jobs:
+  arm:
+    if: github.repository == 'Sanitee/black-spirit-life' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Arm one missed-hour check on GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/market-hourly-backup.yml/dispatches" -f ref=main -f "inputs[parent]=$GITHUB_RUN_ID"
   collect:
+    permissions:
+      contents: write
+      actions: read
+    concurrency:
+      group: daily-market-snapshots
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 55
     steps:
@@ -44,7 +63,14 @@ jobs:
           else
             test "$?" -eq 2
           fi
+      - name: Check whether this hour is already covered
+        if: github.event_name == 'schedule' || inputs.recovery
+        id: slot
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tool/market_snapshot/hourly.mjs slot "$RUNNER_TEMP/prices"
       - name: Collect and publish regional books
+        if: steps.slot.outputs.skip != 'true'
         shell: bash
         run: |
           set -euo pipefail

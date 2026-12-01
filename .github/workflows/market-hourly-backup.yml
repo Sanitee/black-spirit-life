@@ -1,0 +1,47 @@
+name: Market hourly backup
+on:
+  workflow_dispatch:
+    inputs:
+      parent:
+        description: Market collection run ID
+        required: true
+        type: string
+      bootstrap:
+        description: Check the upcoming slot without the one-hour timer
+        default: false
+        type: boolean
+
+permissions: {}
+concurrency:
+  group: market-backup-${{ inputs.parent }}
+  cancel-in-progress: false
+
+jobs:
+  wait:
+    if: github.repository == 'Sanitee/black-spirit-life' && github.ref == 'refs/heads/main' && !inputs.bootstrap
+    environment: market-hourly-delay
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "GitHub's one-hour environment timer has elapsed."
+  check:
+    needs: wait
+    if: >-
+      always() && !cancelled() && github.repository == 'Sanitee/black-spirit-life' &&
+      github.ref == 'refs/heads/main' &&
+      (needs.wait.result == 'success' || (inputs.bootstrap && needs.wait.result == 'skipped'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          sparse-checkout: tool/market_snapshot
+          persist-credentials: false
+      - run: node tool/market_snapshot/hourly.mjs recover
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PARENT_RUN: ${{ inputs.parent }}
+          BOOTSTRAP: ${{ inputs.bootstrap }}
