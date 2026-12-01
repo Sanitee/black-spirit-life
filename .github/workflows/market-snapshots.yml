@@ -1,7 +1,8 @@
 name: Hourly EU and NA market prices
 on:
   schedule:
-    - cron: '17 * * * *'
+    # Allow for setup and the 43-minute collection window before the next hour.
+    - cron: '15 * * * *'
   workflow_dispatch:
 
 permissions:
