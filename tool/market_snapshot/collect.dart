@@ -102,6 +102,9 @@ Future<void> main(List<String> args) async {
     throw const FormatException('Wrong snapshot');
   final items = data['items'] as Map, totals = data['totals'] as Map;
   final start = nowMs(), day = start ~/ dayMs;
+  // Retry missing historical days on the next UTC day. These totals describe
+  // completed days and are shared across all hourly collections.
+  final seedHistory = data['historyCheckedDay'] != day;
   // Every item retains the time at which its own listings were read.
   items.removeWhere((_, v) => v[0] < start - 2 * dayMs);
   for (final samples in totals.values.cast<Map>()) {
@@ -131,7 +134,7 @@ Future<void> main(List<String> args) async {
           }
         }
         if (market.paused) break;
-        await Future<void>.delayed(const Duration(milliseconds: 420));
+        await Future<void>.delayed(const Duration(milliseconds: 900));
       }
       // Arsha's regional summary endpoint also returns identified stock and prices.
       for (final group in groups(
@@ -160,7 +163,7 @@ Future<void> main(List<String> args) async {
           }
         }
         if (mirror.paused) break;
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+        await Future<void>.delayed(const Duration(milliseconds: 1000));
       }
       if (quotes.isEmpty) throw StateError('No regional quotes');
       scratch.writeAsStringSync(
@@ -250,11 +253,12 @@ Future<void> main(List<String> args) async {
             }
           }
           if (reply == null) return;
-          await Future<void>.delayed(const Duration(milliseconds: 600));
+          await Future<void>.delayed(const Duration(milliseconds: 1200));
         }
       }
 
-      final archive = readHistory();
+      final archive = seedHistory ? readHistory() : Future<void>.value();
+      if (seedHistory) data['historyCheckedDay'] = day;
       for (final group in groups(quotes.keys.toList(), 24)) {
         if (mirror.paused) break;
         final reply = decode(
@@ -294,7 +298,7 @@ Future<void> main(List<String> args) async {
             }
           }
         }
-        await Future<void>.delayed(const Duration(milliseconds: 450));
+        await Future<void>.delayed(const Duration(milliseconds: 1000));
       }
       await archive;
     } else {
@@ -304,11 +308,22 @@ Future<void> main(List<String> args) async {
         quotes[e.key as String] = (e.value as List).cast<int>();
       }
       final since = saved['at'] as int;
-      final pending = quotes.keys
-          .where((id) => (items[id]?[0] ?? 0) < since)
-          .toList();
+      final deadline = since + const Duration(minutes: 43).inMilliseconds;
+      final cursor = (data['lastAttemptedId'] as int?) ?? 0;
+      final pending =
+          quotes.keys.where((id) => (items[id]?[0] ?? 0) < since).toList()
+            ..sort((a, b) {
+              final age = ((items[a]?[0] ?? 0) as int).compareTo(
+                (items[b]?[0] ?? 0) as int,
+              );
+              if (age != 0) return age;
+              final left = int.parse(a), right = int.parse(b);
+              if ((left > cursor) != (right > cursor))
+                return left > cursor ? -1 : 1;
+              return left.compareTo(right);
+            });
       for (final group in groups(pending, 24)) {
-        if (market.paused) break;
+        if (nowMs() >= deadline || market.paused) break;
         final observedAt = nowMs();
         final summary = decode(
           await market.read(
@@ -326,8 +341,9 @@ Future<void> main(List<String> args) async {
           }
         }
         for (final e in bases.entries) {
-          if (market.paused) break;
-          await Future<void>.delayed(const Duration(milliseconds: 1450));
+          if (nowMs() >= deadline || market.paused) break;
+          data['lastAttemptedId'] = int.parse(e.key);
+          await Future<void>.delayed(const Duration(milliseconds: 2200));
           final bytes = await market.read(
             '/Trademarket/GetBiddingInfoList',
             body: {'keyType': 0, 'mainKey': int.parse(e.key), 'subKey': 0},
