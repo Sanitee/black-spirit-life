@@ -33,11 +33,15 @@ Widget _bestUseCardContent(
     key: ValueKey('best-use-stock:$name'),
     child: stockBadge,
   );
-  final title = OpportunityCopyName(
-    name: name,
-    style: spec.typography.section.copyWith(
-      fontSize: OpportunitiesVisualSpec.cardNameFontSize,
-      fontWeight: FontWeight.w700,
+  final title = itemNameWithVendor(
+    controller.modeController,
+    name,
+    OpportunityCopyName(
+      name: name,
+      style: spec.typography.section.copyWith(
+        fontSize: OpportunitiesVisualSpec.cardNameFontSize,
+        fontWeight: FontWeight.w700,
+      ),
     ),
   );
   return KeyedSubtree(

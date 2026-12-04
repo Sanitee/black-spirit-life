@@ -21,7 +21,7 @@ void main() {
     expect(manifest['schemaVersion'], 1);
     expect(manifest['status'], 'publicNoncommercialFanContent');
     expect(manifest['owner'], 'Pearl Abyss Corp.');
-    expect(portraits, hasLength(231));
+    expect(portraits, hasLength(232));
     expect(mappings, hasLength(251));
     expect(bdoBundledVendorPortraitAssets, hasLength(251));
     expect(
@@ -31,8 +31,8 @@ void main() {
     );
     expect(
       bdoBundledVendorPortraitAsset('npc:47763:26'),
-      isNull,
-      reason: 'The empty 40x40 source placeholder must not be enlarged.',
+      'packages/bdo_map_core/assets/images/vendor_portraits/ic_00027.webp',
+      reason: 'Emma uses her verified original portrait, not the empty image.',
     );
 
     final portraitsByAsset = <String, Map<String, dynamic>>{
@@ -66,6 +66,42 @@ void main() {
         sha256.convert(bytes).toString(),
         portrait['sha256'],
         reason: assetName,
+      );
+    }
+  });
+
+  test('every mapped vendor has a portrait or a named research gap', () {
+    final map =
+        jsonDecode(File('assets/data/resource_map.json').readAsStringSync())
+            as Map<String, dynamic>;
+    final gaps =
+        jsonDecode(
+              File('../../docs/vendor-portrait-gaps.json').readAsStringSync(),
+            )
+            as Map<String, dynamic>;
+    final expected = (gaps['entries'] as List<dynamic>)
+        .map((row) => (row as Map<String, dynamic>)['sourceVendorId'] as String)
+        .toSet();
+    final vendorIds = (map['vendorNpcs'] as List<dynamic>)
+        .map((row) => (row as Map<String, dynamic>)['sourceVendorId'] as String)
+        .toSet();
+    expect(vendorIds, hasLength(257));
+    expect(expected, hasLength(6));
+    expect(
+      vendorIds
+          .where((id) => bdoBundledVendorPortraitAsset(id) == null)
+          .toSet(),
+      expected,
+      reason:
+          'New missing portraits must be investigated, never silently added.',
+    );
+    for (final id in vendorIds.difference(expected)) {
+      final asset = bdoBundledVendorPortraitAsset(id)!;
+      expect(asset, isNot(contains('collected_study')));
+      expect(asset, isNot(endsWith('ic_015550.webp')));
+      expect(
+        File(asset.replaceFirst('packages/bdo_map_core/', '')).existsSync(),
+        isTrue,
       );
     }
   });

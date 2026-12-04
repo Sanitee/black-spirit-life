@@ -1,7 +1,7 @@
 /// Reviewed exchange facts. These are choices, never simultaneous rewards.
 enum ExchangeSaleMode { immediate, listing }
 
-enum ExchangeLimitKind { repeatable, oncePerFamily, weekly, daily }
+enum ExchangeLimitKind { repeatable, oncePerFamily, weekly, daily, limited }
 
 enum ExchangeAvailability {
   available,
@@ -73,6 +73,10 @@ class ExchangeLimit {
 
   const ExchangeLimit.daily(this.maximum) : kind = ExchangeLimitKind.daily;
 
+  const ExchangeLimit.unconfirmed()
+    : kind = ExchangeLimitKind.limited,
+      maximum = null;
+
   final ExchangeLimitKind kind;
   final int? maximum;
 
@@ -83,6 +87,7 @@ class ExchangeLimit {
       maximum == 1 ? 'Once per family' : 'Up to $maximum per family',
     ExchangeLimitKind.weekly => 'Up to $maximum per week',
     ExchangeLimitKind.daily => 'Up to $maximum per day',
+    ExchangeLimitKind.limited => 'Check Manage Currency',
   };
 }
 
@@ -126,6 +131,7 @@ class ExchangeCurrency {
     this.notes = const [],
     this.sources = const [],
     this.legacy = false,
+    this.availableBefore,
   });
 
   final String id;
@@ -135,6 +141,7 @@ class ExchangeCurrency {
   final List<String> notes;
   final List<ExchangeSource> sources;
   final bool legacy;
+  final DateTime? availableBefore;
 }
 
 class ExchangeRewardQuote {

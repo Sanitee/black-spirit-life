@@ -15,6 +15,29 @@ const _iconDataUri = 'data:image/png;base64,AA==';
 void main() {
   const codec = PortableV4Codec();
 
+  test('loading spirit travels with settings and only with settings', () {
+    final smoke = buildStateFixture();
+    final blossom = smoke.copyWith(
+      marketLoadingSpirit: MarketLoadingSpirit.blossom,
+    );
+    final settings = codec.export(
+      smoke,
+      scopes: const PortableScopes(settings: true),
+    );
+    expect(
+      codec.import(blossom, settings).state.marketLoadingSpirit,
+      MarketLoadingSpirit.smoke,
+    );
+    final plans = codec.export(
+      blossom,
+      scopes: const PortableScopes(plans: true),
+    );
+    expect(
+      codec.import(smoke, plans).state.marketLoadingSpirit,
+      MarketLoadingSpirit.smoke,
+    );
+  });
+
   test('Settings portable export round-trips Planner content size', () {
     final source = buildStateFixture().copyWith(plannerContentScale: 1.22);
     final exported = codec.export(
@@ -153,6 +176,7 @@ void main() {
               'marketTax',
               'afkWeightProfile',
               'plannerContentScale',
+              'marketLoadingSpirit',
             },
             includeMarketTax: false,
           ),

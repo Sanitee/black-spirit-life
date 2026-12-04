@@ -281,7 +281,7 @@ void main() {
     },
   );
 
-  testWidgets('explicit market source does not replace stock with NPC', (
+  testWidgets('a vendor item on the market shows both stock and the NPC marker', (
     tester,
   ) async {
     final app = projection.controller(catalog, CraftMode.cooking, 'Beer', 100);
@@ -303,7 +303,7 @@ void main() {
       );
       await settle(tester, broker);
       expect(stockBadgeText('12.594'), findsOneWidget);
-      expect(find.text('NPC'), findsNothing);
+      expect(find.text('NPC'), findsOneWidget);
       expect(transport.requests.expand((r) => r.ids).toSet(), {
         recipe.marketId,
       });
@@ -333,7 +333,7 @@ void main() {
         );
         final transport = ChoiceMarketTransport();
         transport.values[id] = (price: 100, stock: 12594, preorders: 84);
-        var clock = DateTime.now().subtract(const Duration(minutes: 6));
+        var clock = DateTime.now().subtract(const Duration(minutes: 61));
         final broker = SharedMarketRepository(
           transport: transport,
           requestSpacing: Duration.zero,

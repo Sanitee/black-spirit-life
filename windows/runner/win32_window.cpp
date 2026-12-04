@@ -18,6 +18,11 @@ namespace {
 #define DWMWA_USE_IMMERSIVE_DARK_MODE 20
 #endif
 
+// DWMWA_BORDER_COLOR and DWMWA_COLOR_NONE, supported on Windows 11.
+// Use their documented values so the runner also builds with older SDKs.
+constexpr DWORD kDwmBorderColorAttribute = 34;
+constexpr COLORREF kNoDwmBorder = 0xfffffffe;
+
 constexpr const wchar_t kWindowClassName[] = L"FLUTTER_RUNNER_WIN32_WINDOW";
 
 /// Registry key for app theme preference.
@@ -171,6 +176,12 @@ bool Win32Window::Create(const std::wstring& title,
     return false;
   }
 
+  if (!use_native_frame_) {
+    // The custom frame owns its border. Older Windows versions ignore this
+    // attribute, and the window still handles resize and snap normally.
+    DwmSetWindowAttribute(window, kDwmBorderColorAttribute, &kNoDwmBorder,
+                          sizeof(kNoDwmBorder));
+  }
   UpdateTheme(window);
 
   return OnCreate();
@@ -212,6 +223,14 @@ Win32Window::MessageHandler(HWND hwnd,
       }
       // Let Windows preserve the helper's caption when moving or changing DPI.
       break;
+    case WM_NCACTIVATE:
+      if (!use_native_frame_ && !IsIconic(hwnd)) {
+        // Complete the activation change without drawing the default border
+        // over the custom frame when switching away or back.
+        return DefWindowProc(hwnd, message, wparam, -1);
+      }
+      break;
+
     case WM_DESTROY:
       window_handle_ = nullptr;
       Destroy();

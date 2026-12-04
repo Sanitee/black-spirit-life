@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -12,8 +13,8 @@ const int fishCompanionFirstPort = 8765;
 const int fishCompanionLastPort = 8795;
 
 const String fishCompanionAcceptedPayloadVersion =
-    'd548e1e9129cc46842cd79885ebe36ccb8e83ffefc04003673a518a905c89b38:'
-    'b3d4b2617078af3cc2d4f0263a88450728806984d3022e40b1b83f2303750fb3';
+    '1dad7e0987bf08b4851ea08c0e3ee57e7355a007a36e06bbeaf4db880a562ae8:'
+    '2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c';
 
 /// The credited, noncommercial public release includes the reviewed reference
 /// snapshot accepted from the current Beta so Fish Map retains exact offline
@@ -47,6 +48,11 @@ const List<String> _requiredImmutableCriticalPaths = <String>[
   'static/index.html',
   'static/app.js',
   'static/app.css',
+  'static/fishing-grades.png',
+  'static/game-pins.js',
+  'static/game-pins.css',
+  'static/game-pin-points.json',
+  'static/sale-spots.json',
   'runtime/fish_companion_service.exe',
 ];
 const List<String> _requiredSnapshotCriticalPaths = <String>[
@@ -736,7 +742,6 @@ class FishCompanionRuntime {
         'The Fish reference cache must be outside the immutable app root.',
       );
     }
-    await _rejectPersonalJournalPayload(packagedRoot, startup);
     if (!fishCompanionPublicReferenceBundleIncluded &&
         !fishCompanionPublicOnlineBootstrapEnabled) {
       throw StateError(
@@ -744,10 +749,71 @@ class FishCompanionRuntime {
         'reference bundle is not distributed.',
       );
     }
-    final manifest = await _loadCriticalManifest(packagedRoot, startup);
-    await _verifyPackagedCriticalFiles(packagedRoot, manifest, startup);
+    await _verifyInWorker(packagedRoot, startup);
     startup.throwIfCanceled();
     return packagedRoot;
+  }
+
+  // Hashing the service and reference index on the Flutter isolate used to
+  // compete with the first Planner frames. Close still waits for file cleanup.
+  static Future<void> _verifyInWorker(
+    Directory root,
+    FishCompanionStartupCancellation startup,
+  ) async {
+    final replies = ReceivePort();
+    SendPort? control;
+    final unsubscribe = startup._addListener(() => control?.send(null));
+    Object? failure;
+    StackTrace? stack;
+    var verified = false;
+    try {
+      await Isolate.spawn(
+        _verifyWorker,
+        (root.path, replies.sendPort),
+        onError: replies.sendPort,
+        onExit: replies.sendPort,
+      );
+      await for (final message in replies) {
+        if (message == null) break; // Worker exited and all readers are closed.
+        if (message is SendPort) {
+          control = message;
+          if (startup.isCanceled) control.send(null);
+        } else if (message == true) {
+          verified = true;
+        } else if (message case (final Object error, final StackTrace trace)) {
+          failure = error;
+          stack = trace;
+        } else {
+          failure = StateError('Fish Map verification failed: $message');
+        }
+      }
+      startup.throwIfCanceled();
+      if (failure != null) {
+        Error.throwWithStackTrace(failure, stack ?? StackTrace.current);
+      }
+      if (!verified) throw StateError('Fish Map verification did not finish.');
+    } finally {
+      unsubscribe();
+      replies.close();
+    }
+  }
+
+  static Future<void> _verifyWorker((String, SendPort) request) async {
+    final root = Directory(request.$1);
+    final reply = request.$2;
+    final cancel = FishCompanionStartupCancellation();
+    final control = ReceivePort()..listen((_) => cancel._cancel());
+    reply.send(control.sendPort);
+    try {
+      await _rejectPersonalJournalPayload(root, cancel);
+      final manifest = await _loadCriticalManifest(root, cancel);
+      await _verifyPackagedCriticalFiles(root, manifest, cancel);
+      reply.send(true);
+    } catch (error, stack) {
+      reply.send((error, stack));
+    } finally {
+      control.close();
+    }
   }
 
   Directory _locatePackagedPayload() {
@@ -925,24 +991,18 @@ class FishCompanionRuntime {
     FishCompanionStartupCancellation cancellation,
   ) async {
     cancellation.throwIfCanceled();
-    final iterator = StreamIterator<FileSystemEntity>(
+    await _readStream(
       packagedRoot.list(recursive: true, followLinks: false),
-    );
-    try {
-      while (await _moveNextOrCanceled(iterator, cancellation)) {
-        final entity = iterator.current;
-        if (entity is! File) continue;
-        final relative = _relativePath(packagedRoot.path, entity.path);
-        if (_isPersonalJournal(relative)) {
+      cancellation,
+      (entity) {
+        if (entity is File &&
+            _isPersonalJournal(_relativePath(packagedRoot.path, entity.path))) {
           throw StateError(
-            'The packaged Fish Companion payload contains personal journal '
-            'data.',
+            'The packaged Fish Companion payload contains personal journal data.',
           );
         }
-      }
-    } finally {
-      await iterator.cancel();
-    }
+      },
+    );
   }
 
   static Future<_CriticalManifest> _loadCriticalManifest(
@@ -1062,12 +1122,6 @@ class FishCompanionRuntime {
       cancellation.throwIfCanceled();
       final file = _fileAt(root, record.path);
       try {
-        final exists = await file.exists();
-        cancellation.throwIfCanceled();
-        if (!exists) {
-          mismatches.add(record);
-          continue;
-        }
         final stat = await file.stat();
         cancellation.throwIfCanceled();
         if (stat.type != FileSystemEntityType.file ||
@@ -1089,16 +1143,8 @@ class FishCompanionRuntime {
     FishCompanionStartupCancellation cancellation,
   ) async {
     final bytes = BytesBuilder(copy: false);
-    final iterator = StreamIterator<List<int>>(file.openRead());
-    try {
-      while (await _moveNextOrCanceled(iterator, cancellation)) {
-        bytes.add(iterator.current);
-      }
-      cancellation.throwIfCanceled();
-      return bytes.takeBytes();
-    } finally {
-      await iterator.cancel();
-    }
+    await _readStream(file.openRead(), cancellation, bytes.add);
+    return bytes.takeBytes();
   }
 
   static Future<Digest> _hashFile(
@@ -1106,45 +1152,34 @@ class FishCompanionRuntime {
     FishCompanionStartupCancellation cancellation,
   ) async {
     final digestSink = _SingleDigestSink();
-    final inputSink = sha256.startChunkedConversion(digestSink);
-    final iterator = StreamIterator<List<int>>(file.openRead());
-    var inputClosed = false;
+    final input = sha256.startChunkedConversion(digestSink);
     try {
-      while (await _moveNextOrCanceled(iterator, cancellation)) {
-        inputSink.add(iterator.current);
-      }
-      cancellation.throwIfCanceled();
-      inputSink.close();
-      inputClosed = true;
-      return digestSink.value;
+      await _readStream(file.openRead(), cancellation, input.add);
     } finally {
-      await iterator.cancel();
-      if (!inputClosed) inputSink.close();
+      input.close();
     }
+    return digestSink.value;
   }
 
-  static Future<bool> _moveNextOrCanceled<T>(
-    StreamIterator<T> iterator,
+  static Future<void> _readStream<T>(
+    Stream<T> stream,
     FishCompanionStartupCancellation cancellation,
+    void Function(T) accept,
   ) async {
     cancellation.throwIfCanceled();
-    final canceled = Completer<void>();
-    final removeCancellationListener = cancellation._addListener(() {
-      if (!canceled.isCompleted) canceled.complete();
-    });
+    final iterator = StreamIterator<T>(stream);
+    Future<void>? cleanup;
+    Future<void> close() => cleanup ??= iterator.cancel();
+    final unsubscribe = cancellation._addListener(() => close().ignore());
     try {
-      final moved = iterator.moveNext();
-      final result = await Future.any<({bool canceled, bool hasNext})>(
-        <Future<({bool canceled, bool hasNext})>>[
-          moved.then((hasNext) => (canceled: false, hasNext: hasNext)),
-          canceled.future.then((_) => (canceled: true, hasNext: false)),
-        ],
-      );
-      if (result.canceled) throw const FishCompanionStartupCanceled();
+      while (await iterator.moveNext()) {
+        cancellation.throwIfCanceled();
+        accept(iterator.current);
+      }
       cancellation.throwIfCanceled();
-      return result.hasNext;
     } finally {
-      removeCancellationListener();
+      unsubscribe();
+      await close();
     }
   }
 

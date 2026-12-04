@@ -1,0 +1,58 @@
+{
+  "Rough Stone": [
+    "Gathering",
+    "Mining"
+  ],
+  "Wolf Meat": [
+    "Gathering",
+    "Butchering",
+    "Hunting"
+  ],
+  "Pine Sap": [
+    "Gathering",
+    "Fluid collecting"
+  ],
+  "Milk": [
+    "Gathering"
+  ],
+  "Wild Grass": [
+    "Gathering",
+    "Hoe gathering"
+  ],
+  "Pine Timber": [
+    "Gathering",
+    "Lumbering"
+  ],
+  "Iron Ore": [
+    "Gathering",
+    "Mining"
+  ],
+  "Balenos Meal": [
+    "Food",
+    "Meals"
+  ],
+  "Valencia Meal": [
+    "Food",
+    "Meals"
+  ],
+  "Simple Cron Meal": [
+    "Food",
+    "Cron meals"
+  ],
+  "Frenzy Draught": [
+    "Elixirs & draughts",
+    "Draughts"
+  ],
+  "Giant's Draught": [
+    "Elixirs & draughts",
+    "Draughts"
+  ],
+  "Elixir of Detection": [
+    "Elixirs & draughts",
+    "Elixirs"
+  ],
+  "Pure Powder Reagent": [
+    "Elixirs & draughts",
+    "Reagents"
+  ]
+}

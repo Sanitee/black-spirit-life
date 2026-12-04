@@ -1,6 +1,6 @@
 # Fish Companion service third-party notices
 
-`fish_companion_service.exe` was rebuilt on 2026-09-15 from the source checked
+`fish_companion_service.exe` was rebuilt on 2026-11-12 from the source checked
 into this public package. It is a PyInstaller one-file executable for Windows
 x64. Two clean builds with `PYTHONHASHSEED=0` and
 `SOURCE_DATE_EPOCH=1789430400` produced the same pinned bytes. The executable

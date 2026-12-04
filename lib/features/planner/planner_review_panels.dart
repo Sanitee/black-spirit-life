@@ -21,6 +21,7 @@ import '../opportunities/opportunity_silver_amount.dart';
 import '../shared/inventory_count_badge.dart';
 import '../shared/item_name_copy_scope.dart';
 import '../shared/market_count_badges.dart';
+import '../shared/market_region_selector.dart';
 import '../shared/missing_count_badge.dart';
 import '../shared/npc_source_marker.dart';
 import 'planner_choice_market.dart';
@@ -169,6 +170,7 @@ class _OwnedChoicePanel extends StatelessWidget {
                 child: SculptedPanel(
                   key: const ValueKey('planner-owned-choices-panel'),
                   title: group,
+                  headerAction: ModeMarketRegionSelector(controller),
                   onClose: close,
                   body: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
@@ -279,12 +281,19 @@ class _OwnedChoicePanel extends StatelessWidget {
                                               const SizedBox(height: 8),
                                               Row(
                                                 children: [
-                                                  MissingCountBadge(
-                                                    key: ValueKey(
-                                                      'choice-missing:${entry.value.name}',
+                                                  SizedBox(
+                                                    width: widths.missing,
+                                                    child: Align(
+                                                      alignment:
+                                                          Alignment.centerLeft,
+                                                      child: MissingCountBadge(
+                                                        key: ValueKey(
+                                                          'choice-missing:${entry.value.name}',
+                                                        ),
+                                                        missing:
+                                                            entry.value.missing,
+                                                      ),
                                                     ),
-                                                    missing:
-                                                        entry.value.missing,
                                                   ),
                                                   const SizedBox(width: 12),
                                                   Flexible(
@@ -417,8 +426,9 @@ class _ChoiceWidths {
     this.orders,
     this.scale,
     this.icon,
+    this.missing,
   );
-  final double ingredient, inventory, stock, orders, scale, icon;
+  final double ingredient, inventory, stock, orders, scale, icon, missing;
   double get market => stock + (orders > 0 ? 7 + orders : 0);
   double get total =>
       30 + ingredient + 32 * scale + inventory + 14 * scale + market;
@@ -455,6 +465,8 @@ class _ChoiceWidths {
     var inventory = textWidth('Inventory', _choiceHeading(context));
     var stock = textWidth('Market', _choiceHeading(context));
     var orders = 0.0;
+    var missingColumn = 0.0;
+    var priceColumn = 0.0;
     for (final entry in entries) {
       final missing = MissingCountBadge(
         missing: entry.value.missing,
@@ -467,6 +479,8 @@ class _ChoiceWidths {
             _choiceCost(context),
           ) +
           26;
+      missingColumn = math.max(missingColumn, missing);
+      priceColumn = math.max(priceColumn, price);
       label = math.max(
         label,
         icon +
@@ -497,6 +511,9 @@ class _ChoiceWidths {
         }
       }
     }
+    // Align the secondary line as a group: a shorter shortage must not move
+    // its silver amount left. Reserve both maxima even on different rows.
+    label = math.max(label, icon + 12 + missingColumn + 12 + priceColumn);
     return _ChoiceWidths(
       label + 4,
       inventory + 2,
@@ -504,6 +521,7 @@ class _ChoiceWidths {
       orders,
       scale,
       icon,
+      missingColumn,
     );
   }
 }
@@ -633,14 +651,16 @@ class PlannerUndoReview extends StatelessWidget {
     required this.controller,
     required this.anchorBuilder,
     required this.onConflict,
+    this.recipeName,
     super.key,
   });
   final ModeFeatureController controller;
   final PanelAnchor anchorBuilder;
   final VoidCallback onConflict;
+  final String? recipeName;
   @override
   Widget build(BuildContext context) => AnchoredPopover(
-    overlayId: 'planner-undo-review',
+    overlayId: 'planner-undo-review${recipeName == null ? '' : ':$recipeName'}',
     preferredWidth: 480,
     alignEnd: false,
     maximumHeight: 680,
@@ -648,7 +668,10 @@ class PlannerUndoReview extends StatelessWidget {
     anchorBuilder: anchorBuilder,
     popoverBuilder: (context, close) => _UndoPanel(
       controller: controller,
-      review: controller.completionReview,
+      recipeName: recipeName,
+      review: recipeName == null
+          ? controller.completionReview
+          : controller.recipeCompletionReview(recipeName!),
       close: close,
       onConflict: onConflict,
     ),
@@ -661,11 +684,13 @@ class _UndoPanel extends StatefulWidget {
     required this.review,
     required this.close,
     required this.onConflict,
+    this.recipeName,
   });
   final ModeFeatureController controller;
   final CraftCompletionReview? review;
   final VoidCallback close;
   final VoidCallback onConflict;
+  final String? recipeName;
   @override
   State<_UndoPanel> createState() => _UndoPanelState();
 }
@@ -676,7 +701,7 @@ class _UndoPanelState extends State<_UndoPanel> {
   @override
   Widget build(BuildContext context) => SculptedPanel(
     key: const ValueKey('planner-undo-review-panel'),
-    title: 'Undo last craft',
+    title: widget.recipeName == null ? 'Undo last craft' : 'Undo craft',
     onClose: widget.close,
     body: Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -688,6 +713,15 @@ class _UndoPanelState extends State<_UndoPanel> {
               child: Text('Nothing to undo'),
             ),
           if (review != null) ...[
+            if (review!.blocked)
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Text(
+                  review!.blockingRecipe == null
+                      ? 'These items or this plan changed after the craft.'
+                      : 'Undo ${review!.blockingRecipe} first.',
+                ),
+              ),
             if (review!.remove.isNotEmpty)
               _group('Remove', review!.remove, false),
             if (review!.remove.isNotEmpty && review!.restore.isNotEmpty)
@@ -703,12 +737,17 @@ class _UndoPanelState extends State<_UndoPanel> {
       child: AppButton.label(
         'Undo this craft',
         key: const ValueKey('planner-undo-confirm'),
-        onPressed: review == null
+        onPressed: review == null || review!.blocked
             ? null
             : () {
-                final undone = widget.controller.undoCompletion(
-                  expectedReceipt: review!.token,
-                );
+                final undone = widget.recipeName == null
+                    ? widget.controller.undoCompletion(
+                        expectedReceipt: review!.token,
+                      )
+                    : widget.controller.undoRecipeCompletion(
+                        widget.recipeName!,
+                        expectedReceipt: review!.token,
+                      );
                 widget.close();
                 if (!undone) widget.onConflict();
               },

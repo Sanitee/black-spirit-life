@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'resource_map_chrome_theme.dart';
+import 'resource_map_glass_pane.dart';
 
 /// Shared Emberglass Cartographer colors for every app-owned map surface.
 ///
@@ -1102,104 +1103,24 @@ class ResourceMapSurfaceIsland extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final chrome = ResourceMapChromeTheme.of(context);
-    final borderRadius = BorderRadius.circular(radius ?? chrome.surfaceRadius);
-    final gradient = reading
-        ? chrome.readingSurfaceGradient
-        : subtle
-        ? chrome.subtleSurfaceGradient
-        : chrome.surfaceGradient;
-    final outline = reading ? chrome.readingOutline : chrome.warmOutline;
     final foreground = reading ? chrome.readingInk : chrome.ink;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: gradient,
-        borderRadius: borderRadius,
-        border: Border.all(color: outline),
-        boxShadow: subtle ? chrome.subtleSurfaceShadows : chrome.surfaceShadows,
-      ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: Stack(
-          children: <Widget>[
-            Positioned.fill(
-              child: IgnorePointer(
-                child: CustomPaint(
-                  painter: _ResourceMapContourGrainPainter(
-                    contourColor: chrome.contourColor,
-                    fleckColor: chrome.fleckColor,
-                  ),
+    return ResourceMapGlassPane(
+      tint: reading ? chrome.readingSurfaceGradient.colors.first : null,
+      radius: radius ?? chrome.surfaceRadius,
+      child: Padding(
+        padding: padding,
+        child: reading
+            ? DefaultTextStyle.merge(
+                style: TextStyle(color: foreground),
+                child: IconTheme.merge(
+                  data: IconThemeData(color: foreground),
+                  child: child,
                 ),
-              ),
-            ),
-            Padding(
-              padding: padding,
-              child: reading
-                  ? DefaultTextStyle.merge(
-                      style: TextStyle(color: foreground),
-                      child: IconTheme.merge(
-                        data: IconThemeData(color: foreground),
-                        child: child,
-                      ),
-                    )
-                  : child,
-            ),
-          ],
-        ),
+              )
+            : child,
       ),
     );
   }
-}
-
-class _ResourceMapContourGrainPainter extends CustomPainter {
-  const _ResourceMapContourGrainPainter({
-    required this.contourColor,
-    required this.fleckColor,
-  });
-
-  final Color contourColor;
-  final Color fleckColor;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final contourPaint = Paint()
-      ..color = contourColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = .65;
-    for (var y = 7.0; y < size.height + 10; y += 17) {
-      final path = Path()
-        ..moveTo(-12, y)
-        ..cubicTo(
-          size.width * .24,
-          y - 4,
-          size.width * .38,
-          y + 5,
-          size.width * .58,
-          y + 1,
-        )
-        ..cubicTo(
-          size.width * .74,
-          y - 3,
-          size.width * .88,
-          y + 4,
-          size.width + 12,
-          y,
-        );
-      canvas.drawPath(path, contourPaint);
-    }
-
-    final fleckPaint = Paint()..color = fleckColor;
-    for (var x = 11.0; x < size.width; x += 37) {
-      final y = 9.0 + ((x ~/ 37) % 4) * 19.0;
-      if (y < size.height) {
-        canvas.drawCircle(Offset(x, y), .65, fleckPaint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_ResourceMapContourGrainPainter oldDelegate) =>
-      contourColor != oldDelegate.contourColor ||
-      fleckColor != oldDelegate.fleckColor;
 }
 
 class _ResourceMapDesktopToolRailButton extends StatelessWidget {

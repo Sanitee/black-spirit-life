@@ -6,11 +6,13 @@ import 'package:bdo_craft_planner_flutter/app/state/planner_application_controll
 import 'package:bdo_craft_planner_flutter/app/window/window_host_service.dart';
 import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace.dart';
 import 'package:bdo_craft_planner_flutter/data/market/shared_market_repository.dart';
+import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_cache_store.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_keys.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_view.dart';
+import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -18,76 +20,83 @@ import '../../support/application_test_harness.dart';
 
 void main() {
   testWidgets(
-    'plan checks reuse five-minute receipts and do not refresh while idle',
+    'saved inventory prepares Market Picks from Planner after opening',
     (tester) async {
-      final f = await _Fixture.mount(tester);
-      await tester.tap(find.byKey(PlannerActionKeys.p04));
-      await f.settleCheck(tester);
-      final firstIds = List<String>.of(f.transport.ids);
-      final firstAt = f.controller.state.value.market.fetchedAt;
-      expect(firstIds, isNotEmpty);
-      expect(firstIds.length, lessThan(100));
-      expect(firstAt, f.now.millisecondsSinceEpoch);
-
-      f.now = f.now.add(const Duration(minutes: 4));
-      final fullTarget = f.controller.state.value.ignoreTargetInventory;
-      await tester.tap(find.byKey(PlannerActionKeys.p05));
-      await f.settleCheck(tester);
-      expect(f.controller.state.value.ignoreTargetInventory, !fullTarget);
-      await tester.tap(find.byKey(PlannerActionKeys.p04));
-      await f.settleCheck(tester);
-      expect(f.transport.ids, firstIds);
-      expect(f.controller.state.value.market.fetchedAt, firstAt);
-
-      // Ordinary Check Prices follows the same cache rule, even though it is
-      // an explicit action. It must not silently use forceRefresh.
-      final view = tester.widget<PlannerView>(find.byType(PlannerView));
-      final plan = f.controller.plan.value;
-      late PlannerMarketRefresh checked;
-      await _completeIo(
-        tester,
-        view.externalActions
-            .checkPrices(
-              PlannerMarketRequest(
-                controller: f.controller,
-                materials: plan.missing,
-                materialNames: f.controller
-                    .recipeRouteMarketNamesForPlan(plan)
-                    .toList(),
-              ),
-            )
-            .then((value) => checked = value),
+      final f = await _Fixture.mount(tester, prepareInventory: true);
+      final hidden = find.byKey(
+        const ValueKey('market-picks-view'),
+        skipOffstage: false,
       );
-      expect(checked.fetchedAt, firstAt);
-      expect(f.transport.ids, firstIds);
-
-      f.now = f.now.add(const Duration(minutes: 2));
-      await tester.pump(const Duration(minutes: 6));
-      expect(
-        f.transport.ids,
-        firstIds,
-        reason: 'Expiry alone is not a request.',
-      );
-      expect(f.controller.state.value.market.prices, isNotEmpty);
-      expect(f.controller.state.value.market.fetchedAt, firstAt);
-
-      await tester.tap(find.byKey(PlannerActionKeys.p05));
-      await f.settleCheck(tester);
-      expect(f.transport.ids.length, greaterThan(firstIds.length));
-      expect(
-        f.controller.state.value.market.fetchedAt,
-        f.now.millisecondsSinceEpoch,
-      );
-      final refreshed = f.transport.ids.length;
+      expect(hidden, findsNothing);
       await tester.pump(const Duration(seconds: 2));
-      expect(
-        f.transport.ids.length,
-        refreshed,
-        reason: 'Publishing market receipts must not cause a second check.',
-      );
+      await _waitFor(tester, () => hidden.evaluate().isNotEmpty);
+      expect(find.byKey(const ValueKey('market-picks-view')), findsNothing);
+      expect(f.transport.ids, isEmpty);
       await f.dispose(tester);
     },
   );
+
+  testWidgets('active Planner refreshes hourly and shares its dated readings', (
+    tester,
+  ) async {
+    final f = await _Fixture.mount(tester);
+    await tester.tap(find.byKey(PlannerActionKeys.p04));
+    await f.settleCheck(tester);
+    final firstIds = List<String>.of(f.transport.ids);
+    final firstAt = f.controller.state.value.market.fetchedAt;
+    expect(firstIds, isNotEmpty);
+    expect(firstIds.length, lessThan(100));
+    expect(firstAt, f.now.millisecondsSinceEpoch);
+
+    f.now = f.now.add(const Duration(minutes: 59));
+    final fullTarget = f.controller.state.value.ignoreTargetInventory;
+    await tester.tap(find.byKey(PlannerActionKeys.p05));
+    await f.settleCheck(tester);
+    expect(f.controller.state.value.ignoreTargetInventory, !fullTarget);
+    await tester.tap(find.byKey(PlannerActionKeys.p04));
+    await f.settleCheck(tester);
+    expect(f.transport.ids, firstIds);
+    expect(f.controller.state.value.market.fetchedAt, firstAt);
+
+    // Ordinary Check Prices follows the same cache rule, even though it is
+    // an explicit action. It must not silently use forceRefresh.
+    final view = tester.widget<PlannerView>(find.byType(PlannerView));
+    final plan = f.controller.plan.value;
+    late PlannerMarketRefresh checked;
+    await _completeIo(
+      tester,
+      view.externalActions
+          .checkPrices(
+            PlannerMarketRequest(
+              controller: f.controller,
+              materials: plan.missing,
+              materialNames: f.controller
+                  .recipeRouteMarketNamesForPlan(plan)
+                  .toList(),
+            ),
+          )
+          .then((value) => checked = value),
+    );
+    expect(checked.fetchedAt, firstAt);
+    expect(f.transport.ids, firstIds);
+
+    f.now = f.now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(hours: 1, seconds: 1));
+    await f.settleCheck(tester);
+    expect(f.transport.ids.length, greaterThan(firstIds.length));
+    expect(
+      f.controller.state.value.market.fetchedAt,
+      f.now.millisecondsSinceEpoch,
+    );
+    final refreshed = f.transport.ids.length;
+    await tester.pump(const Duration(seconds: 2));
+    expect(
+      f.transport.ids.length,
+      refreshed,
+      reason: 'Publishing market receipts must not cause a second check.',
+    );
+    await f.dispose(tester);
+  });
 
   testWidgets(
     'recipe changes and returning to Planner check only the active plan',
@@ -104,7 +113,7 @@ void main() {
 
       await tester.tap(_topTab('fish-map'));
       await tester.pump();
-      f.now = f.now.add(const Duration(minutes: 6));
+      f.now = f.now.add(const Duration(minutes: 61));
       expect(f.controller.selectTarget('Pure Powder Reagent'), isTrue);
       f.harness.bundle.controller.modes[CraftMode.cooking]!.commitAmount('25');
       await tester.pump(const Duration(seconds: 1));
@@ -261,6 +270,7 @@ final class _Fixture {
     WidgetTester tester, {
     CraftMode activeMode = CraftMode.alchemy,
     String target = 'Clear Liquid Reagent',
+    bool prepareInventory = false,
   }) async {
     configureApplicationTestSurface(tester, const Size(1500, 940));
     final original = (await tester.runAsync(
@@ -269,7 +279,16 @@ final class _Fixture {
     await tester.runAsync(original.disposeControllerOnly);
     final f = _Fixture(original.rebindControllerInCurrentZone());
     f.controller.selectTarget(target);
+    if (prepareInventory) {
+      f.controller.applyReviewedInventoryScreenshotToLocation(
+        locationName: 'Fixture',
+        quantities: {'Local fixture item': 1},
+      );
+    }
     f.broker = SharedMarketRepository(
+      cacheStore: prepareInventory
+          ? OpportunityMarketCacheStore(directory: original.temporaryDirectory)
+          : null,
       transport: f.transport,
       utcNow: () => f.now,
       cacheMaxAge: sharedMarketFreshness,
@@ -278,14 +297,17 @@ final class _Fixture {
       recoveryRequestSpacing: Duration.zero,
     );
     await tester.pumpWidget(
-      MaterialApp(
-        home: ApplicationWorkspace(
-          bundle: f.harness.bundle,
-          sharedMarket: f.broker,
-          windowHost: f.window,
-          fishMapWorkspace: const SizedBox.shrink(),
-          enableBetaUpdates: false,
-          enableOpportunityAutoCheck: false,
+      ThemeSpecScope(
+        spec: SakuraNightGardenSpec.theme,
+        child: MaterialApp(
+          home: ApplicationWorkspace(
+            bundle: f.harness.bundle,
+            sharedMarket: f.broker,
+            windowHost: f.window,
+            fishMapWorkspace: const SizedBox.shrink(),
+            enableBetaUpdates: false,
+            enableOpportunityAutoCheck: false,
+          ),
         ),
       ),
     );

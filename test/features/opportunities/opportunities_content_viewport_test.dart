@@ -4,24 +4,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('Exchange at 924 with 0.8 text keeps two columns after rounding', () {
-    final maximum = opportunitiesContentMaximumScale(
-      size: const Size(924, 800),
-      section: 'exchanges',
-      textScale: .8,
-    );
-    expect(maximum, 1.09);
-    expect((924 / maximum / 420).floor(), 2);
-
-    final exactMaximum = opportunitiesContentMaximumScale(
-      size: const Size(1050, 800),
-      section: 'exchanges',
-      textScale: .8,
-    );
-    expect(exactMaximum, 1.25);
-    expect(1050 / exactMaximum, 840);
-    expect((1050 / exactMaximum / 420).floor(), 2);
-  });
+  test(
+    'Exchange zoom preserves the currency list and the rewards beside it',
+    () {
+      for (final size in [
+        const Size(924, 800),
+        const Size(1250, 800),
+        const Size(1200, 285),
+      ]) {
+        final maximum = opportunitiesContentMaximumScale(
+          size: size,
+          section: 'exchanges',
+          textScale: 1,
+        );
+        final before = ExchangeBrowserLayout(size, 1);
+        final after = ExchangeBrowserLayout(size / maximum, 1);
+        expect(after.wide, isTrue);
+        expect(
+          (after.rewardsWidth / 420).floor(),
+          (before.rewardsWidth / 420).floor(),
+        );
+      }
+    },
+  );
 
   test('compact toolbar at760 keeps search/modes and sort/filter runs', () {
     final top = opportunitiesWrapMinimumWidth(
@@ -88,15 +93,19 @@ void main() {
           expect(max, inInclusiveRange(1, 1.25));
           expect(max * 100, closeTo((max * 100).roundToDouble(), .0001));
           final end = width / max;
+          double rewards(double w) => ExchangeBrowserLayout(
+            Size(w, 800 * w / width),
+            text,
+          ).rewardsWidth;
           int columns(double w) => section == 'exchanges'
-              ? (w / (420 * text.clamp(1, 2))).floor().clamp(1, 3)
+              ? (rewards(w) / (420 * text.clamp(1, 2))).floor().clamp(1, 3)
               : section == 'crafting'
               ? ((w + 16) / (300 * text + 16)).floor().clamp(1, 6)
               : ((w + 16) / (380 * text + 16)).floor().clamp(1, 3);
           double inner(double w) => section == 'exchanges'
               ? math.min(
                       560 * text.clamp(1, 2),
-                      (w - (columns(w) - 1) * 12) / columns(w),
+                      (rewards(w) - (columns(w) - 1) * 12) / columns(w),
                     ) -
                     28
               : math.min(
@@ -113,7 +122,10 @@ void main() {
             );
           }
           if (section == 'exchanges') {
-            expect(end >= 680 * text + 28, width >= 680 * text + 28);
+            expect(
+              rewards(end) >= 680 * text + 28,
+              rewards(width) >= 680 * text + 28,
+            );
           }
         }
       }

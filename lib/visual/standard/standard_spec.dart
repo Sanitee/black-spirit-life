@@ -487,6 +487,14 @@ abstract final class StandardSpec {
   };
 
   static LinearGradient titleStripGradient(String backgroundId) {
+    final plain = plainBackgrounds[backgroundId];
+    if (plain != null) {
+      return LinearGradient(
+        begin: Alignment.centerLeft,
+        end: Alignment.centerRight,
+        colors: [plain.left, plain.right, plain.left],
+      );
+    }
     final colors = switch (backgroundId) {
       'hearth' => const <Color>[
         Color.fromARGB(224, 45, 24, 16),

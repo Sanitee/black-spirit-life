@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'resource_map_chrome_theme.dart';
 import 'resource_map_field_desk.dart';
+import 'resource_map_glass_pane.dart';
 import 'resource_map_panel_metrics.dart';
 import 'resource_map_pill.dart';
 
@@ -97,10 +98,11 @@ class ResourceMapAtlasNavigator extends StatelessWidget {
   final Widget search;
   final double width;
 
-  static TextStyle _style(BuildContext context) =>
-      context.mapChrome.headingStyle(
-        fontSize: ResourceMapPanelMetrics.primary,
-        fontWeight: FontWeight.w600,
+  static TextStyle _style(BuildContext context) => context.mapChrome
+      .headingStyle(fontSize: ResourceMapPanelMetrics.primary)
+      .copyWith(
+        fontFamily: 'Georgia',
+        fontFeatures: const [FontFeature.enable('smcp')],
       );
 
   static String _label(ResourceMapAtlasDockAction action) => action.label;
@@ -244,8 +246,12 @@ class ResourceMapJourneySurface extends StatelessWidget {
   final bool unframed;
   final bool framedBody;
 
-  static double headerHeight(BuildContext context) =>
-      math.max(36, MediaQuery.textScalerOf(context).scale(16) * 1.2 + 8);
+  static double headerHeight(BuildContext context) => math.max(
+    44,
+    MediaQuery.textScalerOf(context).scale(ResourceMapPanelMetrics.heading) *
+            1.2 +
+        12,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +280,7 @@ class ResourceMapJourneySurface extends StatelessWidget {
         ],
       );
     }
-    return Column(
+    final panel = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -296,10 +302,12 @@ class ResourceMapJourneySurface extends StatelessWidget {
                 Expanded(
                   child: Text(
                     title,
-                    style: chrome.headingStyle(
-                      fontSize: ResourceMapPanelMetrics.heading,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: chrome
+                        .headingStyle(fontSize: ResourceMapPanelMetrics.heading)
+                        .copyWith(
+                          fontFamily: 'Georgia',
+                          fontFeatures: const [FontFeature.enable('smcp')],
+                        ),
                   ),
                 ),
                 if (onSearch != null)
@@ -343,7 +351,16 @@ class ResourceMapJourneySurface extends StatelessWidget {
           ),
         ],
         if (controls != null) ...[const SizedBox(height: 4), controls!],
-        const SizedBox(height: 4),
+        if (framedBody)
+          Divider(
+            height: 1,
+            thickness: 1,
+            indent: 12,
+            endIndent: 12,
+            color: chrome.softOutline,
+          )
+        else
+          const SizedBox(height: 4),
         Flexible(
           child: !framedBody
               ? child
@@ -355,6 +372,9 @@ class ResourceMapJourneySurface extends StatelessWidget {
         ),
       ],
     );
+    return framedBody
+        ? ResourceMapGlassPane(radius: chrome.surfaceRadius, child: panel)
+        : panel;
   }
 }
 
@@ -452,48 +472,29 @@ class ResourceMapAtlasDock extends StatelessWidget {
         child: Semantics(
           container: true,
           label: 'Map tools',
-          child: ClipRRect(
-            borderRadius: radius,
-            child: ResourceMapReadingPlane(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: chrome.taskStripGradient,
-                  border: ghost
-                      ? Border(
-                          bottom: BorderSide(
-                            color: chrome.primary.withValues(alpha: .78),
-                            width: 1,
-                          ),
-                        )
-                      : Border.all(
-                          color: chrome.softOutline.withValues(alpha: .52),
-                        ),
-                  borderRadius: radius,
-                  boxShadow: chrome.subtleSurfaceShadows,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: ghost ? 4 : 3,
-                    vertical: ghost ? 0 : 2,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      for (final action in primaryActions)
-                        _AtlasDockButton(action: action),
-                      if (secondaryActions.isNotEmpty) ...<Widget>[
-                        Container(
-                          width: 1,
-                          height: ghost ? 16 : 22,
-                          margin: const EdgeInsets.symmetric(horizontal: 3),
-                          color: chrome.softOutline.withValues(alpha: .58),
-                        ),
-                        for (final action in secondaryActions)
-                          _AtlasDockButton(action: action),
-                      ],
-                    ],
-                  ),
-                ),
+          child: ResourceMapGlassPane(
+            radius: radius.topLeft.x,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: ghost ? 4 : 3,
+                vertical: ghost ? 0 : 2,
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  for (final action in primaryActions)
+                    _AtlasDockButton(action: action),
+                  if (secondaryActions.isNotEmpty) ...<Widget>[
+                    Container(
+                      width: 1,
+                      height: ghost ? 16 : 22,
+                      margin: const EdgeInsets.symmetric(horizontal: 3),
+                      color: chrome.softOutline.withValues(alpha: .58),
+                    ),
+                    for (final action in secondaryActions)
+                      _AtlasDockButton(action: action),
+                  ],
+                ],
               ),
             ),
           ),
@@ -937,6 +938,7 @@ class ResourceMapAtlasSearch extends StatelessWidget {
     required this.focusNode,
     required this.hintText,
     this.scopeControl,
+    this.inSidebar = false,
     required this.onChanged,
     required this.onSubmitted,
     required this.onTap,
@@ -947,6 +949,7 @@ class ResourceMapAtlasSearch extends StatelessWidget {
   final FocusNode focusNode;
   final String hintText;
   final Widget? scopeControl;
+  final bool inSidebar;
   final ValueChanged<String> onChanged;
   final ValueChanged<String> onSubmitted;
   final VoidCallback onTap;
@@ -982,7 +985,9 @@ class ResourceMapAtlasSearch extends StatelessWidget {
               height: ghost ? 18 : 24,
               color: chrome.softOutline.withValues(alpha: ghost ? .4 : .68),
             ),
-          const SizedBox(width: 10),
+          if (inSidebar)
+            Icon(Icons.search_rounded, size: 19, color: chrome.text),
+          SizedBox(width: inSidebar ? 7 : 10),
           Expanded(
             child: TextField(
               key: const ValueKey<String>('resource-map-atlas-search-field'),
@@ -1023,8 +1028,10 @@ class ResourceMapAtlasSearch extends StatelessWidget {
               icon: Icons.close_rounded,
             ),
           const SizedBox(width: 4),
-          Icon(Icons.search_rounded, size: 22, color: chrome.text),
-          const SizedBox(width: 11),
+          if (!inSidebar) ...[
+            Icon(Icons.search_rounded, size: 22, color: chrome.text),
+            const SizedBox(width: 11),
+          ],
         ],
       ),
     );
@@ -1589,182 +1596,24 @@ class _AtlasGlass extends StatelessWidget {
     required this.radius,
     required this.padding,
   });
-
   final Widget child;
   final double radius;
   final EdgeInsetsGeometry padding;
 
   @override
-  Widget build(BuildContext context) {
-    final chrome = context.mapChrome;
-    final ghost = _ghostLedger(context);
-    final borderRadius = BorderRadius.circular(radius);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: borderRadius,
-        boxShadow: ghost ? chrome.subtleSurfaceShadows : chrome.surfaceShadows,
-      ),
-      child: ClipRRect(
-        borderRadius: borderRadius,
-        child: ResourceMapReadingPlane(
-          child: Material(
-            color: Colors.transparent,
-            surfaceTintColor: Colors.transparent,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: resourceMapRaisedSurfaceGradient(
-                  chrome,
-                  chrome.readingSurfaceGradient,
-                ),
-                borderRadius: borderRadius,
-              ),
-              child: CustomPaint(
-                painter: _MapGlassFace(
-                  shade: chrome.chromeBase,
-                  opacity: chrome.materialOpacity,
-                ),
-                foregroundPainter: _MapGlassLight(
-                  radius: radius,
-                  light: chrome.accent,
-                  opacity: chrome.materialOpacity,
-                  lightSurface: chrome.chromeRaised.computeLuminance() > .45,
-                ),
-                child: Theme(
-                  data: Theme.of(context).copyWith(
-                    textTheme: Theme.of(
-                      context,
-                    ).textTheme.merge(_glassTextTheme),
-                    iconTheme: Theme.of(
-                      context,
-                    ).iconTheme.copyWith(shadows: _glassTextShadows),
-                  ),
-                  child: DefaultTextStyle.merge(
-                    style: const TextStyle(shadows: _glassTextShadows),
-                    child: IconTheme.merge(
-                      data: const IconThemeData(shadows: _glassTextShadows),
-                      child: Padding(padding: padding, child: child),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
+  Widget build(BuildContext context) => ResourceMapGlassPane(
+    radius: radius,
+    child: Theme(
+      data: Theme.of(
+        context,
+      ).copyWith(textTheme: Theme.of(context).textTheme.merge(_glassTextTheme)),
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(shadows: _glassTextShadows),
+        child: IconTheme.merge(
+          data: const IconThemeData(shadows: _glassTextShadows),
+          child: Padding(padding: padding, child: child),
         ),
       ),
-    );
-  }
-}
-
-/// A short lower lip anchors the polished face. Broad reflected light is baked
-/// into the reading gradient's RGB without adding another transparent layer.
-class _MapGlassFace extends CustomPainter {
-  const _MapGlassFace({required this.shade, required this.opacity});
-
-  final Color shade;
-  final double opacity;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width < 16 || size.height < 16) return;
-    final lowerLip = Rect.fromLTWH(0, size.height - 5, size.width, 5);
-    canvas.drawRect(
-      lowerLip,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            shade.withValues(alpha: 0),
-            Color.lerp(
-              shade,
-              Colors.black,
-              .65,
-            )!.withValues(alpha: .42 * opacity),
-          ],
-        ).createShader(lowerLip),
-    );
-  }
-
-  @override
-  bool? hitTest(Offset position) => false;
-
-  @override
-  bool shouldRepaint(covariant _MapGlassFace oldDelegate) =>
-      shade != oldDelegate.shade || opacity != oldDelegate.opacity;
-}
-
-/// Polished outer bevel, inset reflection and shaded lower cut. All detail is
-/// confined to the edge; there is no texture over text or animated lighting.
-class _MapGlassLight extends CustomPainter {
-  const _MapGlassLight({
-    required this.radius,
-    required this.light,
-    this.opacity = 1,
-    this.lightSurface = false,
-  });
-  final double radius;
-  final Color light;
-  final double opacity;
-  final bool lightSurface;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width < 16 || size.height < 16) return;
-    final rect = (Offset.zero & size).deflate(.75);
-    final shape = RRect.fromRectAndRadius(
-      rect,
-      Radius.circular(math.max(0, radius - .75)),
-    );
-    // A continuous cut and a reversed inner reflection describe thickness.
-    // Two rounded strokes replace a layered rim/path mask; both stay inside
-    // the existing clip and leave the entire reading centre untouched.
-    canvas.drawRRect(
-      shape,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            light.withValues(alpha: (lightSurface ? .94 : .90) * opacity),
-            light.withValues(alpha: .28 * opacity),
-            Colors.black.withValues(
-              alpha: (lightSurface ? .43 : .72) * opacity,
-            ),
-          ],
-          stops: const [0, .16, 1],
-        ).createShader(rect),
-    );
-    canvas.drawRRect(
-      shape.deflate(1.75),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Colors.white.withValues(
-              alpha: (lightSurface ? .48 : .30) * opacity,
-            ),
-            light.withValues(alpha: 0),
-            Colors.black.withValues(
-              alpha: (lightSurface ? .20 : .38) * opacity,
-            ),
-          ],
-          stops: const [0, .28, 1],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool? hitTest(Offset position) => false;
-
-  @override
-  bool shouldRepaint(covariant _MapGlassLight oldDelegate) =>
-      radius != oldDelegate.radius ||
-      light != oldDelegate.light ||
-      opacity != oldDelegate.opacity ||
-      lightSurface != oldDelegate.lightSurface;
+    ),
+  );
 }

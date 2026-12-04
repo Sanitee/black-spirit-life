@@ -230,8 +230,8 @@ void main() {
       final results = book.snapshot.entries.where((item) => item.name == name);
       expect(
         results.map((item) => item.mode),
-        unorderedEquals(entry.value.keys),
-        reason: '$name must remain discoverable in each source category.',
+        unorderedEquals(book.previewRoutesFor(name).map((route) => route.mode)),
+        reason: '$name has one card per distinct complete recipe family.',
       );
       final formulas = book.itemInfoFor(name)!.acquisitionFormulas;
       final expected = <(CraftMode, String?)>{};
@@ -454,11 +454,9 @@ void main() {
     book.setSearchByIngredient(true);
     book.setSearch('Special Wheat');
     expect(
-      book.snapshot.entries.any(
-        (entry) =>
-            entry.name == 'Wheat Flour' && entry.mode == CraftMode.processing,
-      ),
-      isTrue,
+      book.snapshot.entries.where((entry) => entry.name == 'Wheat Flour'),
+      hasLength(1),
+      reason: 'The identical Cooking copy is shared; Processing remains usable.',
     );
 
     final activation = book.activateInMode('Wheat Flour', CraftMode.processing);

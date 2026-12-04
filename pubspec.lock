@@ -52,6 +52,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  bdo_ui_symbols:
+    dependency: transitive
+    description:
+      path: "packages/bdo_ui_symbols"
+      relative: true
+    source: path
+    version: "0.1.0"
   boolean_selector:
     dependency: transitive
     description:

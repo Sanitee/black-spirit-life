@@ -3,9 +3,9 @@
   "artifact": {
     "path": "fish_companion_service.exe",
     "platform": "windows-x64",
-    "buildDate": "2026-09-15",
-    "byteCount": 28781551,
-    "sha256": "c0b5c5c84980be389420cf247d7a89ac8c256676b7313ce3a496c933cb0667a9"
+    "buildDate": "2026-11-24",
+    "byteCount": 28801364,
+    "sha256": "2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c"
   },
   "buildReproducibility": {
     "pythonHashSeed": "0",
@@ -78,12 +78,30 @@
     }
   ],
   "buildOnlyComponents": [
-    {"name": "altgraph", "version": "0.17.5"},
-    {"name": "packaging", "version": "26.3"},
-    {"name": "pefile", "version": "2024.8.26"},
-    {"name": "pyinstaller-hooks-contrib", "version": "2026.7"},
-    {"name": "pywin32-ctypes", "version": "0.2.3"},
-    {"name": "setuptools", "version": "84.0.0"}
+    {
+      "name": "altgraph",
+      "version": "0.17.5"
+    },
+    {
+      "name": "packaging",
+      "version": "26.3"
+    },
+    {
+      "name": "pefile",
+      "version": "2024.8.26"
+    },
+    {
+      "name": "pyinstaller-hooks-contrib",
+      "version": "2026.7"
+    },
+    {
+      "name": "pywin32-ctypes",
+      "version": "0.2.3"
+    },
+    {
+      "name": "setuptools",
+      "version": "84.0.0"
+    }
   ],
   "excludedReferenceBundle": [
     "data/cache",

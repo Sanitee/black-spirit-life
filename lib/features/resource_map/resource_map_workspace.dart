@@ -15,11 +15,13 @@ import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/planner_models.dart'
     show ChoiceMeta, ItemAcquisitionRoute;
 import '../../domain/state/planner_state.dart' show MarketState;
+import '../../visual/foundations/theme_spec.dart';
 import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
 import 'recipe_worker_controller.dart';
 import 'recipe_worker_panel.dart';
 import 'resource_map_need_availability.dart';
+import 'resource_map_theme_adapter.dart' show mapHeaderOrnament;
 import 'worker_output_market_policy.dart';
 
 class ResourceMapWorkspaceConfiguration {
@@ -279,6 +281,9 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                             final plannerNeedGroups = _plannerNeedGroups();
                             final target = plan.target.trim();
                             return BdoResourceMap(
+                              sidebarHeaderOrnament: mapHeaderOrnament(
+                                ThemeSpecScope.maybeOf(context),
+                              ),
                               dataset: dataset,
                               plannerNeedLabelBuilder: (context, need, label) =>
                                   ItemNameWithNpc(
@@ -859,7 +864,7 @@ class _ResourceMapLoadFailure extends StatelessWidget {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: <Widget>[
-                  Icon(Icons.map_outlined, color: chrome.error, size: 42),
+                  BdoLocationPinIcon(color: chrome.error, size: 42),
                   const SizedBox(height: 14),
                   Text(
                     'The resource map could not open its dataset.',

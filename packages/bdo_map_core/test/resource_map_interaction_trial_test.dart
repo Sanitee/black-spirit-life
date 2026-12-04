@@ -143,7 +143,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(back, 1);
     expect(tester.binding.hasScheduledFrame, isFalse);
-    expect(find.byType(BackdropFilter), findsNothing);
+    expect(find.byType(BackdropFilter), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

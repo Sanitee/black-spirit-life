@@ -6,6 +6,7 @@ import '../../domain/planner/reviewed_recipe_yields.dart';
 import 'recipe_book_item_info.dart';
 import 'reviewed_artifact_facts.dart';
 import 'reviewed_container_quest_sources.dart';
+import 'reviewed_gathering_locations.dart';
 import 'reviewed_lustrous_gem_sources.dart';
 import 'reviewed_monster_quest_sources.dart';
 import 'reviewed_random_crystal_sources.dart';
@@ -228,56 +229,6 @@ const reviewedReferenceFacts = <int, ReviewedReferenceFacts>{
     "Manos Trainer's Clothes",
     sources: ['Manufacture · Processing (L)'],
     kind: 'Life skill clothing',
-  ),
-  // Additional current Golden Seal routes, not legacy Shiny seals or the
-  // October 30 Global Lab preview. docs/reviewed-additional-seal-sources.json.
-  4988: ReviewedReferenceFacts(
-    'Black Essence: Addis',
-    sources: [
-      'Exchange · 80 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  4995: ReviewedReferenceFacts(
-    'Black Essence: Carmae',
-    sources: [
-      'Exchange · 80 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  4992: ReviewedReferenceFacts(
-    'Black Essence: Cobelinus',
-    sources: [
-      'Exchange · 80 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  4994: ReviewedReferenceFacts(
-    'Black Essence: Hystria',
-    sources: [
-      'Exchange · 80 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  4993: ReviewedReferenceFacts(
-    'Black Essence: Viper',
-    sources: [
-      'Exchange · 80 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  4990: ReviewedReferenceFacts(
-    'Black Essence: Black Spirit Crystal',
-    sources: [
-      'Exchange · 20 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  16181: ReviewedReferenceFacts(
-    'Spellbound Tool Box',
-    sources: [
-      'Exchange · 50 Golden Seal - [Imperial Conquest] · Manage Currency',
-    ],
-  ),
-  16069: ReviewedReferenceFacts(
-    'Storm Horse Gear Box',
-    sources: [
-      'Exchange · 1,000 Golden Seal - [Work Supervisor] · Manage Currency',
-    ],
   ),
   // Unified identities survive the February 2024 simplification. Do not
   // derive a fictitious boss named "Boss" or confuse the two Aura items.
@@ -740,7 +691,7 @@ const reviewedReferenceFacts = <int, ReviewedReferenceFacts>{
     'Imperfect Lightstone of Flora',
     sources: [
       'Life Skills · Gathering, Fishing, Farming and more (chance)',
-      'Exchange · 10,000 Golden Seal - [Work Supervisor]',
+      'Exchange · 500 Imperial Reward Seal - [Work Supervisor]',
     ],
     notes: ['No drops from barehanded gathering, water scooping or shoveling.'],
   ),
@@ -1477,6 +1428,8 @@ RecipeBookItemInfo withReviewedReferenceFacts(
     },
     _ => <String>{},
   };
+  final qualified =
+      reviewedGatheringLocations[int.tryParse(itemId ?? '')]?.replacements;
   return info.copyWith(
     kind: facts.kind ?? info.kind,
     acquisitionNotes: merged(
@@ -1485,11 +1438,12 @@ RecipeBookItemInfo withReviewedReferenceFacts(
           .toList(),
       facts.sources
           .where(
-            (line) =>
-                line != 'Central Market' ||
-                !info.acquisitionNotes.any(
-                  (old) => old.toLowerCase().contains('market'),
-                ),
+            (line) => !info.acquisitionNotes.any(
+              (old) =>
+                  old == qualified?[line] ||
+                  (line == 'Central Market' &&
+                      old.toLowerCase().contains('market')),
+            ),
           )
           .toList(),
     ),

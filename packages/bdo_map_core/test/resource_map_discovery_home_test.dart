@@ -51,7 +51,7 @@ void main() {
           for (final artwork in tester.widgetList<ResourceMapMenuArtwork>(
             find.byType(ResourceMapMenuArtwork),
           )) {
-            expect(artwork.size, 30);
+            expect(artwork.size, 26);
           }
           for (final id in ['find-material', 'worker-income', 'houses']) {
             final action = _action(id);

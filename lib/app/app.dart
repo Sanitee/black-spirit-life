@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import '../app_identity.dart';
 import '../data/persistence/planner_state_repository.dart';
 import '../domain/market/market_price_gateway.dart';
+import '../domain/state/planner_state.dart' show MarketLoadingSpirit;
 import '../features/fishing/fish_map_workspace.dart';
+import '../features/market/market_spirit_scene.dart';
 import '../features/resource_map/resource_map_workspace.dart';
 import '../shared/overlays/draggable_overlay_surface.dart';
 import '../visual/components/app_button.dart';
@@ -25,7 +27,6 @@ import 'first_run_setup_view.dart';
 import 'update/beta_update.dart';
 import 'window/app_startup_frame.dart';
 import 'window/window_host_service.dart';
-import 'window/world_root_startup_animation.dart';
 import 'workspace/application_workspace.dart';
 import 'workspace/retained_workspace_viewport.dart';
 
@@ -660,44 +661,21 @@ class _StartupLoading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final spec = context.visualTheme;
-    return _StartupFrame(
-      child: Center(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Semantics(
-            liveRegion: true,
-            label: 'Loading the complete BDO catalog and planner state',
-            child: AppSurface(
-              role: AppSurfaceRole.popup,
-              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-              semanticLabel: 'Planner startup loading',
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    WorldRootStartupAnimation(
-                      dimension: (MediaQuery.sizeOf(context).shortestSide * .26)
-                          .clamp(144.0, 220.0),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Preparing your planner',
-                      textAlign: TextAlign.center,
-                      style: spec.typography.section,
-                    ),
-                    const SizedBox(height: 12),
-                    _StartupLoadingIndicator(color: spec.palette.trimBright),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Loading the complete catalog and saved state…',
-                      textAlign: TextAlign.center,
-                      style: spec.typography.meta.copyWith(
-                        color: spec.palette.textMuted,
-                      ),
-                    ),
-                  ],
+    return AppStartupFrame(
+      backgroundColor: context.visualTheme.palette.surface,
+      child: Semantics(
+        key: const ValueKey<String>('startup-loading-indicator'),
+        liveRegion: true,
+        label: 'Loading the complete BDO catalog and planner state',
+        child: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: MarketSpiritScene(
+                spirit: MarketLoadingSpirit.smoke,
+                openingFrame: AssetImage(
+                  'assets/scenes/market-smoke-opening.webp',
                 ),
               ),
             ),
@@ -706,60 +684,6 @@ class _StartupLoading extends StatelessWidget {
       ),
     );
   }
-}
-
-class _StartupLoadingIndicator extends StatefulWidget {
-  const _StartupLoadingIndicator({required this.color});
-
-  final Color color;
-
-  @override
-  State<_StartupLoadingIndicator> createState() =>
-      _StartupLoadingIndicatorState();
-}
-
-class _StartupLoadingIndicatorState extends State<_StartupLoadingIndicator>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _rotation = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1250),
-  );
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (MediaQuery.disableAnimationsOf(context)) {
-      _rotation
-        ..stop()
-        ..value = 0;
-    } else if (!_rotation.isAnimating) {
-      _rotation.repeat();
-    }
-  }
-
-  @override
-  void dispose() {
-    _rotation.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: SizedBox.square(
-      dimension: 22,
-      child: RotationTransition(
-        turns: _rotation,
-        child: CircularProgressIndicator(
-          key: const ValueKey<String>('startup-loading-indicator'),
-          value: .72,
-          strokeWidth: 2.2,
-          strokeCap: StrokeCap.round,
-          color: widget.color,
-          backgroundColor: widget.color.withAlpha(32),
-        ),
-      ),
-    ),
-  );
 }
 
 class _StartupFailure extends StatelessWidget {

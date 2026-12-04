@@ -5,6 +5,7 @@ import 'package:bdo_gathering_companion/bdo_gathering_companion.dart';
 import 'package:bdo_gathering_companion/src/domain/models.dart';
 import 'package:bdo_gathering_companion/src/gathering_companion_home.dart';
 import 'package:bdo_gathering_companion/src/services/stable_v017_migration.dart';
+import 'package:bdo_gathering_companion/src/ui/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -229,6 +230,26 @@ Future<void> _verifyReadOnlyMixedHistory(
     '30 min',
   );
 
+  await tester.tap(
+    find.descendant(
+      of: find.byKey(const ValueKey('history-search')),
+      matching: find.byType(GatheringQuietIconButton),
+    ),
+  );
+  await tester.pump();
+  expect(
+    tester
+        .widget<TextField>(find.byKey(const ValueKey('history-search')))
+        .controller!
+        .text,
+    isEmpty,
+  );
+  expect(
+    tester
+        .widget<Text>(find.byKey(const ValueKey('history-summary-items')))
+        .data,
+    '25 + not recorded',
+  );
   await tester.enterText(
     find.byKey(const ValueKey('history-search')),
     'Legacy <Meadow>',

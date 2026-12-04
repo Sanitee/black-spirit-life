@@ -216,6 +216,9 @@ extension RecipeBookAvailabilityController on RecipeBookController {
     final observed = _foldedValue(market.preorderObservedAt, name) ?? 0;
     bool fresh(int stamp) =>
         stamp > 0 &&
+        (_availabilityMarket?.sessionOnly != true ||
+            stamp >=
+                _availabilityMarket!.sessionStartedAt.millisecondsSinceEpoch) &&
         now.millisecondsSinceEpoch >= stamp &&
         now.millisecondsSinceEpoch - stamp <=
             sharedMarketFreshness.inMilliseconds;

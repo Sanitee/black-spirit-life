@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import '../../app/state/planner_application_controller.dart';
 import '../../data/catalog/catalog_repository.dart';
 import '../../data/icons/custom_icon_store.dart';
-import '../../domain/models/catalog_models.dart';
 import '../../domain/state/planner_state.dart';
 import '../../visual/visual.dart';
 import 'custom_icon_store_scope.dart';
@@ -109,7 +108,7 @@ class _ModeItemIconState extends State<ModeItemIcon> {
   void _synchronize({required bool rebuild, bool revalidateCustom = false}) {
     final catalog =
         widget.catalogRepository ??
-        _CatalogRepositories.instance.resolve(widget.controller.owner.catalog);
+        CatalogRepository.cached(widget.controller.owner.catalog);
     final next = _resolveRequest(
       controller: widget.controller,
       catalogRepository: catalog,
@@ -172,7 +171,7 @@ class _ModeItemIconState extends State<ModeItemIcon> {
   Widget build(BuildContext context) {
     final catalog =
         widget.catalogRepository ??
-        _CatalogRepositories.instance.resolve(widget.controller.owner.catalog);
+        CatalogRepository.cached(widget.controller.owner.catalog);
     final savedAlias = _foldedEntry(
       widget.controller.state.value.iconAliases,
       widget.name,
@@ -450,23 +449,6 @@ MapEntry<String, T>? _foldedEntry<T>(Map<String, T> values, String name) {
     if (entry.key.toLowerCase() == folded) return entry;
   }
   return null;
-}
-
-final class _CatalogRepositories {
-  _CatalogRepositories._();
-
-  static final _CatalogRepositories instance = _CatalogRepositories._();
-  final Expando<CatalogRepository> _values = Expando<CatalogRepository>(
-    'mode-item-icon-catalog-repository',
-  );
-
-  CatalogRepository resolve(CatalogSnapshot snapshot) {
-    final cached = _values[snapshot];
-    if (cached != null) return cached;
-    final created = CatalogRepository(snapshot);
-    _values[snapshot] = created;
-    return created;
-  }
 }
 
 final class _DataUriIconCache {

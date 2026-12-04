@@ -473,9 +473,9 @@ class _StewardMenuButtonState extends State<_StewardMenuButton> {
           child: PhysicalShape(
             clipper: clipper,
             clipBehavior: Clip.antiAlias,
-            color: chrome.chromeRaised,
+            color: Colors.transparent,
             shadowColor: Colors.black.withValues(alpha: .72),
-            elevation: active ? 8 : 5,
+            elevation: 0,
             child: Material(
               type: MaterialType.transparency,
               child: AnimatedContainer(
@@ -485,11 +485,10 @@ class _StewardMenuButtonState extends State<_StewardMenuButton> {
                 ),
                 curve: ResourceMapDesktopMotion.curve,
                 decoration: BoxDecoration(
-                  gradient: widget.selected
-                      ? chrome.selectedControlGradient
-                      : active
-                      ? chrome.hoverControlGradient
-                      : chrome.idleControlGradient,
+                  color: chrome.fillAlpha(
+                    active ? chrome.primary : chrome.controlInset,
+                    active ? .28 : .18,
+                  ),
                 ),
                 child: InkWell(
                   onTap: widget.onPressed,
@@ -599,14 +598,15 @@ class ResourceMapStewardSurface extends StatelessWidget {
     return PhysicalShape(
       clipper: const _StewardButtonClipper(cut: 8),
       clipBehavior: Clip.antiAlias,
-      color: chrome.chromeRaised,
-      elevation: highlighted ? 5 : 2,
+      color: Colors.transparent,
+      elevation: 0,
       shadowColor: Colors.black.withValues(alpha: .56),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          gradient: highlighted
-              ? chrome.hoverControlGradient
-              : chrome.idleControlGradient,
+          color: chrome.fillAlpha(
+            highlighted ? chrome.primary : chrome.controlInset,
+            highlighted ? .28 : .18,
+          ),
         ),
         child: Stack(
           children: <Widget>[
@@ -681,8 +681,8 @@ class _ResourceMapStewardListRowState extends State<ResourceMapStewardListRow> {
             child: PhysicalShape(
               clipper: _StewardButtonClipper(cut: 8),
               clipBehavior: Clip.antiAlias,
-              color: chrome.chromeRaised,
-              elevation: active ? 6 : 3,
+              color: Colors.transparent,
+              elevation: 0,
               shadowColor: Colors.black.withValues(alpha: .62),
               child: Material(
                 type: MaterialType.transparency,
@@ -695,9 +695,10 @@ class _ResourceMapStewardListRowState extends State<ResourceMapStewardListRow> {
                     minHeight: ResourceMapPanelMetrics.rowHeight,
                   ),
                   decoration: BoxDecoration(
-                    gradient: active
-                        ? chrome.hoverControlGradient
-                        : chrome.idleControlGradient,
+                    color: chrome.fillAlpha(
+                      active ? chrome.primary : chrome.controlInset,
+                      active ? .28 : .18,
+                    ),
                   ),
                   child: InkWell(
                     onTap: widget.onPressed,

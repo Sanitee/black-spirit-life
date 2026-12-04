@@ -238,22 +238,26 @@ String _formatInteger(
 }) {
   final negative = value < 0;
   final digits = value.abs().toString();
-  if (!grouped || digits.length <= 3) return '${negative ? '-' : ''}$digits';
+  final sign = negative ? '-' : '';
+  if (!grouped || digits.length <= 3) return negative ? '-$digits' : digits;
   final separator = locale == PlannerNumberLocale.deDe ? '.' : ',';
-  final buffer = StringBuffer(negative ? '-' : '');
-  for (var index = 0; index < digits.length; index++) {
-    if (index > 0 && (digits.length - index) % 3 == 0) {
-      buffer.write(separator);
-    }
-    buffer.write(digits[index]);
+  final firstEnd = (digits.length - 1) % 3 + 1;
+  final buffer = StringBuffer(sign)..write(digits.substring(0, firstEnd));
+  for (var index = firstEnd; index < digits.length; index += 3) {
+    buffer.write(separator);
+    buffer.write(digits.substring(index, index + 3));
   }
   return buffer.toString();
 }
 
 String _trimFraction(String value, PlannerNumberLocale locale) {
   final decimal = locale == PlannerNumberLocale.deDe ? ',' : '.';
-  if (!value.contains(decimal)) return value;
-  return value
-      .replaceFirst(RegExp(r'0+$'), '')
-      .replaceFirst(RegExp('${RegExp.escape(decimal)}\$'), '');
+  var end = value.length;
+  final point = value.indexOf(decimal);
+  if (point < 0) return value;
+  while (end > point + 1 && value.codeUnitAt(end - 1) == 0x30) {
+    end--;
+  }
+  if (end == point + 1) end = point;
+  return end == value.length ? value : value.substring(0, end);
 }

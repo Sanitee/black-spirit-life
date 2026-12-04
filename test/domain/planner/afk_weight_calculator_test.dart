@@ -158,7 +158,7 @@ void main() {
     final plan = calculator.calculateSessionPlan(
       mode: CraftMode.processing,
       step: _step(count: 25, ingredientNeed: 25, batchSize: 10),
-      recipe: _recipe(outputMaximum: 1),
+      recipe: _recipe(outputMaximum: 1, massProcessing: true),
       rules: _rules(<String, double>{'Ingredient': 1, 'Meal': 1}),
       profile: AfkWeightProfile(maximumWeightLt: 20, safetyBufferLt: 0),
     );
@@ -337,7 +337,7 @@ void main() {
     final result = calculator.calculate(
       mode: CraftMode.processing,
       step: _step(count: 100, ingredientNeed: 100, batchSize: 10),
-      recipe: _recipe(outputMaximum: 1),
+      recipe: _recipe(outputMaximum: 1, massProcessing: true),
       rules: _rules(<String, double>{'Ingredient': 1, 'Meal': 1}),
       profile: AfkWeightProfile(maximumWeightLt: 25, safetyBufferLt: 0),
     );
@@ -399,12 +399,16 @@ PlanStepIngredient _ingredient({required String name, required double need}) =>
       craftable: false,
     );
 
-Recipe _recipe({double baseOutput = 1, double? outputMaximum}) => Recipe(
+Recipe _recipe({
+  double baseOutput = 1,
+  double? outputMaximum,
+  bool massProcessing = false,
+}) => Recipe(
   name: 'Meal',
-  type: 'material',
+  type: massProcessing ? 'processing' : 'material',
   baseOutput: baseOutput,
   group: null,
-  method: null,
+  method: massProcessing ? 'Heating' : null,
   ingredients: const <Ingredient>[],
   marketId: null,
   sourceNote: null,

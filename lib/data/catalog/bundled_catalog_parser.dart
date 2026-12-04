@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 
@@ -6,8 +7,8 @@ import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
 
 const productionCatalogSha256 =
-    '4c74149728e15ffabd935bb91e0751461719cce2e4d199f79fbccda6db7d45f9';
-const productionCatalogByteCount = 31558194;
+    'c83c0884e455e2f42872cd10b28060d9a6278fa6324fecbfea32d9333135b84e';
+const productionCatalogByteCount = 31581986;
 
 class CatalogFormatException implements Exception {
   const CatalogFormatException(this.message);
@@ -21,8 +22,14 @@ class CatalogFormatException implements Exception {
 class BundledCatalogParser {
   const BundledCatalogParser();
 
-  CatalogSnapshot parse(String source) {
-    final bytes = utf8.encode(source);
+  CatalogSnapshot parse(String source) =>
+      _parse(utf8.encode(source), () => jsonDecode(source));
+
+  /// Decode and verify the original asset bytes in the same worker.
+  CatalogSnapshot parseBytes(Uint8List bytes) =>
+      _parse(bytes, () => utf8.decoder.fuse(json.decoder).convert(bytes));
+
+  CatalogSnapshot _parse(List<int> bytes, Object? Function() decode) {
     final sourceHash = sha256.convert(bytes).toString();
     if (bytes.length != productionCatalogByteCount ||
         sourceHash != productionCatalogSha256) {
@@ -31,7 +38,7 @@ class BundledCatalogParser {
       );
     }
 
-    final decoded = jsonDecode(source);
+    final decoded = decode();
     final root = _objectMap(decoded, r'$');
     final alchemy = _modeCatalog(
       mode: CraftMode.alchemy,
@@ -386,6 +393,7 @@ class BundledCatalogParser {
 }
 
 Map<String, Object?> _objectMap(Object? value, String path) {
+  if (value is Map<String, Object?>) return value;
   if (value is! Map) {
     throw CatalogFormatException('$path must be a JSON object.');
   }
@@ -435,34 +443,50 @@ void _findCaseCollisions(
   List<CaseCollision> output,
 ) {
   if (value is Map) {
-    final groups = <String, List<MapEntry<Object?, Object?>>>{};
-    for (final entry in value.entries) {
-      groups
-          .putIfAbsent(entry.key.toString().toLowerCase(), () => [])
-          .add(entry);
+    final firstSpelling = <String, String>{};
+    Map<String, List<String>>? duplicates;
+    for (final key in value.keys.cast<String>()) {
+      final folded = key.toLowerCase();
+      final first = firstSpelling[folded];
+      if (first == null) {
+        firstSpelling[folded] = key;
+      } else {
+        ((duplicates ??= {})[folded] ??= [first]).add(key);
+      }
     }
-    for (final group in groups.values.where((entries) => entries.length > 1)) {
-      final encodedValues = group
-          .map(
-            (entry) => path == r'$.marketIds'
-                ? _flexibleString(entry.value)
-                : jsonEncode(entry.value),
-          )
-          .toSet();
-      output.add(
-        CaseCollision(
-          jsonPath: path,
-          spellings: group.map((entry) => entry.key.toString()),
-          valuesEqual: encodedValues.length == 1,
-        ),
-      );
+    if (duplicates != null) {
+      // Use first occurrence order even if another duplicate was found sooner.
+      for (final folded in firstSpelling.keys) {
+        final spellings = duplicates[folded];
+        if (spellings == null) continue;
+        final encodedValues = spellings
+            .map(
+              (key) => path == r'$.marketIds'
+                  ? _flexibleString(value[key])
+                  : jsonEncode(value[key]),
+            )
+            .toSet();
+        output.add(
+          CaseCollision(
+            jsonPath: path,
+            spellings: spellings,
+            valuesEqual: encodedValues.length == 1,
+          ),
+        );
+      }
     }
     for (final entry in value.entries) {
-      _findCaseCollisions(entry.value, '$path.${entry.key}', output);
+      final child = entry.value;
+      if (child is Map || child is List) {
+        _findCaseCollisions(child, '$path.${entry.key}', output);
+      }
     }
   } else if (value is List) {
     for (var index = 0; index < value.length; index++) {
-      _findCaseCollisions(value[index], '$path[$index]', output);
+      final child = value[index];
+      if (child is Map || child is List) {
+        _findCaseCollisions(child, '$path[$index]', output);
+      }
     }
   }
 }

@@ -23,6 +23,28 @@ class CatalogRepository {
       );
 
   final CatalogSnapshot snapshot;
+
+  /// Only complete green/blue elixir alternatives with the declared 3:1 ratio.
+  /// Ordinary substitutes and recipes with additional options keep their chooser.
+  ({String normal, String blue})? elixirQualityPair(
+    Iterable<({String name, double quantity})> options,
+  ) {
+    final rows = options.toList();
+    if (rows.length != 2) return null;
+    final green = rows.where((row) => itemIconGrade(row.name) == 1).firstOrNull;
+    final blue = rows.where((row) => itemIconGrade(row.name) == 2).firstOrNull;
+    if (green == null ||
+        blue == null ||
+        green.quantity <= 0 ||
+        blue.quantity <= 0 ||
+        recipe(CraftMode.alchemy, green.name)?.type.trim().toLowerCase() !=
+            'alchemy' ||
+        (green.quantity - blue.quantity * 3).abs() > .000001) {
+      return null;
+    }
+    return (normal: green.name, blue: blue.name);
+  }
+
   static final Expando<CatalogRepository> _cache = Expando(
     'catalog-repository',
   );

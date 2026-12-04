@@ -288,12 +288,10 @@ void main() {
       f.controller.change((p) => p.craftSearch = 'First');
       f.controller.ensureMarketCurrent();
       await Future<void>.delayed(const Duration(milliseconds: 450));
-      // This explicit demand check is after 13m25s: its quote is older than
-      // the five-minute automatic age. Only that quote may load immediately;
-      // the failed preorder remains on its existing capped retry deadline.
-      expect(f.transport.requests.skip(requests), [_part('9101', false)]);
+      // The successful quote is still fresh while the failed book backs off.
+      expect(f.transport.requests.skip(requests), isEmpty);
       final checkedQuoteAt = f.controller.market.items['9101']!.quoteFetchedAt;
-      expect(checkedQuoteAt, f.now);
+      expect(checkedQuoteAt, quoteAt);
       expect(f.nextTimer.delay, const Duration(minutes: 5));
       f.transport
         ..failedPart = null

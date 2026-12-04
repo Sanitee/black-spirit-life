@@ -4,6 +4,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:bdo_craft_planner_flutter/data/market/market_dispatch_policy.dart';
+import 'package:bdo_craft_planner_flutter/data/market/market_pick_listings.dart';
 import 'package:bdo_craft_planner_flutter/data/market/shared_market_repository.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_cache_store.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
@@ -73,6 +74,68 @@ void main() {
   );
 
   test(
+    'background reads leave room for a visible tab and promote on selection',
+    () async {
+      await repository.close();
+      repository = SharedMarketRepository(
+        transport: transport,
+        requestWindowLimit: 4,
+        requestWindowDuration: const Duration(minutes: 1),
+        requestSpacing: Duration.zero,
+      );
+      var hidden = true;
+      final pending = repository.fetch(
+        bookKeys: [for (var i = 1; i <= 4; i++) _key('$i')],
+        inBackground: () => hidden,
+      );
+      for (var i = 0; i < 100 && transport.requests.length < 3; i++) {
+        await _turn();
+      }
+      expect(transport.requests, hasLength(3));
+      expect(transport.peak, lessThanOrEqualTo(2));
+      hidden = false;
+      repository.updateRequestPriorities();
+      expect(
+        (await pending.timeout(const Duration(seconds: 3))).items,
+        hasLength(4),
+      );
+      expect(transport.requests, hasLength(4));
+    },
+  );
+
+  test(
+    'visible tab can spend the slot reserved during hidden preparation',
+    () async {
+      await repository.close();
+      repository = SharedMarketRepository(
+        transport: transport,
+        requestWindowLimit: 4,
+        requestSpacing: Duration.zero,
+      );
+      final token = MarketCancellationController();
+      final work = repository.fetch(
+        bookKeys: [for (var i = 1; i <= 6; i++) _key('$i')],
+        inBackground: () => true,
+        cancellationToken: token.token,
+      );
+      final cancelled = expectLater(
+        work,
+        throwsA(isA<MarketFetchCancelledException>()),
+      );
+      for (var i = 0; i < 100 && transport.requests.length < 3; i++) {
+        await _turn();
+      }
+      await repository
+          .fetch(quoteKeys: [_key('42')])
+          .timeout(const Duration(seconds: 3));
+      expect(transport.requests.last.ids, ['42']);
+      expect(transport.requests, hasLength(4));
+      token.cancel();
+      await cancelled;
+    },
+  );
+
+  test(
     'same book is one request and known empty depth is zero, not unknown',
     () async {
       transport.book = '100-0-0';
@@ -84,6 +147,559 @@ void main() {
       expect(results.first.items[_key('1')]!.preorderCount, 0);
       expect(results.first.items[_key('1')]!.stock, isNull);
       expect(results.first.items[_key('1')]!.quoteFetchedAt, isNull);
+    },
+  );
+
+  test(
+    'tabs reuse matching regional listings and keep the quote clock',
+    () async {
+      final eu = _key('9213'), na = _key('9213', region: 'na');
+      await repository.fetch(quoteKeys: [eu, na]);
+      final original = repository.cachedItem(eu)!;
+      now = now.add(const Duration(seconds: 5));
+      OpportunityMarketItem book(int count, DateTime at) =>
+          OpportunityMarketItem(
+            itemId: eu.itemId,
+            asks: const [],
+            bids: [OpportunityMarketLevel(price: 100, quantity: count)],
+            bookFetchedAt: at,
+          );
+      repository.sharePickListings({eu: book(8, now)});
+      repository.sharePickListings({eu: book(2, initial)});
+      final reads = transport.requests.length;
+      final planner = await repository.fetch(quoteKeys: [eu], bookKeys: [eu]);
+      expect(transport.requests.length, reads);
+      expect(planner.items[eu]!.preorderCount, 8);
+      expect(planner.items[eu]!.quoteFetchedAt, original.quoteFetchedAt);
+      expect(repository.snapshot('eu').items[eu.itemId]!.preorderCount, 8);
+      expect(repository.cachedItem(na)!.preorderCount, isNull);
+      now = now.add(sharedMarketFreshness + const Duration(seconds: 1));
+      expect(repository.snapshot('eu').items[eu.itemId]!.preorderCount, isNull);
+      await repository.fetch(bookKeys: [eu]);
+      expect(transport.requests.length, reads + 1);
+      expect(repository.cachedItem(eu)!.preorderCount, 7);
+      repository.sharePickListings({eu: book(55, now)});
+      expect(repository.cachedItem(eu)!.preorderCount, 7);
+    },
+  );
+
+  test(
+    'a new quote corroborates refreshed listings after a direct book',
+    () async {
+      final key = _key('9213');
+      transport.book = '100-0-7';
+      await repository.fetch(quoteKeys: [key], bookKeys: [key]);
+      now = now.add(const Duration(minutes: 10));
+      await repository.fetch(quoteKeys: [key], forceRefresh: true);
+      final calls = transport.requests.length;
+      repository.sharePickListings({
+        key: OpportunityMarketItem(
+          itemId: key.itemId,
+          asks: const [],
+          bids: const [OpportunityMarketLevel(price: 100, quantity: 12)],
+          bookFetchedAt: now,
+        ),
+      });
+      expect(repository.cachedItem(key)!.preorderCount, 12);
+      await repository.fetch(bookKeys: [key]);
+      expect(transport.requests, hasLength(calls));
+      expect(repository.cachedItem(key)!.bookFetchedAt, now);
+    },
+  );
+
+  test(
+    'contradictory listings fall back and newer quotes invalidate shared depth',
+    () async {
+      final key = _key('9213');
+      await repository.fetch(quoteKeys: [key]);
+      OpportunityMarketItem book(List<OpportunityMarketLevel> asks) =>
+          OpportunityMarketItem(
+            itemId: key.itemId,
+            asks: asks,
+            bids: const [],
+            bookFetchedAt: now,
+          );
+      repository.sharePickListings({
+        key: book(const [OpportunityMarketLevel(price: 100, quantity: 4)]),
+      });
+      expect(repository.cachedItem(key)!.asks, isNull);
+      repository.sharePickListings({key: book(const [])});
+      expect(repository.cachedItem(key)!.asks, isEmpty);
+      now = now.add(const Duration(seconds: 1));
+      await repository.fetch(quoteKeys: [key], forceRefresh: true);
+      expect(repository.cachedItem(key)!.asks, isNull);
+      expect(repository.snapshot('eu').items[key.itemId]!.asks, isNull);
+    },
+  );
+
+  test(
+    'batch decoding preserves exact levels, empty books and missing items',
+    () {
+      final wanted = {
+        for (final id in ['1', '2', '3', '4', '5']) _key(id),
+      };
+      Map<String, Object> row(int id, Object orders, {int sid = 0}) => {
+        'id': id,
+        'sid': sid,
+        'orders': orders,
+      };
+      const tiers = [
+        {'price': 100, 'buyers': 4, 'sellers': 0},
+        {'price': 110, 'buyers': 0, 'sellers': 3},
+      ];
+      final data = MarketPickListings.decode(
+        [
+          row(1, tiers),
+          row(2, []),
+          row(3, [
+            {'price': 120, 'buyers': -1, 'sellers': 1},
+          ]),
+          row(4, tiers, sid: 1),
+          row(5, tiers),
+          row(5, []),
+          row(6, tiers),
+        ],
+        wanted,
+        now,
+      );
+      expect(data.keys.toSet(), {_key('1'), _key('2')});
+      expect(data[_key('1')]!.asks!.single.price, 110);
+      expect(data[_key('1')]!.asks!.single.quantity, 3);
+      expect(data[_key('1')]!.preorderCount, 4);
+      expect(data[_key('2')]!.preorderCount, 0);
+      expect(MarketPickListings.decode(row(1, tiers), wanted, now).length, 1);
+    },
+  );
+
+  test(
+    'regional batch books preserve successful groups and respect a service pause',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final archive = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      final calls = <List<String>>[];
+      final connections = <int>{};
+      var pause = false;
+      server.listen((request) async {
+        connections.add(request.connectionInfo!.remotePort);
+        final ids = request.uri.queryParameters['id']!.split(',');
+        calls.add(ids);
+        expect(request.uri.path, '/v2/eu/GetBiddingInfoList');
+        expect(
+          request.uri.queryParameters['sid']!.split(','),
+          List.filled(ids.length, '0'),
+        );
+        if (pause) {
+          request.response.statusCode = 429;
+          request.response.headers.set('retry-after', '30');
+        } else {
+          request.response.write(
+            jsonEncode([
+              for (final id in ids.reversed)
+                {'id': int.parse(id), 'sid': 0, 'orders': []},
+            ]),
+          );
+        }
+        await request.response.close();
+      });
+      final keys = {for (var i = 1; i <= 70; i++) _key('$i')};
+      final books = <SharedMarketKey, OpportunityMarketItem>{};
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      await archive.fetch(keys, scan.token, onBatch: books.addAll);
+      expect(books.keys.toSet(), keys);
+      expect(calls.length, 3);
+      final firstConnections = connections.length;
+      pause = true;
+      await archive.fetch(
+        {_key('71')},
+        scan.token,
+        onBatch: (_) => fail('throttled response'),
+      );
+      await archive.fetch(
+        {_key('72')},
+        scan.token,
+        onBatch: (_) => fail('paused source'),
+      );
+      expect(calls.length, 4);
+      expect(connections.length, firstConnections);
+    },
+  );
+
+  test(
+    'one item missing at the mirror does not discard the other books',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reader = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      final calls = <List<String>>[];
+      const unavailable = {'2', '44', '66'};
+      server.listen((request) async {
+        final ids = request.uri.queryParameters['id']!.split(',');
+        calls.add(ids);
+        final missing = ids.where(unavailable.contains).firstOrNull;
+        if (missing != null) {
+          request.response.statusCode = 404;
+          final error = jsonEncode({
+            'status': 404,
+            'code': 100,
+            'message':
+                "The item provided does not exist or has no data (eu): '$missing'/'0'",
+          });
+          request.response.write(error.substring(0, 17));
+          await request.response.flush();
+          request.response.write(error.substring(17));
+        } else {
+          request.response.write(
+            jsonEncode([
+              for (final id in ids)
+                {
+                  'id': int.parse(id),
+                  'sid': 0,
+                  'orders': [
+                    {'price': 150, 'buyers': 0, 'sellers': 4},
+                  ],
+                },
+            ]),
+          );
+        }
+        await request.response.close();
+      });
+      final keys = {for (var i = 1; i <= 96; i++) _key('$i')};
+      final books = <SharedMarketKey, OpportunityMarketItem>{};
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      await reader.fetch(keys, scan.token, onBatch: books.addAll);
+      expect(calls.length, 6);
+      expect(
+        books.keys.toSet(),
+        keys.where((k) => !unavailable.contains(k.itemId)).toSet(),
+      );
+      expect(
+        books.values.every((book) => book.asks!.single.quantity == 4),
+        isTrue,
+      );
+      for (final id in unavailable) {
+        expect(calls.where((ids) => ids.contains(id)).length, 1);
+      }
+    },
+  );
+
+  test(
+    'item-specific recovery checks the region and item, and stops after two retries',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reader = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      final reports = <(String, String)>[];
+      var calls = 0;
+      server.listen((request) async {
+        final (region, id) = reports[calls++];
+        request.response.statusCode = 404;
+        request.response.write(
+          jsonEncode({
+            'status': 404,
+            'code': 100,
+            'message':
+                "The item provided does not exist or has no data ($region): '$id'/'0'",
+          }),
+        );
+        await request.response.close();
+      });
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      Future<void> check() => reader.fetch(
+        {_key('1'), _key('2'), _key('3'), _key('4')},
+        scan.token,
+        onBatch: (_) => fail('Missing rows should go to the ordinary fallback'),
+      );
+      reports.addAll([
+        ('na', '1'),
+        ('eu', '88'),
+        ('eu', '1'),
+        ('eu', '2'),
+        ('eu', '3'),
+      ]);
+      await check();
+      expect(calls, 1);
+      await check();
+      expect(calls, 2);
+      await check();
+      expect(calls, 5);
+    },
+  );
+
+  test(
+    'a rejected item preserves independent groups down to four listings',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reader = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      final keys = {for (var i = 1; i <= 64; i++) _key('$i')};
+      final books = <SharedMarketKey, OpportunityMarketItem>{};
+      final calls = <List<String>>[];
+      server.listen((request) async {
+        final ids = request.uri.queryParameters['id']!.split(',');
+        calls.add(ids);
+        if (ids.contains('31') || ids.contains('39')) {
+          request.response.statusCode = 500;
+          request.response.write(
+            jsonEncode({
+              'status': 500,
+              'code': 104,
+              'message':
+                  'One or more requests returned a response indicating that the item cannot be registered.',
+            }),
+          );
+        } else {
+          request.response.write(
+            jsonEncode([
+              for (final id in ids)
+                {
+                  'id': int.parse(id),
+                  'sid': 0,
+                  'orders': [
+                    {'price': 100, 'buyers': 2, 'sellers': 1},
+                  ],
+                },
+            ]),
+          );
+        }
+        await request.response.close();
+      });
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      final missing = <SharedMarketKey>[];
+      await reader.fetch(
+        keys,
+        scan.token,
+        onBatch: books.addAll,
+        onMissing: missing.addAll,
+      );
+      expect(missing, unorderedEquals(keys.difference(books.keys.toSet())));
+      expect(calls.length, 14);
+      expect(calls.where((g) => g.length == 8).length, 8);
+      expect(calls.where((g) => g.length == 4).length, 4);
+      expect(books.keys.toSet(), {
+        for (final k in keys)
+          if (!{29, 30, 31, 32, 37, 38, 39, 40}.contains(int.parse(k.itemId)))
+            k,
+      });
+      expect(
+        books.values.every(
+          (b) => b.bids!.single.quantity == 2 && b.asks!.single.price == 100,
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'an ordinary server error does not split or multiply requests',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reader = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      var calls = 0;
+      server.listen((request) async {
+        calls++;
+        request.response.statusCode = 500;
+        request.response.write(
+          jsonEncode({
+            'status': 500,
+            'code': 104,
+            'message': 'Service unavailable',
+          }),
+        );
+        await request.response.close();
+      });
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      await reader.fetch(
+        {for (var i = 1; i <= 32; i++) _key('$i')},
+        scan.token,
+        onBatch: (_) => fail('No valid listing'),
+      );
+      expect(calls, 1);
+    },
+  );
+
+  test('a retry-after takes precedence over a named item error', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final reader = MarketPickListings(
+      origin: Uri.parse('http://127.0.0.1:${server.port}'),
+    );
+    var calls = 0;
+    server.listen((request) async {
+      calls++;
+      request.response.statusCode = 404;
+      request.response.headers.set('retry-after', '120');
+      request.response.write(
+        jsonEncode({
+          'status': 404,
+          'code': 100,
+          'message':
+              "The item provided does not exist or has no data (eu): '1'/'0'",
+        }),
+      );
+      await request.response.close();
+    });
+    final scan = MarketCancellationController();
+    addTearDown(scan.cancel);
+    for (var i = 0; i < 2; i++) {
+      await reader.fetch(
+        {_key('1'), _key('2')},
+        scan.token,
+        onBatch: (_) => fail('Provider requested a pause'),
+      );
+    }
+    expect(calls, 1);
+  });
+
+  test(
+    'only an explicit temporary-service deadline advances batch recovery',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var status = 503;
+      String? header;
+      server.listen((request) async {
+        request.response.statusCode = status;
+        if (header != null) {
+          request.response.headers.set(HttpHeaders.retryAfterHeader, header!);
+        }
+        await request.response.close();
+      });
+      final scan = MarketCancellationController();
+      addTearDown(scan.cancel);
+      final start = DateTime.now().toUtc();
+      Future<MarketPickListings> check(int code, String? retry) async {
+        status = code;
+        header = retry;
+        final reader = MarketPickListings(
+          origin: Uri.parse('http://127.0.0.1:${server.port}'),
+        );
+        await reader.fetch(
+          {_key('1')},
+          scan.token,
+          onBatch: (_) => fail('Unavailable'),
+        );
+        return reader;
+      }
+
+      final busy = await check(429, '4');
+      final deadline = busy.advertisedRetrySince(start)!;
+      expect(
+        deadline.difference(start),
+        greaterThanOrEqualTo(const Duration(seconds: 4)),
+      );
+      expect(busy.canRetrySince(start), isFalse);
+      expect(
+        busy.advertisedRetrySince(deadline.add(const Duration(seconds: 1))),
+        isNull,
+      );
+      final date = HttpDate.parse(
+        HttpDate.format(start.add(const Duration(seconds: 30))),
+      );
+      expect(
+        (await check(503, HttpDate.format(date))).advertisedRetrySince(start),
+        date,
+      );
+      for (final (code, value) in [
+        (403, '4'),
+        (503, 'invalid'),
+        (503, '-1'),
+        (503, null),
+      ]) {
+        expect((await check(code, value)).advertisedRetrySince(start), isNull);
+      }
+    },
+  );
+
+  test(
+    'overlapping listing batches share the three connections and respect cancellation',
+    () async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final reader = MarketPickListings(
+        origin: Uri.parse('http://127.0.0.1:${server.port}'),
+      );
+      final full = Completer<void>(), release = Completer<void>();
+      var calls = 0, active = 0, peak = 0;
+      server.listen((request) async {
+        calls++;
+        active++;
+        if (active > peak) peak = active;
+        if (active == 3 && !full.isCompleted) full.complete();
+        await release.future;
+        request.response.write('[]');
+        await request.response.close();
+        active--;
+      });
+      final first = MarketCancellationController(),
+          second = MarketCancellationController();
+      final firstRead = reader.fetch(
+        {for (var i = 1; i <= 70; i++) _key('$i')},
+        first.token,
+        onBatch: (_) {},
+      );
+      await full.future.timeout(const Duration(seconds: 3));
+      final cancelled = expectLater(
+        reader.fetch(
+          {_key('99')},
+          second.token,
+          onBatch: (_) => fail('cancelled'),
+        ),
+        throwsA(isA<MarketFetchCancelledException>()),
+      );
+      second.cancel();
+      release.complete();
+      await Future.wait([firstRead, cancelled]);
+      expect(peak, 3);
+      expect(calls, 3);
+      await reader.fetch({_key('100')}, first.token, onBatch: (_) {});
+      expect(calls, 4);
+      first.cancel();
+    },
+  );
+
+  test(
+    'stock sorting only requests listings for unknown or all-grade stock',
+    () async {
+      final plain = _key('9213'),
+          enhanced = _key('10003'),
+          missing = _key('7777');
+      final keys = {plain, enhanced, missing};
+      transport.omit.add(missing.itemId);
+      final quotes = await repository.fetch(quoteKeys: keys);
+      expect(quotes.items[plain]!.stock, 0);
+      expect(quotes.items[enhanced]!.stock, isNull);
+      expect(repository.keysMissingStock(keys), {enhanced, missing});
+      expect(repository.keysMissingStock({_key('9213', region: 'na')}), {
+        _key('9213', region: 'na'),
+      });
+      await repository.fetch(bookKeys: repository.keysMissingStock(keys));
+      expect(
+        transport.requests.where((r) => r.book).expand((r) => r.ids).toSet(),
+        {enhanced.itemId, missing.itemId},
+      );
+      expect(repository.keysMissingStock(keys), isEmpty);
+      now = now.add(sharedMarketFreshness + const Duration(milliseconds: 1));
+      expect(
+        repository.keysMissingStock(keys, maxAge: sharedMarketFreshness),
+        keys,
+      );
     },
   );
 

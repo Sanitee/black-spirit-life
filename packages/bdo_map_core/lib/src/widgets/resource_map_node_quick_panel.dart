@@ -2,60 +2,21 @@ import 'package:flutter/material.dart';
 
 import 'draggable_dialog_surface.dart';
 import 'resource_map_chrome_theme.dart';
+import 'resource_map_glass_pane.dart';
 import 'resource_map_panel_metrics.dart';
-
-const Color _nodePanelSurface = Color(0xFA171419);
-const Color _nodePanelSurfaceRaised = Color(0xFA2A2229);
-const Color _nodePanelInset = Color(0xF0100D11);
-const Color _nodePanelOutline = Color(0xFF765C61);
-const Color _nodePanelDivider = Color(0xCC594349);
-const double _nodePanelRadius = 14;
 
 @immutable
 class _NodePanelPalette {
-  const _NodePanelPalette({
-    required this.surface,
-    required this.inset,
-    required this.outline,
-    required this.divider,
-    required this.shadowColor,
-    required this.gradient,
-    required this.radius,
-  });
-
-  factory _NodePanelPalette.from(ResourceMapChromeThemeData chrome) {
-    if (chrome.variant == ResourceMapChromeThemeVariant.sakuraCartographer) {
-      return const _NodePanelPalette(
-        surface: _nodePanelSurface,
-        inset: _nodePanelInset,
-        outline: _nodePanelOutline,
-        divider: _nodePanelDivider,
-        shadowColor: Color(0x8F000000),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[_nodePanelSurfaceRaised, _nodePanelSurface],
-        ),
-        radius: _nodePanelRadius,
-      );
-    }
-    return _NodePanelPalette(
-      surface: chrome.fillAlpha(chrome.chromeBase, .98),
-      inset: chrome.fillAlpha(chrome.controlInset, .94),
-      outline: chrome.warmOutline,
-      divider: chrome.divider,
-      shadowColor: chrome.idleShadow.color,
-      gradient: chrome.surfaceGradient,
-      radius: chrome.surfaceRadius,
-    );
-  }
-
+  _NodePanelPalette.from(ResourceMapChromeThemeData chrome)
+    : surface = chrome.fillAlpha(chrome.chromeBase, .70),
+      inset = chrome.fillAlpha(chrome.controlInset, .25),
+      outline = chrome.warmOutline,
+      divider = chrome.softOutline,
+      radius = chrome.surfaceRadius;
   final Color surface;
   final Color inset;
   final Color outline;
   final Color divider;
-  final Color shadowColor;
-  final Gradient gradient;
   final double radius;
 }
 
@@ -228,282 +189,265 @@ class ResourceMapNodeQuickPanel extends StatelessWidget {
         child: Stack(
           clipBehavior: Clip.none,
           children: <Widget>[
-            Material(
+            ResourceMapGlassPane(
               key: const ValueKey<String>('resource-map-node-quick-panel'),
-              color: Colors.transparent,
-              elevation: 12,
-              shadowColor: panel.shadowColor,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(panel.radius),
-                side: BorderSide(color: panel.outline),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: DecoratedBox(
-                key: const ValueKey<String>(
-                  'resource-map-node-quick-panel-accent',
-                ),
-                decoration: BoxDecoration(gradient: panel.gradient),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: <Widget>[
-                      SizedBox(
-                        height: 2,
-                        child: ColoredBox(color: chrome.accent),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            _NodeHeader(
-                              nodeName: nodeName,
-                              nodeType: nodeType,
-                              region: region,
-                              invested: invested,
-                              onBack: onBack,
-                              backLabel: backLabel,
-                              onClose: onClose,
-                            ),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 7,
-                              runSpacing: 7,
-                              children: <Widget>[
-                                if (contributionPoints > 0)
-                                  _NodeFact(
-                                    icon: Icons.stars_rounded,
-                                    label: '$contributionPoints CP',
-                                  ),
-                                if (workTime != null)
-                                  _NodeFact(
-                                    icon: Icons.schedule_rounded,
-                                    label: _formatDuration(workTime!),
-                                  ),
-                                if (workloadLabel case final workload?
-                                    when workload.trim().isNotEmpty)
-                                  _NodeFact(
-                                    icon: Icons.schedule_rounded,
-                                    label: workload.trim(),
-                                  ),
-                              ],
-                            ),
-                            if (townActions case final actions?) ...<Widget>[
-                              const SizedBox(height: 8),
-                              if (actions.onOpenRoyalWorkshops != null)
-                                _NodeActionRow(
-                                  key: const ValueKey<String>(
-                                    'resource-map-town-open-royal-workshops',
-                                  ),
-                                  icon: Icons.auto_awesome_mosaic_outlined,
-                                  label: 'Royal Workshops',
-                                  semanticLabel:
-                                      'Open Royal Workshops in $nodeName',
-                                  onPressed: actions.onOpenRoyalWorkshops!,
+              radius: panel.radius,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SizedBox(
+                      height: 2,
+                      child: ColoredBox(color: chrome.accent),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          _NodeHeader(
+                            nodeName: nodeName,
+                            nodeType: nodeType,
+                            region: region,
+                            invested: invested,
+                            onBack: onBack,
+                            backLabel: backLabel,
+                            onClose: onClose,
+                          ),
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 7,
+                            children: <Widget>[
+                              if (contributionPoints > 0)
+                                _NodeFact(
+                                  icon: Icons.stars_rounded,
+                                  label: '$contributionPoints CP',
                                 ),
-                              if (actions.onOpenWorkersAndStorage != null)
-                                _NodeActionRow(
-                                  key: const ValueKey<String>(
-                                    'resource-map-town-open-workers-storage',
-                                  ),
-                                  icon: Icons.groups_2_outlined,
-                                  label: 'Yukjo workers & storage',
-                                  semanticLabel:
-                                      'Open Yukjo workers and storage in '
-                                      '$nodeName',
-                                  onPressed: actions.onOpenWorkersAndStorage!,
+                              if (workTime != null)
+                                _NodeFact(
+                                  icon: Icons.schedule_rounded,
+                                  label: _formatDuration(workTime!),
                                 ),
-                              if (actions.onOpenHouses != null)
-                                _NodeActionRow(
-                                  key: const ValueKey<String>(
-                                    'resource-map-town-open-houses',
-                                  ),
-                                  icon: Icons.holiday_village_outlined,
-                                  label: 'Houses',
-                                  semanticLabel: 'Open houses in $nodeName',
-                                  onPressed: actions.onOpenHouses!,
+                              if (workloadLabel case final workload?
+                                  when workload.trim().isNotEmpty)
+                                _NodeFact(
+                                  icon: Icons.schedule_rounded,
+                                  label: workload.trim(),
                                 ),
                             ],
-                            if (outputs.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 8),
-                              const _NodeSectionHeading(label: 'Produces'),
-                              const SizedBox(height: 5),
-                              DecoratedBox(
-                                decoration: BoxDecoration(
-                                  color: panel.inset,
-                                  border: Border(
-                                    top: BorderSide(color: panel.divider),
-                                    bottom: BorderSide(color: panel.divider),
-                                  ),
+                          ),
+                          if (townActions case final actions?) ...<Widget>[
+                            const SizedBox(height: 8),
+                            if (actions.onOpenRoyalWorkshops != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-town-open-royal-workshops',
                                 ),
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: <Widget>[
-                                    for (
-                                      var index = 0;
-                                      index < outputs.length;
-                                      index += 1
-                                    )
-                                      _NodeOutputRow(
-                                        output: outputs[index],
-                                        showDivider: index < outputs.length - 1,
-                                      ),
-                                  ],
+                                icon: Icons.auto_awesome_mosaic_outlined,
+                                label: 'Royal Workshops',
+                                semanticLabel:
+                                    'Open Royal Workshops in $nodeName',
+                                onPressed: actions.onOpenRoyalWorkshops!,
+                              ),
+                            if (actions.onOpenWorkersAndStorage != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-town-open-workers-storage',
+                                ),
+                                icon: Icons.groups_2_outlined,
+                                label: 'Yukjo workers & storage',
+                                semanticLabel:
+                                    'Open Yukjo workers and storage in '
+                                    '$nodeName',
+                                onPressed: actions.onOpenWorkersAndStorage!,
+                              ),
+                            if (actions.onOpenHouses != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-town-open-houses',
+                                ),
+                                icon: Icons.holiday_village_outlined,
+                                label: 'Houses',
+                                semanticLabel: 'Open houses in $nodeName',
+                                onPressed: actions.onOpenHouses!,
+                              ),
+                          ],
+                          if (outputs.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 8),
+                            const _NodeSectionHeading(label: 'Produces'),
+                            const SizedBox(height: 5),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: panel.inset,
+                                border: Border(
+                                  top: BorderSide(color: panel.divider),
+                                  bottom: BorderSide(color: panel.divider),
                                 ),
                               ),
-                            ],
-                            if (availableWorkerNodes.isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 12),
-                              const _NodeSectionHeading(label: 'Worker nodes'),
-                              const SizedBox(height: 4),
-                              for (final workerNode in availableWorkerNodes)
-                                _NodeLinkRow(
-                                  key: ValueKey<String>(
-                                    'resource-map-node-worker-site-'
-                                    '${workerNode.id}',
-                                  ),
-                                  link: workerNode,
-                                ),
-                            ],
-                            if (connectedFrom case final parent?) ...<Widget>[
-                              const SizedBox(height: 10),
-                              if (onToggleWorkerPath != null)
-                                _NodeActionRow(
-                                  key: const ValueKey<String>(
-                                    'resource-map-worker-path-toggle',
-                                  ),
-                                  icon: workerPathVisible
-                                      ? Icons.visibility_off_outlined
-                                      : Icons.polyline_outlined,
-                                  label: workerPathVisible
-                                      ? 'Hide worker path'
-                                      : 'Show worker path',
-                                  semanticLabel: workerPathVisible
-                                      ? 'Hide worker path from $nodeName'
-                                      : 'Show worker path from $nodeName',
-                                  onPressed: onToggleWorkerPath!,
-                                ),
-                              const _NodeSectionHeading(
-                                label: 'Connected from',
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: <Widget>[
+                                  for (
+                                    var index = 0;
+                                    index < outputs.length;
+                                    index += 1
+                                  )
+                                    _NodeOutputRow(
+                                      output: outputs[index],
+                                      showDivider: index < outputs.length - 1,
+                                    ),
+                                ],
                               ),
-                              const SizedBox(height: 4),
+                            ),
+                          ],
+                          if (availableWorkerNodes.isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 12),
+                            const _NodeSectionHeading(label: 'Worker nodes'),
+                            const SizedBox(height: 4),
+                            for (final workerNode in availableWorkerNodes)
                               _NodeLinkRow(
                                 key: ValueKey<String>(
-                                  'resource-map-node-connected-from-'
-                                  '${parent.id}',
+                                  'resource-map-node-worker-site-'
+                                  '${workerNode.id}',
                                 ),
-                                link: parent,
+                                link: workerNode,
                               ),
-                            ],
-                            if (unlockNotice case final notice?) ...<Widget>[
-                              const SizedBox(height: 10),
-                              _NodeUnlockNotice(notice: notice),
-                            ],
-                            if (provenance case final source?
-                                when source.trim().isNotEmpty) ...<Widget>[
-                              const SizedBox(height: 10),
-                              _NodeProvenance(text: source.trim()),
-                            ],
-                            const SizedBox(height: 6),
-                            if (onAddCompleteRoute != null)
-                              Semantics(
-                                button: true,
-                                label: 'Add complete route to $nodeName',
-                                child: ExcludeSemantics(
-                                  child: FilledButton.icon(
-                                    key: const ValueKey<String>(
-                                      'resource-map-node-add-route',
-                                    ),
-                                    onPressed: onAddCompleteRoute,
-                                    icon: const Icon(
-                                      Icons.route_rounded,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      completeRouteContributionPoints == null
-                                          ? 'Add complete route'
-                                          : 'Add complete route  +'
-                                                '$completeRouteContributionPoints CP',
-                                    ),
-                                    style: _primaryActionStyle(
-                                      chrome,
-                                      chrome.accent,
-                                    ),
-                                  ),
+                          ],
+                          if (connectedFrom case final parent?) ...<Widget>[
+                            const SizedBox(height: 10),
+                            if (onToggleWorkerPath != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-worker-path-toggle',
                                 ),
-                              )
-                            else if (onToggleInvested != null)
-                              Semantics(
-                                button: true,
-                                label: invested
-                                    ? 'Remove $nodeName from my setup'
-                                    : 'Mark $nodeName as already invested',
-                                child: ExcludeSemantics(
-                                  child: FilledButton.icon(
-                                    key: const ValueKey<String>(
-                                      'resource-map-node-toggle-invested',
-                                    ),
-                                    onPressed: onToggleInvested,
-                                    icon: Icon(
-                                      invested
-                                          ? Icons.bookmark_remove_rounded
-                                          : Icons.bookmark_add_outlined,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      invested
-                                          ? 'Remove from my setup'
-                                          : 'Mark as invested',
-                                    ),
-                                    style: _primaryActionStyle(
-                                      chrome,
-                                      invested
-                                          ? chrome.positive
-                                          : chrome.accent,
-                                    ),
-                                  ),
-                                ),
+                                icon: workerPathVisible
+                                    ? Icons.visibility_off_outlined
+                                    : Icons.polyline_outlined,
+                                label: workerPathVisible
+                                    ? 'Hide worker path'
+                                    : 'Show worker path',
+                                semanticLabel: workerPathVisible
+                                    ? 'Hide worker path from $nodeName'
+                                    : 'Show worker path from $nodeName',
+                                onPressed: onToggleWorkerPath!,
                               ),
-                            if (onPreviewRoute != null ||
-                                (onAddCompleteRoute != null &&
-                                    onToggleInvested != null)) ...<Widget>[
-                              const SizedBox(height: 6),
-                              if (onPreviewRoute != null)
-                                _NodeActionRow(
+                            const _NodeSectionHeading(label: 'Connected from'),
+                            const SizedBox(height: 4),
+                            _NodeLinkRow(
+                              key: ValueKey<String>(
+                                'resource-map-node-connected-from-'
+                                '${parent.id}',
+                              ),
+                              link: parent,
+                            ),
+                          ],
+                          if (unlockNotice case final notice?) ...<Widget>[
+                            const SizedBox(height: 10),
+                            _NodeUnlockNotice(notice: notice),
+                          ],
+                          if (provenance case final source?
+                              when source.trim().isNotEmpty) ...<Widget>[
+                            const SizedBox(height: 10),
+                            _NodeProvenance(text: source.trim()),
+                          ],
+                          const SizedBox(height: 6),
+                          if (onAddCompleteRoute != null)
+                            Semantics(
+                              button: true,
+                              label: 'Add complete route to $nodeName',
+                              child: ExcludeSemantics(
+                                child: FilledButton.icon(
                                   key: const ValueKey<String>(
-                                    'resource-map-node-preview-route',
+                                    'resource-map-node-add-route',
                                   ),
-                                  icon: Icons.route_outlined,
-                                  label: 'Preview route',
-                                  semanticLabel:
-                                      'Preview complete route to $nodeName',
-                                  onPressed: onPreviewRoute!,
+                                  onPressed: onAddCompleteRoute,
+                                  icon: const Icon(
+                                    Icons.route_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    completeRouteContributionPoints == null
+                                        ? 'Add complete route'
+                                        : 'Add complete route  +'
+                                              '$completeRouteContributionPoints CP',
+                                  ),
+                                  style: _primaryActionStyle(
+                                    chrome,
+                                    chrome.accent,
+                                  ),
                                 ),
-                              if (onAddCompleteRoute != null &&
-                                  onToggleInvested != null)
-                                _NodeActionRow(
+                              ),
+                            )
+                          else if (onToggleInvested != null)
+                            Semantics(
+                              button: true,
+                              label: invested
+                                  ? 'Remove $nodeName from my setup'
+                                  : 'Mark $nodeName as already invested',
+                              child: ExcludeSemantics(
+                                child: FilledButton.icon(
                                   key: const ValueKey<String>(
                                     'resource-map-node-toggle-invested',
                                   ),
-                                  icon: invested
-                                      ? Icons.bookmark_remove_outlined
-                                      : Icons.bookmark_add_outlined,
-                                  label: invested
-                                      ? 'Remove from my setup'
-                                      : 'Mark as invested',
-                                  semanticLabel: invested
-                                      ? 'Remove $nodeName from my setup'
-                                      : 'Mark $nodeName as already invested',
-                                  onPressed: onToggleInvested!,
+                                  onPressed: onToggleInvested,
+                                  icon: Icon(
+                                    invested
+                                        ? Icons.bookmark_remove_rounded
+                                        : Icons.bookmark_add_outlined,
+                                    size: 18,
+                                  ),
+                                  label: Text(
+                                    invested
+                                        ? 'Remove from my setup'
+                                        : 'Mark as invested',
+                                  ),
+                                  style: _primaryActionStyle(
+                                    chrome,
+                                    invested ? chrome.positive : chrome.accent,
+                                  ),
                                 ),
-                            ],
+                              ),
+                            ),
+                          if (onPreviewRoute != null ||
+                              (onAddCompleteRoute != null &&
+                                  onToggleInvested != null)) ...<Widget>[
+                            const SizedBox(height: 6),
+                            if (onPreviewRoute != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-node-preview-route',
+                                ),
+                                icon: Icons.route_outlined,
+                                label: 'Preview route',
+                                semanticLabel:
+                                    'Preview complete route to $nodeName',
+                                onPressed: onPreviewRoute!,
+                              ),
+                            if (onAddCompleteRoute != null &&
+                                onToggleInvested != null)
+                              _NodeActionRow(
+                                key: const ValueKey<String>(
+                                  'resource-map-node-toggle-invested',
+                                ),
+                                icon: invested
+                                    ? Icons.bookmark_remove_outlined
+                                    : Icons.bookmark_add_outlined,
+                                label: invested
+                                    ? 'Remove from my setup'
+                                    : 'Mark as invested',
+                                semanticLabel: invested
+                                    ? 'Remove $nodeName from my setup'
+                                    : 'Mark $nodeName as already invested',
+                                onPressed: onToggleInvested!,
+                              ),
                           ],
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

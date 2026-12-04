@@ -290,11 +290,17 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
                 self.server.repository.zone_detail(rgb, query.get("method")),
             )
             return
+        if path == "/api/fishing-activity":
+            self._send_json(HTTPStatus.OK, self.server.store.fishing_activity())
+            return
         if path == "/api/sessions":
             self._send_json(HTTPStatus.OK, {"sessions": self.server.store.list(query)})
             return
         if path == "/api/journal-settings":
             self._send_json(HTTPStatus.OK, self.server.store.value_settings())
+            return
+        if path == "/api/sale-channels":
+            self._send_json(HTTPStatus.OK, self.server.store.sale_channels())
             return
         if path == "/api/migration-status":
             self._send_json(HTTPStatus.OK, self.server.store.migration_status())
@@ -304,6 +310,13 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
             return
         if path == "/api/profiles":
             self._send_json(HTTPStatus.OK, self.server.store.fishing_profiles())
+            return
+        quote_match = re.fullmatch(r"/api/sessions/([^/]+)/sale-quotes", path)
+        if quote_match:
+            quotes = self.server.store.sale_quotes(
+                quote_match.group(1), query.get("region", ""), query.get("group", ""),
+            )
+            self._send_json(HTTPStatus.OK, {"quotes":quotes})
             return
         if path.startswith("/api/sessions/"):
             session_id = path.removeprefix("/api/sessions/")
@@ -376,11 +389,25 @@ class LocalRequestHandler(BaseHTTPRequestHandler):
 
     def _put(self) -> None:
         path = urlsplit(self.path).path
+        if path == "/api/sale-channels":
+            value = self.server.store.update_sale_channels(self._read_json_body())
+            self._send_json(HTTPStatus.OK, value)
+            return
+        if path == "/api/fishing-activity":
+            self._send_json(HTTPStatus.OK, self.server.store.change_fishing_activity(self._read_json_body()))
+            return
         sale_match = re.fullmatch(r"/api/sessions/([^/]+)/sale", path)
         if sale_match:
             session_id = unquote(sale_match.group(1))
             sale = self.server.store.record_sale(session_id, self._read_json_body())
             self._send_json(HTTPStatus.OK, sale)
+            return
+        quote_match = re.fullmatch(r"/api/sessions/([^/]+)/sale-quotes", path)
+        if quote_match:
+            quote = self.server.store.record_sale_quote(
+                unquote(quote_match.group(1)), self._read_json_body(),
+            )
+            self._send_json(HTTPStatus.OK, quote)
             return
         if path.startswith("/api/sessions/"):
             session_id = unquote(path.removeprefix("/api/sessions/"))

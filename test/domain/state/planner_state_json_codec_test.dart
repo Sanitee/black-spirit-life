@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_content_scale.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state_json_codec.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,6 +12,31 @@ import 'state_test_fixture.dart';
 
 void main() {
   const codec = PlannerStateJsonCodec();
+
+  test(
+    'loading spirit survives reload and defaults for missing or unknown names',
+    () {
+      final smoke = buildStateFixture();
+      expect(smoke.marketLoadingSpirit, MarketLoadingSpirit.smoke);
+      final blossom = smoke.copyWith(
+        marketLoadingSpirit: MarketLoadingSpirit.blossom,
+      );
+      expect(
+        codec.decode(codec.encode(blossom)).marketLoadingSpirit,
+        MarketLoadingSpirit.blossom,
+      );
+      final old = smoke.toJson()..remove('marketLoadingSpirit');
+      expect(
+        codec.decode(jsonEncode(old)).marketLoadingSpirit,
+        MarketLoadingSpirit.smoke,
+      );
+      old['marketLoadingSpirit'] = 'future';
+      expect(
+        codec.decode(jsonEncode(old)).marketLoadingSpirit,
+        MarketLoadingSpirit.smoke,
+      );
+    },
+  );
 
   test(
     'Planner content size defaults and survives native copies and reload',

@@ -167,7 +167,8 @@ void main() {
     expect(khanOriginal['source'], 'New_Icon/03_ETC/00045517.dds');
     expect(khanOriginal['grade'], 3);
     final khanAdditions = [
-      for (final mode in ['alchemy', 'cooking']) {...khanOriginal, 'mode': mode},
+      for (final mode in ['alchemy', 'cooking'])
+        {...khanOriginal, 'mode': mode},
     ];
     // Multiple box identities share this name, but have different grades.
     expect(
@@ -175,6 +176,23 @@ void main() {
       isNull,
     );
     expect(catalog.itemIconGrade('Gold Bar Box'), isNull);
+    final pepper =
+        jsonDecode(
+              File('docs/pepper-artwork-provenance.json').readAsStringSync(),
+            )
+            as Map;
+    expect(pepper['itemId'], 7323);
+    expect(pepper['grade'], 1);
+    final pepperAdditions = [
+      for (final mode in CraftMode.values)
+        {
+          'mode': mode.key,
+          'name': pepper['name'],
+          'grade': pepper['grade'],
+          'sha256': pepper['artworkSha256'],
+          'referenceSha256': pepper['artworkSha256'],
+        },
+    ];
     final rows = [
       for (final row in entries.cast<Map>())
         overrides
@@ -189,6 +207,7 @@ void main() {
       ...insectivoreAdditions,
       ...exchangeAdditions,
       ...khanAdditions,
+      ...pepperAdditions,
     ];
     final expectedKeys = rows.map((r) => '${r['mode']}|${r['name']}').toSet();
     final actualKeys = {
@@ -201,7 +220,7 @@ void main() {
       expectedKeys,
       reason: 'No new artwork may evade provenance review.',
     );
-    expect(actualKeys, hasLength(4880));
+    expect(actualKeys, hasLength(4883));
     for (final row in rows) {
       final mode = CraftMode.values.singleWhere(
         (mode) => mode.key == row['mode'],

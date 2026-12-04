@@ -410,7 +410,7 @@ void main() {
   });
 
   test(
-    'tab return retains prices within five minutes but manual Refresh forces a check',
+    'tab return retains prices within an hour but manual Refresh forces a check',
     () async {
       final fixture = await _Fixture.create();
       addTearDown(fixture.dispose);
@@ -458,7 +458,7 @@ void main() {
   );
 
   test(
-    'five-minute expiry is checked on use, not by an idle refresh timer',
+    'hourly expiry is checked on use, not by an idle refresh timer',
     () async {
       final fixture = await _Fixture.create();
       addTearDown(fixture.dispose);
@@ -502,16 +502,13 @@ void main() {
         isTrue,
       );
       fixture.controller.ensureMarketCurrent();
-      await fixture.waitForChecks(2);
-      expect(
-        fixture.controller.lastCheck,
-        fixture.now,
-        reason: 'True tab entry retains the separate five-minute check.',
-      );
+      await _pastDebounce();
+      expect(fixture.sessions, hasLength(1));
+      expect(fixture.controller.lastCheck, at);
     },
   );
 
-  test('thirty-minute cache is refreshed on same-tab pane return', () async {
+  test('hour-old cache is refreshed on same-tab pane return', () async {
     final fixture = await _Fixture.create();
     addTearDown(fixture.dispose);
     await fixture.waitForChecks(1);
@@ -886,7 +883,7 @@ void main() {
   );
 
   test(
-    'restart refreshes five-minute quotes but retains younger books',
+    'offline controller refreshes hour-old quotes but retains younger books',
     () async {
       final fixture = await _Fixture.create();
       addTearDown(fixture.dispose);
@@ -901,7 +898,7 @@ void main() {
       await fixture.controller.ensureMarketDepth(_rewardIds('witchs-delicacy'));
       await fixture.controller.flush();
       fixture.disposeController();
-      fixture.now = before.add(const Duration(minutes: 5, seconds: 1));
+      fixture.now = before.add(const Duration(hours: 1, seconds: 1));
       final transport = _RecordedTransport('eu', () => fixture.now);
       final restarted = OpportunitiesController(
         appController: fixture.harness.bundle.controller,

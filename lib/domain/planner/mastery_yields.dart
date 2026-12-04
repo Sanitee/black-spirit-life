@@ -298,6 +298,20 @@ int alchemyMasteryForExpectedOutput(double output) {
   return bestMastery;
 }
 
+/// Mastery batching belongs to these Processing methods, not every recipe in
+/// the Processing catalog. Simple recipes use their explicit bulk variants.
+bool supportsMasteryMassProcessing(Recipe recipe) =>
+    recipe.type == 'processing' &&
+    const {
+      'shaking',
+      'grinding',
+      'chopping',
+      'drying',
+      'filtering',
+      'thinning', // Legacy Filtering name retained by the recipe editor.
+      'heating',
+    }.contains(recipe.method?.trim().toLowerCase());
+
 int massProcessingBatchSize(int mastery) {
   final clamped = mastery.clamp(0, 3000);
   var batch = 1;

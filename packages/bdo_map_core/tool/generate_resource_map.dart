@@ -8,6 +8,7 @@ import 'reviewed_node_cp_corrections.dart';
 import 'reviewed_mushroom_node_parents.dart';
 import 'reviewed_valtarra_node_parents.dart';
 import 'reviewed_island_link.dart';
+import 'reviewed_gathering_locations.dart';
 
 const _sourceCommit = '289c833d34851dc84f3a647a2d9cf604eda9c93a';
 const _sourceUri =
@@ -1802,6 +1803,8 @@ Future<void> main(List<String> arguments) async {
     'vendorNpcs': vendorNpcs,
     'vendorListings': vendorListings,
   };
+
+  applyReviewedGatheringLocations(result);
 
   final outputPath =
       outputOverride ??

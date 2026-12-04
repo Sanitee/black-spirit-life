@@ -72,11 +72,21 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
   double? _targetOffset;
   Ticker? _ticker;
   Duration _lastTick = Duration.zero;
+  int _intentRevision = 0;
 
   @override
   void initState() {
     super.initState();
     _ticker = createTicker(_tick);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.valuesOf(context).enabled ||
+        (MediaQuery.maybeOf(context)?.disableAnimations ?? false)) {
+      _cancelIntent(stopAnimation: false);
+    }
   }
 
   @override
@@ -104,20 +114,28 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
   );
 
   void _handlePointerSignal(PointerSignalEvent event) {
-    if (event is! PointerScrollEvent || !_shouldSmooth(event)) return;
+    if (event is! PointerScrollEvent) return;
+    final logicalDelta = _logicalDelta(event.scrollDelta);
+    if (!_shouldSmooth(event) || logicalDelta.abs() < _minimumWheelStep) {
+      // Precise/reduced-motion input owns its new position immediately. An
+      // earlier coarse-wheel destination must not pull it back on each frame.
+      _cancelIntent(stopAnimation: false);
+      return;
+    }
     final controller = widget.controller;
     if (!controller.hasClients || controller.positions.length != 1) return;
     final position = controller.position;
     if (!position.hasContentDimensions) return;
     final before = position.pixels;
-    final logicalDelta = _logicalDelta(event.scrollDelta);
-    if (logicalDelta.abs() < _minimumWheelStep) return;
+    final revision = _intentRevision;
 
     // Flutter resolves the nearest interested Scrollable only after pointer
     // signal dispatch. Waiting one microtask lets us see whether this exact
     // position won; parent/nested scrollables that did not move do nothing.
     scheduleMicrotask(() {
-      if (!mounted || !controller.hasClients) return;
+      if (!mounted || !controller.hasClients || revision != _intentRevision) {
+        return;
+      }
       if (controller.positions.length != 1 ||
           !identical(controller.position, position)) {
         return;
@@ -125,12 +143,16 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
       final nativeTarget = position.pixels;
       if ((nativeTarget - before).abs() < _offsetEpsilon) return;
 
-      final accumulatedFrom = _targetOffset ?? before;
-      final target = (accumulatedFrom + logicalDelta)
+      final accumulatedFrom = (_targetOffset ?? before)
+          .clamp(position.minScrollExtent, position.maxScrollExtent)
+          .toDouble();
+      final requested = accumulatedFrom + logicalDelta;
+      final target = requested
           .clamp(position.minScrollExtent, position.maxScrollExtent)
           .toDouble();
       if ((target - before).abs() < _offsetEpsilon) {
         _targetOffset = null;
+        _stopTicker();
         return;
       }
 
@@ -138,7 +160,9 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
       // snap. jumpTo also cancels Flutter's one-step pointer activity before
       // the single accumulated animation begins.
       position.jumpTo(before);
-      _targetOffset = target;
+      // A lazy list can refine its estimated extent during this motion. Keep
+      // the requested movement while bounding each frame to its current range.
+      _targetOffset = requested;
       final ticker = _ticker;
       if (ticker != null && !ticker.isActive) {
         _lastTick = Duration.zero;
@@ -148,15 +172,24 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
   }
 
   void _tick(Duration elapsed) {
-    final target = _targetOffset;
+    final pendingTarget = _targetOffset;
     final controller = widget.controller;
-    if (target == null ||
+    if (pendingTarget == null ||
         !controller.hasClients ||
         controller.positions.length != 1) {
       _stopTicker();
       return;
     }
     final position = controller.position;
+    if (!position.hasContentDimensions) {
+      _cancelIntent(stopAnimation: false);
+      return;
+    }
+    // A popup can resize or reveal a shorter section during wheel motion.
+    // Keep the destination reachable so the animation can finish normally.
+    final target = pendingTarget
+        .clamp(position.minScrollExtent, position.maxScrollExtent)
+        .toDouble();
     final remaining = target - position.pixels;
     if (remaining.abs() <= _settledDistance) {
       position.correctPixels(target);
@@ -212,6 +245,7 @@ class _AppSmoothWheelViewportState extends State<_AppSmoothWheelViewport>
   }
 
   void _cancelIntent({required bool stopAnimation}) {
+    _intentRevision++;
     _targetOffset = null;
     _stopTicker();
     if (!stopAnimation ||

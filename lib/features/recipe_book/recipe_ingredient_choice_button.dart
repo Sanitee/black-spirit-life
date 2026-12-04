@@ -28,28 +28,14 @@ class RecipeIngredientChoiceButton extends StatelessWidget {
     RecipeBookController controller,
     List<RecipeBookIngredientChoice> rows,
   ) {
-    if (rows.length != 2) return null;
-    final catalog = controller.catalogRepository;
-    final green = rows
-        .where((r) => catalog.itemIconGrade(r.name) == 1)
-        .firstOrNull;
-    final blue = rows
-        .where((r) => catalog.itemIconGrade(r.name) == 2)
-        .firstOrNull;
-    if (green == null ||
-        blue == null ||
-        green.quantity <= 0 ||
-        blue.quantity <= 0 ||
-        catalog
-                .recipe(CraftMode.alchemy, green.name)
-                ?.type
-                .trim()
-                .toLowerCase() !=
-            'alchemy' ||
-        (green.quantity - blue.quantity * 3).abs() > .000001) {
-      return null;
-    }
-    return (green: green, blue: blue);
+    final pair = controller.catalogRepository.elixirQualityPair([
+      for (final row in rows) (name: row.name, quantity: row.quantity),
+    ]);
+    if (pair == null) return null;
+    return (
+      green: rows.singleWhere((row) => row.name == pair.normal),
+      blue: rows.singleWhere((row) => row.name == pair.blue),
+    );
   }
 
   static double widthFor(
@@ -57,7 +43,7 @@ class RecipeIngredientChoiceButton extends StatelessWidget {
     RecipeBookController controller,
     List<RecipeBookIngredientChoice> rows,
   ) => elixirGrades(controller, rows) == null
-      ? 44
+      ? 6 + AppSubstituteButton.targetWidth
       : 8 + QualityGradeButton.sizeFor(context) * 2 + 4;
 
   @override
@@ -122,13 +108,15 @@ class RecipeIngredientChoiceButton extends StatelessWidget {
           }
         });
       },
-      anchorBuilder: (context, toggle, showing) => AppTextAction(
-        key: ValueKey('recipe-substitutes:$parent:${ingredient.name}'),
-        semanticLabel:
-            'Substitutes for ${ingredient.substituteGroup ?? ingredient.name}',
-        selected: showing,
-        onPressed: toggle,
-        child: const AppVectorGlyph('swap', size: 20),
+      anchorBuilder: (context, toggle, showing) => Padding(
+        padding: const EdgeInsets.only(left: 6),
+        child: AppSubstituteButton(
+          key: ValueKey('recipe-substitutes:$parent:${ingredient.name}'),
+          semanticLabel:
+              'Substitutes for ${ingredient.substituteGroup ?? ingredient.name}',
+          selected: showing,
+          onPressed: toggle,
+        ),
       ),
       popoverBuilder: (context, close) => ListenableBuilder(
         listenable: controller,
@@ -152,6 +140,10 @@ class RecipeIngredientChoiceButton extends StatelessWidget {
                 autofocus: true,
                 child: SculptedPanel(
                   title: ingredient.substituteGroup ?? ingredient.name,
+                  headerAction: ModeMarketRegionSelector(
+                    controller.modeController.owner.modes[mode ??
+                        controller.modeController.mode]!,
+                  ),
                   onClose: close,
                   body: Padding(
                     padding: const EdgeInsets.all(14),

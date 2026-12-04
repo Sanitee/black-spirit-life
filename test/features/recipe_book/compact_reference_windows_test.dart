@@ -215,20 +215,27 @@ void main() {
           key: 'card-capture',
         );
         if (!baseline) {
-          final scroll = tester.widget<SingleChildScrollView>(
-            find.byKey(const ValueKey('attached-reference-scroll')),
-          );
-          expect(scroll.controller!.position.maxScrollExtent, greaterThan(0));
-          scroll.controller!.jumpTo(
-            scroll.controller!.position.maxScrollExtent,
-          );
-          await tester.pumpAndSettle();
+          final scrollable = find
+              .descendant(
+                of: find.byKey(const ValueKey('attached-reference-scroll')),
+                matching: find.byType(Scrollable),
+              )
+              .first;
+          final position = tester.state<ScrollableState>(scrollable).position;
+          expect(position.maxScrollExtent, greaterThan(0));
+          // Lazy variable-height lists refine their range as new rows appear.
+          // Reach the actual end before checking the final action's geometry.
+          for (var attempt = 0; attempt < 12; attempt++) {
+            position.jumpTo(position.maxScrollExtent);
+            await tester.pumpAndSettle();
+            if ((position.pixels - position.maxScrollExtent).abs() < .1) break;
+          }
           final actions = find.text('Use recipe');
           expect(
             tester.getRect(actions.last).bottom,
             lessThanOrEqualTo(card.bottom),
           );
-          scroll.controller!.jumpTo(0);
+          position.jumpTo(0);
           await tester.pumpAndSettle();
           final swap = find.byKey(
             const ValueKey(

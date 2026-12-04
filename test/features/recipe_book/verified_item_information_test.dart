@@ -25,6 +25,7 @@ import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_item_
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_preview_routes.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_artifact_facts.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_container_quest_sources.dart';
+import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_gathering_locations.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_lustrous_gem_sources.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_monster_quest_sources.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_random_crystal_sources.dart';
@@ -645,7 +646,10 @@ void main() {
                 ? 'Life skill clothing'
                 : 'Life skill tool',
           );
-          expect(info.acquisitionNotes.join(' '), contains('Golden Seal'));
+          expect(
+            info.acquisitionNotes.join(' '),
+            isNot(contains('Golden Seal - [Imperial')),
+          );
           expect(info.acquisitionNotes.join(' '), contains('Central Market'));
           expect(info.isTemporarilyArchived, isFalse);
           expect(
@@ -664,61 +668,31 @@ void main() {
   );
 
   test('additional seal sources distinguish current and legacy currencies', () {
-    const expected = {
-      'Black Essence: Addis': 80,
-      'Black Essence: Carmae': 80,
-      'Black Essence: Cobelinus': 80,
-      'Black Essence: Hystria': 80,
-      'Black Essence: Viper': 80,
-      'Black Essence: Black Spirit Crystal': 20,
-      'Spellbound Tool Box': 50,
-    };
     for (final book in books.values) {
-      for (final entry in expected.entries) {
-        final info = book.itemInfoFor(entry.key)!;
+      for (final name in [
+        'Black Essence: Addis',
+        'Black Essence: Viper',
+        'Black Essence: Carmae',
+        'Black Essence: Hystria',
+        'Black Essence: Cobelinus',
+        'Black Essence: Black Spirit Crystal',
+      ]) {
+        final notes = book.itemInfoFor(name)!.acquisitionNotes.join(' ');
         expect(
-          info.acquisitionNotes,
-          contains(
-            'Exchange · ${entry.value} Golden Seal - [Imperial Conquest] · Manage Currency',
-          ),
-          reason: entry.key,
+          notes,
+          contains('20 Imperial Reward Seal - [Subjugation]'),
+          reason: name,
         );
-        expect(info.isTemporarilyArchived, isFalse);
-        expect(
-          info.acquisitionNotes.join(' '),
-          isNot(contains('Shiny Golden')),
-        );
+        expect(notes, isNot(contains('Golden Seal - [Imperial Conquest]')));
       }
-      final spirit = book.itemInfoFor('Black Essence: Black Spirit Crystal')!;
+      final flora = book.itemInfoFor('Imperfect Lightstone of Flora')!;
       expect(
-        spirit.acquisitionNotes,
-        isNot(contains('Exchange Golden Seals via the Manage Currency UI.')),
-      );
-      final storm = book.itemInfoFor('Storm Horse Gear Box')!;
-      expect(
-        storm.acquisitionNotes,
-        contains(
-          'Exchange · 1,000 Golden Seal - [Work Supervisor] · Manage Currency',
-        ),
+        flora.acquisitionNotes.join(' '),
+        contains('500 Imperial Reward Seal - [Work Supervisor]'),
       );
       expect(
-        storm.acquisitionNotes.join(' '),
-        contains('The reward inside is random'),
-      );
-      expect(
-        storm.acquisitionNotes.join(' '),
-        contains('2 Golden Seal - [Imperial Training]'),
-      );
-      expect(
-        book.itemInfoFor('Black Essence: Viper')!.acquisitionNotes.join(' '),
-        contains('12 Golden Seal - [Imperial Training]'),
-      );
-      expect(
-        book
-            .itemInfoFor('Imperfect Lightstone of Flora')!
-            .acquisitionNotes
-            .join(' '),
-        contains('10,000 Golden Seal - [Work Supervisor]'),
+        book.itemInfoFor('Storm Horse Gear Box')!.acquisitionNotes.join(' '),
+        isNot(contains('Golden Seal - [Work Supervisor]')),
       );
     }
   });
@@ -2015,7 +1989,7 @@ void main() {
   test(
     'supported additions reach every actual controller and remain idempotent',
     () {
-      expect(reviewedReferenceFacts, hasLength(194));
+      expect(reviewedReferenceFacts, hasLength(186));
       expect(reviewedReferenceFacts[5443]!.name, 'Insectivore Plant Root');
       for (final entry in reviewedReferenceFacts.entries) {
         for (final book in books.values) {
@@ -2033,11 +2007,16 @@ void main() {
             );
             continue;
           }
-          expect(
-            actual.acquisitionNotes,
-            containsAll(entry.value.sources),
-            reason: entry.value.name,
-          );
+          for (final source in entry.value.sources) {
+            expect(
+              actual.acquisitionNotes,
+              contains(
+                reviewedGatheringLocations[entry.key]?.replacements[source] ??
+                    source,
+              ),
+              reason: entry.value.name,
+            );
+          }
           expect(
             actual.effects,
             containsAll(entry.value.effects),
@@ -2802,7 +2781,11 @@ void main() {
         for (final line in (row['lines'] as List).cast<String>()) {
           expect(
             info.acquisitionNotes,
-            contains(line),
+            contains(
+              reviewedGatheringLocations[int.tryParse(row['id'].toString())]
+                      ?.replacements[line] ??
+                  line,
+            ),
             reason: '$name / ${book.modeController.mode}',
           );
         }

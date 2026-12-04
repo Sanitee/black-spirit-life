@@ -1,0 +1,2151 @@
+{
+  "reviewedAt": "2026-11-14",
+  "factsSha256": "a54b5735052c990e189ff1a50afb6d5442cc80e0ba8dabff995979bc8d35c821",
+  "sources": [
+    "https://blackdesert.pearlabyss.com/Asia/en-us/News/Notice/Detail?_boardNo=7824",
+    "https://blackdesert.pearlabyss.com/Asia/en-us/News/Notice/Detail?_boardNo=12907"
+  ],
+  "exchanges": [
+    {
+      "id": 56221,
+      "name": "Breath of Narcion",
+      "amount": 70,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/04_DropItem/00056221_1.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/56221.webp"
+    },
+    {
+      "id": 65212,
+      "name": "Breath of Omua",
+      "amount": 70,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/04_DropItem/00065212_1.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/65212.webp"
+    },
+    {
+      "id": 3544,
+      "name": "Stuffed Shadow Lion Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessLeopardHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3544.webp"
+    },
+    {
+      "id": 25197,
+      "name": "Stuffed Boar Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_boar_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25197.webp"
+    },
+    {
+      "id": 25236,
+      "name": "[Manor] Breath-imbued Stuffed Cliffside Mountain Sheep",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Goat_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25226.webp"
+    },
+    {
+      "id": 25237,
+      "name": "[Manor] Breath-imbued Stuffed Coral Stoneback Crab",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Landspider_02.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25237.webp"
+    },
+    {
+      "id": 25235,
+      "name": "[Manor] Breath-imbued Stuffed Golden Leaf Snake",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Snake_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25225.webp"
+    },
+    {
+      "id": 25214,
+      "name": "[Manor] Breath-imbued Stuffed Hawk",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Hawk_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25200.webp"
+    },
+    {
+      "id": 25234,
+      "name": "[Manor] Breath-imbued Stuffed Rock Elephant",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_TempleElephant_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25224.webp"
+    },
+    {
+      "id": 25212,
+      "name": "[Manor] Breath-imbued Stuffed Tiger",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Sangun_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25198.webp"
+    },
+    {
+      "id": 25226,
+      "name": "[Manor] Stuffed Cliffside Mountain Sheep",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Goat_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25226.webp"
+    },
+    {
+      "id": 25227,
+      "name": "[Manor] Stuffed Coral Stoneback Crab",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Landspider_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25227.webp"
+    },
+    {
+      "id": 25225,
+      "name": "[Manor] Stuffed Golden Leaf Snake",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_Snake_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25225.webp"
+    },
+    {
+      "id": 25200,
+      "name": "[Manor] Stuffed Hawk",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Hawk_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25200.webp"
+    },
+    {
+      "id": 25224,
+      "name": "[Manor] Stuffed Rock Elephant",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Booty_Devil_TempleElephant_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25224.webp"
+    },
+    {
+      "id": 25198,
+      "name": "[Manor] Stuffed Tiger",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Sangun_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25198.webp"
+    },
+    {
+      "id": 25145,
+      "name": "Artisan's Special Stuffed Baby Belladonna Elephant Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3078.webp"
+    },
+    {
+      "id": 25128,
+      "name": "Artisan's Special Stuffed Bear Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3002.webp"
+    },
+    {
+      "id": 25144,
+      "name": "Artisan's Special Stuffed Belladonna Elephant Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3077.webp"
+    },
+    {
+      "id": 25147,
+      "name": "Artisan's Special Stuffed Black Leopard Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlackHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3080.webp"
+    },
+    {
+      "id": 25124,
+      "name": "Artisan's Special Stuffed Black Snowfield Yak Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25103.webp"
+    },
+    {
+      "id": 25141,
+      "name": "Artisan's Special Stuffed Drieghan Female Goat Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3074.webp"
+    },
+    {
+      "id": 25140,
+      "name": "Artisan's Special Stuffed Drieghan Male Goat Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3073.webp"
+    },
+    {
+      "id": 25136,
+      "name": "Artisan's Special Stuffed Elk Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Deer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3054.webp"
+    },
+    {
+      "id": 25148,
+      "name": "Artisan's Special Stuffed Feather Wolf Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FeatherwolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3081.webp"
+    },
+    {
+      "id": 25150,
+      "name": "Artisan's Special Stuffed Ferrica Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferica_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3083.webp"
+    },
+    {
+      "id": 25151,
+      "name": "Artisan's Special Stuffed Ferrina Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferina_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3084.webp"
+    },
+    {
+      "id": 25131,
+      "name": "Artisan's Special Stuffed Fox Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FoxHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3006.webp"
+    },
+    {
+      "id": 25126,
+      "name": "Artisan's Special Stuffed Frost Wolf",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_wolfdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25113.webp"
+    },
+    {
+      "id": 25146,
+      "name": "Artisan's Special Stuffed Gazelle Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_GazelleHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3079.webp"
+    },
+    {
+      "id": 25135,
+      "name": "Artisan's Special Stuffed Giant Boar Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boar_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3053.webp"
+    },
+    {
+      "id": 25138,
+      "name": "Artisan's Special Stuffed Giant Lion Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3062.webp"
+    },
+    {
+      "id": 3555,
+      "name": "Artisan's Special Stuffed Grass Rhino Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_RhinoHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3540.webp"
+    },
+    {
+      "id": 25133,
+      "name": "Artisan's Special Stuffed Gray Wolf Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3018.webp"
+    },
+    {
+      "id": 25152,
+      "name": "Artisan's Special Stuffed Kamasylvia Weasel",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3086.webp"
+    },
+    {
+      "id": 25143,
+      "name": "Artisan's Special Stuffed Llama",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Alpaca_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3076.webp"
+    },
+    {
+      "id": 25149,
+      "name": "Artisan's Special Stuffed Phnyl Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FnillHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3082.webp"
+    },
+    {
+      "id": 3559,
+      "name": "Artisan's Special Stuffed Shadow Lion Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessLeopardHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3544.webp"
+    },
+    {
+      "id": 3558,
+      "name": "Artisan's Special Stuffed Shadow Wolf Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessWolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3543.webp"
+    },
+    {
+      "id": 25183,
+      "name": "Artisan's Special Stuffed Snow Leopard",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Liondeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25116.webp"
+    },
+    {
+      "id": 25184,
+      "name": "Artisan's Special Stuffed Snowfield Ili Pika",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Marmotdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25119.webp"
+    },
+    {
+      "id": 25125,
+      "name": "Artisan's Special Stuffed Snowfield Markhor Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_goraldeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25104.webp"
+    },
+    {
+      "id": 25123,
+      "name": "Artisan's Special Stuffed Snowfield Yak Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25102.webp"
+    },
+    {
+      "id": 25137,
+      "name": "Artisan's Special Stuffed Valencia Mountain Sheep Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goralhead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3061.webp"
+    },
+    {
+      "id": 25139,
+      "name": "Artisan's Special Stuffed Valencian Lioness Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3063.webp"
+    },
+    {
+      "id": 3556,
+      "name": "Artisan's Special Stuffed Verdure Buck",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_MaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3541.webp"
+    },
+    {
+      "id": 3557,
+      "name": "Artisan's Special Stuffed Verdure Doe",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FemaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3542.webp"
+    },
+    {
+      "id": 25132,
+      "name": "Artisan's Special Stuffed Weasel",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3017.webp"
+    },
+    {
+      "id": 25122,
+      "name": "Artisan's Special Stuffed Winter Bear Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_beardeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25101.webp"
+    },
+    {
+      "id": 25134,
+      "name": "Artisan's Special Stuffed Wolf Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3019.webp"
+    },
+    {
+      "id": 25142,
+      "name": "Artisan's Special Stuffed Yak Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Horncow_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3075.webp"
+    },
+    {
+      "id": 3521,
+      "name": "Artisan's Stuffed Baby Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3078.webp"
+    },
+    {
+      "id": 3401,
+      "name": "Artisan's Stuffed Bear Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3002.webp"
+    },
+    {
+      "id": 3520,
+      "name": "Artisan's Stuffed Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3077.webp"
+    },
+    {
+      "id": 3523,
+      "name": "Artisan's Stuffed Black Leopard Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlackHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3080.webp"
+    },
+    {
+      "id": 25107,
+      "name": "Artisan's Stuffed Black Snowfield Yak Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25103.webp"
+    },
+    {
+      "id": 3417,
+      "name": "Artisan's Stuffed Drieghan Female Goat Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3074.webp"
+    },
+    {
+      "id": 3416,
+      "name": "Artisan's Stuffed Drieghan Male Goat Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3073.webp"
+    },
+    {
+      "id": 3410,
+      "name": "Artisan's Stuffed Elk Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Deer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3054.webp"
+    },
+    {
+      "id": 3524,
+      "name": "Artisan's Stuffed Feather Wolf Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FeatherwolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3081.webp"
+    },
+    {
+      "id": 3526,
+      "name": "Artisan's Stuffed Ferrica Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferica_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3083.webp"
+    },
+    {
+      "id": 3527,
+      "name": "Artisan's Stuffed Ferrina Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferina_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3084.webp"
+    },
+    {
+      "id": 3405,
+      "name": "Artisan's Stuffed Fox Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FoxHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3006.webp"
+    },
+    {
+      "id": 25114,
+      "name": "Artisan's Stuffed Frost Wolf",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_wolfdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25113.webp"
+    },
+    {
+      "id": 3522,
+      "name": "Artisan's Stuffed Gazelle Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_GazelleHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3079.webp"
+    },
+    {
+      "id": 3409,
+      "name": "Artisan's Stuffed Giant Boar Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boar_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3053.webp"
+    },
+    {
+      "id": 3412,
+      "name": "Artisan's Stuffed Giant Lion Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3062.webp"
+    },
+    {
+      "id": 3545,
+      "name": "Artisan's Stuffed Grass Rhino Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_RhinoHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3540.webp"
+    },
+    {
+      "id": 3407,
+      "name": "Artisan's Stuffed Gray Wolf Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3018.webp"
+    },
+    {
+      "id": 3528,
+      "name": "Artisan's Stuffed Kamasylvia Weasel",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3086.webp"
+    },
+    {
+      "id": 3419,
+      "name": "Artisan's Stuffed Llama",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Alpaca_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3076.webp"
+    },
+    {
+      "id": 3525,
+      "name": "Artisan's Stuffed Phnyl Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FnillHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3082.webp"
+    },
+    {
+      "id": 3549,
+      "name": "Artisan's Stuffed Shadow Lion Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessLeopardHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3544.webp"
+    },
+    {
+      "id": 3548,
+      "name": "Artisan's Stuffed Shadow Wolf Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessWolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3543.webp"
+    },
+    {
+      "id": 25117,
+      "name": "Artisan's Stuffed Snow Leopard",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Liondeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25116.webp"
+    },
+    {
+      "id": 25120,
+      "name": "Artisan's Stuffed Snowfield Ili Pika",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Marmotdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25119.webp"
+    },
+    {
+      "id": 25108,
+      "name": "Artisan's Stuffed Snowfield Markhor Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_goraldeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25104.webp"
+    },
+    {
+      "id": 25106,
+      "name": "Artisan's Stuffed Snowfield Yak Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25102.webp"
+    },
+    {
+      "id": 3411,
+      "name": "Artisan's Stuffed Valencia Mountain Sheep Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goralhead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3061.webp"
+    },
+    {
+      "id": 3413,
+      "name": "Artisan's Stuffed Valencian Lioness Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3063.webp"
+    },
+    {
+      "id": 3546,
+      "name": "Artisan's Stuffed Verdure Buck",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_MaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3541.webp"
+    },
+    {
+      "id": 3547,
+      "name": "Artisan's Stuffed Verdure Doe",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FemaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3542.webp"
+    },
+    {
+      "id": 3406,
+      "name": "Artisan's Stuffed Weasel",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3017.webp"
+    },
+    {
+      "id": 25105,
+      "name": "Artisan's Stuffed Winter Bear Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_beardeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25101.webp"
+    },
+    {
+      "id": 3408,
+      "name": "Artisan's Stuffed Wolf Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3019.webp"
+    },
+    {
+      "id": 3418,
+      "name": "Artisan's Stuffed Yak Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Horncow_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3075.webp"
+    },
+    {
+      "id": 25213,
+      "name": "Breath-imbued Sensitive Stuffed Bear Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Bear_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25199.webp"
+    },
+    {
+      "id": 25211,
+      "name": "Breath-imbued Stuffed Boar Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_boar_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25197.webp"
+    },
+    {
+      "id": 25233,
+      "name": "Breath-imbued Stuffed Cliffside Mountain Sheep Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_GoatDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25223.webp"
+    },
+    {
+      "id": 25216,
+      "name": "Breath-imbued Stuffed Ferocious Bear Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Bear_03.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25202.webp"
+    },
+    {
+      "id": 25215,
+      "name": "Breath-imbued Stuffed Ferocious Boar Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_boar_03.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25201.webp"
+    },
+    {
+      "id": 25232,
+      "name": "Breath-imbued Stuffed Golden Leaf Snake Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_SnakeDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25222.webp"
+    },
+    {
+      "id": 25231,
+      "name": "Breath-imbued Stuffed Rock Elephant Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_ElephantDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25221.webp"
+    },
+    {
+      "id": 25175,
+      "name": "Master's Special Stuffed Baby Belladonna Elephant Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3078.webp"
+    },
+    {
+      "id": 25158,
+      "name": "Master's Special Stuffed Bear Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3002.webp"
+    },
+    {
+      "id": 25174,
+      "name": "Master's Special Stuffed Belladonna Elephant Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3077.webp"
+    },
+    {
+      "id": 25177,
+      "name": "Master's Special Stuffed Black Leopard Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlackHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3080.webp"
+    },
+    {
+      "id": 25155,
+      "name": "Master's Special Stuffed Black Snowfield Yak Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25103.webp"
+    },
+    {
+      "id": 25171,
+      "name": "Master's Special Stuffed Drieghan Female Goat Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3074.webp"
+    },
+    {
+      "id": 25170,
+      "name": "Master's Special Stuffed Drieghan Male Goat Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3073.webp"
+    },
+    {
+      "id": 25166,
+      "name": "Master's Special Stuffed Elk Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Deer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3054.webp"
+    },
+    {
+      "id": 25178,
+      "name": "Master's Special Stuffed Feather Wolf Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FeatherwolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3081.webp"
+    },
+    {
+      "id": 25180,
+      "name": "Master's Special Stuffed Ferrica Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferica_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3083.webp"
+    },
+    {
+      "id": 25181,
+      "name": "Master's Special Stuffed Ferrina Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferina_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3084.webp"
+    },
+    {
+      "id": 25161,
+      "name": "Master's Special Stuffed Fox Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FoxHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3006.webp"
+    },
+    {
+      "id": 25157,
+      "name": "Master's Special Stuffed Frost Wolf",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_wolfdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25113.webp"
+    },
+    {
+      "id": 25176,
+      "name": "Master's Special Stuffed Gazelle Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_GazelleHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3079.webp"
+    },
+    {
+      "id": 25165,
+      "name": "Master's Special Stuffed Giant Boar Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boar_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3053.webp"
+    },
+    {
+      "id": 25168,
+      "name": "Master's Special Stuffed Giant Lion Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3062.webp"
+    },
+    {
+      "id": 3560,
+      "name": "Master's Special Stuffed Grass Rhino Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_RhinoHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3540.webp"
+    },
+    {
+      "id": 25163,
+      "name": "Master's Special Stuffed Gray Wolf Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3018.webp"
+    },
+    {
+      "id": 25182,
+      "name": "Master's Special Stuffed Kamasylvia Weasel",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3086.webp"
+    },
+    {
+      "id": 25173,
+      "name": "Master's Special Stuffed Llama",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Alpaca_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3076.webp"
+    },
+    {
+      "id": 25179,
+      "name": "Master's Special Stuffed Phnyl Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FnillHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3082.webp"
+    },
+    {
+      "id": 3564,
+      "name": "Master's Special Stuffed Shadow Lion Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessLeopardHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3544.webp"
+    },
+    {
+      "id": 3563,
+      "name": "Master's Special Stuffed Shadow Wolf Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessWolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3543.webp"
+    },
+    {
+      "id": 25185,
+      "name": "Master's Special Stuffed Snow Leopard",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Liondeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25116.webp"
+    },
+    {
+      "id": 25186,
+      "name": "Master's Special Stuffed Snowfield Ili Pika",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Marmotdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25119.webp"
+    },
+    {
+      "id": 25156,
+      "name": "Master's Special Stuffed Snowfield Markhor Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_goraldeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25104.webp"
+    },
+    {
+      "id": 25154,
+      "name": "Master's Special Stuffed Snowfield Yak Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25102.webp"
+    },
+    {
+      "id": 25167,
+      "name": "Master's Special Stuffed Valencia Mountain Sheep Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goralhead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3061.webp"
+    },
+    {
+      "id": 25169,
+      "name": "Master's Special Stuffed Valencian Lioness Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3063.webp"
+    },
+    {
+      "id": 3561,
+      "name": "Master's Special Stuffed Verdure Buck",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_MaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3541.webp"
+    },
+    {
+      "id": 3562,
+      "name": "Master's Special Stuffed Verdure Doe",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FemaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3542.webp"
+    },
+    {
+      "id": 25162,
+      "name": "Master's Special Stuffed Weasel",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3017.webp"
+    },
+    {
+      "id": 25153,
+      "name": "Master's Special Stuffed Winter Bear Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_beardeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25101.webp"
+    },
+    {
+      "id": 25164,
+      "name": "Master's Special Stuffed Wolf Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3019.webp"
+    },
+    {
+      "id": 25172,
+      "name": "Master's Special Stuffed Yak Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Horncow_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3075.webp"
+    },
+    {
+      "id": 3530,
+      "name": "Master's Stuffed Baby Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3078.webp"
+    },
+    {
+      "id": 3501,
+      "name": "Master's Stuffed Bear Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3002.webp"
+    },
+    {
+      "id": 3529,
+      "name": "Master's Stuffed Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3077.webp"
+    },
+    {
+      "id": 3532,
+      "name": "Master's Stuffed Black Leopard Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlackHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3080.webp"
+    },
+    {
+      "id": 25111,
+      "name": "Master's Stuffed Black Snowfield Yak Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25103.webp"
+    },
+    {
+      "id": 3517,
+      "name": "Master's Stuffed Drieghan Female Goat Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3074.webp"
+    },
+    {
+      "id": 3516,
+      "name": "Master's Stuffed Drieghan Male Goat Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3073.webp"
+    },
+    {
+      "id": 3510,
+      "name": "Master's Stuffed Elk Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Deer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3054.webp"
+    },
+    {
+      "id": 3533,
+      "name": "Master's Stuffed Feather Wolf Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FeatherwolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3081.webp"
+    },
+    {
+      "id": 3535,
+      "name": "Master's Stuffed Ferrica Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferica_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3083.webp"
+    },
+    {
+      "id": 3536,
+      "name": "Master's Stuffed Ferrina Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferina_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3084.webp"
+    },
+    {
+      "id": 3505,
+      "name": "Master's Stuffed Fox Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FoxHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3006.webp"
+    },
+    {
+      "id": 25115,
+      "name": "Master's Stuffed Frost Wolf",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_wolfdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25113.webp"
+    },
+    {
+      "id": 3531,
+      "name": "Master's Stuffed Gazelle Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_GazelleHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3079.webp"
+    },
+    {
+      "id": 3509,
+      "name": "Master's Stuffed Giant Boar Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boar_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3053.webp"
+    },
+    {
+      "id": 3512,
+      "name": "Master's Stuffed Giant Lion Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3062.webp"
+    },
+    {
+      "id": 3550,
+      "name": "Master's Stuffed Grass Rhino Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_RhinoHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3540.webp"
+    },
+    {
+      "id": 3507,
+      "name": "Master's Stuffed Gray Wolf Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3018.webp"
+    },
+    {
+      "id": 3537,
+      "name": "Master's Stuffed Kamasylvia Weasel",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3086.webp"
+    },
+    {
+      "id": 3519,
+      "name": "Master's Stuffed Llama",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Alpaca_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3076.webp"
+    },
+    {
+      "id": 3534,
+      "name": "Master's Stuffed Phnyl Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FnillHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3082.webp"
+    },
+    {
+      "id": 3554,
+      "name": "Master's Stuffed Shadow Lion Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessLeopardHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3544.webp"
+    },
+    {
+      "id": 3553,
+      "name": "Master's Stuffed Shadow Wolf Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessWolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3543.webp"
+    },
+    {
+      "id": 25118,
+      "name": "Master's Stuffed Snow Leopard",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Liondeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25116.webp"
+    },
+    {
+      "id": 25121,
+      "name": "Master's Stuffed Snowfield Ili Pika",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Marmotdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25119.webp"
+    },
+    {
+      "id": 25112,
+      "name": "Master's Stuffed Snowfield Markhor Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_goraldeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25104.webp"
+    },
+    {
+      "id": 25110,
+      "name": "Master's Stuffed Snowfield Yak Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25102.webp"
+    },
+    {
+      "id": 3511,
+      "name": "Master's Stuffed Valencia Mountain Sheep Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goralhead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3061.webp"
+    },
+    {
+      "id": 3513,
+      "name": "Master's Stuffed Valencian Lioness Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3063.webp"
+    },
+    {
+      "id": 3551,
+      "name": "Master's Stuffed Verdure Buck",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_MaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3541.webp"
+    },
+    {
+      "id": 3552,
+      "name": "Master's Stuffed Verdure Doe",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FemaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3542.webp"
+    },
+    {
+      "id": 3506,
+      "name": "Master's Stuffed Weasel",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3017.webp"
+    },
+    {
+      "id": 25109,
+      "name": "Master's Stuffed Winter Bear Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_beardeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25101.webp"
+    },
+    {
+      "id": 3508,
+      "name": "Master's Stuffed Wolf Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3019.webp"
+    },
+    {
+      "id": 3518,
+      "name": "Master's Stuffed Yak Head",
+      "amount": 3,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Horncow_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3075.webp"
+    },
+    {
+      "id": 25199,
+      "name": "Sensitive Stuffed Bear Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Bear_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25199.webp"
+    },
+    {
+      "id": 3078,
+      "name": "Stuffed Baby Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3078.webp"
+    },
+    {
+      "id": 3002,
+      "name": "Stuffed Bear Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3002.webp"
+    },
+    {
+      "id": 3077,
+      "name": "Stuffed Belladonna Elephant Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_ElephantHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3077.webp"
+    },
+    {
+      "id": 3080,
+      "name": "Stuffed Black Leopard Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlackHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3080.webp"
+    },
+    {
+      "id": 25103,
+      "name": "Stuffed Black Snowfield Yak Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25103.webp"
+    },
+    {
+      "id": 25223,
+      "name": "Stuffed Cliffside Mountain Sheep Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_GoatDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25223.webp"
+    },
+    {
+      "id": 3074,
+      "name": "Stuffed Drieghan Female Goat Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3074.webp"
+    },
+    {
+      "id": 3073,
+      "name": "Stuffed Drieghan Male Goat Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goat_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3073.webp"
+    },
+    {
+      "id": 3054,
+      "name": "Stuffed Elk Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Deer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3054.webp"
+    },
+    {
+      "id": 3081,
+      "name": "Stuffed Feather Wolf Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FeatherwolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3081.webp"
+    },
+    {
+      "id": 25202,
+      "name": "Stuffed Ferocious Bear Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Bear_03.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25202.webp"
+    },
+    {
+      "id": 25201,
+      "name": "Stuffed Ferocious Boar Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_boar_03.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25201.webp"
+    },
+    {
+      "id": 3083,
+      "name": "Stuffed Ferrica Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferica_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3083.webp"
+    },
+    {
+      "id": 3084,
+      "name": "Stuffed Ferrina Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Ferina_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3084.webp"
+    },
+    {
+      "id": 3006,
+      "name": "Stuffed Fox Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FoxHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3006.webp"
+    },
+    {
+      "id": 25113,
+      "name": "Stuffed Frost Wolf",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_wolfdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25113.webp"
+    },
+    {
+      "id": 3079,
+      "name": "Stuffed Gazelle Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_GazelleHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3079.webp"
+    },
+    {
+      "id": 3053,
+      "name": "Stuffed Giant Boar Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boar_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3053.webp"
+    },
+    {
+      "id": 3062,
+      "name": "Stuffed Giant Lion Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3062.webp"
+    },
+    {
+      "id": 25222,
+      "name": "Stuffed Golden Leaf Snake Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_SnakeDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25222.webp"
+    },
+    {
+      "id": 3540,
+      "name": "Stuffed Grass Rhino Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_RhinoHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3540.webp"
+    },
+    {
+      "id": 3018,
+      "name": "Stuffed Gray Wolf Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3018.webp"
+    },
+    {
+      "id": 3086,
+      "name": "Stuffed Kamasylvia Weasel",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3086.webp"
+    },
+    {
+      "id": 3070,
+      "name": "Stuffed King Brown Bear Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BearHead_03.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3070.webp"
+    },
+    {
+      "id": 3076,
+      "name": "Stuffed Llama",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Alpaca_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3076.webp"
+    },
+    {
+      "id": 3082,
+      "name": "Stuffed Phnyl Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FnillHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3082.webp"
+    },
+    {
+      "id": 25221,
+      "name": "Stuffed Rock Elephant Head",
+      "amount": 75,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Devil_ElephantDeco_01.dds",
+      "source": "2026-02-26",
+      "asset": "assets/item_sources/25221.webp"
+    },
+    {
+      "id": 3543,
+      "name": "Stuffed Shadow Wolf Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_BlacknessWolfHead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3543.webp"
+    },
+    {
+      "id": 25116,
+      "name": "Stuffed Snow Leopard",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Liondeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25116.webp"
+    },
+    {
+      "id": 25119,
+      "name": "Stuffed Snowfield Ili Pika",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/inhouse_Z_Booty_Dri_Marmotdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25119.webp"
+    },
+    {
+      "id": 25104,
+      "name": "Stuffed Snowfield Markhor Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_goraldeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25104.webp"
+    },
+    {
+      "id": 25102,
+      "name": "Stuffed Snowfield Yak Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_yakdeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25102.webp"
+    },
+    {
+      "id": 25203,
+      "name": "Stuffed Thunderpaw Head",
+      "amount": 150,
+      "grade": 3,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/Mansion_DPF_Ori_Bear_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25203.webp"
+    },
+    {
+      "id": 3061,
+      "name": "Stuffed Valencia Mountain Sheep Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Goralhead_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3061.webp"
+    },
+    {
+      "id": 3063,
+      "name": "Stuffed Valencian Lioness Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_LionHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3063.webp"
+    },
+    {
+      "id": 3541,
+      "name": "Stuffed Verdure Buck",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_MaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3541.webp"
+    },
+    {
+      "id": 3542,
+      "name": "Stuffed Verdure Doe",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_FemaleDeer_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3542.webp"
+    },
+    {
+      "id": 3017,
+      "name": "Stuffed Weasel",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Weasel_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3017.webp"
+    },
+    {
+      "id": 3071,
+      "name": "Stuffed White Wolf Head",
+      "amount": 3,
+      "grade": 2,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_01_a.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3071.webp"
+    },
+    {
+      "id": 25101,
+      "name": "Stuffed Winter Bear Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_dri_beardeco_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/25101.webp"
+    },
+    {
+      "id": 3019,
+      "name": "Stuffed Wolf Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_WolfHead_02.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3019.webp"
+    },
+    {
+      "id": 3075,
+      "name": "Stuffed Yak Head",
+      "amount": 3,
+      "grade": 1,
+      "nativeIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Horncow_01.dds",
+      "source": "2025-05-29",
+      "asset": "assets/item_sources/3075.webp"
+    }
+  ],
+  "artwork": [
+    {
+      "asset": "assets/item_sources/65212.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00065212_1.webp",
+      "sha256": "a3b01442e4a3d6824834a8d34725ca10273efd66734978d7d2555b15dafbc68d"
+    },
+    {
+      "asset": "assets/item_sources/56221.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00056221_1.webp",
+      "sha256": "ec3737a2ef212395aa28a2ad761e6a588775fd3c9f59dd338f20ac4a13054d98"
+    },
+    {
+      "asset": "assets/item_sources/3079.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_gazellehead_01.webp",
+      "sha256": "3ed19e41039795c356b00ccd6fbf5763276e8e1012a7d4e7273aeff645df06ce"
+    },
+    {
+      "asset": "assets/item_sources/3053.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_boar_02.webp",
+      "sha256": "33d6ffd8e0640c459a117bd367e2b10078429b9e11015c3cd0d0d4803dc4edc3"
+    },
+    {
+      "asset": "assets/item_sources/3062.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_lionhead_01.webp",
+      "sha256": "b3990bbf21eb3bff46f89652791b8b1d19b6a3524cc9f375ec573252d84dac15"
+    },
+    {
+      "asset": "assets/item_sources/25101.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_beardeco_01.webp",
+      "sha256": "5709ba26b4c37254682ed8719e0c47d02343703456dd59a6ad17e3ae1f4b4487"
+    },
+    {
+      "asset": "assets/item_sources/3002.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_bearhead_01.webp",
+      "sha256": "e9ae2fc852c0a34193f14691189efd112cc7e4dc2ccbaa23d9b5ce7881fa39f0"
+    },
+    {
+      "asset": "assets/item_sources/3081.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_featherwolfhead_01.webp",
+      "sha256": "434a0cab93adb7d60ca2044627f9e5588543919d19dfc86f2e9f1b849e624358"
+    },
+    {
+      "asset": "assets/item_sources/3019.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_wolfhead_02.webp",
+      "sha256": "bd45b49931c7c298806d6c01b318dc6a233e0aa162cf47578bd552e174fd2feb"
+    },
+    {
+      "asset": "assets/item_sources/3073.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_goat_01.webp",
+      "sha256": "912a57ae9c959338c9686a230d4ba410de3232c10b2e9630eb178f9a3babbc7f"
+    },
+    {
+      "asset": "assets/item_sources/3074.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_goat_02.webp",
+      "sha256": "a0f1eab25fd6c6eff432ad5eae05b8bf1a8e31a0d11cfd0f94e356170dbb8ff6"
+    },
+    {
+      "asset": "assets/item_sources/3076.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_alpaca_01.webp",
+      "sha256": "c3238b2f87b5a90c6276636d4633690177cea9aeb9cae9bdceb151bb49f082a6"
+    },
+    {
+      "asset": "assets/item_sources/3061.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_goralhead_01.webp",
+      "sha256": "1f3dac556f379bdcb931fb60ee46d0fa389237ebf0eb84d14c2e69c9742aedb7"
+    },
+    {
+      "asset": "assets/item_sources/3063.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_lionhead_02.webp",
+      "sha256": "4e2d452e269cd825d3693c377b6de10d0f6d2819e7e15d66c0ab471f56024a1b"
+    },
+    {
+      "asset": "assets/item_sources/3077.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_elephanthead_01.webp",
+      "sha256": "3a689f9917350735f282b64848e37f71fcc3ddd845887848c7a0c4391082ed20"
+    },
+    {
+      "asset": "assets/item_sources/3078.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_elephanthead_02.webp",
+      "sha256": "19bba4963f9660c23cfbebfdeed5cf70d58c8c442e997ae9d9f5483c45d0fcb8"
+    },
+    {
+      "asset": "assets/item_sources/25113.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_wolfdeco_01.webp",
+      "sha256": "a021ff2b9c06f542150a234e1657d64eab7bed6cc7cee250de779d6ce1f97592"
+    },
+    {
+      "asset": "assets/item_sources/25103.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_yakdeco_02.webp",
+      "sha256": "7da5527e7ecbc7fb1572b82155a6636ed94a5deb420612bea7bb085ae22b4f5b"
+    },
+    {
+      "asset": "assets/item_sources/25104.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_goraldeco_01.webp",
+      "sha256": "ded8fba472e7e403bd28cefc5bb79f344e59358c320f2f2a36878e36d1efe13a"
+    },
+    {
+      "asset": "assets/item_sources/25102.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_yakdeco_01.webp",
+      "sha256": "1f7d02af83c8e2c64af8c1a188341d406c5d8bd756c1805c6fea27c0c2d1fb22"
+    },
+    {
+      "asset": "assets/item_sources/25119.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_marmotdeco_01.webp",
+      "sha256": "f2b5b3fdb2228844b6f85d52c35022325bc4e95a9cb2b937bf2d95271cf71efa"
+    },
+    {
+      "asset": "assets/item_sources/25116.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_dri_liondeco_01.webp",
+      "sha256": "da38cc7d28d99bba0bbc53621cfb02295e5b2525b7f60f7e54c41acb2b54e7ef"
+    },
+    {
+      "asset": "assets/item_sources/3541.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_maledeer_01.webp",
+      "sha256": "7fbd2d420de861b9852d4fd52f3d6fb9445f50bb95cf290753a1c71ae2590414"
+    },
+    {
+      "asset": "assets/item_sources/3542.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_femaledeer_01.webp",
+      "sha256": "62aacded463d0d0a1a78e67e3bfd9addd7eed115ed55aec51cffaba4434799e1"
+    },
+    {
+      "asset": "assets/item_sources/3075.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_horncow_01.webp",
+      "sha256": "e4a6516022bc81306007ffd4196bbaa2e84e8dd6451e48f4e9363670e6b5068d"
+    },
+    {
+      "asset": "assets/item_sources/3006.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_foxhead_01.webp",
+      "sha256": "829c1b89572eb8d20a8312b768b28195f45bf0af9d693ed3f639abf9bfbe3bbf"
+    },
+    {
+      "asset": "assets/item_sources/3017.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_weasel_01.webp",
+      "sha256": "b2e975512104612d2301f7c0dd19d8a724db3ed73a2b0fb2e4ba688ea999e0ba"
+    },
+    {
+      "asset": "assets/item_sources/3543.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_blacknesswolfhead_01.webp",
+      "sha256": "25d53f60c537fe9ec5d1d42e5ac26cd586e78509c92caff4cd9c63142abde9fe"
+    },
+    {
+      "asset": "assets/item_sources/3544.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_blacknessleopardhead_01.webp",
+      "sha256": "c0eaa78a760af9a3ce1779fd56538652d28d87b0b84c35aa0133cbfd13f13154"
+    },
+    {
+      "asset": "assets/item_sources/3086.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_weasel_02.webp",
+      "sha256": "8cfac3afb1fbb2adb76bd43cd53f417cb4ead6463e8be09fb1914883e0cf62ff"
+    },
+    {
+      "asset": "assets/item_sources/3054.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_deer_01.webp",
+      "sha256": "133096cc5e48a6ba665cc2cb33f976ed84743bd8933014db43eabd2ec0174b2e"
+    },
+    {
+      "asset": "assets/item_sources/3084.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_ferina_01.webp",
+      "sha256": "fa7ec266bb66cb14299eefc9fce3bd656784b0d636d36dde9c9ab031e1545655"
+    },
+    {
+      "asset": "assets/item_sources/3083.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_ferica_01.webp",
+      "sha256": "53033fe81dcfc7d65f5c05d5939030d572a940e499835bd76b07c324724b1af8"
+    },
+    {
+      "asset": "assets/item_sources/3540.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_rhinohead_01.webp",
+      "sha256": "67151a66669c2e65d097b8a4a23e09710b3c4e19eab026403edc18ca9c570877"
+    },
+    {
+      "asset": "assets/item_sources/3082.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_fnillhead_01.webp",
+      "sha256": "160b5a017241ec75758e50fb79c0406ec7531ad23687e049bc51a8056e7f0304"
+    },
+    {
+      "asset": "assets/item_sources/3018.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_wolfhead_01.webp",
+      "sha256": "4a40a6c9aec597d04033306a9720e86ec9eebe8685eff49bb4d0836ab29df906"
+    },
+    {
+      "asset": "assets/item_sources/3080.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_blackhead_01.webp",
+      "sha256": "908d4b4fc04a98acd89da0255003475c24ac7311b2a2c9c26b193ca6ecb19d4e"
+    },
+    {
+      "asset": "assets/item_sources/3070.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_bearhead_03.webp",
+      "sha256": "8fc53bc7cd8615e72f7c229800536f88d8f9a3353e04713d4867319e491b8748"
+    },
+    {
+      "asset": "assets/item_sources/3071.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_wolfhead_01_a.webp",
+      "sha256": "2daa5220da1d07748be1ae4422b5557290a4a6e391cf06673600d733a5fc8f82"
+    },
+    {
+      "asset": "assets/item_sources/25200.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_hawk_01.webp",
+      "sha256": "d9fa1039f9dabf96cff1021edb6aae8b305cbdb8a8717fadd04566d95cd39bd8"
+    },
+    {
+      "asset": "assets/item_sources/25198.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_sangun_01.webp",
+      "sha256": "097708ca7bb0b2ee7952ebe5751979ecb0bfdde24e61e3318756c374dadeb699"
+    },
+    {
+      "asset": "assets/item_sources/25197.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_boar_01.webp",
+      "sha256": "fcbb79560feb477d20debd001d7348b67ca09406f4f899018d281063ac7306e7"
+    },
+    {
+      "asset": "assets/item_sources/25202.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_bear_03.webp",
+      "sha256": "93733044998ed7b1c0a27b6e9b5e79792a5b3e9c8937ecf6583cfffe3b32161f"
+    },
+    {
+      "asset": "assets/item_sources/25201.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_boar_03.webp",
+      "sha256": "af1ad7572afc5c063e3df8fbef74499ccab5d1dc859d33d44a8b6d3ccc8c9b62"
+    },
+    {
+      "asset": "assets/item_sources/25199.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_bear_01.webp",
+      "sha256": "94fbb082820cdc80892cd7340d61a75863cddecd494b97d447e24cbfc65b2449"
+    },
+    {
+      "asset": "assets/item_sources/25203.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_ori_bear_02.webp",
+      "sha256": "f4abab5a6795a7cfca22845baf28d2da32c7d4c2918581b2bb2f91570a7b8fdb"
+    },
+    {
+      "asset": "assets/item_sources/25221.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_devil_elephantdeco_01.webp",
+      "sha256": "30b5dbe1813702e61415021193e729c86105dc78402919a444ead7b954773e12"
+    },
+    {
+      "asset": "assets/item_sources/25222.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_devil_snakedeco_01.webp",
+      "sha256": "e723e5b6df94a96fb542814888fc0b4cf6cb40c22d07820cb21c1647ea66c8a2"
+    },
+    {
+      "asset": "assets/item_sources/25223.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_devil_goatdeco_01.webp",
+      "sha256": "17ca848ac61b897e9de7a956b815a7869529f43627542db5139aa3fed7d00d76"
+    },
+    {
+      "asset": "assets/item_sources/25224.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_booty_devil_templeelephant_01.webp",
+      "sha256": "71eafcdb9724c0b797cbde0af1553e168e1afb72dfb00b3296c1575df350257c"
+    },
+    {
+      "asset": "assets/item_sources/25225.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_booty_devil_snake_01.webp",
+      "sha256": "244e61ef9a00b694f62a94468ecd48cb0ca5d5331e32d203f73f3c4f9641d320"
+    },
+    {
+      "asset": "assets/item_sources/25226.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_booty_devil_goat_01.webp",
+      "sha256": "67edf54eba2b306c3257dc6085c5d9836b364f64835de3449266c9e43b44dc10"
+    },
+    {
+      "asset": "assets/item_sources/25227.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_booty_devil_landspider_01.webp",
+      "sha256": "3b2f05e0c9bf57b480b5b12fc94516c2041d75bc77f7787fc499723c963f5778"
+    },
+    {
+      "asset": "assets/item_sources/25237.webp",
+      "url": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_booty_devil_landspider_02.webp",
+      "sha256": "ac336314603dbb5dcfd586194b2f3671256b64c604bf0670bef262bd1bc7f1f1"
+    }
+  ],
+  "vendorSources": {
+    "itemId": 820901,
+    "priceSilver": 10000000,
+    "sources": [
+      "https://bdocodex.com/us/item/820901/",
+      "https://blackdesert.pearlabyss.com/TR/tr-tr/News/Notice/Detail?_boardNo=18160",
+      "https://caphrasarchives.com/region/735"
+    ],
+    "locations": "Existing bundled resource_map.json vendorNpcs, exact seller IDs. No new coordinates; source-recorded, not independently checked in game.",
+    "kamasylvia": {
+      "name": "Talishia",
+      "town": "Grána",
+      "role": "Mansion Manager"
+    }
+  }
+}

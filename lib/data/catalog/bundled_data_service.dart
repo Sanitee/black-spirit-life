@@ -10,10 +10,13 @@ class BundledDataService {
   final AssetBundle bundle;
 
   Future<CatalogSnapshot> load() async {
-    final source = await bundle.loadString('assets/data/app-data.json');
-    return compute(_parseProductionCatalog, source);
+    final source = await bundle.load('assets/data/app-data.json');
+    return compute(
+      _parseProductionCatalog,
+      source.buffer.asUint8List(source.offsetInBytes, source.lengthInBytes),
+    );
   }
 }
 
-CatalogSnapshot _parseProductionCatalog(String source) =>
-    const BundledCatalogParser().parse(source);
+CatalogSnapshot _parseProductionCatalog(Uint8List source) =>
+    const BundledCatalogParser().parseBytes(source);

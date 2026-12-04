@@ -126,6 +126,9 @@ class AppButton extends StatefulWidget {
   final String? tooltip;
 
   static const Key materialKey = ValueKey<String>('app-button-material');
+  static const Key navigationBorderKey = ValueKey<String>(
+    'app-navigation-border',
+  );
 
   @override
   State<AppButton> createState() => _AppButtonState();
@@ -223,6 +226,17 @@ class _AppButtonState extends State<AppButton> {
         tokens.isIlluminatedLedger &&
         widget.role == AppButtonRole.sidebarNavigation &&
         !widget.selected;
+    final ledgerSidebar =
+        tokens.isIlluminatedLedger &&
+        widget.role == AppButtonRole.sidebarNavigation;
+    final border = ledgerSidebarDivider
+        ? Border(
+            bottom: BorderSide(
+              color: visual.borderColor,
+              width: visual.borderWidth,
+            ),
+          )
+        : Border.all(color: visual.borderColor, width: visual.borderWidth);
 
     Widget buildMaterial() {
       final material = AnimatedContainer(
@@ -253,17 +267,7 @@ class _AppButtonState extends State<AppButton> {
                 )
               : null,
           borderRadius: BorderRadius.circular(visual.radius),
-          border: ledgerSidebarDivider
-              ? Border(
-                  bottom: BorderSide(
-                    color: visual.borderColor,
-                    width: visual.borderWidth,
-                  ),
-                )
-              : Border.all(
-                  color: visual.borderColor,
-                  width: visual.borderWidth,
-                ),
+          border: ledgerSidebar ? null : border,
           boxShadow: visual.shadows,
         ),
         child: _ButtonVisualLayers(
@@ -298,6 +302,20 @@ class _AppButtonState extends State<AppButton> {
           ),
         ),
       );
+      // A bottom-only divider cannot interpolate into a rounded full border:
+      // intermediate side colours differ and Flutter cannot paint that shape.
+      // Keep the exact outline outside the animated fill, which still fades.
+      final framedMaterial = ledgerSidebar
+          ? DecoratedBox(
+              key: AppButton.navigationBorderKey,
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(visual.radius),
+                border: border,
+              ),
+              child: material,
+            )
+          : material;
       final supportsEffects =
           tokens.motion.supportsButtonEffects &&
           (widget.role == AppButtonRole.sidebarNavigation ||
@@ -305,7 +323,7 @@ class _AppButtonState extends State<AppButton> {
       if (!supportsEffects ||
           effects == null ||
           effects.settings.effect == 'quiet') {
-        return material;
+        return framedMaterial;
       }
       final effectInset = visual.borderWidth;
       final effectRadius = (visual.radius - effectInset).clamp(
@@ -316,7 +334,7 @@ class _AppButtonState extends State<AppButton> {
         fit: StackFit.expand,
         clipBehavior: Clip.hardEdge,
         children: <Widget>[
-          material,
+          framedMaterial,
           Positioned.fill(
             left: effectInset,
             top: effectInset,

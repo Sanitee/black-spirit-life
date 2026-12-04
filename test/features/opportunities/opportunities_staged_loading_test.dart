@@ -391,7 +391,7 @@ void main() {
   );
 
   test(
-    'same-tab depth keeps the thirty-minute boundary but rechecks on later use',
+    'same-tab depth keeps the one-hour boundary but rechecks on later use',
     () async {
       final f = await _Fixture.create();
       addTearDown(f.dispose);
@@ -427,7 +427,7 @@ void main() {
   );
 
   test(
-    'true tab return keeps the stricter five-minute Demand check when browsing coalesces',
+    'true tab return keeps the hourly Demand check when browsing coalesces',
     () async {
       final f = await _Fixture.create();
       addTearDown(f.dispose);
@@ -441,11 +441,11 @@ void main() {
       expect(outputs, {'9101', '9102'});
       final at = f.now;
       f.controller.setWorkspaceActive(false);
-      f.now = at.add(const Duration(minutes: 6));
+      f.now = at.add(const Duration(minutes: 61));
       f.transport.requests.clear();
 
       // The application host activates the actual scope before tab-entry
-      // validation. A same-tab request queued immediately afterward is30m.
+      // validation. A second request shares the same expiry.
       f.controller.setWorkspaceActive(true);
       f.controller.ensureMarketCurrent();
       await f.controller.ensureMarketDepth([]);
@@ -464,16 +464,12 @@ void main() {
       f.transport.requests.clear();
       await f.controller.ensureMarketDepth(['9201']);
       expect(f.transport.books, ['9201']);
-      expect(
-        f.transport.quotes,
-        isEmpty,
-        reason: 'Entry must not leave a five-minute flag on later browsing.',
-      );
+      expect(f.transport.quotes, ['9201']);
     },
   );
 
   test(
-    'Opportunities thirty-minute reuse does not extend another feature cache',
+    'Opportunities and other features reuse the same regional prices',
     () async {
       final f = await _Fixture.create();
       addTearDown(f.dispose);
@@ -485,10 +481,10 @@ void main() {
       await f.controller.ensureMarketDepth(['9101']);
       expect(f.transport.requests, isEmpty);
       await f.broker.fetch(quoteKeys: [_part('9101', false).key]);
-      expect(f.transport.quotes, ['9101']);
+      expect(f.transport.quotes, isEmpty);
       expect(f.transport.books, isEmpty);
       await Future<void>.delayed(Duration.zero);
-      expect(f.controller.market.items['9101']!.quoteFetchedAt, f.now);
+      expect(f.controller.market.items['9101']!.quoteFetchedAt, at);
       expect(f.controller.market.items['9101']!.bookFetchedAt, at);
       f.transport.requests.clear();
       await f.controller.ensureMarketDepth(['9101']);
@@ -497,7 +493,7 @@ void main() {
   );
 
   test(
-    'manual Refresh bypasses thirty-minute automatic reuse and honors sixty-second cooldown',
+    'manual Refresh bypasses hourly automatic reuse and honors sixty-second cooldown',
     () async {
       final f = await _Fixture.create(
         minimumRefreshAge: const Duration(minutes: 1),

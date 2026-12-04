@@ -18,6 +18,8 @@ final class PlannerCompletedProjection {
   planning.PlanResult? _fullPlan;
   List<String> _names = const [];
 
+  List<planning.PlanStep> get fullSteps => _fullPlan?.steps ?? const [];
+
   List<String> namesFor(ModeFeatureController controller) {
     final source = controller.state.value;
     final recipes = controller.recipes;

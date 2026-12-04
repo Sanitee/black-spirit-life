@@ -20,6 +20,7 @@ RecipeBookItemInfo withExchangeReferenceInformation(
       .where((c) => c.item.id == item.id)
       .firstOrNull;
   final sources = <String>{...base.acquisitionNotes};
+  final exchangesByNote = {...base.exchangesByNote};
   if (currency != null && !currency.legacy) {
     sources.add(currency.sourceActivity);
   }
@@ -40,11 +41,19 @@ RecipeBookItemInfo withExchangeReferenceInformation(
         ...route.requirements,
         ...route.notes,
       ];
-      sources.add(
-        'Exchange · ${route.inputCount} ${source.item.name} → '
-        '$count ${item.name}${container != null && !isContainer ? ' (from ${container.name})' : ''}'
-        ' · ${route.location}${extra.isEmpty ? '' : ' · ${extra.join('; ')}'}',
+      final exchange = ReferenceExchange(
+        currency: source.item,
+        cost: route.inputCount,
+        reward: item,
+        quantity: count,
+        container: isContainer ? null : container,
+        details: [
+          route.location,
+          if (extra.isNotEmpty) extra.join('; '),
+        ].join(' · '),
       );
+      sources.add(exchange.note);
+      exchangesByNote[exchange.note] = exchange;
     }
   }
   if (details != null) sources.addAll(details.howToObtain);
@@ -69,6 +78,7 @@ RecipeBookItemInfo withExchangeReferenceInformation(
               ? 'Unlocks the ${item.name.substring(8)} title.'
               : base.summary),
       acquisitionNotes: sources.toList(),
+      exchangesByNote: Map.unmodifiable(exchangesByNote),
       effects: base.effects.isEmpty
           ? details?.effects ?? base.effects
           : base.effects,

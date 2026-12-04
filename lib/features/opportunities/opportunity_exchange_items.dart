@@ -4,13 +4,17 @@ RecipeBookItemInfo _exchangeItemInfo(
   OpportunitiesController controller,
   ExchangeItem item,
 ) {
-  final base =
-      controller.itemInfoController.itemInfoFor(
-        item.name,
-        mode: controller.modeController.mode,
-      ) ??
-      RecipeBookItemInfo(title: item.name, kind: 'Item', summary: '');
-  return withExchangeReferenceInformation(base, item);
+  final namedId = controller.catalog.bundledMarketId(item.name);
+  final base = namedId == null || namedId == item.id.toString()
+      ? controller.itemInfoController.itemInfoFor(
+          item.name,
+          mode: controller.modeController.mode,
+        )
+      : null;
+  return withExchangeReferenceInformation(
+    base ?? RecipeBookItemInfo(title: item.name, kind: 'Item', summary: ''),
+    item,
+  );
 }
 
 /// Facts belong inside the open exchange, not behind its item's hover menu.
@@ -200,10 +204,14 @@ Widget _exchangeName(
   controller,
   item,
   anchor: 'name',
-  child: OpportunityCopyName(
-    name: item.name,
-    displayLabel: displayLabel,
-    style: style,
+  child: itemNameWithVendor(
+    controller.modeController,
+    item.name,
+    OpportunityCopyName(
+      name: item.name,
+      displayLabel: displayLabel,
+      style: style,
+    ),
   ),
 );
 

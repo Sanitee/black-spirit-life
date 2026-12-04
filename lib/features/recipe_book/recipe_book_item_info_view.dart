@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
+import 'package:bdo_map_core/bdo_map_core.dart' show BdoGatheringToolIcon;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -12,33 +13,45 @@ import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/market/shared_market_models.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import '../../domain/opportunities/exchange_models.dart';
 import '../../domain/opportunities/opportunity_market_models.dart';
 import '../../domain/planner/ingredient_quality.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../visual/components/sculpted_panel.dart';
 import '../../visual/visual.dart';
 import '../planner/planner_choice_market.dart';
+import '../planner/planner_contracts.dart';
+import '../planner/planner_map_menu_presentation.dart';
+import '../shared/availability_game_icon.dart';
 import '../shared/inventory_count_badge.dart';
 import '../shared/item_name_copy_scope.dart';
+import '../shared/item_source_navigation_scope.dart';
 import '../shared/market_count_badges.dart';
+import '../shared/market_region_selector.dart';
 import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
+import '../shared/profile_game_icon.dart';
 import '../shared/quality_grade_button.dart';
+import '../shared/shared_silver_amount.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
+import 'mystic_beast_exchanges.dart';
 import 'recipe_book_controller.dart';
 import 'recipe_book_item_info.dart';
 import 'recipe_book_keys.dart';
 import 'recipe_book_preview_routes.dart';
+import 'visual_item_source_models.dart';
 
+part 'item_reference_effects.dart';
 part 'item_reference_ingredient_sources.dart';
 part 'item_reference_joined.dart';
+part 'item_reference_lazy_viewport.dart';
 part 'item_reference_quality_choices.dart';
 part 'item_reference_sources.dart';
-part 'item_reference_effects.dart';
 part 'item_reference_viewport.dart';
 part 'recipe_ingredient_choice_button.dart';
 part 'recipe_ingredient_table.dart';
+part 'visual_item_sources_view.dart';
 
 /// The Recipe Book's reference preview, without taking over its child's clicks.
 class RecipeBookItemInfoHover extends StatelessWidget {
@@ -181,6 +194,16 @@ double itemReferenceCardWidth(
   DateTime? now,
 }) {
   var width = ItemDetailStyle.width(context);
+  if ((!usedFor || includeAllSections) && info != null) {
+    final source = visualItemSourceFor(
+      info.title,
+      info.acquisitionNotes,
+      archived: info.isTemporarilyArchived,
+    );
+    if (source != null) {
+      width = math.max(width, _visualSourceWidth(context, source));
+    }
+  }
   if (controller != null && info != null) {
     for (final formula in [
       if (!usedFor || includeAllSections) ...info.acquisitionFormulas,
@@ -981,7 +1004,13 @@ class _UsedForSection extends StatelessWidget {
         children: <Widget>[
           _InfoSectionHeading(title: 'Used For', spec: spec),
           SizedBox(height: _itemInfoSpacing(context, 8)),
-          for (final value in readable) _InfoBullet(value: value, style: style),
+          for (final value in readable)
+            _InfoBullet(
+              value: value,
+              style: style,
+              leadingFor: (line) =>
+                  _sourceArtwork(context, controller, mode, line),
+            ),
           for (var index = 0; index < craftUses.length; index++)
             _CraftUseEntry(
               controller: controller,
@@ -1209,7 +1238,15 @@ class _InfoSectionHeading extends StatelessWidget {
 }
 
 class _InfoBullet extends StatelessWidget {
-  const _InfoBullet({required this.value, required this.style});
+  const _InfoBullet({
+    required this.value,
+    required this.style,
+    this.leadingFor,
+  });
+
+  final Widget? Function(String line)? leadingFor;
+  Widget leading(String line) =>
+      leadingFor?.call(line) ?? Text('\u2022', style: style);
 
   final String value;
   final TextStyle style;
@@ -1234,7 +1271,7 @@ class _InfoBullet extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('\u2022', style: style),
+                    leading(lines.first),
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
@@ -1251,7 +1288,7 @@ class _InfoBullet extends StatelessWidget {
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Text('\u2022', style: style),
+                        leading(line),
                         const SizedBox(width: 6),
                         Expanded(child: Text(line, style: style)),
                       ],
@@ -1272,7 +1309,7 @@ class _InfoBullet extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text('\u2022', style: style),
+              leading(value),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(lines.isEmpty ? value : lines.single, style: style),

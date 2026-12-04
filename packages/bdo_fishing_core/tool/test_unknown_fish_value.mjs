@@ -20,11 +20,11 @@ run(`
     querySelectorAll(){return [];},setAttribute(){},addEventListener(){}});
   for(const key of ['reviewEmpty','reviewContent','reviewCount','reviewValue','reviewCoverage',
     'reviewConfidence','recognizedFish','journalStatusField','journalSummary','journalList',
-    'saleOffers','saleChosenSummary','saleFinalAmount','statsList','statsDetail']) els[key]=node();
+    'saleTraders','saleOffers','saleChosenSummary','saleFinalAmount','saleEstimate','statsList','statsDetail']) els[key]=node();
   for(const key of ['statsProfile','statsStyle','statsEquipment','statsMastery','statsResource'])
     els[key]={value:'all'};
   state.method.stats='rod';state.sessions=[mixed];state.review={catches:mixed.catches};
-  state.salePlanner={sessionId:'test',selected:0,offers:[{destination:'Test trader',distance:0,quotes:{}}]};
+  state.salePlanner={sessionId:'test',planMode:'manual',offers:[{name:'Test trader',distance:0}],picks:new Map([['1',{trader:'Test trader',distance:0,percentage:100}],['2',{trader:'Test trader',distance:0,percentage:100}]]),quotes:new Map([['Test trader',{1:100,2:100}]])};
 `);
 equal('fishValueSummary([]).total',0);
 equal('fishValueSummary(mixed.catches).total',null);
@@ -53,33 +53,28 @@ includes('els.journalList.innerHTML','3 fish without prices');
 assert.doesNotMatch(run('els.journalList.innerHTML'),/title="200 silver"/);checks++;
 run('renderSaleOffers()');
 includes('els.saleOffers.innerHTML','price unknown');
-includes('els.saleChosenSummary.innerHTML','incomplete fish prices');
+includes('els.saleChosenSummary.innerHTML','Fish prices unavailable');
 equal('buildPersonalStats()[0].valuePer100',null);
 equal('buildPersonalStats()[0].fishPerHour',5);
 equal('buildPersonalStats()[0].totalFish',5);
 run('renderStats()');
 includes('els.statsList.innerHTML','Base value / 100 · incomplete');
-// Simulate existing rendered sale cells so ranking and individual totals are checked.
-run(`
-  globalThis.cells=new Map();
-  els.saleOffers.querySelector=selector=>{if(!cells.has(selector))cells.set(selector,node());return cells.get(selector);};
-  updateSaleDecisionTotals();
-`);
-equal('cells.get(\'[data-sale-total="0"]\').textContent','—');
-equal('cells.get(\'[data-sale-rank="0"]\').textContent','Price unknown');
-equal('cells.get(\'[data-sale-item-total="0:2"]\').textContent','—');
-equal('cells.get(\'[data-sale-item-total="0:1"]\').textContent','200');
-run('els.saleFinalAmount.value="123456";renderSaleChosenSummary()');
-includes('els.saleChosenSummary.innerHTML','actual silver');
-includes('els.saleChosenSummary.innerHTML',run('silver(123456)'));
+equal('saleAmounts(mixed,mixed.catches).total',null);
+equal('els.saleEstimate.disabled',true);
 run('mixed.sale={finalAmount:123456,soldAt:"2026-11-02T12:00:00Z"};renderJournal()');
 includes('els.journalList.innerHTML','123.456 silver');
 // Resolving only the test price restores complete estimates, not counts or actuals.
 run('mixed.catches[1].price=200');
 equal('totalReviewValue()',800);
-equal('saleOfferTotal(mixed,{distance:0,quotes:{}})',800);
+equal('saleOfferTotal(mixed,{distance:0,quotes:{}})',null);
+equal('saleOfferTotal(mixed,{distance:0,quotes:{1:100,2:100}})',800);
 equal('buildPersonalStats()[0].valuePer100',16000);
 equal('mixed.sale.finalAmount',123456);
 run('updateSaleDecisionTotals()');
-equal('cells.get(\'[data-sale-rank="0"]\').textContent','Highest estimate');
+equal('saleAmounts(mixed,mixed.catches).total',800);
+equal('els.saleEstimate.disabled',false);
+run('state.salePlanner.offers[0].distance=null; for(const route of state.salePlanner.picks.values()) route.distance=null; updateSaleDecisionTotals()');
+includes('els.saleChosenSummary.innerHTML','Distance unavailable');
+equal('saleAmounts(mixed,mixed.catches).total',null);
+equal('els.saleEstimate.disabled',true);
 console.log(JSON.stringify({syntheticOnly:true,checks,personalDataAccess:false}));

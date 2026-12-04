@@ -1,5 +1,13 @@
 import 'package:flutter/material.dart';
 
+extension SmallCapsHeading on TextStyle {
+  TextStyle get smallCapsHeading => copyWith(
+    fontFamily: 'Georgia',
+    fontWeight: FontWeight.w700,
+    fontFeatures: const [FontFeature.enable('smcp')],
+  );
+}
+
 /// Complete visual identities. Feature widgets should consume semantic tokens
 /// and layout capabilities from [ThemeSpec]; only visual primitives should
 /// branch on a family to select family-owned material and ornament.
@@ -204,7 +212,14 @@ final class ThemeSpec {
   bool get usesDenseSplitLayout =>
       layoutProfile == ThemeLayoutProfile.denseSplitWorkspace;
 
-  ThemeData materialTheme() {
+  // ThemeData contains state-resolver closures, so constructing it again is
+  // observably unequal even when this immutable specification is unchanged.
+  // Weak keys avoid retaining discarded colour-slider specifications forever.
+  static final Expando<ThemeData> _materialThemes = Expando<ThemeData>();
+
+  ThemeData materialTheme() => _materialThemes[this] ??= _buildMaterialTheme();
+
+  ThemeData _buildMaterialTheme() {
     final ledger = isIlluminatedLedger;
     final sakura = isSakuraNightGarden;
     final fullTheme = ledger || sakura;

@@ -13,6 +13,7 @@ import '../opportunities/opportunity_market_codec.dart';
 import '../opportunities/opportunity_market_service.dart';
 import 'market_dispatch_policy.dart';
 import 'market_pause_store.dart';
+import 'market_pick_listings.dart';
 import 'market_request_pacer.dart';
 import 'market_request_window.dart';
 import 'market_response_guard.dart';
@@ -43,6 +44,8 @@ final class SharedMarketRepository {
     DateTime Function()? utcNow,
   }) => SharedMarketRepository(
     cacheStore: cacheStore,
+    persistFor: sharedMarketFreshness,
+    pickListings: MarketPickListings(),
     pauseStore: pauseStore,
     transport: transport,
     utcNow: utcNow,
@@ -62,6 +65,9 @@ final class SharedMarketRepository {
 
   SharedMarketRepository({
     this.cacheStore,
+    this.pickListings,
+    this.sessionOnly = false,
+    this.persistFor,
     MarketPauseStore? pauseStore,
     OpportunityMarketTransport? transport,
     DateTime Function()? utcNow,
@@ -122,10 +128,31 @@ final class SharedMarketRepository {
       onReady: _schedulePump,
       requestWindowDelay: () => _requestWindow?.remainingDelay ?? Duration.zero,
     );
+    sessionStartedAt = _clock();
     ready = _hydrate();
   }
 
+  static const failureFreshness = Duration(seconds: 30);
+
+  final bool sessionOnly;
+  final Duration? persistFor;
+  late final _listingStore = persistFor == null
+      ? null
+      : cacheStore?.verifiedListings();
+  int _marketRevision = 0;
+  int _writtenMarketRevision = 0;
+  late final DateTime sessionStartedAt;
+  DateTime get now => _clock();
+  final _lastReadings = <String, DateTime>{};
+  DateTime? lastReading(String region) => _lastReadings[_region(region)];
+  void _noteReading(String region, DateTime? at) {
+    if (at != null && (_lastReadings[region]?.isAfter(at) != true)) {
+      _lastReadings[region] = at;
+    }
+  }
+
   final OpportunityMarketCacheStore? cacheStore;
+  final MarketPickListings? pickListings;
   final MarketPauseStore? pauseStore;
   final OpportunityMarketTransport _transport;
   final DateTime Function() _clock;
@@ -182,6 +209,7 @@ final class SharedMarketRepository {
   bool _pumpScheduled = false;
   Future<void>? _closeFuture;
   Timer? _saveTimer;
+  Timer? _backgroundWake;
   Future<void>? _saving;
   int _revision = 0;
   int _savedRevision = 0;
@@ -206,16 +234,122 @@ final class SharedMarketRepository {
     }),
   );
 
-  OpportunityMarketSnapshot snapshot(String region) =>
-      OpportunityMarketSnapshot(
-        region: _region(region),
-        items: _regions[_region(region)] ?? const {},
+  // Verified batch listings are tied to the exact publisher observation.
+  final _sessionListings =
+      <
+        String,
+        Map<
+          String,
+          ({OpportunityMarketItem source, OpportunityMarketItem item})
+        >
+      >{};
+
+  void sharePickListings(Map<SharedMarketKey, OpportunityMarketItem> books) {
+    _acceptListings(books, restoring: false);
+  }
+
+  // A daily file can share a book across tabs only while the original
+  // reading still falls inside the session freshness window and its stock
+  // agrees with a fresh publisher quote.
+  void shareDailyListings(Map<SharedMarketKey, OpportunityMarketItem> books) {
+    _acceptListings(books, restoring: false, maxBookAge: sharedMarketFreshness);
+  }
+
+  void _acceptListings(
+    Map<SharedMarketKey, OpportunityMarketItem> books, {
+    required bool restoring,
+    Duration maxBookAge = const Duration(minutes: 5),
+  }) {
+    final now = _clock();
+    var changed = false;
+    for (final entry in books.entries) {
+      final key = entry.key;
+      final official = _regions[key.region]?[key.itemId];
+      if (official == null || official.subId != key.subId) {
+        continue;
+      }
+      // A newer publisher quote can corroborate replacement bulk listings
+      // during manual refresh. A publisher book checked since that quote wins.
+      final lastDirectBook = official.bookFetchedAt;
+      if (official.bookIsFresh(now, sharedMarketFreshness) &&
+          (official.quoteFetchedAt?.isAfter(lastDirectBook!) != true ||
+              entry.value.bookFetchedAt?.isAfter(lastDirectBook!) != true)) {
+        continue;
+      }
+      if (restoring && official.quoteFetchedAt != entry.value.quoteFetchedAt) {
+        continue;
+      }
+      final merged = corroboratedPickListing(
+        official,
+        entry.value,
+        now,
+        maxBookAge: restoring ? sharedMarketFreshness : maxBookAge,
       );
+      if (merged == null) continue;
+      final items = _sessionListings.putIfAbsent(key.region, () => {});
+      final previous = items[key.itemId];
+      if (identical(previous?.source, official) &&
+          previous != null &&
+          !previous.item.bookFetchedAt!.isBefore(merged.bookFetchedAt!)) {
+        continue;
+      }
+      items[key.itemId] = (source: official, item: merged);
+      _noteReading(key.region, merged.bookFetchedAt);
+      changed = true;
+    }
+    if (changed && !restoring && _listingStore != null) {
+      _marketRevision++;
+      _revision++;
+      _scheduleSave();
+    }
+  }
+
+  OpportunityMarketSnapshot snapshot(String region) {
+    final name = _region(region);
+    final original = _regions[name] ?? const <String, OpportunityMarketItem>{};
+    final session = _sessionListings[name];
+    if (session == null || session.isEmpty) {
+      return OpportunityMarketSnapshot(region: name, items: original);
+    }
+    final now = _clock();
+    session.removeWhere(
+      (id, row) =>
+          !identical(original[id], row.source) ||
+          !row.item.bookIsFresh(now, sharedMarketFreshness),
+    );
+    return OpportunityMarketSnapshot(
+      region: name,
+      items: {
+        ...original,
+        for (final e in session.entries) e.key: e.value.item,
+      },
+    );
+  }
 
   /// Read one immutable merged item without copying the entire regional cache.
   OpportunityMarketItem? cachedItem(SharedMarketKey key) {
-    final item = _regions[key.region]?[key.itemId];
-    return item?.subId == key.subId ? item : null;
+    final original = _regions[key.region]?[key.itemId];
+    if (original == null || original.subId != key.subId) return null;
+    final session = _sessionListings[key.region]?[key.itemId];
+    if (session != null &&
+        identical(original, session.source) &&
+        session.item.bookIsFresh(_clock(), sharedMarketFreshness)) {
+      return session.item;
+    }
+    return original;
+  }
+
+  /// A fresh zero is known stock. All-enhancement totals cannot substitute
+  /// for the requested level's stock, so those keys may still need a book.
+  Set<SharedMarketKey> keysMissingStock(
+    Iterable<SharedMarketKey> keys, {
+    Duration? maxAge,
+  }) {
+    final now = _clock();
+    return {
+      for (final key in keys)
+        if (cachedItem(key)?.stockFor(now, maxAge ?? cacheMaxAge) == null) key,
+    };
   }
 
   bool _quoteBatchCanAppend(int count, int characters, String id) =>
@@ -232,8 +366,10 @@ final class SharedMarketRepository {
   }) {
     final selectedRegion = _region(region);
     if (_closed || !_hydrated) return Duration.zero;
-    final selectedParts = parts?.toSet();
-    Duration? earliest;
+    final selectedParts = parts is Set<SharedMarketPartKey>
+        ? parts
+        : parts?.toSet();
+    Duration? shortestGap;
     final now = _clock();
     final pauseUntil =
         _policies[selectedRegion]?.blockedUntil ??
@@ -252,11 +388,12 @@ final class SharedMarketRepository {
           gap < recoveryRequestSpacing) {
         gap = recoveryRequestSpacing;
       }
-      var wait = _pacer.remainingDelayFor(gap);
-      if (pauseWait > wait) wait = pauseWait;
-      if (earliest == null || wait < earliest) earliest = wait;
+      if (shortestGap == null || gap < shortestGap) shortestGap = gap;
     }
-    return earliest ?? Duration.zero;
+    if (shortestGap == null) return Duration.zero;
+    // The rolling allowance is shared by every queued part. Read it once.
+    final wait = _pacer.remainingDelayFor(shortestGap);
+    return pauseWait > wait ? pauseWait : wait;
   }
 
   /// Uses the dispatch packer's count/character bounds, not one slot per price.
@@ -354,8 +491,30 @@ final class SharedMarketRepository {
       }
     }
     try {
-      final loaded = await cacheStore?.load();
-      if (loaded != null) _regions.addAll(loaded);
+      final now = _clock();
+      final loaded = sessionOnly
+          ? null
+          : await cacheStore?.load(asOf: now, maxAge: persistFor);
+      if (loaded != null) {
+        _regions.addAll(loaded);
+        for (final region in loaded.entries) {
+          for (final item in region.value.values) {
+            _noteReading(region.key, item.quoteFetchedAt);
+            _noteReading(region.key, item.bookFetchedAt);
+          }
+        }
+        final listings = await _listingStore?.load(
+          asOf: now,
+          maxAge: persistFor,
+        );
+        if (listings != null) {
+          _acceptListings({
+            for (final r in listings.entries)
+              for (final item in r.value.values)
+                SharedMarketKey(region: r.key, itemId: item.itemId): item,
+          }, restoring: true);
+        }
+      }
     } on Object catch (error) {
       // An unreadable cache is not a reason to disable fresh market reads.
       // Keep the error available; do not label an empty cache as fresh data.
@@ -375,9 +534,11 @@ final class SharedMarketRepository {
   Future<SharedMarketBatch> fetch({
     Iterable<SharedMarketKey> quoteKeys = const [],
     Iterable<SharedMarketKey> bookKeys = const [],
+    Iterable<SharedMarketKey> historyKeys = const [],
     bool forceRefresh = false,
     bool recovery = false,
     bool userInitiated = false,
+    bool Function()? inBackground,
     Duration? maxAge,
     MarketCancellationToken? cancellationToken,
     SharedMarketRequestScope? scope,
@@ -391,6 +552,8 @@ final class SharedMarketRepository {
         SharedMarketPartKey(key, SharedMarketPart.quote),
       for (final key in bookKeys)
         SharedMarketPartKey(key, SharedMarketPart.orderBook),
+      for (final key in historyKeys)
+        SharedMarketPartKey(key, SharedMarketPart.priceHistory),
     };
     if (requested.any((part) => part.key.subId != 0)) {
       throw ArgumentError('Shared market currently supports subId 0 only');
@@ -398,8 +561,8 @@ final class SharedMarketRepository {
     final age = maxAge ?? cacheMaxAge;
     if (age.isNegative) throw ArgumentError.value(age, 'maxAge');
     await ready;
-    if (_closed) throw StateError('Shared market is closed');
     cancellationToken?.throwIfCancelled();
+    if (_closed) throw StateError('Shared market is closed');
     requested.removeWhere((part) => scope?.isReleased(part) ?? false);
     final call = _FetchCall(
       requested,
@@ -408,6 +571,7 @@ final class SharedMarketRepository {
       priorityKeys,
       onRateLimited,
       recovery,
+      inBackground,
     );
     _calls.add(call);
     void release(Set<SharedMarketPartKey> parts) => _release(call, parts);
@@ -437,8 +601,11 @@ final class SharedMarketRepository {
           );
           continue;
         }
-        final item = _regions[part.key.region]?[part.key.itemId];
+        final item = forceRefresh
+            ? (_regions[part.key.region]?[part.key.itemId])
+            : cachedItem(part.key);
         final fresh =
+            part.part != SharedMarketPart.priceHistory &&
             item != null &&
             (part.part == SharedMarketPart.quote
                 ? item.quoteIsFresh(now, age)
@@ -537,6 +704,8 @@ final class SharedMarketRepository {
     });
   }
 
+  void updateRequestPriorities() => _schedulePump();
+
   void _pump() {
     if (_closed || !_pacer.canStart) return;
     // Read dynamic feature priorities once per dispatch turn, not per item.
@@ -548,6 +717,12 @@ final class SharedMarketRepository {
         /* An optional UI priority must not fail a data request. */
       }
     }
+    final hasBackground = _calls.any(
+      (call) => call.inBackground?.call() == true,
+    );
+    bool background(_PendingPart part) =>
+        hasBackground &&
+        part.callers.every((c) => c.inBackground?.call() == true);
     while (_jobs.length < concurrency && _queue.isNotEmpty && _pacer.canStart) {
       final activeByRegion = <String, int>{};
       for (final job in _jobs) {
@@ -557,7 +732,22 @@ final class SharedMarketRepository {
           ifAbsent: () => 1,
         );
       }
+      final foregroundQueued =
+          hasBackground && _queue.values.any((part) => !background(part));
+      final window = _requestWindow;
+      final reserveWait = hasBackground && window != null
+          ? window.delayForStarts(1 + window.limit ~/ 4)
+          : Duration.zero;
+      if (reserveWait > Duration.zero && _backgroundWake?.isActive != true) {
+        _backgroundWake = Timer(reserveWait, _schedulePump);
+      }
       bool eligible(_PendingPart part) {
+        if (background(part) &&
+            (foregroundQueued ||
+                _jobs.length >= 2 ||
+                reserveWait > Duration.zero)) {
+          return false;
+        }
         final region = part.key.key.region;
         return !_policy(region).isBlocked(_clock()) &&
             !_probingPauseRegions.contains(region) &&
@@ -654,9 +844,12 @@ final class SharedMarketRepository {
 
   Future<void> _execute(_HttpJob job) async {
     final books = job.parts.first.key.part == SharedMarketPart.orderBook;
+    final history = job.parts.first.key.part == SharedMarketPart.priceHistory;
     final ids = job.parts.map((part) => part.key.key.itemId).toList();
     try {
-      final endpoint = books
+      final endpoint = history
+          ? 'GetMarketPriceInfo'
+          : books
           ? 'GetBiddingInfoList'
           : ids.length > 1
           ? 'GetWorldMarketSearchList'
@@ -678,7 +871,7 @@ final class SharedMarketRepository {
                   : {
                       'keyType': 0,
                       'mainKey': int.parse(ids.single),
-                      if (books) 'subKey': 0,
+                      if (books || history) 'subKey': 0,
                     },
             ),
             abortTrigger: job.aborted.future,
@@ -748,7 +941,14 @@ final class SharedMarketRepository {
         );
         return;
       }
-      if (ids.length > 1) {
+      if (history) {
+        final prices = MarketPriceHistory(
+          now,
+          decodeDailyMarketPrices(response.bytes),
+        );
+        _clearPauseOnSuccess(job.region);
+        _finishPart(job.parts.single, null, history: prices);
+      } else if (ids.length > 1) {
         final decoded = decodeOpportunityBulkQuotes(
           bytes: response.bytes,
           requestedIds: ids,
@@ -945,6 +1145,7 @@ final class SharedMarketRepository {
   void _finishPart(
     _PendingPart part,
     OpportunityMarketItem? item, {
+    MarketPriceHistory? history,
     String? failure,
     bool rateLimited = false,
     bool retryable = false,
@@ -957,13 +1158,20 @@ final class SharedMarketRepository {
       _recentFailures.remove(part.key);
       final region = _regions.putIfAbsent(part.key.key.region, () => {});
       region[item.itemId] = region[item.itemId]?.mergeFrom(item) ?? item;
+      _noteReading(
+        part.key.key.region,
+        item.quoteFetchedAt ?? item.bookFetchedAt,
+      );
       receipt = _receipt(part.key, item, fromCache: false);
+      _marketRevision++;
       _revision++;
       _scheduleSave();
       if (!_receipts.isClosed) _receipts.add(receipt);
+    } else if (history != null) {
+      _recentFailures.remove(part.key);
     } else if (!rateLimited && part.callers.isNotEmpty) {
       _recentFailures[part.key] = (
-        until: _clock().add(const Duration(seconds: 30)),
+        until: _clock().add(failureFreshness),
         reason: failure ?? 'Market unavailable',
         retryable: retryable,
       );
@@ -973,7 +1181,8 @@ final class SharedMarketRepository {
         call,
         part.key,
         receipt,
-        failure: failure ?? (item == null ? 'Market unavailable' : null),
+        history: history,
+        failure: failure,
         rateLimited: rateLimited,
         retryable: retryable,
         pause: pause,
@@ -1015,6 +1224,7 @@ final class SharedMarketRepository {
     _FetchCall call,
     SharedMarketPartKey part,
     SharedMarketReceipt? receipt, {
+    MarketPriceHistory? history,
     String? failure,
     bool rateLimited = false,
     bool retryable = false,
@@ -1027,7 +1237,9 @@ final class SharedMarketRepository {
         call.rateLimited = true;
         call.onRateLimited?.call();
       }
-      if (receipt != null) {
+      if (history != null) {
+        call.histories[part.key] = history;
+      } else if (receipt != null) {
         call.items[part.key] =
             call.items[part.key]?.mergeFrom(receipt.item) ?? receipt.item;
         call.onItem?.call(receipt);
@@ -1050,6 +1262,7 @@ final class SharedMarketRepository {
       call.done.complete(
         SharedMarketBatch(
           items: call.items,
+          histories: call.histories,
           failures: call.failures,
           rateLimited: call.rateLimited,
           retryableFailures: call.retryableFailures,
@@ -1148,20 +1361,37 @@ final class SharedMarketRepository {
       return;
     }
     final revision = _revision;
-    final copy = <String, Map<String, OpportunityMarketItem>>{
-      for (final region in _regions.entries) region.key: Map.of(region.value),
-    };
+    final now = _clock();
+    final marketRevision = _marketRevision;
+    final saveMarket =
+        !sessionOnly &&
+        cacheStore != null &&
+        marketRevision != _writtenMarketRevision;
     final pauseCopy = Map<String, MarketRequestPause>.of(_pauses);
     final write = Future.wait<void>([
       if (_requestWindowStore != null)
         _requestWindowStore!.save(_requestWindow!.snapshot()),
-      if (cacheStore != null) cacheStore!.save(copy),
+      if (saveMarket) cacheStore!.save(_regions, asOf: now, maxAge: persistFor),
+      if (saveMarket && _listingStore != null && _sessionListings.isNotEmpty)
+        _listingStore.save(
+          {
+            for (final r in _sessionListings.entries)
+              r.key: {
+                for (final e in r.value.entries)
+                  if (identical(_regions[r.key]?[e.key], e.value.source))
+                    e.key: e.value.item,
+              },
+          },
+          asOf: now,
+          maxAge: persistFor,
+        ),
       if (pauseStore != null) pauseStore!.save(pauseCopy),
     ]).then<void>((_) {});
     _saving = write;
     try {
       await write;
       _savedRevision = revision;
+      _writtenMarketRevision = marketRevision;
       persistenceError = null;
     } on Object catch (error) {
       persistenceError = error;
@@ -1177,6 +1407,7 @@ final class SharedMarketRepository {
   Future<void> _close() async {
     _closed = true;
     _pacer.close();
+    _backgroundWake?.cancel();
     _saveTimer?.cancel();
     for (final call in _calls.toList()) {
       _cancel(call);
@@ -1211,6 +1442,7 @@ final class _FetchCall {
     this.priorityKeys,
     this.onRateLimited,
     this.recovery,
+    this.inBackground,
   ) : requested = Set.of(requested),
       pending = Set.of(requested);
   final Set<SharedMarketPartKey> requested;
@@ -1221,8 +1453,10 @@ final class _FetchCall {
   final Iterable<SharedMarketKey> Function()? priorityKeys;
   final void Function()? onRateLimited;
   final bool recovery;
+  final bool Function()? inBackground;
   final done = Completer<SharedMarketBatch>();
   final items = <SharedMarketKey, OpportunityMarketItem>{};
+  final histories = <SharedMarketKey, MarketPriceHistory>{};
   final failures = <SharedMarketPartKey, String>{};
   final retryableFailures = <SharedMarketPartKey>{};
   final pauses = <String, MarketRequestPause>{};

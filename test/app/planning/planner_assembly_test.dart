@@ -14,6 +14,33 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const assembly = PlannerAssembly();
 
+  test('ingredient completion retains existing spelling and first missing alias', () {
+    Ingredient ingredient(String name, List<String> options) => Ingredient(
+      name: name,
+      quantity: 1,
+      options: options,
+      substituteGroup: null,
+      substituteRatios: const {},
+    );
+    final existing = _recipe('Herb', 'gathered', vendor: 'Original vendor');
+    final result = assembly.assembleRecipes(
+      catalog: _catalog({
+        'Herb': existing,
+        'Potion': _recipe('Potion', 'alchemy', ingredients: [
+          ingredient(' herb ', ['HERB', ' New Leaf ', 'NEW LEAF', 'new leaf']),
+        ]),
+      }),
+      state: _modeState(),
+      supportingData: const {},
+      mode: CraftMode.alchemy,
+    );
+    expect(result['Herb'], same(existing));
+    expect(result.keys.where((name) => name.trim().toLowerCase() == 'herb'), ['Herb']);
+    expect(result.keys.where((name) => name.trim().toLowerCase() == 'new leaf'), ['New Leaf']);
+    expect(result['New Leaf']!.type, 'gathered');
+    expect(result['Herb']!.vendor, 'Original vendor');
+  });
+
   test('merges edits, metadata, alternatives, and hidden items', () {
     final catalog = _catalog({
       'Base': _recipe('Base', 'gathered'),

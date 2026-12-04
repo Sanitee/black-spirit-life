@@ -136,17 +136,10 @@ IngredientQualityProfile ingredientQualityProfile({
       _containsMapKey(rules.cookingSpecialMap, ingredientName)) {
     return IngredientQualityProfile.blue;
   }
-  final folded = _foldName(ingredientName);
-  final isOrdinaryMushroom =
-      folded.contains('mushroom') &&
-      !folded.contains('truffle') &&
-      !folded.contains('high-quality') &&
-      !folded.contains('special') &&
-      !folded.contains('big ') &&
-      !folded.contains('hypha');
+  // A name containing "mushroom" is not evidence that quality grades exist.
+  // Only the recorded ingredient families may generate quality alternatives.
   if (_containsName(rules.qualityIngredients, ingredientName) ||
-      _containsMapKey(rules.qualityConversions, ingredientName) ||
-      isOrdinaryMushroom) {
+      _containsMapKey(rules.qualityConversions, ingredientName)) {
     return IngredientQualityProfile.material;
   }
   return IngredientQualityProfile.none;

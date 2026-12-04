@@ -5,6 +5,8 @@ import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
+import 'package:bdo_craft_planner_flutter/features/planner/planner_inventory_input.dart';
+import 'package:bdo_craft_planner_flutter/features/planner/planner_light_controls.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_shared.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_item_info_view.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/market_region_selector.dart';
@@ -280,7 +282,7 @@ void main() {
       const ValueKey<String>('planner-afk-total:Sunrise Herb'),
     );
     expect(tester.widget<Text>(maximumTotal).data, '80');
-    expect(find.text('LOAD AMOUNT'), findsOneWidget);
+    expect(find.text('BATCH TOTAL'), findsOneWidget);
     expect(popover, findsOneWidget);
     await tester.tapAt(const Offset(5, 5));
     await tester.pumpAndSettle();
@@ -2370,7 +2372,9 @@ void main() {
               widget is AppSurface &&
               widget.semanticLabel == 'Planner commands',
         );
-        expect(tester.getSize(commandHost).height, 96);
+        // Long selected names may need a second command row.
+        expect(tester.getSize(commandHost).height, lessThanOrEqualTo(160));
+        expect(tester.takeException(), isNull);
         expect(
           tester.widget<AppSurface>(commandHost).role,
           AppSurfaceRole.layout,
@@ -2485,10 +2489,10 @@ void main() {
       for (final key in <String>['P05', 'P06']) {
         expect(sakuraGeometry[key]!.right, ledgerGeometry[key]!.right);
         expect(sakuraGeometry[key]!.top, ledgerGeometry[key]!.top);
-        expect(sakuraGeometry[key]!.height, 40);
+        expect(sakuraGeometry[key]!.height, greaterThanOrEqualTo(52));
       }
       expect(sakuraGeometry['need']!.left - sakuraGeometry['queue']!.right, 44);
-      expect(sakuraGeometry['command']!.height, 96);
+      expect(sakuraGeometry['command']!.height, greaterThanOrEqualTo(96));
       expect(
         sakuraGeometry['queue']!.top - sakuraGeometry['command']!.bottom,
         44,
@@ -2668,7 +2672,9 @@ void main() {
     );
     final decoration = commandMaterial.decoration! as BoxDecoration;
     expect(decoration.gradient, isNotNull);
-    expect(tester.getSize(commandHost).height, 82);
+    final light = tester.getRect(find.byKey(PlannerActionKeys.p05));
+    expect(tester.getSize(commandHost).height, light.height + 33);
+    expect(tester.getRect(commandHost).contains(light.bottomRight), isTrue);
 
     final target = tester.getRect(find.byKey(PlannerActionKeys.p01));
     final recipes = tester.getRect(find.byKey(PlannerActionKeys.p03));
@@ -2743,7 +2749,7 @@ void main() {
       rebuild,
     );
     final commandRect = tester.getRect(commandHost);
-    expect(commandRect.bottom - target.bottom, 7);
+    expect(commandRect.bottom - light.bottom, 6);
 
     expect(tester.takeException(), isNull);
     await harness.controller.dispose();
@@ -2913,8 +2919,22 @@ void main() {
     expect(queueIcon.size, const Size.square(54));
     expect(queueName.left - queueIcon.right, 14);
     expect(completion.size, const Size.square(48));
-    expect(completion.top, closeTo(queueIcon.top, .01));
-    expect(queueName.top, closeTo(queueIcon.top, .01));
+    final details = tester.getRect(
+      find.byKey(const ValueKey('planner-queue-details:Intermediate Reagent')),
+    );
+    final iconAndOwned = tester.getRect(
+      find.ancestor(
+        of: find
+            .byWidgetPredicate(
+              (w) => w is PlannerItemIcon && w.name == 'Intermediate Reagent',
+            )
+            .first,
+        matching: find.byType(PlannerInventoryInput),
+      ),
+    );
+    expect(iconAndOwned.center.dy, closeTo(details.center.dy, .01));
+    expect(completion.top, closeTo(details.top, .01));
+    expect(queueName.top, closeTo(details.top, .01));
     expect(
       tester.getSize(expandedQueueCard).height,
       tester.getSize(collapsedQueueCard).height + 64,
@@ -3041,47 +3061,22 @@ void main() {
     await harness.controller.dispose();
   });
 
-  testWidgets('Standard command toggles hug their marker and label', (
+  testWidgets('Standard command lights share compact square geometry', (
     tester,
   ) async {
     await setPlannerTestSize(tester, const Size(1500, 940));
     final harness = PlannerTestHarness();
     await tester.pumpWidget(harness.plannerHost());
     await tester.pump(const Duration(milliseconds: 200));
-
-    final fullTarget = find.byKey(PlannerActionKeys.p05);
-    final ignoreOwned = find.byKey(PlannerActionKeys.p06);
-    final fullRect = tester.getRect(fullTarget);
-    final ignoreRect = tester.getRect(ignoreOwned);
-    expect(fullRect.height, 32);
-    expect(ignoreRect.height, 32);
-    expect(fullRect.width, lessThan(350));
-    expect(ignoreRect.width, lessThan(380));
-    expect(ignoreRect.width, greaterThan(fullRect.width));
-
-    final marker = find.descendant(
-      of: fullTarget,
-      matching: find.byKey(PlannerToggle.standardMarkerKey),
-    );
-    final label = find.descendant(
-      of: fullTarget,
-      matching: find.text('FULL TARGET AMOUNT'),
-    );
-    final markerRect = tester.getRect(marker);
-    final labelRect = tester.getRect(label);
-    expect(markerRect.size, const Size.square(20));
-    expect(markerRect.left - fullRect.left, closeTo(10, .01));
-    expect(labelRect.left - markerRect.right, closeTo(7, .01));
-    expect(fullRect.right - labelRect.right, closeTo(10, .01));
-    expect(markerRect.center.dy, closeTo(labelRect.center.dy, .01));
-    expect(
-      tester
-          .widget<Icon>(
-            find.descendant(of: marker, matching: find.byIcon(Icons.check)),
-          )
-          .size,
-      12,
-    );
+    final full = tester.getRect(find.byKey(PlannerActionKeys.p05));
+    final inventory = tester.getRect(find.byKey(PlannerActionKeys.p06));
+    expect(full.width, full.height);
+    expect(full.width, greaterThanOrEqualTo(52));
+    expect(inventory.size, full.size);
+    expect(inventory.left - full.right, 8);
+    expect(inventory.top, full.top);
+    expect(find.text('Full\nAmount'), findsOneWidget);
+    expect(find.text('FULL TARGET AMOUNT'), findsNothing);
     expect(tester.takeException(), isNull);
     await harness.controller.dispose();
   });
@@ -3200,6 +3195,9 @@ void main() {
         findsOneWidget,
       );
 
+      // A content-sized substitute popup can cover the centered icon.
+      await tester.tapAt(const Offset(20, 20));
+      await tester.pump();
       await tester.tap(needAction);
       await tester.pump();
       expect(
@@ -3421,8 +3419,10 @@ void main() {
       AppButtonRole.primary,
     );
     expect(
-      tester.widget<AppButton>(find.byKey(PlannerActionKeys.p05)).role,
-      AppButtonRole.optionPill,
+      tester
+          .widget<PlannerLightButton>(find.byKey(PlannerActionKeys.p05))
+          .value,
+      harness.controller.active.state.value.ignoreTargetInventory,
     );
     expect(
       tester.widget<AppButton>(find.byKey(PlannerActionKeys.p07)).role,

@@ -138,15 +138,17 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
     final focused = _feedbackEnabled && _focused;
     final pressed = _feedbackEnabled && _pressed;
     final copper =
-        !diagnosticEarlierResourcePillPaint && widget.leadingWidth != null;
+        !layered &&
+        !diagnosticEarlierResourcePillPaint &&
+        widget.leadingWidth != null;
     final active = widget.selected || hovered || focused;
     // Copper reflection lives in the bay and rim. Hovering must not brighten
     // the reading plane or change the user's transparency beneath the text.
     final fill = (copper ? widget.selected : active)
-        ? math.max(.24, strength * (layered ? .66 : 1))
+        ? math.max(.24, strength * (layered ? .34 : 1))
         : math.max(
             .02,
-            strength * (layered ? .48 : 1) * (widget.quiet ? .5 : 1),
+            strength * (layered ? .15 : 1) * (widget.quiet ? .5 : 1),
           );
     final radius = BorderRadius.all(
       Radius.circular(diagnosticEarlierResourcePillPaint ? 10 : 8),
@@ -199,7 +201,9 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
               ),
     );
     final decoration =
-        diagnosticEarlierResourcePillPaint || widget.leadingWidth == null
+        layered ||
+            diagnosticEarlierResourcePillPaint ||
+            widget.leadingWidth == null
         ? BoxDecoration(borderRadius: radius, gradient: face, border: border)
         : _ResourceMapArtworkBayDecoration(
             face: face,
@@ -225,42 +229,44 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
       type: MaterialType.transparency,
       child: Padding(padding: widget.padding, child: widget.child),
     );
-    Widget paintOption(double reflection, Widget child) => CustomPaint(
-      painter: diagnosticEarlierResourcePillPaint
-          ? EarlierResourcePillLens(
-              light: chrome.chromeHighlight,
-              shade: chrome.chromeBase,
-              strength: fill,
-              pressed: pressed,
-            )
-          : _OptionLens(
-              shade: chrome.chromeBase,
-              strength: fill,
-              pressed: pressed,
-              depth: copper ? 5 : 4,
-            ),
-      foregroundPainter: diagnosticEarlierResourcePillPaint
-          ? EarlierResourcePillEdge(
-              color: chrome.primary,
-              strength: strength,
-              selected: widget.selected,
-              focused: focused,
-              hovered: hovered,
-              pressed: pressed,
-            )
-          : _OptionEdge(
-              color: chrome.accent,
-              interactionColor: chrome.primary,
-              lightSurface: chrome.brightness == Brightness.light,
-              strength: strength,
-              selected: widget.selected,
-              focused: focused,
-              hovered: copper ? false : hovered,
-              pressed: pressed,
-              copperReflection: copper ? reflection : null,
-            ),
-      child: child,
-    );
+    Widget paintOption(double reflection, Widget child) => layered
+        ? child
+        : CustomPaint(
+            painter: diagnosticEarlierResourcePillPaint
+                ? EarlierResourcePillLens(
+                    light: chrome.chromeHighlight,
+                    shade: chrome.chromeBase,
+                    strength: fill,
+                    pressed: pressed,
+                  )
+                : _OptionLens(
+                    shade: chrome.chromeBase,
+                    strength: fill,
+                    pressed: pressed,
+                    depth: copper ? 5 : 4,
+                  ),
+            foregroundPainter: diagnosticEarlierResourcePillPaint
+                ? EarlierResourcePillEdge(
+                    color: chrome.primary,
+                    strength: strength,
+                    selected: widget.selected,
+                    focused: focused,
+                    hovered: hovered,
+                    pressed: pressed,
+                  )
+                : _OptionEdge(
+                    color: chrome.accent,
+                    interactionColor: chrome.primary,
+                    lightSurface: chrome.brightness == Brightness.light,
+                    strength: strength,
+                    selected: widget.selected,
+                    focused: focused,
+                    hovered: copper ? false : hovered,
+                    pressed: pressed,
+                    copperReflection: copper ? reflection : null,
+                  ),
+            child: child,
+          );
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() {
@@ -282,7 +288,9 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
           child: DecoratedBox(
             decoration: _cardContactDecoration(
               borderRadius: radius,
-              boxShadow: diagnosticEarlierResourcePillPaint
+              boxShadow: layered
+                  ? const <BoxShadow>[]
+                  : diagnosticEarlierResourcePillPaint
                   ? [
                       BoxShadow(
                         color: Colors.black.withValues(

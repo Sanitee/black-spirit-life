@@ -121,6 +121,9 @@ final class SharedGatheringMarketLoader {
         quoteFetchedAt: item.quoteFetchedAt,
         unavailable: item.unlisted,
       ),
+      SharedMarketPart.priceHistory => throw StateError(
+        'Unexpected price history receipt',
+      ),
       SharedMarketPart.orderBook => GatheringMarketReceipt(
         itemId: receipt.key.itemId,
         preorders: item.preorderCount,

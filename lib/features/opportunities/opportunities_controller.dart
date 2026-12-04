@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../app/state/planner_application_controller.dart';
 import '../../data/catalog/catalog_repository.dart';
+import '../../data/market/daily_market_snapshot.dart';
 import '../../data/market/market_response_guard.dart';
 import '../../data/market/shared_market_repository.dart';
 import '../../data/opportunities/exchange_catalog.dart';
@@ -80,6 +81,8 @@ class OpportunitiesController extends ChangeNotifier {
     required Directory directory,
     this.autoCheck = false,
     this.prefetchAll = false,
+    this.exchangesOnly = false,
+    this.sharedPrices,
     DateTime Function()? clock,
     OpportunityMarketService Function(String region)? serviceFactory,
     OpportunityMarketObservationStore? observationStore,
@@ -106,6 +109,7 @@ class OpportunitiesController extends ChangeNotifier {
       mode.state.addListener(_plannerChanged);
     }
     appController.marketTax.addListener(_plannerChanged);
+    if (exchangesOnly) preferences.section = 'exchanges';
     ready = _load();
   }
 
@@ -113,12 +117,59 @@ class OpportunitiesController extends ChangeNotifier {
   // Keep saved calculations usable while an on-demand update is in progress.
   // Network freshness is deliberately separate from display/valuation age.
   static const automaticMarketAge = sharedMarketFreshness;
-  // Browsing this workspace is not a five-minute refresh gesture. Only a
-  // genuine tab entry/startup uses the shorter shared freshness policy.
-  static const inWorkspaceMarketAge = Duration(minutes: 30);
+  static const inWorkspaceMarketAge = sharedMarketFreshness;
   final PlannerApplicationController appController;
   final bool autoCheck;
   final bool prefetchAll;
+  final bool exchangesOnly;
+  final DailyMarketFeed? sharedPrices;
+  final _appliedSharedFiles = <String, DailyMarketSnapshot>{};
+  final _sharedPriceChecks = <String, DateTime>{};
+  DailyMarketSnapshot? get appliedSharedFile =>
+      _appliedSharedFiles[preferences.region];
+  DateTime? get sharedPricesAt => _sharedPriceChecks[preferences.region];
+  int _sharedRevision = 0;
+
+  Future<void> refreshSharedPrices({
+    bool manual = true,
+    void Function(DailyMarketSnapshot?)? onApplied,
+  }) async {
+    final feed = sharedPrices;
+    if (feed == null || _disposed || loading) return;
+    final region = preferences.region;
+    final revision = ++_sharedRevision;
+
+    final file = await feed.read(region, clock().toUtc(), force: manual);
+    if (_disposed ||
+        revision != _sharedRevision ||
+        region != preferences.region) {
+      return;
+    }
+    if (!manual &&
+        file != null &&
+        identical(file, _appliedSharedFiles[region])) {
+      return;
+    }
+    var received = false;
+    for (final item in file?.items.values ?? const <OpportunityMarketItem>[]) {
+      if (item.bookIsFresh(clock(), cachedMarketMaxAge)) {
+        _mergeMarketItem(region, item);
+        received = true;
+      }
+    }
+    if (received) {
+      _appliedSharedFiles[region] = file!;
+      _sharedPriceChecks[region] = file.latestReading!;
+      notice = null;
+      recalculate();
+      _notifyPrices();
+    } else {
+      notice = 'Shared prices unavailable. You can check the live market.';
+    }
+    notifyListeners();
+    onApplied?.call(received ? file : null);
+  }
+
   final CatalogRepository catalog;
   RecipeBookController? _itemInfoController;
 
@@ -179,6 +230,57 @@ class OpportunitiesController extends ChangeNotifier {
   late final Future<void> ready;
   OpportunitiesPreferences preferences = OpportunitiesPreferences();
   final ValueNotifier<double> contentScale = ValueNotifier(1);
+  final _contentRevision = ValueNotifier<int>(0);
+  Listenable get contentChanges => _contentRevision;
+
+  final _sinceScroll = Stopwatch();
+  Timer? _pricePaintTimer;
+  static const _scrollSettle = Duration(milliseconds: 160);
+
+  void noteListScroll() {
+    _sinceScroll
+      ..reset()
+      ..start();
+  }
+
+  void _notifyPrices() {
+    // Keep sorting and relayout out of a moving list. Raw receipts, dialogs and
+    // the market indicator continue updating while the user turns the wheel.
+    final remaining = _scrollSettle - _sinceScroll.elapsed;
+    if (_sinceScroll.isRunning && remaining > Duration.zero) {
+      _pricePaintTimer ??= Timer(remaining, _flushPricePaint);
+    } else {
+      _pricePaintTimer?.cancel();
+      _pricePaintTimer = null;
+      _contentRevision.value++;
+    }
+    super.notifyListeners();
+  }
+
+  void _flushPricePaint() {
+    _pricePaintTimer = null;
+    if (_disposed) return;
+    final remaining = _scrollSettle - _sinceScroll.elapsed;
+    if (_sinceScroll.isRunning && remaining > Duration.zero) {
+      _pricePaintTimer = Timer(remaining, _flushPricePaint);
+    } else {
+      _contentRevision.value++;
+    }
+  }
+
+  @override
+  void notifyListeners() {
+    // A filter change or other explicit action always paints immediately.
+    _sinceScroll.stop();
+    _pricePaintTimer?.cancel();
+    _pricePaintTimer = null;
+    _contentRevision.value++;
+    super.notifyListeners();
+  }
+
+  // Moving the visible order-book window updates progress and open dialogs.
+  // The cards update when prices, availability, settings or freshness change.
+  void _notifyMarketProgress() => super.notifyListeners();
 
   /// Live sizing has no calculation, network, or persistence side effects.
   void previewContentScale(double value) {
@@ -201,6 +303,7 @@ class OpportunitiesController extends ChangeNotifier {
   }
 
   final Map<String, Map<String, OpportunityMarketItem>> _regionItems = {};
+  OpportunityMarketSnapshot? _marketSnapshot;
   List<OpportunityQuote> quotes = [];
   List<OpportunityBestUseQuote> bestUseQuotes = [];
   final Map<CraftMode, _BestUseSource> _bestUseSources = {};
@@ -392,6 +495,7 @@ class OpportunitiesController extends ChangeNotifier {
   Set<String> _demandDepthIds = {};
   final Map<Object, (String, CraftMode)> _cardMarketInterests = Map.identity();
   Set<String> _cardDepthIds = {};
+  Set<String> _cardQuoteIds = {};
   Timer? _cardInterestTimer;
   Duration? _cardEntryMaxAge;
   Set<SharedMarketPartKey> _scanParts = {};
@@ -429,10 +533,15 @@ class OpportunitiesController extends ChangeNotifier {
   ModeFeatureController get modeController =>
       appController.modes[preferences.mode]!;
   ModeState get state => modeController.state.value;
-  OpportunityMarketSnapshot get market => OpportunityMarketSnapshot(
-    region: preferences.region,
-    items: _regionItems[preferences.region] ?? {},
-  );
+  OpportunityMarketSnapshot get market {
+    final region = preferences.region;
+    final snapshot = _marketSnapshot;
+    if (snapshot != null && snapshot.region == region) return snapshot;
+    return _marketSnapshot = OpportunityMarketSnapshot(
+      region: region,
+      items: _regionItems[region] ?? const {},
+    );
+  }
 
   /// Raw receipts can reach the screen before a coherent financial calculation
   /// finishes. They do not replace any of that calculation's cost/profit data.
@@ -554,6 +663,7 @@ class OpportunitiesController extends ChangeNotifier {
       _explicitDepthIds = {};
       _detailPriorityIds = {};
       _cardDepthIds = {};
+      _cardQuoteIds = {};
       _cardEntryMaxAge = null;
       _cardInterestTimer?.cancel();
       _cardInterestTimer = null;
@@ -604,18 +714,26 @@ class OpportunitiesController extends ChangeNotifier {
       return;
     }
     final ids = <String>{};
+    final quoteIds = <String>{};
     if (_workspaceActive && preferences.section == 'crafting') {
-      final eligibleNames = {
-        for (final quote in visibleQuotes) quote.recipeName,
+      final eligible = {
+        for (final quote in _visibleCraftCandidates) quote.recipeName: quote,
       };
       for (final (name, mode) in _cardMarketInterests.values) {
-        if (mode != preferences.mode || !eligibleNames.contains(name)) continue;
+        final quote = eligible[name];
+        if (mode != preferences.mode || quote == null) continue;
         final id = _outputMarketIds[name];
         if (id != null && isOpportunityMarketRequestEligible(id)) ids.add(id);
+        for (final input in quote.ingredients) {
+          final id = input.itemId;
+          if (id != null && isOpportunityMarketRequestEligible(id)) {
+            quoteIds.add(id);
+          }
+        }
       }
     } else if (_workspaceActive && preferences.section == 'best-use') {
       final visible = {
-        for (final use in visibleBestUseQuotes)
+        for (final use in _visibleBestUseCandidates)
           (use.recipe.name, use.mode): use,
       };
       for (final interest in _cardMarketInterests.values) {
@@ -625,12 +743,15 @@ class OpportunitiesController extends ChangeNotifier {
         if (id != null) ids.add(id);
       }
     }
-    final added = ids.difference(_cardDepthIds).isNotEmpty;
+    final added =
+        ids.difference(_cardDepthIds).isNotEmpty ||
+        quoteIds.difference(_cardQuoteIds).isNotEmpty;
+    _cardQuoteIds = quoteIds;
     if (!setEquals(ids, _cardDepthIds)) {
       _cardDepthIds = ids;
       _depthScopeChanged(schedule: false, preserveStoppedRecovery: true);
     }
-    if (ids.isEmpty) return;
+    if (ids.isEmpty && quoteIds.isEmpty) return;
     // Tab activation can precede the first card build. Consume that stricter
     // check only after its initial debounced batch exists; later scrolling uses
     // the ordinary thirty-minute age.
@@ -777,7 +898,7 @@ class OpportunitiesController extends ChangeNotifier {
       _settleRecoveryCycle(preferences.region);
     }
     if (schedule) unawaited(_queueDepthCheck());
-    if (!_disposed) notifyListeners();
+    if (!_disposed) _notifyMarketProgress();
   }
 
   void _updateDemandDepthScope() {
@@ -807,7 +928,9 @@ class OpportunitiesController extends ChangeNotifier {
     bool userInitiated = false,
     Duration maxAge = inWorkspaceMarketAge,
   }) {
-    if (_disposed || loading || _activeDepthIds.isEmpty) {
+    if (_disposed ||
+        loading ||
+        (_activeDepthIds.isEmpty && _cardQuoteIds.isEmpty)) {
       return Future<void>.value();
     }
     _pendingDepthCheck = true;
@@ -834,12 +957,36 @@ class OpportunitiesController extends ChangeNotifier {
         _forceDepthCheck = false;
         _depthUserInitiated = false;
         final ids = _activeDepthIds;
-        if (ids.isEmpty) continue;
+        if (!force &&
+            !userInitiated &&
+            sharedPrices != null &&
+            preferSharedListings(ids.length)) {
+          await refreshSharedPrices(manual: false);
+          continue;
+        }
+        // Stock on a visible output alone cannot price a recipe. Fill missing
+        // ingredient summaries in the same paced check, without fetching books
+        // for ingredients or repeatedly retrying a known unavailable price.
+        final missingInputs = {
+          for (final id in _cardQuoteIds)
+            if (!(_regionItems[region]?[id]?.quoteIsFresh(
+                      clock(),
+                      maxMarketAge,
+                    ) ??
+                    false) &&
+                !_marketFailures.containsKey(
+                  _marketPart(region, id, SharedMarketPart.quote),
+                ))
+              id,
+        };
+        if (ids.isEmpty && missingInputs.isEmpty) continue;
         final cycle = _recoveryCycles[region];
         final deferred = !force && cycle?.waiting == true
             ? cycle!.retryableParts
             : const <SharedMarketPartKey>{};
         final parts = {
+          for (final id in missingInputs)
+            _marketPart(region, id, SharedMarketPart.quote),
           for (final id in ids)
             _marketPart(region, id, SharedMarketPart.orderBook),
           for (final id in ids)
@@ -849,7 +996,9 @@ class OpportunitiesController extends ChangeNotifier {
         }..removeAll(deferred);
         if (parts.isEmpty) continue;
         await _refreshTargets(
-          {'$region:details': ids},
+          {
+            '$region:details': {...ids, ...missingInputs},
+          },
           onlyStale: !force,
           recoveryParts: parts,
           detail: true,
@@ -863,7 +1012,7 @@ class OpportunitiesController extends ChangeNotifier {
       _pendingDepthMaxAge = null;
       _forceDepthCheck = false;
       _depthUserInitiated = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed) _notifyMarketProgress();
     }
   }
 
@@ -890,6 +1039,7 @@ class OpportunitiesController extends ChangeNotifier {
   Iterable<String> _priorityIds(Iterable<String> activeIds) sync* {
     yield* _detailPriorityIds;
     yield* _cardDepthIds;
+    yield* _cardQuoteIds;
     final outputs = _recipeMarketIds.keys
         .map((name) => _outputMarketIds[name])
         .toSet();
@@ -905,7 +1055,17 @@ class OpportunitiesController extends ChangeNotifier {
     (currency) => currency.id == preferences.currencyId,
     orElse: () => exchangeCatalog.first,
   );
-  int get owned => preferences.owned[currency.id] ?? 0;
+  int get owned => balanceFor(currency);
+  int balanceFor(ExchangeCurrency selected) {
+    final saved = preferences.owned[selected.id];
+    if (saved != null) return saved;
+    // The currency wallet is separate from inventory and is entered manually.
+    if (!exchangeInventoryIds.contains(selected.item.id)) return 0;
+    return (appController.active.state.value.inventory[selected.item.name] ?? 0)
+        .floor()
+        .clamp(0, 1000000000);
+  }
+
   bool get hasChecked {
     if (loading) return false;
     final items = _regionItems[preferences.region] ?? const {};
@@ -1057,9 +1217,9 @@ class OpportunitiesController extends ChangeNotifier {
     });
   }
 
-  List<OpportunityQuote> get visibleQuotes {
+  Iterable<OpportunityQuote> get _visibleCraftCandidates {
     final sortByExperience = preferences.craftSort == 'exp';
-    final rows = _demandCandidates
+    return _demandCandidates
         .where(
           (quote) => !preferences.demandOnly || _demandStockFor(quote) == 0,
         )
@@ -1069,8 +1229,12 @@ class OpportunitiesController extends ChangeNotifier {
           }
           final known = experienceForQuote(quote) != null;
           return preferences.unknownExpFilter == 'hide' ? known : !known;
-        })
-        .toList();
+        });
+  }
+
+  List<OpportunityQuote> get visibleQuotes {
+    final sortByExperience = preferences.craftSort == 'exp';
+    final rows = _visibleCraftCandidates.toList();
     double? sortValue(OpportunityQuote quote) =>
         switch (preferences.craftSort) {
           'preorders' => _demandFor(quote),
@@ -1091,8 +1255,9 @@ class OpportunitiesController extends ChangeNotifier {
               preferences.mode,
             ),
     };
+    final values = {for (final row in rows) row: sortValue(row)};
     rows.sort((a, b) {
-      final av = sortValue(a), bv = sortValue(b);
+      final av = values[a], bv = values[b];
       if (av == null && bv != null) return 1;
       if (av != null && bv == null) return -1;
       var comparison = av == null || bv == null ? 0 : av.compareTo(bv);
@@ -1249,17 +1414,21 @@ class OpportunitiesController extends ChangeNotifier {
             )
             .length;
 
+  Iterable<OpportunityBestUseQuote> get _visibleBestUseCandidates =>
+      _bestUseFilterCandidates.where(
+        (use) => !preferences.demandOnly || _bestUseStock(use) == 0,
+      );
+
   List<OpportunityBestUseQuote> get visibleBestUseQuotes {
     final sort = preferences.craftSort == 'preorders' ? 'preorders' : 'profit';
     final ascending = preferences.craftSortAscending[sort] ?? false;
-    final rows = _bestUseFilterCandidates
-        .where((use) => !preferences.demandOnly || _bestUseStock(use) == 0)
-        .toList();
+    final rows = _visibleBestUseCandidates.toList();
     double? value(OpportunityBestUseQuote use) => sort == 'preorders'
         ? _currentDemand(_bestUseOutput(use), clock(), cachedMarketMaxAge)
         : use.extraProfitPerUnit;
+    final values = {for (final row in rows) row: value(row)};
     rows.sort((a, b) {
-      final av = value(a), bv = value(b);
+      final av = values[a], bv = values[b];
       if (av == null && bv != null) return 1;
       if (av != null && bv == null) return -1;
       final compared = av == null || bv == null
@@ -1379,7 +1548,7 @@ class OpportunitiesController extends ChangeNotifier {
         bestUseQuotes = next;
         _updateBestUseDepthScope();
         _scheduleCardInterestCheck();
-        notifyListeners();
+        _notifyPrices();
       }
     } on Object {
       if (!_disposed) {
@@ -1388,7 +1557,7 @@ class OpportunitiesController extends ChangeNotifier {
       }
     } finally {
       _calculatingBestUse = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed) _notifyPrices();
     }
   }
 
@@ -1402,7 +1571,7 @@ class OpportunitiesController extends ChangeNotifier {
       // Start on Crafting with fresh searches; restore filters and balances.
       // Tab/category navigation keeps these values on the current controller.
       preferences
-        ..section = 'crafting'
+        ..section = exchangesOnly ? 'exchanges' : 'crafting'
         ..craftSearch = ''
         ..exchangeSearch = ''
         ..bestUseItem = '';
@@ -1432,6 +1601,7 @@ class OpportunitiesController extends ChangeNotifier {
         saved = await _marketCache.load();
       }
       for (final entry in saved.entries) {
+        if (_marketSnapshot?.region == entry.key) _marketSnapshot = null;
         _regionItems[entry.key] = _observations
             .withActivity(entry.key, entry.value, now: clock())
             .map((id, item) => MapEntry(id, item));
@@ -1441,7 +1611,7 @@ class OpportunitiesController extends ChangeNotifier {
     }
     if (_disposed) return;
     loading = false;
-    _assemble();
+    if (!exchangesOnly) _assemble();
     recalculate();
     if (sharedMarket != null) {
       _scheduleAutoCheck(
@@ -1457,6 +1627,10 @@ class OpportunitiesController extends ChangeNotifier {
   }
 
   void _plannerChanged() {
+    if (exchangesOnly) {
+      if (!loading) notifyListeners();
+      return;
+    }
     if (!loading &&
         (!_assemblyMatches() || _economicContext != _quoteContextKey)) {
       // A shared loader may update planner market fields often; those do not
@@ -1703,6 +1877,7 @@ class OpportunitiesController extends ChangeNotifier {
       preferences.bestUseItem,
     );
     mutation(preferences);
+    if (exchangesOnly) preferences.section = 'exchanges';
     final cardContextChanged =
         before.$1 != preferences.section ||
         before.$2 != preferences.mode ||
@@ -1717,6 +1892,7 @@ class OpportunitiesController extends ChangeNotifier {
         _cardDepthIds.isNotEmpty;
     if (cardContextChanged) {
       _cardDepthIds = {};
+      _cardQuoteIds = {};
       _cardEntryMaxAge = null;
     }
     if (before.$3 != preferences.region) {
@@ -1747,7 +1923,7 @@ class OpportunitiesController extends ChangeNotifier {
     }
     _preferencesDirty = true;
     _preferenceRevision++;
-    if (assemble) {
+    if (assemble && !exchangesOnly) {
       _assemble();
     }
     recalculate();
@@ -1873,6 +2049,16 @@ class OpportunitiesController extends ChangeNotifier {
 
   void recalculate({bool marketUpdate = false}) {
     if (_disposed || loading) return;
+    if (exchangesOnly) {
+      if (!marketUpdate && _flushDepth == 0) _marketPausedForFlush = false;
+      if (marketUpdate) {
+        _updateCacheFreshness();
+        _notifyPrices();
+      } else {
+        notifyListeners();
+      }
+      return;
+    }
     // The destination mode must be assembled even if the old mode has no
     // recipes matching this search (and therefore starts no calculation).
     _assemble();
@@ -1944,7 +2130,11 @@ class OpportunitiesController extends ChangeNotifier {
       );
       if (!_calculating) _calculation = _drainCalculations();
     }
-    notifyListeners();
+    if (marketUpdate && quotes.isNotEmpty) {
+      _notifyPrices();
+    } else {
+      notifyListeners();
+    }
   }
 
   void _updateCacheFreshness() {
@@ -2077,8 +2267,10 @@ class OpportunitiesController extends ChangeNotifier {
           ];
           _rememberCraftingQuotes(input);
           _updateDemandDepthScope();
-          if (_cardMarketInterests.isNotEmpty) _scheduleCardInterestCheck();
-          notifyListeners();
+          if (_cardMarketInterests.isNotEmpty && _cardInterestTimer == null) {
+            _scheduleCardInterestCheck();
+          }
+          _notifyPrices();
         } else if (!_disposed && _needsFullCalculation) {
           recalculate(marketUpdate: true);
         }
@@ -2093,7 +2285,7 @@ class OpportunitiesController extends ChangeNotifier {
       }
     } finally {
       _calculating = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed) _notifyPrices();
     }
   }
 
@@ -2155,11 +2347,20 @@ class OpportunitiesController extends ChangeNotifier {
     bool onlyStale = false,
     Duration automaticMaxAge = automaticMarketAge,
   }) async {
+    if (onlyStale &&
+        recipe == null &&
+        sharedPrices != null &&
+        preferSharedListings(_activeDepthIds.length)) {
+      return refreshSharedPrices(manual: false);
+    }
     if (!onlyStale && recipe == null && _manualMarketRefresh != null) {
       return _manualMarketRefresh!.done.future;
     }
     if (!onlyStale && recipe == null && !refreshReadiness.canRefresh) return;
-    if (!onlyStale) _resumeManualMarketCheck();
+    if (!onlyStale) {
+      _sharedRevision++;
+      _resumeManualMarketCheck();
+    }
     if (recipe != null) {
       setInspectedRecipe(recipe);
       return _queueDepthCheck(
@@ -2228,11 +2429,17 @@ class OpportunitiesController extends ChangeNotifier {
     bool onlyStale = true,
     Duration automaticMaxAge = automaticMarketAge,
   }) async {
+    if (onlyStale && sharedPrices != null) {
+      return refreshSharedPrices(manual: false);
+    }
     if (!onlyStale && _manualMarketRefresh != null) {
       return _manualMarketRefresh!.done.future;
     }
     if (!onlyStale && !refreshReadiness.canRefresh) return;
-    if (!onlyStale) _resumeManualMarketCheck();
+    if (!onlyStale) {
+      _sharedRevision++;
+      _resumeManualMarketCheck();
+    }
     if (loading || scanning || _disposed || _flushDepth > 0) return;
     final region = preferences.region;
     final targets = _allRefreshTargets();
@@ -2264,6 +2471,10 @@ class OpportunitiesController extends ChangeNotifier {
     final region = preferences.region;
     final targets = <String, Set<String>>{_selectionKey: _selectionIds()};
     if (preferences.section == 'best-use') return targets;
+    for (final selected in exchangeCatalog) {
+      targets['$region:exchanges:${selected.id}'] = _exchangeIds(selected);
+    }
+    if (exchangesOnly) return targets;
     for (final mode in CraftMode.values) {
       final source = appController.modes[mode]!.state.value;
       var cached = _allModeTargets[mode];
@@ -2287,9 +2498,6 @@ class OpportunitiesController extends ChangeNotifier {
       }
       // The countdown must not rebuild all recipe catalogs each second.
       targets['$region:crafting:${mode.key}'] = cached.$2;
-    }
-    for (final selected in exchangeCatalog) {
-      targets['$region:exchanges:${selected.id}'] = _exchangeIds(selected);
     }
     return targets;
   }
@@ -2469,7 +2677,7 @@ class OpportunitiesController extends ChangeNotifier {
     final ids = {...quoteIds, ...bookIds};
     if (ids.isEmpty) {
       _settleRecoveryCycle(region);
-      notifyListeners();
+      _notifyMarketProgress();
       return;
     }
     final previousReceipts = <SharedMarketPartKey, DateTime?>{
@@ -2522,8 +2730,7 @@ class OpportunitiesController extends ChangeNotifier {
       _marketPublishTimer?.cancel();
       _marketPublishTimer = null;
       if (_disposed) return;
-      if (_changedMarketIds[region]?.isNotEmpty ?? false) _marketRevision++;
-      recalculate(marketUpdate: true);
+      _publishMarketBatch();
     }
 
     void receive(OpportunityMarketItem item) {
@@ -2553,7 +2760,7 @@ class OpportunitiesController extends ChangeNotifier {
             : '$label · ${(completed * 100 / total).round()}%';
         progressFraction = total == 0 ? null : completed / total;
         if (completed == 0) {
-          notifyListeners();
+          _notifyMarketProgress();
         } else {
           _marketPublishTimer ??= Timer(
             const Duration(milliseconds: 200),
@@ -2773,9 +2980,24 @@ class OpportunitiesController extends ChangeNotifier {
     _marketPublishTimer ??= Timer(const Duration(milliseconds: 200), () {
       _marketPublishTimer = null;
       if (_disposed) return;
+      _publishMarketBatch();
+    });
+  }
+
+  void _publishMarketBatch() {
+    if (_disposed) return;
+    for (final region in _pendingRecoveryRegions) {
+      if (!_automaticStoppedRegions.contains(region)) {
+        _settleRecoveryCycle(region);
+      }
+    }
+    _pendingRecoveryRegions.clear();
+    if (_changedMarketIds[preferences.region]?.isNotEmpty ?? false) {
       _marketRevision++;
       recalculate(marketUpdate: true);
-    });
+    } else {
+      _notifyMarketProgress();
+    }
   }
 
   SharedMarketPartKey _marketPart(
@@ -3136,6 +3358,8 @@ class OpportunitiesController extends ChangeNotifier {
     }
   }
 
+  final _pendingRecoveryRegions = <String>{};
+
   bool _mergeMarketItem(String region, OpportunityMarketItem item) {
     final cache = _regionItems.putIfAbsent(region, () => {});
     final before = cache[item.itemId];
@@ -3143,10 +3367,28 @@ class OpportunitiesController extends ChangeNotifier {
     final changed = !_sameMarketData(before, merged);
     if (changed) {
       cache[item.itemId] = merged;
+      if (_marketSnapshot?.region == region) _marketSnapshot = null;
       _changedMarketIds.putIfAbsent(region, () => {}).add(item.itemId);
     }
-    final recovered = _reconcileMarketFailures(region);
-    _settleRecoveryCycle(region);
+    // Only this item's receipt can repair its previous failure.
+    var recovered = false;
+    for (final kind in const [
+      SharedMarketPart.quote,
+      SharedMarketPart.orderBook,
+    ]) {
+      final part = _marketPart(region, item.itemId, kind);
+      if (_marketFailures.containsKey(part) &&
+          _hasNewerReceipt(part, _marketFailures[part])) {
+        _marketFailures.remove(part);
+        recovered = true;
+      }
+    }
+    final cycle = _recoveryCycles[region];
+    if (recovered && cycle?.waiting == true) {
+      _settleRecoveryCycle(region);
+    } else if (changed && cycle != null) {
+      _pendingRecoveryRegions.add(region);
+    }
     return changed || recovered;
   }
 
@@ -3166,11 +3408,12 @@ class OpportunitiesController extends ChangeNotifier {
         final cache = _regionItems[region];
         if (cache != null) {
           cache.addAll(_observations.withActivity(region, cache, now: clock()));
+          if (_marketSnapshot?.region == region) _marketSnapshot = null;
         }
         if (!_disposed && preferences.region == region) {
           // Sales history changes descriptive activity only, not ingredients,
           // listing prices, current orders, or any financial calculation.
-          notifyListeners();
+          _notifyPrices();
         }
       } on Object {
         if (!_disposed) {
@@ -3218,7 +3461,7 @@ class OpportunitiesController extends ChangeNotifier {
         saveError = null;
         if (revision == _preferenceRevision) _preferencesDirty = false;
       } on Object {
-        saveError = 'Opportunities settings could not be saved.';
+        saveError = 'Settings could not be saved.';
       }
       if (!_disposed) notifyListeners();
     });
@@ -3259,6 +3502,7 @@ class OpportunitiesController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _pricePaintTimer?.cancel();
     _disposed = true;
     contentScale.dispose();
     _itemInfoController?.dispose();
@@ -3275,6 +3519,7 @@ class OpportunitiesController extends ChangeNotifier {
       mode.state.removeListener(_plannerChanged);
     }
     appController.marketTax.removeListener(_plannerChanged);
+    _contentRevision.dispose();
     super.dispose();
   }
 }

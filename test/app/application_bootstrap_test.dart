@@ -116,6 +116,40 @@ void main() {
     },
   );
 
+  test(
+    'map starts at sixty percent on each launch and keeps other settings',
+    () async {
+      final repository = PlannerStateRepository(
+        paths: paths,
+        applicationVersion: 'test',
+      );
+      final initial = await repository.load(_catalog());
+      await repository.save(
+        initial.state.copyWith(
+          extensions: {
+            ...initial.state.extensions,
+            'resourceMap': {'uiOpacity': .85, 'savedView': 'houses'},
+          },
+        ),
+      );
+      Future<ApplicationBundle> launch() => const ApplicationBootstrapService(
+        applicationVersion: 'test',
+      ).load(catalogFuture: Future.value(_catalog()), pathPolicy: paths);
+      final first = await launch();
+      addTearDown(first.controller.dispose);
+      expect(first.controller.resourceMapUiOpacity.value, .6);
+      first.controller.setResourceMapUiOpacity(.45);
+      expect(first.controller.resourceMapUiOpacity.value, .45);
+      await first.controller.flush();
+      final next = await launch();
+      addTearDown(next.controller.dispose);
+      expect(next.controller.resourceMapUiOpacity.value, .6);
+      expect(next.controller.documentSnapshot.extensions['resourceMap'], {
+        'savedView': 'houses',
+      });
+    },
+  );
+
   test('first run previews before approved icon-preserving import', () async {
     final sourcePng = await _png(9, 5);
     final legacyBytes = _legacyBytes(

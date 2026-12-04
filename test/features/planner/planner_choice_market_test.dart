@@ -24,6 +24,52 @@ void main() {
     );
   });
   testWidgets(
+    'reusing a names list with different contents refreshes exact market identities',
+    (tester) async {
+      final app = projection.controller(
+        catalog,
+        CraftMode.cooking,
+        'Beer',
+        100,
+      );
+      final transport = ChoiceMarketTransport();
+      final broker = SharedMarketRepository(
+        transport: transport,
+        requestSpacing: Duration.zero,
+      );
+      final names = ['Corn'];
+      OpportunityMarketItem? shown;
+      Widget host() => MaterialApp(
+        home: PlannerChoiceMarketScope(
+          repository: broker,
+          child: PlannerChoiceMarket(
+            controller: app.active,
+            names: names,
+            builder: (context, marketFor, now) {
+              shown = marketFor(names.single);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await tester.pumpWidget(host());
+      await settle(tester, broker);
+      expect(shown?.itemId, app.active.recipes['Corn']!.marketId);
+      names[0] = 'Potato';
+      await tester.pumpWidget(host());
+      await settle(tester, broker);
+      expect(shown?.itemId, app.active.recipes['Potato']!.marketId);
+      expect(
+        transport.requests.expand((request) => request.ids),
+        contains(app.active.recipes['Potato']!.marketId),
+      );
+      await tester.pumpWidget(const SizedBox());
+      await broker.close();
+      await app.dispose();
+      expect(tester.takeException(), isNull);
+    },
+  );
+  testWidgets(
     'chooser reuses shared receipts, omits NPCs, preserves identity and cancels on close',
     (tester) async {
       final app = projection.controller(
@@ -292,10 +338,10 @@ void main() {
       itemId: '1',
       basePrice: 480,
       stock: 100,
-      quoteFetchedAt: now.subtract(const Duration(minutes: 6)),
+      quoteFetchedAt: now.subtract(const Duration(minutes: 61)),
       asks: const [],
       bids: const [OpportunityMarketLevel(price: 480, quantity: 84)],
-      bookFetchedAt: now.subtract(const Duration(minutes: 6)),
+      bookFetchedAt: now.subtract(const Duration(minutes: 61)),
     );
     expect(stale.quoteIsFresh(now, sharedMarketFreshness), isFalse);
     final reading = OpportunityCardStock(stale, now, sharedMarketFreshness);

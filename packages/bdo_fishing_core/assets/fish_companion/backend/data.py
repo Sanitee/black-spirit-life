@@ -767,12 +767,25 @@ class FishDataRepository:
             self.cache_root / "zone_mask.v8.bin",
             self.snapshot_root / "zone_mask.v8.bin",
         ]
+        known_rgb = {
+            _integer(record.get("rgb_u32"))
+            for record in self._json.get("zones.json", {}).get("zones", [])
+            if isinstance(record, dict)
+        }
+        rejected_cached_mask = False
         for path in mask_paths:
             if not path.is_file():
                 continue
             try:
-                self.mask = ZoneMask(path)
-                self._mask_fingerprint = hashlib.sha256(path.read_bytes()).hexdigest()
+                payload = extract_zone_lookup(path.read_bytes())
+                checked = ZoneMask.from_bytes(payload)
+                if checked.contains_unresolved_lineage_ids(known_rgb):
+                    raise ZoneMaskError("Cached zone field contains lineage IDs instead of zone RGBs")
+                if rejected_cached_mask or payload != path.read_bytes():
+                    _atomic_write(self.cache_root / "zone_mask.v8.bin", payload)
+                checked.path = path
+                self.mask = checked
+                self._mask_fingerprint = hashlib.sha256(payload).hexdigest()
                 self._mask_revision = self._mask_fingerprint[:16]
                 self._state["artifacts"]["zone_mask.v8.bin"] = {
                     "status": "cached", "revision": self._mask_revision,
@@ -780,6 +793,8 @@ class FishDataRepository:
                 }
                 break
             except (OSError, ZoneMaskError):
+                if path == self.cache_root / "zone_mask.v8.bin":
+                    rejected_cached_mask = True
                 continue
 
         self._load_evidence_points_cache()
@@ -3114,36 +3129,13 @@ class FishDataRepository:
         except OSError:
             pass
 
-        rgba = bytearray(tile_size * tile_size * 4)
-        source_left = x * tile_size * scale
-        source_top = y * tile_size * scale
-        highlight_rgba = (
-            int(highlight_hex[0:2], 16),
-            int(highlight_hex[2:4], 16),
-            int(highlight_hex[4:6], 16),
-            0xFF,
+        rgba = mask.rgba_tile(
+            x * tile_size * scale, y * tile_size * scale, tile_size, scale,
+            highlight_rgb=highlight_packed,
+            highlight_rgba=(int(highlight_hex[0:2], 16), int(highlight_hex[2:4], 16),
+                            int(highlight_hex[4:6], 16), 255),
+            transparent_rgb=FISHING_REGION_DISPLAY_TRANSPARENT_RGB,
         )
-        for destination_y in range(tile_size):
-            source_y = source_top + destination_y * scale
-            if source_y >= mask.height:
-                break
-            row_offset = destination_y * tile_size * 4
-            for destination_x in range(tile_size):
-                source_x = source_left + destination_x * scale
-                if source_x >= mask.width:
-                    break
-                packed = mask.lookup_u32(source_x, source_y)
-                offset = row_offset + destination_x * 4
-                if highlight_packed is not None:
-                    if packed == highlight_packed:
-                        rgba[offset : offset + 4] = bytes(highlight_rgba)
-                    continue
-                if packed in FISHING_REGION_DISPLAY_TRANSPARENT_RGB:
-                    continue
-                rgba[offset] = (packed >> 16) & 0xFF
-                rgba[offset + 1] = (packed >> 8) & 0xFF
-                rgba[offset + 2] = packed & 0xFF
-                rgba[offset + 3] = 0xFF
 
         try:
             from PIL import Image

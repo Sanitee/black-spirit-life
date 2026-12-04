@@ -664,6 +664,16 @@ $null = Assert-OrdinaryFile -Path $productionVerifier
 & $productionVerifier -ProjectRoot $ProjectRoot
 Assert-LastExitCode -Operation 'Production source verification'
 
+# Also run when resuming packaging an existing Windows bundle.
+& $FlutterPath pub get
+Assert-LastExitCode -Operation 'Dependencies for item icon verification'
+$iconVerifier = Join-Path $PSScriptRoot 'verify_item_icons.dart'
+$null = Assert-OrdinaryFile -Path $iconVerifier
+$iconDart = Join-Path (Split-Path -Parent $FlutterPath) 'cache\dart-sdk\bin\dart.exe'
+$null = Assert-OrdinaryFile -Path $iconDart
+& $iconDart "--packages=$ProjectRoot/.dart_tool/package_config.json" $iconVerifier $ProjectRoot
+Assert-LastExitCode -Operation 'Bundled item icon verification'
+
 $identity = Get-Content -Raw -LiteralPath $IdentityPath
 $requiredIdentityFragments = @(
     "static const productName = 'Black Spirit Life';",

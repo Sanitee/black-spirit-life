@@ -222,16 +222,73 @@ Map? latestCraftCompletion(PlannerState document, CraftMode mode) {
   return history.last;
 }
 
+Map? recipeCraftCompletion(PlannerState document, CraftMode mode, String name) {
+  final history = _history(document);
+  final index = _recipeReceiptIndex(document, mode, name, history);
+  return index < 0 ? null : history[index];
+}
+
+int _recipeReceiptIndex(
+  PlannerState document,
+  CraftMode mode,
+  String name,
+  List<Map> history,
+) {
+  final state = document.forMode(mode);
+  return history.lastIndexWhere(
+    (receipt) =>
+        receipt['mode'] == mode.key &&
+        receipt['recipe'] is String &&
+        _fold(receipt['recipe'] as String) == _fold(name) &&
+        receipt['target'] == state.target &&
+        receipt['want'] == state.want,
+  );
+}
+
 /// Read-only review of the exact persisted transaction, not today's recipe.
 final class CraftCompletionReview {
-  CraftCompletionReview._(this.token, this.recipe, this.remove, this.restore);
+  CraftCompletionReview._(
+    this.token,
+    this.recipe,
+    this.remove,
+    this.restore, {
+    this.blocked = false,
+    this.blockingRecipe,
+  });
   final String token;
   final String recipe;
   final Map<String, double> remove;
   final Map<String, double> restore;
+  final bool blocked;
+  final String? blockingRecipe;
 
   static CraftCompletionReview? from(PlannerState document, CraftMode mode) {
     final receipt = latestCraftCompletion(document, mode);
+    return _fromReceipt(receipt);
+  }
+
+  static CraftCompletionReview? forRecipe(
+    PlannerState document,
+    CraftMode mode,
+    String name,
+  ) {
+    final history = _history(document);
+    final index = _recipeReceiptIndex(document, mode, name, history);
+    if (index < 0) return null;
+    final review = _fromReceipt(history[index]);
+    if (review == null) return null;
+    final result = _undoRecipe(document, mode, name);
+    return CraftCompletionReview._(
+      jsonEncode(history.sublist(index)),
+      review.recipe,
+      review.remove,
+      review.restore,
+      blocked: result.state == null,
+      blockingRecipe: result.blockingRecipe,
+    );
+  }
+
+  static CraftCompletionReview? _fromReceipt(Map? receipt) {
     if (receipt == null || receipt['recipe'] is! String) return null;
     final before = _amounts(receipt['inventoryBefore']);
     final after = _amounts(receipt['inventoryAfter']);
@@ -254,6 +311,109 @@ final class CraftCompletionReview {
       Map.unmodifiable(restore),
     );
   }
+}
+
+/// Undo one recorded transaction without discarding later, unrelated crafts.
+/// First validate/rewind the receipt chain on an immutable copy. Then replay
+/// only the later recorded stock deltas, rebasing their undo receipts. Today's
+/// recipe formulas are never used, and a consumed output may not go negative.
+PlannerState? undoRecipeCraftCompletion(
+  PlannerState document,
+  CraftMode mode,
+  String name,
+) => _undoRecipe(document, mode, name).state;
+
+({PlannerState? state, String? blockingRecipe}) _undoRecipe(
+  PlannerState document,
+  CraftMode mode,
+  String name,
+) {
+  final history = _history(document);
+  final index = _recipeReceiptIndex(document, mode, name, history);
+  if (index < 0) return (state: null, blockingRecipe: null);
+  var next = document;
+  for (var i = history.length - 1; i >= index; i--) {
+    final receiptMode = _receiptMode(history[i]);
+    if (receiptMode == null) return (state: null, blockingRecipe: null);
+    final restored = undoCraftCompletion(next, receiptMode);
+    if (restored == null) return (state: null, blockingRecipe: null);
+    next = restored;
+  }
+  for (final receipt in history.skip(index + 1)) {
+    final receiptMode = _receiptMode(receipt)!;
+    final recipe = receipt['recipe'] as String;
+    final before = _amounts(receipt['inventoryBefore']);
+    final after = _amounts(receipt['inventoryAfter']);
+    final deltas = {
+      for (final name in before.keys) name: after[name]! - before[name]!,
+    };
+    final state = next.forMode(receiptMode);
+    if (_marked(state, recipe) != receipt['markedBefore']) {
+      return (state: null, blockingRecipe: recipe);
+    }
+    for (final delta in deltas.entries) {
+      if (_amount(state.inventory, delta.key) + delta.value < -.000001) {
+        return (state: null, blockingRecipe: recipe);
+      }
+      if (delta.value > 0 && _fold(delta.key) != _fold(recipe)) {
+        return (state: null, blockingRecipe: null);
+      }
+    }
+    final progressKey = receipt['progressKey'];
+    if (progressKey is String &&
+        !_same(
+          state.afkCraftProgress[progressKey]?.toJson(),
+          receipt['progressBefore'],
+        )) {
+      return (state: null, blockingRecipe: recipe);
+    }
+    next = recordCraftCompletion(
+      document: next,
+      mode: receiptMode,
+      target: state.target,
+      want: state.want,
+      markComplete: receipt['markedAfter'] == true,
+      progress: progressKey is String
+          ? _progress(receipt['progressAfter'])
+          : null,
+      step: planning.PlanStep(
+        name: recipe,
+        index: 0,
+        count: 1,
+        batchCount: 1,
+        batchSize: 1,
+        produced: (_amount(deltas, recipe)).clamp(0, double.infinity),
+        demand: 0,
+        net: 0,
+        depth: 0,
+        ingredients: [
+          for (final delta in deltas.entries.where((entry) => entry.value < 0))
+            planning.PlanStepIngredient(
+              key: delta.key,
+              name: delta.key,
+              original: delta.key,
+              substituteGroup: '',
+              baseName: delta.key,
+              grade: 'normal',
+              options: const [],
+              parentName: recipe,
+              need: -delta.value,
+              have: 0,
+              missing: 0,
+              craftable: false,
+            ),
+        ],
+      ),
+    );
+  }
+  return (state: next, blockingRecipe: null);
+}
+
+CraftMode? _receiptMode(Map receipt) {
+  for (final mode in CraftMode.values) {
+    if (mode.key == receipt['mode']) return mode;
+  }
+  return null;
 }
 
 /// Refuse an undo that would overwrite a later manual edit. Unrelated settings,

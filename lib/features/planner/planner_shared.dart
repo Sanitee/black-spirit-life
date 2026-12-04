@@ -108,6 +108,7 @@ class PlannerTargetChooser extends StatefulWidget {
     this.optionBuilder,
     this.fieldBuilder,
     this.allowEmptySelection = false,
+    this.recentScope,
     super.key,
   }) : assert(popupWidth > 0),
        assert(popupMaxHeight > 0);
@@ -127,6 +128,7 @@ class PlannerTargetChooser extends StatefulWidget {
 
   /// Optional material pickers may clear their target; Planner targets may not.
   final bool allowEmptySelection;
+  final String? recentScope;
 
   @override
   State<PlannerTargetChooser> createState() => _PlannerTargetChooserState();
@@ -142,18 +144,44 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
   int _highlighted = 0;
   bool _suppressAutomaticShow = false;
 
+  List<String> get _recents {
+    final scope = widget.recentScope;
+    if (scope == null || _text.text.trim().isNotEmpty) return const [];
+    final available = {
+      for (final name in widget.target.names) name.toLowerCase(): name,
+    };
+    return [
+      for (final name in widget.controller.recentRecipeChoices(scope))
+        ?available[name.toLowerCase()],
+    ];
+  }
+
   List<String> get _matches {
     final query = _text.text.trim().toLowerCase();
-    if (query.isEmpty) return widget.target.names;
-    return widget.target.names
-        .where((name) => itemDisplayName(name).toLowerCase().contains(query))
-        .toList(growable: false);
+    final recent = _recents;
+    final names = widget.target.names
+        .where(
+          (name) =>
+              !recent.contains(name) &&
+              (query.isEmpty ||
+                  itemDisplayName(name).toLowerCase().contains(query)),
+        )
+        .toList();
+    if (widget.recentScope != null) {
+      names.sort(
+        (a, b) => itemDisplayName(
+          a,
+        ).toLowerCase().compareTo(itemDisplayName(b).toLowerCase()),
+      );
+    }
+    return [...recent, ...names];
   }
 
   @override
   void didUpdateWidget(PlannerTargetChooser oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_focus.hasFocus &&
+        !_portal.isShowing &&
         _text.text != itemDisplayName(widget.target.value)) {
       _text.text = itemDisplayName(widget.target.value);
     }
@@ -182,7 +210,18 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
   }
 
   void _commitOrRestore() {
-    final selected = widget.target.onSelected(stableItemName(_text.text));
+    final name = stableItemName(_text.text).trim();
+    if (name.isEmpty ||
+        name.toLowerCase() == widget.target.value.toLowerCase()) {
+      _text.text = itemDisplayName(widget.target.value);
+      return;
+    }
+    final selected = widget.target.onSelected(name);
+    if (selected) {
+      if (widget.recentScope case final scope?) {
+        widget.controller.rememberRecipeChoice(scope, name);
+      }
+    }
     if (!selected) _text.text = itemDisplayName(widget.target.value);
   }
 
@@ -209,6 +248,11 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
     if (!widget.target.onSelected(name)) {
       _suppressAutomaticShow = false;
       return;
+    }
+    if (name.isNotEmpty) {
+      if (widget.recentScope case final scope?) {
+        widget.controller.rememberRecipeChoice(scope, name);
+      }
     }
     _text.text = itemDisplayName(name);
     _text.selection = TextSelection.collapsed(offset: _text.text.length);
@@ -276,6 +320,79 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
     _select('');
   }
 
+  void _clearQuery() {
+    _suppressAutomaticShow = false;
+    _text.clear();
+    _focus.requestFocus();
+    setState(() => _highlighted = 0);
+    _show();
+  }
+
+  double _popupHeight(
+    BuildContext context,
+    List<String> matches,
+    int recentCount,
+  ) {
+    if (matches.isEmpty) return 82.0.clamp(0, widget.popupMaxHeight);
+    final spec = context.visualTheme;
+    final scaler = MediaQuery.textScalerOf(context);
+    final heading = TextPainter(
+      text: TextSpan(
+        text: 'Recent',
+        style: spec.typography.meta.copyWith(fontSize: 13),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    var height =
+        16.0 +
+        (recentCount == 0
+            ? 0
+            : (heading.height + 12) * (recentCount < matches.length ? 2 : 1));
+    heading.dispose();
+    // Stop once the viewport is filled; do not lay out the entire catalogue.
+    for (var i = 0; i < matches.length && height < widget.popupMaxHeight; i++) {
+      if (widget.optionBuilder != null) {
+        height += 66;
+        continue;
+      }
+      final label =
+          TextPainter(
+            text: TextSpan(
+              text: itemDisplayName(matches[i]),
+              style: spec.typography.body.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                height: 1.15,
+              ),
+            ),
+            textDirection: Directionality.of(context),
+            textScaler: scaler,
+            maxLines: 2,
+          )..layout(
+            maxWidth:
+                (widget.popupWidth -
+                        16 -
+                        24 -
+                        42 -
+                        10 -
+                        (i < recentCount ? 34 : 0))
+                    .clamp(1, double.infinity),
+          );
+      height +=
+          (label.height.clamp(42, double.infinity) + 16).clamp(
+            60,
+            double.infinity,
+          ) +
+          6;
+      label.dispose();
+    }
+    return height
+        .clamp(82, double.infinity)
+        .clamp(0, widget.popupMaxHeight)
+        .toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
@@ -289,6 +406,7 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
         controller: _portal,
         overlayChildBuilder: (context) {
           final matches = _matches;
+          final recentCount = _recents.length;
           return Positioned(
             left: 0,
             top: 0,
@@ -300,81 +418,150 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
               showWhenUnlinked: false,
               child: SizedBox(
                 width: widget.popupWidth,
-                height: (matches.length * 66 + 16)
-                    .clamp(82, double.infinity)
-                    .clamp(0, widget.popupMaxHeight)
-                    .toDouble(),
+                height: _popupHeight(context, matches, recentCount),
                 child: TapRegion(
                   groupId: this,
                   onTapOutside: (_) {
                     _portal.hide();
                     _commitOrRestore();
                   },
-                  child: AppSurface(
-                    role: AppSurfaceRole.popup,
-                    semanticLabel: '${widget.semanticLabel} choices',
-                    padding: const EdgeInsets.all(8),
-                    child: matches.isEmpty
-                        ? Center(
-                            child: Text(
-                              widget.emptyText,
-                              style: spec.typography.body,
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: matches.length,
-                            itemBuilder: (context, index) {
-                              final name = matches[index];
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 6),
-                                child:
-                                    widget.optionBuilder?.call(
-                                      context,
-                                      name,
-                                      index == _highlighted,
-                                      () => _select(name),
-                                    ) ??
-                                    AppButton(
-                                      selected: index == _highlighted,
-                                      role: AppButtonRole.navigation,
-                                      minimumSize: const Size.fromHeight(60),
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical: 8,
-                                      ),
-                                      semanticLabel: 'Select $name',
-                                      onPressed: () => _select(name),
-                                      child: Row(
-                                        children: <Widget>[
-                                          widget.itemIconBuilder?.call(
-                                                context,
-                                                name,
-                                              ) ??
-                                              PlannerItemIcon(
-                                                controller: widget.controller,
-                                                name: name,
-                                                size: 42,
+                  child: Material(
+                    color: spec.isStandard
+                        ? spec.palette.canvas
+                        : Colors.transparent,
+                    borderRadius: BorderRadius.circular(
+                      spec.geometry.panelRadius,
+                    ),
+                    child: AppSurface(
+                      role: AppSurfaceRole.popup,
+                      semanticLabel: '${widget.semanticLabel} choices',
+                      padding: const EdgeInsets.all(8),
+                      child: matches.isEmpty
+                          ? Center(
+                              child: Text(
+                                widget.emptyText,
+                                style: spec.typography.body,
+                              ),
+                            )
+                          : ListView.builder(
+                              itemCount: matches.length,
+                              itemBuilder: (context, index) {
+                                final name = matches[index];
+                                final option = Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child:
+                                      widget.optionBuilder?.call(
+                                        context,
+                                        name,
+                                        index == _highlighted,
+                                        () => _select(name),
+                                      ) ??
+                                      AppButton(
+                                        selected: index == _highlighted,
+                                        role: AppButtonRole.navigation,
+                                        minimumSize: const Size.fromHeight(60),
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 8,
+                                        ),
+                                        semanticLabel: 'Select $name',
+                                        onPressed: () => _select(name),
+                                        child: Row(
+                                          children: <Widget>[
+                                            widget.itemIconBuilder?.call(
+                                                  context,
+                                                  name,
+                                                ) ??
+                                                PlannerItemIcon(
+                                                  controller: widget.controller,
+                                                  name: name,
+                                                  size: 42,
+                                                ),
+                                            const SizedBox(width: 10),
+                                            Expanded(
+                                              child: Text(
+                                                itemDisplayName(name),
+                                                maxLines: 2,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: spec.typography.body
+                                                    .copyWith(
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      height: 1.15,
+                                                    ),
                                               ),
-                                          const SizedBox(width: 10),
-                                          Expanded(
-                                            child: Text(
-                                              itemDisplayName(name),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: spec.typography.body
-                                                  .copyWith(
-                                                    fontSize: 16,
-                                                    fontWeight: FontWeight.w700,
-                                                    height: 1.15,
-                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                );
+                                return Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.stretch,
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (recentCount > 0 &&
+                                        (index == 0 || index == recentCount))
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          12,
+                                          3,
+                                          12,
+                                          9,
+                                        ),
+                                        child: Text(
+                                          index == 0 ? 'Recent' : 'A–Z',
+                                          style: spec.typography.meta.copyWith(
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                    if (index < recentCount)
+                                      Row(
+                                        children: [
+                                          Expanded(child: option),
+                                          const SizedBox(width: 4),
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              bottom: 6,
+                                            ),
+                                            child: AppButton(
+                                              key: ValueKey(
+                                                'remove-recent:${widget.recentScope}:$name',
+                                              ),
+                                              role: AppButtonRole.icon,
+                                              minimumSize: const Size.square(
+                                                30,
+                                              ),
+                                              padding: EdgeInsets.zero,
+                                              semanticLabel:
+                                                  'Remove $name from recent recipes',
+                                              onPressed: () {
+                                                widget.controller
+                                                    .forgetRecipeChoice(
+                                                      widget.recentScope!,
+                                                      name,
+                                                    );
+                                                setState(
+                                                  () => _highlighted = 0,
+                                                );
+                                              },
+                                              child: const AppVectorGlyph(
+                                                'close',
+                                                size: 12,
+                                              ),
                                             ),
                                           ),
                                         ],
-                                      ),
-                                    ),
-                              );
-                            },
-                          ),
+                                      )
+                                    else
+                                      option,
+                                  ],
+                                );
+                              },
+                            ),
+                    ),
                   ),
                 ),
               ),
@@ -397,17 +584,32 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
                     _showFromUser,
                     _submit,
                     _handleKey,
-                    widget.allowEmptySelection ? _clear : null,
+                    widget.allowEmptySelection ? _clear : _clearQuery,
                   ) ??
                   PlannerTextField(
                     controller: _text,
                     focusNode: _focus,
                     hintText: widget.hintText,
                     semanticLabel: widget.semanticLabel,
-                    suffix: Icon(
-                      Icons.expand_more,
-                      color: spec.palette.textMuted,
-                      size: 22,
+                    suffix: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        AppSearchClear(
+                          key: ValueKey('clear-search:${widget.semanticLabel}'),
+                          controller: _text,
+                          onClear: widget.allowEmptySelection
+                              ? _clear
+                              : _clearQuery,
+                        ),
+                        SizedBox(
+                          width: 30,
+                          child: Icon(
+                            Icons.expand_more,
+                            color: spec.palette.textMuted,
+                            size: 22,
+                          ),
+                        ),
+                      ],
                     ),
                     onChanged: _filterChanged,
                     onTap: _showFromUser,
@@ -771,213 +973,6 @@ class _PlannerTextFieldState extends State<PlannerTextField> {
       : widget._buildField(context, _textScroll, widget.focusNode, 1);
 }
 
-class PlannerToggle extends StatelessWidget {
-  const PlannerToggle({
-    required this.value,
-    required this.label,
-    required this.onChanged,
-    required this.actionKey,
-    super.key,
-  });
-
-  final bool value;
-  final String label;
-  final ValueChanged<bool> onChanged;
-  final Key actionKey;
-
-  static const Key standardMarkerKey = ValueKey<String>(
-    'planner-toggle-standard-marker',
-  );
-
-  @override
-  Widget build(BuildContext context) {
-    final spec = context.visualTheme;
-    final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
-    if (sakura) {
-      final markerBorder = value
-          ? spec.palette.primaryBright
-          : spec.palette.trim.withAlpha(168);
-      return IntrinsicWidth(
-        child: AppButton(
-          key: actionKey,
-          role: AppButtonRole.optionPill,
-          selected: value,
-          minimumSize: const Size(190, 40),
-          padding: const EdgeInsets.fromLTRB(7, 2, 13, 2),
-          semanticLabel: '$label, ${value ? 'on' : 'off'}',
-          onPressed: () => onChanged(!value),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                key: standardMarkerKey,
-                width: 30,
-                height: 30,
-                decoration: BoxDecoration(
-                  gradient: value
-                      ? SakuraNightGardenSpec.mossGradient
-                      : SakuraNightGardenSpec.raisedSurfaceGradient,
-                  border: Border.all(color: markerBorder),
-                  shape: BoxShape.circle,
-                  boxShadow: value ? spec.materials.lowShadow : null,
-                ),
-                alignment: Alignment.center,
-                child: value
-                    ? AppVectorGlyph(
-                        'check',
-                        size: 15,
-                        color: spec.palette.text,
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  label.toUpperCase(),
-                  style: spec.typography.button.copyWith(
-                    color: spec.palette.text,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    if (!ledger) {
-      final standard = context.standardVisual;
-      final markerBorder = StandardSpec.accentBrush(
-        standard.accentHue,
-        alpha: value ? .72 : .24,
-        neon: standard.neon,
-      );
-      // AppButton normally fills a bounded horizontal offer. These two
-      // command toggles live in a Wrap/Stack that can offer hundreds of spare
-      // pixels, so measure them from their marker and label instead of turning
-      // that spare space into an oversized pill.
-      return IntrinsicWidth(
-        child: AppButton(
-          key: actionKey,
-          role: AppButtonRole.optionPill,
-          selected: value,
-          minimumSize: const Size(0, 32),
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          semanticLabel: '$label, ${value ? 'on' : 'off'}',
-          onPressed: () => onChanged(!value),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Container(
-                key: standardMarkerKey,
-                width: 20,
-                height: 20,
-                decoration: BoxDecoration(
-                  gradient: StandardSpec.accentGlass(
-                    standard.accentHue,
-                    topAlpha: value ? 126 : 42,
-                    bottomAlpha: value ? 46 : 12,
-                    neon: standard.neon,
-                  ),
-                  border: Border.all(color: markerBorder),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                alignment: Alignment.center,
-                child: value
-                    ? const Icon(
-                        Icons.check,
-                        size: 12,
-                        color: Color(0xFFF3EAE3),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(
-                  label.toUpperCase(),
-                  maxLines: 2,
-                  softWrap: true,
-                  overflow: TextOverflow.visible,
-                  style: spec.typography.button.copyWith(
-                    color: spec.palette.text,
-                    fontSize: 12,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-    return AppButton(
-      key: actionKey,
-      role: AppButtonRole.optionPill,
-      selected: value,
-      minimumSize: const Size(190, 38),
-      padding: const EdgeInsets.fromLTRB(4, 2, 13, 2),
-      semanticLabel: '$label, ${value ? 'on' : 'off'}',
-      onPressed: () => onChanged(!value),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          SizedBox.square(
-            dimension: 34,
-            child: value
-                ? CustomPaint(
-                    painter: const LedgerWaxSealPainter(
-                      enabled: true,
-                      hovered: false,
-                      pressed: false,
-                      focused: false,
-                    ),
-                    child: Icon(
-                      Icons.check_rounded,
-                      size: 17,
-                      color: spec.palette.trimBright,
-                    ),
-                  )
-                : Center(
-                    child: Container(
-                      width: 28,
-                      height: 28,
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        gradient: spec.materials.surfaceRaised,
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: spec.palette.trim.withAlpha(42),
-                          width: 1.2,
-                        ),
-                      ),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: spec.palette.success.withAlpha(58),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              label.toUpperCase(),
-              style: const TextStyle(
-                fontFamily: 'Georgia',
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class PlannerPlanColumns extends StatefulWidget {
   const PlannerPlanColumns({
     required this.controller,
@@ -1242,7 +1237,9 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
       _marketRowDiagnostics =
           const <String, List<PlannerMarketRowDiagnostic>>{};
     });
-    widget.controller.setPricesVisible(true);
+    // A background choice refresh must not expand every card above the item
+    // being edited. Only an explicit Check Prices action reveals the prices.
+    if (selectedNames == null) widget.controller.setPricesVisible(true);
     try {
       final result = await widget.externalActions.checkPrices(
         PlannerMarketRequest(
@@ -1637,6 +1634,7 @@ class _QueuePanelState extends State<_QueuePanel> {
         controller: controller,
         steps: steps,
         completedNames: _completedExpanded ? completedNames : const [],
+        fullSteps: _completedProjection.fullSteps,
         scrollController: scrollController,
         identity: (controller, plan.target, plan.want, bonusPlan),
         itemBuilder: (context, step, index, onComplete) {
@@ -1693,32 +1691,12 @@ class _QueuePanelState extends State<_QueuePanel> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            LayoutBuilder(
+            SectionHeader(
               key: const ValueKey('planner-queue-header'),
-              builder: (context, constraints) {
-                // Keep the normal inline header, but give its extra actions
-                // a bounded wrapping row when the compact pane cannot fit them.
-                final wrapActions =
-                    completedNames.isNotEmpty && constraints.maxWidth < 520;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SectionHeader(
-                      title: title,
-                      meta: bonusPlan
-                          ? '${plan.steps.length} $countNoun'
-                          : null,
-                      trailing: wrapActions ? null : trailing,
-                      prioritizeTitle: true,
-                    ),
-                    if (wrapActions) ...[
-                      const SizedBox(height: 6),
-                      Align(alignment: Alignment.centerRight, child: trailing),
-                    ],
-                  ],
-                );
-              },
+              title: title,
+              meta: bonusPlan ? '${plan.steps.length} $countNoun' : null,
+              trailing: trailing,
+              prioritizeTitle: true,
             ),
             const SizedBox(height: 12),
             Expanded(child: queueListWithoutPlatformScrollbar),
@@ -1817,6 +1795,7 @@ class _QueuePresentationList extends StatefulWidget {
     required this.controller,
     required this.steps,
     required this.completedNames,
+    required this.fullSteps,
     required this.scrollController,
     required this.identity,
     required this.itemBuilder,
@@ -1825,6 +1804,7 @@ class _QueuePresentationList extends StatefulWidget {
   final ModeFeatureController controller;
   final List<PlanStep> steps;
   final List<String> completedNames;
+  final List<PlanStep> fullSteps;
   final ScrollController scrollController;
   final Object identity;
   final _QueuePresentationBuilder itemBuilder;
@@ -1919,6 +1899,9 @@ class _QueuePresentationListState extends State<_QueuePresentationList> {
             key: ValueKey('planner-completed-step:$name'),
             controller: widget.controller,
             name: name,
+            coveredStep: widget.fullSteps
+                .where((step) => _sameFolded(step.name, name))
+                .firstOrNull,
           );
         }
         final row = rows[index - widget.completedNames.length];
@@ -2092,6 +2075,20 @@ class _QueueStepCard extends StatelessWidget {
             recipe: recipe!,
             selectedVariantId: controller.selectedRecipeVariantId(step.name),
             compact: denseLayout,
+            leading: ownedLayout
+                ? [
+                    _MethodPill(recipe: recipe, inline: true),
+                    for (final choice in qualityTitleChoices)
+                      _QualitySwatches(
+                        controller: controller,
+                        parentName: choice.source.parentName,
+                        ingredientName: choice.source.original,
+                        baseName: choice.source.baseName,
+                        selectedGrade: choice.source.grade,
+                        keyScope: 'queue-title:',
+                      ),
+                  ]
+                : const [],
             isAutomatic:
                 hasAutomaticRoutes && (routeSelection?.isAutomatic ?? false),
             onAutomaticSelected: hasAutomaticRoutes
@@ -2112,15 +2109,15 @@ class _QueueStepCard extends StatelessWidget {
         : null;
     final summary = showTotalIngredients && step.batchSize == 1
         ? '${formatQuantity(step.count)} ${step.count == 1 ? 'batch' : 'batches'} · '
-              'Makes ${formatQuantity(step.produced)} · '
+              'Makes ${formatQuantity(step.produced, fractionDigits: 0)} · '
               'Need ${formatQuantity(step.demand)}'
         : step.batchSize > 1
         ? 'Craft ${formatQuantity(step.count)} | '
               'Mass batches ${formatQuantity(step.batchCount)} x${step.batchSize} | '
-              'Results in ${formatQuantity(step.produced)} | '
+              'Results in ${formatQuantity(step.produced, fractionDigits: 0)} | '
               'Need ${formatQuantity(step.demand)}'
         : 'Craft ${formatQuantity(step.count)} | '
-              'Results in ${formatQuantity(step.produced)} | '
+              'Results in ${formatQuantity(step.produced, fractionDigits: 0)} | '
               'Need ${formatQuantity(step.demand)}';
     return AppInteractionFrame(
       selected: expanded && !completed,
@@ -2151,10 +2148,6 @@ class _QueueStepCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  if (ownedLayout && variants != null) ...[
-                    Align(alignment: Alignment.centerRight, child: variants),
-                    const SizedBox(height: 10),
-                  ],
                   ConstrainedBox(
                     key: ValueKey('planner-queue-heading:${step.name}'),
                     constraints: BoxConstraints(
@@ -2169,152 +2162,182 @@ class _QueueStepCard extends StatelessWidget {
                           ? CrossAxisAlignment.start
                           : CrossAxisAlignment.center,
                       children: <Widget>[
-                        if (ownedLayout)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 2),
-                            child: PlannerInventoryInput(
-                              controller: controller,
-                              itemName: step.name,
-                              iconSize: denseLayout ? 48 : 54,
-                              iconBuilder: (size) => PlannerItemIcon(
-                                key: ValueKey(
-                                  'planner-queue-icon:${step.name}',
-                                ),
-                                controller: controller,
-                                name: step.name,
-                                size: size,
-                              ),
-                            ),
-                          )
-                        else
-                          SizedBox(
-                            key: ValueKey('planner-queue-icon:${step.name}'),
-                            width: denseLayout ? 52 : 58,
-                            child: Align(
-                              alignment: Alignment.center,
-                              child: PlannerItemIcon(
-                                controller: controller,
-                                name: step.name,
-                                size: denseLayout ? 48 : 54,
-                              ),
-                            ),
-                          ),
-                        SizedBox(width: denseLayout ? 9 : 12),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          child: Row(
+                            key: ValueKey(
+                              'planner-queue-identity:${step.name}',
+                            ),
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
-                              if (primaryTitleChoice != null ||
-                                  processingChoice != null)
-                                _CopyAndSwapName(
-                                  onCopy: externalActions.copyName,
-                                  swapKey: PlannerActionKeys.row(
-                                    'P12',
-                                    titleAnchor!,
+                              if (ownedLayout)
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 2,
                                   ),
-                                  nameKey: PlannerActionKeys.row(
-                                    'P10',
-                                    step.name,
-                                  ),
-                                  name: step.name,
-                                  fontSize: denseLayout ? 18 : 19,
-                                  isShowing: titleChooserOpen,
-                                  semanticLabel: primaryTitleChoice == null
-                                      ? 'Choose how to get ${step.name}'
-                                      : titleChoices.length > 1
-                                      ? 'Choose recipe substitutions affecting '
-                                            '${step.name}; ${titleChoices.length} '
-                                            'choices; '
-                                            '${titleChooserOpen ? 'open' : 'closed'}'
-                                      : null,
-                                  onToggle: () => onChoiceAnchorChanged(
-                                    titleChooserOpen ? null : titleAnchor,
+                                  child: PlannerInventoryInput(
+                                    controller: controller,
+                                    itemName: step.name,
+                                    iconSize: denseLayout ? 48 : 54,
+                                    iconBuilder: (size) => PlannerItemIcon(
+                                      key: ValueKey(
+                                        'planner-queue-icon:${step.name}',
+                                      ),
+                                      controller: controller,
+                                      name: step.name,
+                                      size: size,
+                                    ),
                                   ),
                                 )
                               else
-                                _CopyNameButton(
-                                  key: PlannerActionKeys.row('P10', step.name),
-                                  name: step.name,
-                                  fontSize: denseLayout ? 18 : 19,
-                                  semanticPrefix: 'Copy queue item',
-                                  onCopy: externalActions.copyName,
+                                SizedBox(
+                                  key: ValueKey(
+                                    'planner-queue-icon:${step.name}',
+                                  ),
+                                  width: denseLayout ? 52 : 58,
+                                  child: Align(
+                                    alignment: Alignment.center,
+                                    child: PlannerItemIcon(
+                                      controller: controller,
+                                      name: step.name,
+                                      size: denseLayout ? 48 : 54,
+                                    ),
+                                  ),
                                 ),
-                              SizedBox(height: denseLayout ? 8 : 10),
-                              if (qualityTitleChoices.isEmpty)
-                                _MethodPill(recipe: recipe)
-                              else
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 6,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    _MethodPill(recipe: recipe),
-                                    for (final choice in qualityTitleChoices)
-                                      _QualitySwatches(
-                                        controller: controller,
-                                        parentName: choice.source.parentName,
-                                        ingredientName: choice.source.original,
-                                        baseName: choice.source.baseName,
-                                        selectedGrade: choice.source.grade,
-                                        keyScope: 'queue-title:',
+                              SizedBox(width: denseLayout ? 9 : 12),
+                              Expanded(
+                                child: Column(
+                                  key: ValueKey(
+                                    'planner-queue-details:${step.name}',
+                                  ),
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: <Widget>[
+                                    if (primaryTitleChoice != null ||
+                                        processingChoice != null)
+                                      _CopyAndSwapName(
+                                        onCopy: externalActions.copyName,
+                                        swapKey: PlannerActionKeys.row(
+                                          'P12',
+                                          titleAnchor!,
+                                        ),
+                                        nameKey: PlannerActionKeys.row(
+                                          'P10',
+                                          step.name,
+                                        ),
+                                        name: step.name,
+                                        fontSize: denseLayout ? 18 : 19,
+                                        isShowing: titleChooserOpen,
+                                        semanticLabel:
+                                            primaryTitleChoice == null
+                                            ? 'Choose how to get ${step.name}'
+                                            : titleChoices.length > 1
+                                            ? 'Choose recipe substitutions affecting '
+                                                  '${step.name}; ${titleChoices.length} '
+                                                  'choices; '
+                                                  '${titleChooserOpen ? 'open' : 'closed'}'
+                                            : null,
+                                        onToggle: () => onChoiceAnchorChanged(
+                                          titleChooserOpen ? null : titleAnchor,
+                                        ),
+                                      )
+                                    else
+                                      _CopyNameButton(
+                                        key: PlannerActionKeys.row(
+                                          'P10',
+                                          step.name,
+                                        ),
+                                        name: step.name,
+                                        fontSize: denseLayout ? 18 : 19,
+                                        semanticPrefix: 'Copy queue item',
+                                        onCopy: externalActions.copyName,
                                       ),
+                                    SizedBox(height: denseLayout ? 8 : 10),
+                                    if (ownedLayout && variants != null)
+                                      variants
+                                    else if (qualityTitleChoices.isEmpty)
+                                      _MethodPill(recipe: recipe)
+                                    else
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          _MethodPill(recipe: recipe),
+                                          for (final choice
+                                              in qualityTitleChoices)
+                                            _QualitySwatches(
+                                              controller: controller,
+                                              parentName:
+                                                  choice.source.parentName,
+                                              ingredientName:
+                                                  choice.source.original,
+                                              baseName: choice.source.baseName,
+                                              selectedGrade:
+                                                  choice.source.grade,
+                                              keyScope: 'queue-title:',
+                                            ),
+                                        ],
+                                      ),
+                                    if (ownedLayout) ...[
+                                      const SizedBox(height: 12),
+                                      PlannerCraftQuantities(step: step),
+                                    ],
+                                    if (hasVariants &&
+                                        !ownedLayout) ...<Widget>[
+                                      SizedBox(height: denseLayout ? 12 : 14),
+                                      variants!,
+                                    ],
+                                    if (routeSelection != null &&
+                                        routeSelection
+                                            .hasComparison) ...<Widget>[
+                                      const SizedBox(height: 6),
+                                      RecipeRouteCostComparison(
+                                        vendorHintFor: (name) =>
+                                            npcVendorHint(controller, name),
+                                        selection: routeSelection,
+                                        itemIconBuilder: (name, size) =>
+                                            PlannerItemIcon(
+                                              controller: controller,
+                                              name: name,
+                                              size: size,
+                                            ),
+                                      ),
+                                    ],
+                                    if (!ownedLayout) ...[
+                                      SizedBox(height: denseLayout ? 10 : 12),
+                                      Text(
+                                        summary,
+                                        key: ValueKey<String>(
+                                          'planner-step-summary:${step.name}',
+                                        ),
+                                        style: spec.typography.meta.copyWith(
+                                          color: denseLayout
+                                              ? spec.palette.textMuted
+                                              : const Color(0xFFC0D5CE),
+                                          fontSize: denseLayout ? 13 : 14,
+                                          fontWeight: FontWeight.w600,
+                                          fontStyle: denseLayout
+                                              ? FontStyle.normal
+                                              : null,
+                                          height: denseLayout ? 1.15 : null,
+                                        ),
+                                      ),
+                                    ],
+                                    if (outputNote != null) ...[
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        outputNote,
+                                        key: ValueKey(
+                                          'planner-output-note:${step.name}',
+                                        ),
+                                        style: spec.typography.meta.copyWith(
+                                          color: spec.palette.textMuted,
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
-                              if (ownedLayout) ...[
-                                const SizedBox(height: 12),
-                                PlannerCraftQuantities(step: step),
-                              ],
-                              if (hasVariants && !ownedLayout) ...<Widget>[
-                                SizedBox(height: denseLayout ? 12 : 14),
-                                variants!,
-                              ],
-                              if (routeSelection != null &&
-                                  routeSelection.hasComparison) ...<Widget>[
-                                const SizedBox(height: 6),
-                                RecipeRouteCostComparison(
-                                  vendorHintFor: (name) =>
-                                      npcVendorHint(controller, name),
-                                  selection: routeSelection,
-                                  itemIconBuilder: (name, size) =>
-                                      PlannerItemIcon(
-                                        controller: controller,
-                                        name: name,
-                                        size: size,
-                                      ),
-                                ),
-                              ],
-                              if (!ownedLayout) ...[
-                                SizedBox(height: denseLayout ? 10 : 12),
-                                Text(
-                                  summary,
-                                  key: ValueKey<String>(
-                                    'planner-step-summary:${step.name}',
-                                  ),
-                                  style: spec.typography.meta.copyWith(
-                                    color: denseLayout
-                                        ? spec.palette.textMuted
-                                        : const Color(0xFFC0D5CE),
-                                    fontSize: denseLayout ? 13 : 14,
-                                    fontWeight: FontWeight.w600,
-                                    fontStyle: denseLayout
-                                        ? FontStyle.normal
-                                        : null,
-                                    height: denseLayout ? 1.15 : null,
-                                  ),
-                                ),
-                              ],
-                              if (outputNote != null) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  outputNote,
-                                  key: ValueKey(
-                                    'planner-output-note:${step.name}',
-                                  ),
-                                  style: spec.typography.meta.copyWith(
-                                    color: spec.palette.textMuted,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ],
                           ),
                         ),
@@ -2784,7 +2807,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         clipBehavior: Clip.antiAlias,
         semanticLabel: 'AFK Weight plan for ${recipe.name}',
         child: ValueListenableBuilder<ModeState>(
-          valueListenable: controller.state,
+          valueListenable: controller.contentState,
           builder: (context, state, _) {
             final initialSession = _calculate(completedAttempts: 0);
             final progress = _progress(
@@ -2957,13 +2980,10 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                       context,
                       title: needed
                           ? 'Batch ${load.number} / $totalBatches'
-                          : 'Estimated load',
+                          : 'Estimated batch',
                     ),
                     const SizedBox(height: 8),
-                    _splitColumnLabels(
-                      context,
-                      totalHeading: needed ? 'BATCH TOTAL' : 'LOAD AMOUNT',
-                    ),
+                    _splitColumnLabels(context, totalHeading: 'BATCH TOTAL'),
                     const SizedBox(height: 6),
                     Expanded(
                       child: SingleChildScrollView(
@@ -2981,7 +3001,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                                 perAttemptQuantities,
                                 totalLabel: needed
                                     ? 'for this batch'
-                                    : 'in estimated load',
+                                    : 'in estimated batch',
                               ),
                           ],
                         ),
@@ -3076,7 +3096,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  needed ? 'crafts in this batch' : 'crafts in this load',
+                  'crafts in this batch',
                   style: spec.typography.body.copyWith(
                     color: spec.palette.textMuted,
                     fontSize: 13,
@@ -3109,7 +3129,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                     needed
                         ? '${formatQuantity(completed.toDouble())} of '
                               '${formatQuantity(total.toDouble())} complete'
-                        : 'One full load',
+                        : 'One full batch',
                     key: const ValueKey<String>('planner-afk-progress-copy'),
                     style: spec.typography.meta.copyWith(
                       color: spec.palette.textMuted,
@@ -3206,7 +3226,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
           const SizedBox(height: 4),
           AppTooltip(
             message: conservative
-                ? 'The load uses a conservative main-output allowance because '
+                ? 'The batch uses a conservative main-output allowance because '
                       'output data is incomplete. Higher-grade results and '
                       'byproducts are not included; Keep free provides headroom, '
                       'not a guarantee. Expected finish is the main-item average.'
@@ -3239,8 +3259,6 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
             child: Text(
               title,
               key: const ValueKey<String>('planner-afk-round-label'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
               style: spec.typography.section.copyWith(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -3686,7 +3704,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         label: 'Max',
         key: const ValueKey<String>('planner-afk-mode-maximum'),
         mode: _AfkLoadMode.maximum,
-        tooltip: 'Estimated load with your Keep free reserve',
+        tooltip: 'Estimated batch with your Keep free reserve',
       ),
     ],
   );
@@ -4287,7 +4305,7 @@ class _IngredientRow extends StatelessWidget {
               totalRightInset: quantityRightInset,
               showQuantityBadge: !plannerLayout,
               total: batchQuantity,
-              icon: _ItemAcquisitionPopover(
+              icon: ItemAcquisitionPopover(
                 controller: controller,
                 name: ingredient.name,
                 stableId: '${ingredient.parentName}:${ingredient.key}',
@@ -4391,14 +4409,16 @@ class _IngredientRow extends StatelessWidget {
   }
 }
 
-class _ItemAcquisitionPopover extends StatelessWidget {
-  const _ItemAcquisitionPopover({
+class ItemAcquisitionPopover extends StatelessWidget {
+  const ItemAcquisitionPopover({
     required this.controller,
     required this.name,
     required this.stableId,
     required this.overlayScope,
     required this.size,
-    required this.onOpening,
+    this.onOpening,
+    this.artwork,
+    super.key,
     this.showFrame = true,
   });
 
@@ -4407,7 +4427,8 @@ class _ItemAcquisitionPopover extends StatelessWidget {
   final String stableId;
   final String overlayScope;
   final double size;
-  final VoidCallback onOpening;
+  final VoidCallback? onOpening;
+  final Widget? artwork;
   final bool showFrame;
 
   @override
@@ -4435,9 +4456,10 @@ class _ItemAcquisitionPopover extends StatelessWidget {
         name: name,
         size: size,
         showFrame: showFrame,
+        artwork: artwork,
         isShowing: isShowing,
         onPressed: () {
-          if (!isShowing) onOpening();
+          if (!isShowing) onOpening?.call();
           toggle();
         },
       ),
@@ -4451,6 +4473,7 @@ class _IngredientInfoAnchor extends StatelessWidget {
     required this.name,
     required this.size,
     required this.isShowing,
+    this.artwork,
     required this.onPressed,
     this.showFrame = true,
     super.key,
@@ -4460,6 +4483,7 @@ class _IngredientInfoAnchor extends StatelessWidget {
   final String name;
   final double size;
   final bool isShowing;
+  final Widget? artwork;
   final VoidCallback onPressed;
   final bool showFrame;
 
@@ -4492,12 +4516,14 @@ class _IngredientInfoAnchor extends StatelessWidget {
                   ? Border.all(color: highlight, width: 1.2)
                   : null,
             ),
-            child: PlannerItemIcon(
-              controller: controller,
-              name: name,
-              size: size,
-              showFrame: showFrame,
-            ),
+            child:
+                artwork ??
+                PlannerItemIcon(
+                  controller: controller,
+                  name: name,
+                  size: size,
+                  showFrame: showFrame,
+                ),
           ),
         ),
       ),
@@ -4537,7 +4563,9 @@ class _IngredientAcquisitionCardState
   void _createBook() {
     _book = RecipeBookController(
       modeController: widget.controller,
-      catalogRepository: CatalogRepository(widget.controller.owner.catalog),
+      catalogRepository: CatalogRepository.cached(
+        widget.controller.owner.catalog,
+      ),
       callingContext: RecipeBookCallingContext.planner,
       allowedTargets: const <String>[],
     );
@@ -4647,6 +4675,14 @@ class _NeedPanel extends StatelessWidget {
         : AppButton.label(
             marketLoading ? 'Checking…' : 'Check Prices',
             key: PlannerActionKeys.p15,
+            tooltip: marketReadingTooltip(
+              'Check prices',
+              controller.state.value.market.fetchedAt > 0
+                  ? DateTime.fromMillisecondsSinceEpoch(
+                      controller.state.value.market.fetchedAt,
+                    )
+                  : null,
+            ),
             minimumSize: Size(denseLayout ? 112 : 86, 38),
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
             onPressed: marketLoading ? null : onCheckPrices,
@@ -4739,48 +4775,24 @@ class _NeedPanel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            LayoutBuilder(
-              builder: (context, constraints) {
-                // At small panel widths keep the heading intact, then wrap the
-                // controls below. SectionHeader handles enlarged text itself.
-                final stacked =
-                    constraints.maxWidth < 400 && headerActions != null;
-                return Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SectionHeader(
-                      title: title,
-                      prioritizeTitle: true,
-                      trailing: stacked ? null : headerActions,
-                      titleBuilder: title == 'Need First'
-                          ? (label) => PlannerShoppingList(
-                              controller: controller,
-                              anchorBuilder: (context, toggle, showing) =>
-                                  InkWell(
-                                    key: const ValueKey(
-                                      'planner-shopping-open',
-                                    ),
-                                    onTap: toggle,
-                                    child: Semantics(
-                                      button: true,
-                                      label: 'Open shopping list',
-                                      child: label,
-                                    ),
-                                  ),
-                            )
-                          : null,
-                    ),
-                    if (stacked) ...[
-                      const SizedBox(height: 6),
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: headerActions,
+            SectionHeader(
+              title: title,
+              prioritizeTitle: true,
+              trailing: headerActions,
+              titleBuilder: title == 'Need First'
+                  ? (label) => PlannerShoppingList(
+                      controller: controller,
+                      anchorBuilder: (context, toggle, showing) => InkWell(
+                        key: const ValueKey('planner-shopping-open'),
+                        onTap: toggle,
+                        child: Semantics(
+                          button: true,
+                          label: 'Open shopping list',
+                          child: label,
+                        ),
                       ),
-                    ],
-                  ],
-                );
-              },
+                    )
+                  : null,
             ),
             const SizedBox(height: 12),
             Expanded(
@@ -4911,7 +4923,7 @@ class _NeedRow extends StatelessWidget {
                   need: row.need,
                   have: row.have,
                   missing: row.missing,
-                  leading: _ItemAcquisitionPopover(
+                  leading: ItemAcquisitionPopover(
                     controller: controller,
                     name: row.name,
                     stableId: 'need:${row.key}',
@@ -5117,14 +5129,37 @@ class _CompletedCraftRow extends StatelessWidget {
   const _CompletedCraftRow({
     required this.controller,
     required this.name,
+    required this.coveredStep,
     super.key,
   });
   final ModeFeatureController controller;
   final String name;
+  final PlanStep? coveredStep;
 
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
+    final expectedPlan = controller.plan.value;
+    Widget arrow(VoidCallback onPressed, String label) => Semantics(
+      container: true,
+      label: label,
+      button: true,
+      child: IconButton(
+        key: ValueKey('planner-undo-recipe:$name'),
+        onPressed: onPressed,
+        padding: const EdgeInsets.all(5),
+        constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+        style: const ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(Size(28, 28)),
+          maximumSize: WidgetStatePropertyAll(Size(28, 28)),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        visualDensity: VisualDensity.standard,
+        iconSize: 16,
+        color: spec.palette.textMuted,
+        icon: const Icon(Icons.undo_rounded, size: 16),
+      ),
+    );
     final identity = Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -5137,6 +5172,25 @@ class _CompletedCraftRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
+        if (controller.hasRecipeCompletion(name)) ...[
+          PlannerUndoReview(
+            controller: controller,
+            recipeName: name,
+            onConflict: () => _showCompletionUndoConflict(context),
+            anchorBuilder: (context, toggle, showing) =>
+                arrow(toggle, 'Undo $name'),
+          ),
+          const SizedBox(width: 8),
+        ] else if (coveredStep != null) ...[
+          arrow(
+            () => controller.reopenCoveredStep(
+              coveredStep!,
+              expectedPlan: expectedPlan,
+            ),
+            'Craft $name again for this plan',
+          ),
+          const SizedBox(width: 8),
+        ],
         ExcludeSemantics(
           child: Icon(Icons.check, size: 18, color: spec.palette.success),
         ),
@@ -5334,52 +5388,54 @@ class _OwnedDraftActionsState extends State<_OwnedDraftActions> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SizedBox(
-          width: inputWidth + (denseLayout ? 0 : 10),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: SizedBox(
-              width: inputWidth,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  SizedBox(
-                    height: referenceGeometry ? 38 : null,
-                    child: PlannerTextField(
-                      controller: _text,
-                      focusNode: _focus,
-                      semanticLabel:
-                          'Amount of ${widget.name} to add to owned inventory',
-                      hintText: '0',
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
+        Flexible(
+          child: SizedBox(
+            width: inputWidth + (denseLayout ? 0 : 10),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: SizedBox(
+                width: inputWidth,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: <Widget>[
+                    SizedBox(
+                      height: referenceGeometry ? 38 : null,
+                      child: PlannerTextField(
+                        controller: _text,
+                        focusNode: _focus,
+                        semanticLabel:
+                            'Amount of ${widget.name} to add to owned inventory',
+                        hintText: '0',
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textAlign: TextAlign.right,
+                        fontWeight: FontWeight.w700,
+                        minimumHeight: referenceGeometry ? 38 : null,
+                        invalid: _error != null,
+                        onSubmitted: (_) => _add(),
                       ),
-                      textAlign: TextAlign.right,
-                      fontWeight: FontWeight.w700,
-                      minimumHeight: referenceGeometry ? 38 : null,
-                      invalid: _error != null,
-                      onSubmitted: (_) => _add(),
                     ),
-                  ),
-                  if (_error case final error?) ...<Widget>[
-                    const SizedBox(height: 3),
-                    Semantics(
-                      liveRegion: true,
-                      label: error,
-                      child: Text(
-                        error,
-                        maxLines: 3,
-                        overflow: TextOverflow.ellipsis,
-                        style: spec.typography.meta.copyWith(
-                          color: spec.palette.danger,
-                          fontSize: 10,
-                          height: 1.1,
+                    if (_error case final error?) ...<Widget>[
+                      const SizedBox(height: 3),
+                      Semantics(
+                        liveRegion: true,
+                        label: error,
+                        child: Text(
+                          error,
+                          maxLines: 3,
+                          overflow: TextOverflow.ellipsis,
+                          style: spec.typography.meta.copyWith(
+                            color: spec.palette.danger,
+                            fontSize: 10,
+                            height: 1.1,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
@@ -5583,15 +5639,11 @@ class _CopyAndSwapName extends StatelessWidget {
         NpcSourceMarker(vendorHint: vendorHint),
       ],
       const SizedBox(width: 6),
-      AppButton(
+      AppSubstituteButton(
         key: swapKey,
-        role: AppButtonRole.icon,
         semanticLabel: semanticLabel ?? 'Change ingredient $name',
         selected: isShowing,
-        minimumSize: const Size(30, 28),
-        padding: const EdgeInsets.all(5),
         onPressed: onToggle,
-        child: const AppVectorGlyph('swap', size: 13),
       ),
     ],
   );
@@ -6130,7 +6182,7 @@ class _QualitySwatches extends StatelessWidget {
     );
     final displayedGrade = declaredPair == null
         ? selectedGrade
-        : _sameFolded(baseName, declaredPair.blue)
+        : _sameFolded(baseName, declaredPair.blue) || selectedGrade == 'blue'
         ? 'blue'
         : 'normal';
     final isAuto =
@@ -6449,9 +6501,10 @@ class _StatusPill extends StatelessWidget {
 }
 
 class _MethodPill extends StatelessWidget {
-  const _MethodPill({required this.recipe});
+  const _MethodPill({required this.recipe, this.inline = false});
 
   final Recipe? recipe;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
@@ -6464,6 +6517,7 @@ class _MethodPill extends StatelessWidget {
         : 'Recipe';
     return Align(
       alignment: Alignment.centerLeft,
+      widthFactor: inline ? 1 : null,
       child: _StatusPill(
         label: label,
         tone: recipe?.type == 'processing'

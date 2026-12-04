@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
-
 import 'package:flutter/material.dart';
 
+import '../../data/market/daily_market_snapshot.dart';
 import '../../data/market/shared_market_repository.dart';
 import '../../visual/visual.dart';
+import '../shared/market_refresh_menu.dart';
 import 'opportunities_controller.dart';
 import 'opportunities_visuals.dart';
 
@@ -25,7 +26,9 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
   StreamSubscription<void>? _activity;
   Timer? _tick;
   Timer? _activityUpdate;
-  late SharedMarketRefreshReadiness _readiness;
+  SharedMarketRefreshReadiness _readiness =
+      const SharedMarketRefreshReadiness();
+  bool _needsUpdate = true;
   Duration _dispatchWait = Duration.zero;
   bool _visible = false;
   bool _foreground = true;
@@ -45,8 +48,7 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
   }
 
   void _attach() {
-    _readiness = widget.controller.refreshReadiness;
-    _dispatchWait = widget.controller.activeDispatchWait;
+    _needsUpdate = true;
     widget.controller.addListener(_update);
     _activity = widget.controller.sharedMarket?.activityChanges.listen((_) {
       if (!_active || _activityUpdate != null) return;
@@ -71,7 +73,6 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
     if (oldWidget.controller != widget.controller) {
       _detach(oldWidget.controller);
       _attach();
-      _scheduleTick();
     }
   }
 
@@ -79,13 +80,8 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _visible = TickerMode.valuesOf(context).enabled;
-    if (_active) {
-      _readiness = widget.controller.refreshReadiness;
-      _dispatchWait = widget.controller.activeDispatchWait;
-      _scheduleTick();
-    } else {
-      _stopTimers();
-    }
+    _needsUpdate = true;
+    if (!_active) _stopTimers();
   }
 
   @override
@@ -100,11 +96,7 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
 
   void _update() {
     if (!mounted || !_active) return;
-    setState(() {
-      _readiness = widget.controller.refreshReadiness;
-      _dispatchWait = widget.controller.activeDispatchWait;
-    });
-    _scheduleTick();
+    setState(() => _needsUpdate = true);
   }
 
   void _scheduleTick() {
@@ -136,6 +128,13 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
   @override
   Widget build(BuildContext context) {
     final scanning = widget.controller.scanning;
+    if (_active && _needsUpdate) {
+      // Several market notifications can arrive before a single visible frame.
+      if (!scanning) _readiness = widget.controller.refreshReadiness;
+      _dispatchWait = widget.controller.activeDispatchWait;
+      _needsUpdate = false;
+      _scheduleTick();
+    }
     final waiting = !scanning && _readiness.wait > Duration.zero;
     final scanWaiting = scanning && _showDispatchWait;
     final enabled = scanning || _readiness.canRefresh;
@@ -155,18 +154,23 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
           : waiting
           ? 'Refresh in $countdown'
           : label,
-      tooltip: scanWaiting
-          ? 'Queued requests resume automatically when allowed. '
-                'Stop cancels the check.'
-          : scanning
-          ? 'Stop checking market data.'
-          : waiting
-          ? _readiness.providerPaused
-                ? 'The market asked us to wait before checking again.'
-                : 'You can refresh again when the timer ends.'
-          : !enabled
-          ? 'Finishing the current market check.'
-          : 'Load the latest market prices and stock.',
+      tooltip: marketReadingTooltip(
+        scanWaiting
+            ? 'Queued requests resume automatically when allowed. '
+                  'Stop cancels the check.'
+            : scanning
+            ? 'Stop checking market data.'
+            : waiting
+            ? _readiness.providerPaused
+                  ? 'The market asked us to wait before checking again.'
+                  : 'You can refresh again when the timer ends.'
+            : !enabled
+            ? 'Finishing the current market check.'
+            : 'Load the latest market prices and stock.',
+        widget.controller.sharedMarket?.lastReading(
+          widget.controller.preferences.region,
+        ),
+      ),
       onPressed: scanning
           ? widget.controller.cancel
           : enabled
@@ -218,7 +222,38 @@ class _OpportunityRefreshControlState extends State<OpportunityRefreshControl>
               ],
             ),
           ),
-        button,
+        if (widget.controller.sharedPrices != null && !scanning)
+          MarketRefreshMenu(
+            key: const ValueKey('opportunities-refresh'),
+            snapshotTime: () => widget.controller.sharedPrices!.snapshotTime(
+              widget.controller.preferences.region,
+              inUse: widget.controller.appliedSharedFile,
+            ),
+            tooltip: marketReadingTooltip(
+              'Refresh market prices',
+              widget.controller.sharedPricesAt,
+            ),
+            liveEnabled: _readiness.canRefresh,
+            onSelected: (source) {
+              if (source == MarketRefreshSource.github) {
+                final region = widget.controller.preferences.region;
+                unawaited(
+                  widget.controller.refreshSharedPrices(
+                    onApplied: (file) {
+                      if (mounted &&
+                          widget.controller.preferences.region == region) {
+                        confirmMarketSnapshot(context, region, file);
+                      }
+                    },
+                  ),
+                );
+              } else {
+                unawaited(widget.controller.refresh());
+              }
+            },
+          )
+        else
+          button,
       ],
     );
   }

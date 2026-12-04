@@ -7,6 +7,7 @@ import '../../domain/planner/planner_models.dart' as planner;
 import '../../domain/planner/reviewed_acquisition_choices.dart';
 import '../../domain/state/craft_completion.dart';
 import '../../domain/state/planner_state.dart' as stored;
+import '../../domain/state/reopened_crafts.dart';
 
 /// Assembles the immutable, mode-local planning snapshot consumed by feature
 /// controllers. UI widgets never need to know how bundled and user-authored
@@ -126,8 +127,9 @@ final class PlannerAssembly {
         );
       }
     }
+    final itemNames = {for (final name in items.keys) _fold(name)};
     for (final name in referencedNames) {
-      if (_foldedKey(items, name) == null) items[name] = _gathered(name);
+      if (itemNames.add(_fold(name))) items[name] = _gathered(name);
     }
 
     _ensureQualityAlternatives(items, supportingData);
@@ -140,12 +142,16 @@ final class PlannerAssembly {
     stored.ModeState state, {
     String? target,
     int? want,
+    bool includeReopenedCrafts = false,
   }) => planner.PlannerState(
     target: state.target,
     want: state.want,
     inventory: state.inventory,
     craftedInventory: craftCredits(state, target: target, want: want),
     completedSteps: state.completedSteps,
+    reopenedCrafts: includeReopenedCrafts
+        ? reopenedCrafts(state, target: target, want: want)
+        : const {},
     ignoreTargetInventory: state.ignoreTargetInventory,
     ignoreIngredientInventory: state.ignoreIngredientInventory,
     alchemyMastery: state.alchemyMastery,
@@ -626,11 +632,11 @@ void _ensureQualityAlternatives(
   Map<String, Recipe> items,
   Map<String, Object?> supporting,
 ) {
-  final qualityIngredients = _stringSet(supporting['qualityIngredients']);
   final conversions = _map(supporting['qualityConversions']);
   final blueElixirMap = _stringMap(supporting['blueElixirMap']);
   final cookingSpecialMap = _map(supporting['cookingSpecialMap']);
-  final qualityIngredientKeys = qualityIngredients.map(_fold).toSet();
+  final rules = const PlannerAssembly().plannerRules(supporting);
+  final knownIds = _map(supporting['marketNameIds']);
   final qualityBases = <String>[];
 
   void addQualityBase(String name) {
@@ -641,17 +647,13 @@ void _ensureQualityAlternatives(
     qualityBases.add(name);
   }
 
-  for (final name in qualityIngredients) {
-    addQualityBase(name);
-  }
   for (final name in items.keys) {
-    if (_qualityKindForAlternatives(
-          name,
-          qualityIngredientKeys: qualityIngredientKeys,
-          blueElixirMap: blueElixirMap,
-          cookingSpecialMap: cookingSpecialMap,
-        ) ==
-        'material') {
+    if (ingredientQualityProfile(
+          rules: rules,
+          parentIsProcessing: false,
+          ingredientName: name,
+        ).family ==
+        IngredientQualityFamily.material) {
       addQualityBase(name);
     }
   }
@@ -665,7 +667,9 @@ void _ensureQualityAlternatives(
       group: group ?? 'Base Items',
       method: null,
       ingredients: const [],
-      marketId: null,
+      // Generated choices must carry the same exact identity as their stock
+      // badges and price requests. Do not broaden eligibility of other items.
+      marketId: _trimmed(_string(_foldedValue(knownIds, name))),
       sourceNote: null,
       vendor: null,
       location: null,
@@ -708,28 +712,6 @@ void _ensureQualityAlternatives(
       add(name, entry.key, items[key]!.group ?? 'Cooking', 'blue');
     }
   }
-}
-
-String _qualityKindForAlternatives(
-  String name, {
-  required Set<String> qualityIngredientKeys,
-  required Map<String, String> blueElixirMap,
-  required Map<String, Object?> cookingSpecialMap,
-}) {
-  if (_foldedKey(blueElixirMap, name) != null) return 'elixir';
-  if (_fold(name) == 'oatmeal') return 'oatmeal';
-  if (_foldedKey(cookingSpecialMap, name) != null) return 'cooked';
-  if (qualityIngredientKeys.contains(_fold(name))) return 'material';
-  final folded = _fold(name);
-  if (folded.contains('mushroom') &&
-      !folded.contains('truffle') &&
-      !folded.contains('high-quality') &&
-      !folded.contains('special') &&
-      !folded.contains('big ') &&
-      !folded.contains('hypha')) {
-    return 'material';
-  }
-  return '';
 }
 
 Recipe _gathered(String name) => Recipe(

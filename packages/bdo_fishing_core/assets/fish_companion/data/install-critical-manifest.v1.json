@@ -3,30 +3,55 @@
   "immutableFiles": [
     {
       "path": "runtime/fish_companion_service.exe",
-      "byteCount": 28782836,
-      "sha256": "b3d4b2617078af3cc2d4f0263a88450728806984d3022e40b1b83f2303750fb3"
+      "byteCount": 28801364,
+      "sha256": "2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c"
     },
     {
       "path": "static/app.css",
-      "byteCount": 204220,
-      "sha256": "cae7d91fcdffce67165ae188bf3002ba1935114cc67edaaa8ef8f4d89b662547"
+      "byteCount": 325586,
+      "sha256": "0db62eb947911cd533ab4ec7970522d29ceb40a7a297a035abb7a2ac5866c366"
     },
     {
       "path": "static/app.js",
-      "byteCount": 275217,
-      "sha256": "ec770e1df86fdf8597beb1dfe7ae6441adb9b75a7db0a585238acbcb2b07a6d6"
+      "byteCount": 393799,
+      "sha256": "0691d61c9a96aab90c844095acd0e3f759aea94cc34aee29f7a378faec257c59"
     },
     {
       "path": "static/index.html",
-      "byteCount": 40962,
-      "sha256": "940a328c3ce4b549e4314839df2c1262b0459a74cd875c31c98010ff54b56f56"
+      "byteCount": 55009,
+      "sha256": "3f17301b15c66d170581044dd63131d12a8f93dc154e564221b8d699483ecef5"
+    },
+    {
+      "path": "static/fishing-grades.png",
+      "byteCount": 8348,
+      "sha256": "46dc76a867b53ca89032f37b095ef788e6bd7af13e5d9e1393d6bdfd5a08f93c"
+    },
+    {
+      "path": "static/game-pins.js",
+      "byteCount": 15189,
+      "sha256": "cb2ada78d709a788abed3888a43fe38254367123c8b37541d7663307999dedf6"
+    },
+    {
+      "path": "static/game-pins.css",
+      "byteCount": 6209,
+      "sha256": "0d2ce4a96606c858f6b711c8f9347160d16acca81484e53de8bfa3a1d0fa7215"
+    },
+    {
+      "path": "static/game-pin-points.json",
+      "byteCount": 37864,
+      "sha256": "c9cf5a456688cbcb1c511ab1ecb7c9fa019b12a2ed73985bbcf5257a987cb8bf"
+    },
+    {
+      "path": "static/sale-spots.json",
+      "byteCount": 20189,
+      "sha256": "046b96ac8d20449cccc3db29d14ecf52193fc5dd3386b7a7a649cda572e9ab74"
     }
   ],
   "snapshotFiles": [
     {
       "path": "data/cache/derived-index.v1.json",
-      "byteCount": 30355065,
-      "sha256": "4e00dd17de392624fa0cde04f3e57242f10acc68847052ab70721c0a10f2218b"
+      "byteCount": 30758835,
+      "sha256": "3b0db3b129b43499c3f9817f54a44436353067eddec29728e96a665f7c893763"
     },
     {
       "path": "data/cache/fish.json",

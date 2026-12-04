@@ -1,7 +1,7 @@
 name: bdo_craft_planner_flutter
 description: Free unofficial Windows-first Black Spirit Life companion
 publish_to: none
-version: 0.1.19+38
+version: 0.1.20+39
 
 environment:
   sdk: ^3.12.2
@@ -33,6 +33,8 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/market-category/
+    - assets/treasure/
     - assets/data/app-data.json
     - assets/scenes/
     - assets/ledger/
@@ -40,5 +42,7 @@ flutter:
     - assets/app/bdo_gathering_tab_icon.webp
     - assets/app/bdo_fish_map_tab_icon.webp
     - assets/opportunities/items/
+    - assets/exchange_portraits/
+    - assets/item_sources/
     - assets/sakura/botanicals/
     - assets/sakura/materials/

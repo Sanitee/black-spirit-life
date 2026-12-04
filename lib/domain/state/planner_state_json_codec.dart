@@ -79,6 +79,11 @@ class PlannerStateJsonCodec {
         reader.take('showDeleteTools'),
         r'$.showDeleteTools',
       ),
+      marketLoadingSpirit:
+          MarketLoadingSpirit.fromName(
+            reader.takeOptional('marketLoadingSpirit'),
+          ) ??
+          MarketLoadingSpirit.defaultValue,
       plannerContentScale: PlannerContentScale.normalize(
         reader.takeOptional('plannerContentScale'),
       ),

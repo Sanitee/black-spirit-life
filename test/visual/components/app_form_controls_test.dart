@@ -8,6 +8,65 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   for (final spec in RetainedThemeRegistry.themes) {
     testWidgets(
+      '${spec.id} search clears with the mouse and opens all choices',
+      (tester) async {
+        final text = TextEditingController(text: 'Birch');
+        final focus = FocusNode();
+        addTearDown(text.dispose);
+        addTearDown(focus.dispose);
+        var query = 'Birch';
+        var selected = 'Birch';
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: spec.materialTheme(),
+            home: ThemeSpecScope(
+              spec: spec,
+              child: Scaffold(
+                body: Center(
+                  child: SizedBox(
+                    width: 300,
+                    child: StatefulBuilder(
+                      builder: (context, update) => AppSearchSelect<String>(
+                        controller: text,
+                        focusNode: focus,
+                        items: const ['Alpha', 'Birch', 'Cedar'],
+                        value: selected,
+                        labelFor: (s) => s,
+                        onQueryChanged: (s) => query = s,
+                        onSelected: (s) => update(() => selected = s),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        final clear = find.descendant(
+          of: find.byWidgetPredicate(
+            (w) => w is AppSearchClear && w.semanticLabel == 'Clear search',
+          ),
+          matching: find.byType(IconButton),
+        );
+        await tester.tap(clear);
+        await tester.pumpAndSettle();
+        expect(text.text, isEmpty);
+        expect(query, isEmpty);
+        expect(selected, 'Birch');
+        expect(focus.hasFocus, isTrue);
+        expect(find.byType(MenuItemButton), findsNWidgets(3));
+        expect(clear, findsNothing);
+        await tester.tap(find.text('Cedar'));
+        await tester.pumpAndSettle();
+        expect(selected, 'Cedar');
+        expect(text.text, 'Cedar');
+        expect(find.byType(MenuItemButton), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+  for (final spec in RetainedThemeRegistry.themes) {
+    testWidgets(
       '${spec.displayName} form controls are app-owned and operable',
       (tester) async {
         var toggled = false;

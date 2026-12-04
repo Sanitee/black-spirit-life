@@ -1,6 +1,8 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace.dart';
 import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_controller.dart';
@@ -11,7 +13,10 @@ import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_contr
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_item_info.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_item_info_view.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_keys.dart';
+import 'package:bdo_craft_planner_flutter/features/recipe_book/reviewed_gathering_locations.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/mode_item_icon.dart';
+import 'package:bdo_craft_planner_flutter/visual/visual.dart';
+import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -27,6 +32,139 @@ void main() {
       await _loadReferenceCaptureFonts();
     }
   });
+
+  testWidgets('reviewed locations reach every assembled item identity', (
+    tester,
+  ) async {
+    final fixture = await _fixture(tester);
+    final result = <Map<String, Object?>>[];
+    for (final row in reviewedGatheringLocations.values) {
+      for (final name in row.names) {
+        final info = fixture.controller.itemInfoController.itemInfoFor(name);
+        expect(info, isNotNull, reason: name);
+        for (final text in row.replacements.values) {
+          expect(info!.acquisitionNotes, contains(text), reason: name);
+        }
+        result.add({'name': name, 'lines': info!.acquisitionNotes});
+      }
+    }
+    final export = Platform.environment['GATHERING_REVIEW_EXPORT'];
+    if (export != null) {
+      File(export).writeAsStringSync(jsonEncode(result));
+    }
+    await _dispose(tester, fixture);
+  });
+
+  for (final spec in [
+    StandardSpec.theme,
+    SakuraNightGardenSpec.theme,
+    IlluminatedLedgerSpec.theme,
+  ]) {
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('Goosefoot source and real map action ${spec.id} $scale', (
+        tester,
+      ) async {
+        final fixture = await _fixture(tester);
+        configureApplicationTestSurface(
+          tester,
+          const Size(1000, 720),
+          textScaleFactor: scale,
+        );
+        final data = (await tester.runAsync(BdoResourceMapLoader.loadBundled))!;
+        final before = fixture.harness.bundle.controller.documentSnapshot;
+        PlannerMapLookupRequest? opened;
+        final captureKey = GlobalKey();
+        final info = fixture.controller.itemInfoController.itemInfoFor(
+          'Goosefoot Leaf',
+        )!;
+        expect(
+          info.acquisitionNotes,
+          contains(
+            'Pick Goosefoot by hand near Dalbeol Village or Shimnidae Forest (Morning Light).',
+          ),
+        );
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: captureKey,
+            child: MaterialApp(
+              debugShowCheckedModeBanner: false,
+              theme: spec.materialTheme(),
+              home: ThemeSpecScope(
+                spec: spec,
+                child: OpportunitiesTheme(
+                  child: Scaffold(
+                    body: Center(
+                      child: OpportunityItemActionsScope(
+                        externalActions: _actions(
+                          resolve: (name) async =>
+                              resolvePlannerMapLookupAvailability(data, name),
+                          open: (request) => opened = request,
+                        ),
+                        child: _region(
+                          fixture,
+                          name: 'Goosefoot Leaf',
+                          primaryOpensItemInfo: true,
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ModeItemIcon(
+                                controller:
+                                    fixture.harness.bundle.controller.active,
+                                name: 'Goosefoot Leaf',
+                                size: 48,
+                                catalogRepository: CatalogRepository(
+                                  fixture.harness.bundle.catalog,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              const Text('Goosefoot Leaf'),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('opportunity-item:test')));
+        await tester.pumpAndSettle();
+        final card = find.byType(ItemReferenceCard);
+        expect(card, findsOneWidget);
+        final bounds = tester.getRect(card);
+        expect(bounds.left, greaterThanOrEqualTo(0));
+        expect(bounds.right, lessThanOrEqualTo(1000));
+        expect(bounds.bottom, lessThanOrEqualTo(720));
+        await _captureReferenceDialog(
+          tester,
+          captureKey,
+          'goosefoot-info-${spec.id}-$scale',
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await tester.pumpAndSettle();
+        await _rightClick(tester);
+        expect(find.text('Show gathering locations'), findsOneWidget);
+        expect(find.text('Show worker nodes'), findsNothing);
+        await _captureReferenceDialog(
+          tester,
+          captureKey,
+          'goosefoot-menu-${spec.id}-$scale',
+        );
+        await tester.tap(find.text('Show gathering locations'));
+        await tester.pumpAndSettle();
+        expect(opened, isNotNull);
+        expect(
+          fixture.harness.bundle.controller.documentSnapshot,
+          same(before),
+        );
+        expect(tester.takeException(), isNull);
+        await _dispose(tester, fixture);
+      });
+    }
+  }
 
   testWidgets(
     'direct reference icon opens the same rich hover card without a menu',

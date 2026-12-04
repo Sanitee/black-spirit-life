@@ -14,6 +14,7 @@ import 'package:http/http.dart' as http;
 import '../checklist/gather_checklist.dart';
 import '../checklist/gather_checklist_demand.dart';
 import 'gather_checklist_quantity_row.dart';
+import 'package:bdo_ui_symbols/bdo_ui_symbols.dart' show BdoLocationPinIcon;
 import '../economics/worker_economics_data.dart';
 import '../economics/worker_income_estimator.dart';
 import '../economics/worker_income_portfolio.dart';
@@ -57,10 +58,12 @@ import 'network_cp_breakdown.dart';
 import 'network_cp_review.dart';
 import 'readable_select_controls.dart';
 import 'resource_map_chrome_theme.dart';
+import 'search_clear.dart';
 import 'resource_map_annotation_clip.dart';
 import 'resource_map_atlas_shell.dart';
 import 'resource_map_discovery_home.dart';
 import 'resource_map_field_desk.dart';
+import 'resource_map_glass_pane.dart';
 import 'resource_map_controller.dart';
 import 'resource_map_desktop_shell.dart';
 import 'resource_map_menu_artwork.dart';
@@ -269,6 +272,7 @@ class BdoResourceMap extends StatefulWidget {
     this.recipeWorkerPlan,
     this.recipeWorkerTitle,
     this.recipePlanArtwork,
+    this.sidebarHeaderOrnament,
     this.onRecipeWorkerBack,
   });
 
@@ -278,6 +282,7 @@ class BdoResourceMap extends StatefulWidget {
   final BdoNodeNetworkPlan? recipeWorkerPlan;
   final String? recipeWorkerTitle;
   final Widget? recipePlanArtwork;
+  final Widget? sidebarHeaderOrnament;
   final bool Function()? onRecipeWorkerBack;
   final BdoWorkerEconomicsDataset? workerEconomics;
   final LodgingDataset? lodgingDataset;
@@ -955,7 +960,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       return;
     }
     if (request.source == BdoResourceMapFocusSource.npcVendors) {
-      _focusNpcVendors(request.materialName);
+      _focusNpcVendors(request.materialName, vendorId: request.vendorId);
       return;
     }
     final resource = _resourceForFocusRequest(request);
@@ -1020,10 +1025,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _compactLayout) return;
-      if (_detailsScrollController.hasClients) {
-        _detailsScrollController.jumpTo(
-          _detailsScrollController.position.minScrollExtent,
-        );
+      // Animated panel changes can briefly retain both old and new scroll views.
+      for (final position in _detailsScrollController.positions.toList()) {
+        position.jumpTo(position.minScrollExtent);
       }
       _detailsKeyboardFocus.requestFocus();
     });
@@ -1088,11 +1092,24 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     });
   }
 
-  void _focusNpcVendors(String requestedItemName) {
+  void _focusNpcVendors(String requestedItemName, {String? vendorId}) {
     final itemName = requestedItemName.trim();
     if (itemName.isEmpty) return;
     final vendors = widget.dataset.vendorNpcsForItem(itemName);
     if (vendors.isEmpty) return;
+
+    // A requested pin must be a recorded seller of this exact item.
+    final selected = vendors
+        .where((vendor) => vendor.id == vendorId)
+        .firstOrNull;
+    void finishFocus() {
+      if (selected != null) {
+        _showVendorDetails(selected.id);
+        _scheduleVendorFit([selected]);
+      } else {
+        _scheduleVendorFit(vendors);
+      }
+    }
 
     final currentItemName = _vendorLookupItemName;
     if (currentItemName != null &&
@@ -1107,7 +1124,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         _vendorClusterPickerIds = const <String>[];
         _vendorClusterPickerAnchor = null;
       });
-      _scheduleVendorFit(vendors);
+      finishFocus();
       return;
     }
 
@@ -1154,7 +1171,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _showRoutes = false;
       _showConnections = false;
     });
-    _scheduleVendorFit(vendors);
+    finishFocus();
   }
 
   void _scheduleVendorFit(List<BdoVendorNpc> vendors) {
@@ -7279,9 +7296,14 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final minimized = _desktopTaskSurfaceCollapsed && !home && !resultsOpen;
     final setupOpen = _desktopWorkerMenuVisible;
     final materialsOpen = _materialCatalogOpen || _desktopGatherMenuVisible;
-    final railWidth = (200.0 * MediaQuery.textScalerOf(context).scale(14) / 14)
-        .clamp(200.0, 270.0);
-    final taskLeft = railWidth + 28;
+    final railWidth = math.min(
+      (242.0 * MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+        242.0,
+        312.0,
+      ),
+      constraints.maxWidth * .30,
+    );
+    final taskLeft = railWidth + 16;
     final width = math
         .min(
           inspectorOpen
@@ -7342,6 +7364,20 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     }
 
     Widget navigation() => ResourceMapDiscoveryHome(
+      search: ResourceMapAtlasSearch(
+        inSidebar: true,
+        controller: _searchController,
+        focusNode: _searchFocus,
+        hintText: 'Search the map',
+        onChanged: _searchWholeMap,
+        onSubmitted: (_) => _submitSearch(),
+        onTap: () {
+          if (_searchController.text.trim().isNotEmpty) {
+            _searchWholeMap(_searchController.text, showResults: true);
+          }
+        },
+        onClear: _clearSearchQuery,
+      ),
       planArtwork: widget.recipePlanArtwork,
       selectedAction: resultsOpen
           ? null
@@ -7446,35 +7482,16 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
           Positioned.fill(child: _buildMapSurface(context, compact: false)),
           Positioned(
             key: const ValueKey('resource-map-field-desk-position'),
-            left: 12,
-            top: 12,
+            left: 0,
+            top: 0,
+            bottom: 0,
             width: railWidth,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: constraints.maxHeight - 24,
-              ),
-              child: ResourceMapFieldDesk(
-                key: const ValueKey('resource-map-field-desk'),
-                onHome: _openMapHome,
-                controls: _buildPanelOpacityControl(context),
-                search: ResourceMapAtlasSearch(
-                  controller: _searchController,
-                  focusNode: _searchFocus,
-                  hintText: 'Search the map',
-                  onChanged: _searchWholeMap,
-                  onSubmitted: (_) => _submitSearch(),
-                  onTap: () {
-                    if (_searchController.text.trim().isNotEmpty) {
-                      _searchWholeMap(
-                        _searchController.text,
-                        showResults: true,
-                      );
-                    }
-                  },
-                  onClear: _clearSearchQuery,
-                ),
-                navigation: navigation(),
-              ),
+            child: ResourceMapFieldDesk(
+              headerOrnament: widget.sidebarHeaderOrnament,
+              key: const ValueKey('resource-map-field-desk'),
+              onHome: _openMapHome,
+              controls: _buildPanelOpacityControl(context, inSidebar: true),
+              navigation: navigation(),
             ),
           ),
           if (minimized)
@@ -8744,9 +8761,16 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             focusNode: focusNode,
             maxLines: null,
             onSubmitted: (_) => onFieldSubmitted(),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               hintText: 'Add a staffed production node',
-              prefixIcon: Icon(Icons.search_rounded, size: 18),
+              prefixIcon: const Icon(Icons.search_rounded, size: 18),
+              suffixIcon: MapSearchClear(
+                controller: controller,
+                onClear: () {
+                  controller.clear();
+                  focusNode.requestFocus();
+                },
+              ),
               isDense: true,
             ),
           ),
@@ -8764,18 +8788,11 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             final menuWidth = math.min(preferredWidth, constraints.maxWidth);
             return Align(
               alignment: Alignment.topLeft,
-              child: Material(
+              child: ResourceMapGlassPane(
                 key: const ValueKey<String>(
                   'resource-map-current-node-options',
                 ),
-                elevation: 18,
-                shadowColor: const Color(0x3A17211F),
-                color: context.mapChrome.paperRaised,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(11),
-                  side: BorderSide(color: context.mapChrome.divider),
-                ),
-                clipBehavior: Clip.antiAlias,
+                radius: 11,
                 child: SizedBox(
                   width: menuWidth,
                   child: ConstrainedBox(
@@ -8897,18 +8914,11 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             left: 12,
             top: 12,
             right: 72,
-            child: Material(
+            child: ResourceMapGlassPane(
               key: const ValueKey<String>(
                 'resource-map-compact-node-planner-header-surface',
               ),
-              color: context.mapChrome.paperRaised,
-              elevation: 8,
-              shadowColor: const Color(0x4017211F),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-                side: BorderSide(color: context.mapChrome.divider),
-              ),
-              clipBehavior: Clip.antiAlias,
+              radius: 14,
               child: _buildNodePlannerFloatingHeader(context, compact: true),
             ),
           ),
@@ -9125,16 +9135,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   Widget _buildInvestModeBanner(BuildContext context) {
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-invest-mode-banner'),
-      elevation: 8,
-      color: context.mapChrome.paperRaised,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: context.mapChrome.primary),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 12,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(11, 7, 6, 7),
         child: Row(
@@ -10147,18 +10150,11 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final itemName = _vendorLookupItemName!;
     final vendorCount = _activeVendorNpcs.length;
     final chrome = context.mapChrome;
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-vendor-lookup-banner'),
-      elevation: 12,
-      shadowColor: const Color(0x5A17100F),
-      color: chrome.paperRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: chrome.primary.withAlpha(170)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: BoxDecoration(gradient: chrome.subtleSurfaceGradient),
+      radius: 14,
+      child: Padding(
+        padding: EdgeInsets.zero,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(7, 7, 10, 7),
           child: Row(
@@ -11042,25 +11038,38 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     );
   }
 
-  Widget? _buildPanelOpacityControl(BuildContext context) {
+  Widget? _buildPanelOpacityControl(
+    BuildContext context, {
+    bool inSidebar = false,
+  }) {
     final onChanged = widget.onUiOpacityChanged;
     if (onChanged == null) return null;
     final liveOpacity = widget.uiOpacityListenable;
     if (liveOpacity != null) {
       return ValueListenableBuilder<double>(
         valueListenable: liveOpacity,
-        builder: (context, value, _) =>
-            _buildOpacitySlider(context, value, onChanged),
+        builder: (context, value, _) => _buildOpacitySlider(
+          context,
+          value,
+          onChanged,
+          inSidebar: inSidebar,
+        ),
       );
     }
-    return _buildOpacitySlider(context, widget.uiOpacity, onChanged);
+    return _buildOpacitySlider(
+      context,
+      widget.uiOpacity,
+      onChanged,
+      inSidebar: inSidebar,
+    );
   }
 
   Widget _buildOpacitySlider(
     BuildContext context,
     double opacity,
-    ValueChanged<double> onChanged,
-  ) {
+    ValueChanged<double> onChanged, {
+    required bool inSidebar,
+  }) {
     final chrome = context.mapChrome;
     final value = ResourceMapUiOpacity.normalize(opacity);
     final label = Tooltip(
@@ -11101,6 +11110,21 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         ),
       ),
     );
+    if (inSidebar) {
+      return Column(
+        key: const ValueKey('resource-map-ui-opacity-control'),
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 6,
+            children: [label, percentage],
+          ),
+          slider,
+        ],
+      );
+    }
     return Material(
       key: const ValueKey('resource-map-ui-opacity-control'),
       color: Colors.transparent,
@@ -11149,101 +11173,88 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     double? maximumMenuHeight,
   }) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final menuSurface = Material(
+    final menuSurface = ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-layer-menu'),
-      elevation: 10,
-      shadowColor: const Color(0xA0000000),
-      color: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      clipBehavior: Clip.antiAlias,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: context.mapChrome.fillAlpha(context.mapChrome.chromeBase, .96),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: context.mapChrome.ink.withValues(alpha: .11),
-          ),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(5, 6, 5, 5),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Padding(
-                padding: EdgeInsets.fromLTRB(8, 3, 8, 9),
-                child: Row(
-                  children: <Widget>[
-                    Icon(
-                      Icons.layers_outlined,
-                      size: 17,
-                      color: context.mapChrome.accent,
-                    ),
-                    SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Map display',
-                        style: TextStyle(
-                          color: context.mapChrome.ink,
-                          fontSize: ResourceMapPanelMetrics.secondary,
-                          fontWeight: FontWeight.w600,
-                        ),
+      radius: 18,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(5, 6, 5, 5),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Padding(
+              padding: EdgeInsets.fromLTRB(8, 3, 8, 9),
+              child: Row(
+                children: <Widget>[
+                  Icon(
+                    Icons.layers_outlined,
+                    size: 17,
+                    color: context.mapChrome.accent,
+                  ),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Map display',
+                      style: TextStyle(
+                        color: context.mapChrome.ink,
+                        fontSize: ResourceMapPanelMetrics.secondary,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ],
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(
+              height: 1,
+              child: ColoredBox(
+                color: context.mapChrome.softOutline.withValues(alpha: .55),
+              ),
+            ),
+            _MapLayerMenuRow(
+              key: const ValueKey<String>('resource-map-layer-all-nodes'),
+              icon: Icons.scatter_plot_outlined,
+              label: 'All map nodes',
+              selected: _showAllNodes,
+              onPressed: () => _setMapDisplayPreferences(
+                _nodeNetworkPreferences.copyWith(
+                  showAllMapNodes: !_showAllNodes,
                 ),
               ),
-              SizedBox(
-                height: 1,
-                child: ColoredBox(
-                  color: context.mapChrome.softOutline.withValues(alpha: .55),
-                ),
+            ),
+            // Connections can turn their required node layer on, matching
+            // the existing worker-menu action without another hidden toggle.
+            KeyedSubtree(
+              key: const ValueKey<String>(
+                'resource-map-worker-connections-action',
               ),
+              child: _MapLayerMenuRow(
+                key: const ValueKey<String>(
+                  'resource-map-layer-all-connections',
+                ),
+                icon: Icons.polyline_outlined,
+                label: 'All connections',
+                selected:
+                    _showAllNodes &&
+                    _nodeNetworkPreferences.showAllNodeConnections,
+                onPressed: _toggleWorkerConnections,
+              ),
+            ),
+            if (_showAllNodes)
               _MapLayerMenuRow(
-                key: const ValueKey<String>('resource-map-layer-all-nodes'),
-                icon: Icons.scatter_plot_outlined,
-                label: 'All map nodes',
-                selected: _showAllNodes,
+                key: const ValueKey<String>(
+                  'resource-map-layer-worker-outputs',
+                ),
+                icon: Icons.inventory_2_outlined,
+                label: 'All node products',
+                selected: _nodeNetworkPreferences.showWorkerOutputIcons,
                 onPressed: () => _setMapDisplayPreferences(
                   _nodeNetworkPreferences.copyWith(
-                    showAllMapNodes: !_showAllNodes,
+                    showWorkerOutputIcons:
+                        !_nodeNetworkPreferences.showWorkerOutputIcons,
                   ),
                 ),
               ),
-              // Connections can turn their required node layer on, matching
-              // the existing worker-menu action without another hidden toggle.
-              KeyedSubtree(
-                key: const ValueKey<String>(
-                  'resource-map-worker-connections-action',
-                ),
-                child: _MapLayerMenuRow(
-                  key: const ValueKey<String>(
-                    'resource-map-layer-all-connections',
-                  ),
-                  icon: Icons.polyline_outlined,
-                  label: 'All connections',
-                  selected:
-                      _showAllNodes &&
-                      _nodeNetworkPreferences.showAllNodeConnections,
-                  onPressed: _toggleWorkerConnections,
-                ),
-              ),
-              if (_showAllNodes)
-                _MapLayerMenuRow(
-                  key: const ValueKey<String>(
-                    'resource-map-layer-worker-outputs',
-                  ),
-                  icon: Icons.inventory_2_outlined,
-                  label: 'All node products',
-                  selected: _nodeNetworkPreferences.showWorkerOutputIcons,
-                  onPressed: () => _setMapDisplayPreferences(
-                    _nodeNetworkPreferences.copyWith(
-                      showWorkerOutputIcons:
-                          !_nodeNetworkPreferences.showWorkerOutputIcons,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          ],
         ),
       ),
     );
@@ -14055,7 +14066,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                         : 'Show route',
                     child: OutlinedButton.icon(
                       onPressed: () => _fitNodeNetworkPlan(plan),
-                      icon: const Icon(Icons.map_outlined, size: 17),
+                      icon: const BdoLocationPinIcon(size: 17),
                       label: const Text('Show route'),
                     ),
                   ),
@@ -14245,7 +14256,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                         onPressed: network.routeNodeIds.isEmpty
                             ? null
                             : () => _fitRawSaleNetworkPlan(network),
-                        icon: const Icon(Icons.map_outlined, size: 18),
+                        icon: const BdoLocationPinIcon(size: 18),
                         label: const Text('Show route'),
                       ),
                       FilledButton.icon(
@@ -14479,23 +14490,28 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                 ),
               ),
               if (widget.onRefreshMarketEvidence != null)
-                OutlinedButton.icon(
-                  key: const ValueKey<String>(
-                    'resource-map-refresh-market-value',
-                  ),
-                  onPressed: _marketValueRefreshing
-                      ? null
-                      : _refreshMarketValueEvidence,
-                  icon: _marketValueRefreshing
-                      ? const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.refresh_rounded, size: 18),
-                  label: Text(
-                    _marketValueRefreshing
-                        ? 'Refreshing prices'
-                        : 'Refresh prices',
+                Tooltip(
+                  message: widget.marketFetchedAt == null
+                      ? 'Refresh prices'
+                      : 'Refresh prices\nLast checked ${_formatMapTimestamp(widget.marketFetchedAt!)}',
+                  child: OutlinedButton.icon(
+                    key: const ValueKey<String>(
+                      'resource-map-refresh-market-value',
+                    ),
+                    onPressed: _marketValueRefreshing
+                        ? null
+                        : _refreshMarketValueEvidence,
+                    icon: _marketValueRefreshing
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.refresh_rounded, size: 18),
+                    label: Text(
+                      _marketValueRefreshing
+                          ? 'Refreshing prices'
+                          : 'Refresh prices',
+                    ),
                   ),
                 ),
             ],
@@ -14686,20 +14702,25 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                   ),
                 ),
                 if (widget.onRefreshMarketEvidence != null)
-                  OutlinedButton.icon(
-                    key: const ValueKey<String>(
-                      'resource-map-refresh-market-value',
+                  Tooltip(
+                    message: widget.marketFetchedAt == null
+                        ? 'Refresh prices'
+                        : 'Refresh prices\nLast checked ${_formatMapTimestamp(widget.marketFetchedAt!)}',
+                    child: OutlinedButton.icon(
+                      key: const ValueKey<String>(
+                        'resource-map-refresh-market-value',
+                      ),
+                      onPressed: _marketValueRefreshing
+                          ? null
+                          : _refreshMarketValueEvidence,
+                      icon: _marketValueRefreshing
+                          ? const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.refresh_rounded, size: 18),
+                      label: const Text('Refresh'),
                     ),
-                    onPressed: _marketValueRefreshing
-                        ? null
-                        : _refreshMarketValueEvidence,
-                    icon: _marketValueRefreshing
-                        ? const SizedBox.square(
-                            dimension: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.refresh_rounded, size: 18),
-                    label: const Text('Refresh'),
                   ),
                 if (_rawSaleNetworkPlan case final plan?) ...[
                   OutlinedButton.icon(
@@ -14709,7 +14730,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                     onPressed: plan.routeNodeIds.isEmpty
                         ? null
                         : () => _fitRawSaleNetworkPlan(plan),
-                    icon: const Icon(Icons.map_outlined, size: 18),
+                    icon: const BdoLocationPinIcon(size: 18),
                     label: const Text('Show route'),
                   ),
                   FilledButton.icon(
@@ -15274,16 +15295,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final maximumHeight = (MediaQuery.sizeOf(context).height * .48)
         .clamp(260.0, 480.0)
         .toDouble();
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-compact-node-planner-sheet'),
-      elevation: 18,
-      shadowColor: const Color(0x4A17211F),
-      color: context.mapChrome.paperRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 18,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: maximumHeight),
         child: LayoutBuilder(
@@ -15310,16 +15324,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   Widget _buildCompactGatherChecklist(BuildContext context) {
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-compact-gather-checklist'),
-      elevation: 18,
-      shadowColor: Colors.black38,
-      color: context.mapChrome.paper,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 16,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 480),
         child: Padding(
@@ -15360,16 +15367,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   Widget _buildCompactWorkerExplorer(BuildContext context) {
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-compact-worker-explorer'),
-      elevation: 18,
-      shadowColor: Colors.black38,
-      color: context.mapChrome.paper,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 16,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxHeight: 300),
         child: Column(
@@ -15427,15 +15427,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         _buildSearchField(context),
         if (resultsOpen) ...<Widget>[
           const SizedBox(height: 8),
-          Material(
-            elevation: 14,
-            shadowColor: Colors.black38,
-            color: context.mapChrome.paperRaised,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(13),
-              side: BorderSide(color: context.mapChrome.divider),
-            ),
-            clipBehavior: Clip.antiAlias,
+          ResourceMapGlassPane(
+            radius: 13,
             child: _buildSearchResults(
               context,
               maximumHeight: resultsMaximumHeight,
@@ -15448,18 +15441,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
   Widget _buildSearchField(BuildContext context) {
     final queryActive = _searchController.text.trim().isNotEmpty;
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-search-card'),
-      elevation: _compactLayout ? 8 : 0,
-      shadowColor: Colors.black38,
-      color: _compactLayout
-          ? context.mapChrome.paperRaised
-          : context.mapChrome.paper,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 10,
       child: SizedBox(
         height: 46,
         child: TextField(
@@ -16519,8 +16503,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
           children: <Widget>[
             if (area != null)
               _buildAtlasInspectorLink(
-                leading: Icon(
-                  Icons.map_outlined,
+                leading: BdoLocationPinIcon(
                   color: context.mapChrome.primary,
                   size: 19,
                 ),
@@ -16872,16 +16855,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final content = _buildSelectedDetailsContent();
     final backLabel = _backNavigationLabel;
 
-    return Material(
+    return ResourceMapGlassPane(
       key: const ValueKey<String>('resource-map-details-card'),
-      elevation: 10,
-      shadowColor: const Color(0x4517211F),
-      color: context.mapChrome.paperRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 18,
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: compact
@@ -17263,7 +17239,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       height: global ? 42 : null,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
-        color: context.mapChrome.paperRaised,
+        color: context.mapChrome.fillAlpha(context.mapChrome.controlInset, .28),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: context.mapChrome.divider),
       ),
@@ -17634,17 +17610,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       recommendedPrerequisite: recommendedPrerequisite,
       selected: true,
     );
-    return Material(
+    return ResourceMapGlassPane(
       key: ValueKey<String>('resource-map-selected-house-${house.id}'),
-      elevation: 12,
-      shadowColor: const Color(0x660D1916),
-      color: context.mapChrome.paperRaised,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+      radius: 16,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 13, 12, 14),
         child: Column(
@@ -18467,14 +18435,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                   ),
                   builder: (context, alignment) => Align(
                     alignment: alignment,
-                    child: Material(
-                      elevation: 16,
-                      shadowColor: const Color(0x5617211F),
-                      color: context.mapChrome.paperRaised,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(color: context.mapChrome.divider),
-                      ),
+                    child: ResourceMapGlassPane(
+                      radius: 18,
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           maxWidth: 580,
@@ -18498,8 +18460,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                                       ),
                                       child: Row(
                                         children: <Widget>[
-                                          Icon(
-                                            Icons.map_outlined,
+                                          BdoLocationPinIcon(
                                             color: context.mapChrome.accent,
                                           ),
                                           const SizedBox(width: 12),
@@ -21479,171 +21440,159 @@ class _VendorClusterPickerCard extends StatelessWidget {
     final chrome = context.mapChrome;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maximumHeight),
-      child: Material(
-        elevation: 18,
-        shadowColor: const Color(0x6B17100F),
-        color: chrome.paperRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: chrome.primary.withAlpha(176)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: DecoratedBox(
-          decoration: BoxDecoration(gradient: chrome.surfaceGradient),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 10, 11),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: <Widget>[
-                    Container(
-                      width: 42,
-                      height: 42,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: chrome.primary.withAlpha(34),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: chrome.primary.withAlpha(118),
+      child: ResourceMapGlassPane(
+        radius: 16,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 10, 11),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Container(
+                    width: 42,
+                    height: 42,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: chrome.primary.withAlpha(34),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: chrome.primary.withAlpha(118)),
+                    ),
+                    child: itemIcon,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          '${entries.length} NPC sellers nearby',
+                          style: chrome.headingStyle(
+                            fontSize: ResourceMapPanelMetrics.heading,
+                          ),
                         ),
-                      ),
-                      child: itemIcon,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Text(
-                            '${entries.length} NPC sellers nearby',
-                            style: chrome.headingStyle(
-                              fontSize: ResourceMapPanelMetrics.heading,
-                            ),
+                        const SizedBox(height: 1),
+                        Text(
+                          itemName,
+                          style: TextStyle(
+                            color: chrome.muted,
+                            fontSize: ResourceMapPanelMetrics.secondary,
+                            height: 1.2,
+                            fontWeight: FontWeight.w600,
                           ),
-                          const SizedBox(height: 1),
-                          Text(
-                            itemName,
-                            style: TextStyle(
-                              color: chrome.muted,
-                              fontSize: ResourceMapPanelMetrics.secondary,
-                              height: 1.2,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  MapQuietIconButton(
+                    key: const ValueKey<String>(
+                      'resource-map-close-vendor-cluster-picker',
+                    ),
+                    tooltip: 'Close seller choices',
+                    visualDensity: VisualDensity.compact,
+                    onPressed: onClose,
+                    icon: const Icon(Icons.close_rounded, size: 18),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 9),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  primary: false,
+                  padding: EdgeInsets.zero,
+                  itemCount: entries.length,
+                  separatorBuilder: (context, index) =>
+                      Divider(height: 1, thickness: 1, color: chrome.divider),
+                  itemBuilder: (context, index) {
+                    final entry = entries[index];
+                    final vendor = entry.vendor;
+                    final price = entry.priceSilver;
+                    final label = StringBuffer(
+                      '${vendor.name}, ${vendor.role}',
+                    );
+                    if (price != null) {
+                      label.write(', ${_formatVendorSilver(price)} silver');
+                    }
+                    return Semantics(
+                      button: true,
+                      label: label.toString(),
+                      onTap: () => onSelected(vendor.id),
+                      child: ExcludeSemantics(
+                        child: InkWell(
+                          key: ValueKey<String>(
+                            'resource-map-vendor-cluster-choice-${vendor.id}',
                           ),
-                        ],
-                      ),
-                    ),
-                    MapQuietIconButton(
-                      key: const ValueKey<String>(
-                        'resource-map-close-vendor-cluster-picker',
-                      ),
-                      tooltip: 'Close seller choices',
-                      visualDensity: VisualDensity.compact,
-                      onPressed: onClose,
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 9),
-                Flexible(
-                  child: ListView.separated(
-                    shrinkWrap: true,
-                    primary: false,
-                    padding: EdgeInsets.zero,
-                    itemCount: entries.length,
-                    separatorBuilder: (context, index) =>
-                        Divider(height: 1, thickness: 1, color: chrome.divider),
-                    itemBuilder: (context, index) {
-                      final entry = entries[index];
-                      final vendor = entry.vendor;
-                      final price = entry.priceSilver;
-                      final label = StringBuffer(
-                        '${vendor.name}, ${vendor.role}',
-                      );
-                      if (price != null) {
-                        label.write(', ${_formatVendorSilver(price)} silver');
-                      }
-                      return Semantics(
-                        button: true,
-                        label: label.toString(),
-                        onTap: () => onSelected(vendor.id),
-                        child: ExcludeSemantics(
-                          child: InkWell(
-                            key: ValueKey<String>(
-                              'resource-map-vendor-cluster-choice-${vendor.id}',
+                          borderRadius: BorderRadius.circular(10),
+                          onTap: () => onSelected(vendor.id),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 8,
                             ),
-                            borderRadius: BorderRadius.circular(10),
-                            onTap: () => onSelected(vendor.id),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 8,
-                              ),
-                              child: Row(
-                                children: <Widget>[
-                                  _buildVendorPortrait(
-                                    context,
-                                    vendor: vendor,
-                                    size: _vendorPickerPortraitSize,
-                                    builder: portraitBuilder,
-                                    fallbackColor: chrome.primary,
-                                  ),
-                                  const SizedBox(width: 9),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: <Widget>[
-                                        Text(
-                                          vendor.name,
-                                          style: const TextStyle(
-                                            fontSize:
-                                                ResourceMapPanelMetrics.primary,
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                            child: Row(
+                              children: <Widget>[
+                                _buildVendorPortrait(
+                                  context,
+                                  vendor: vendor,
+                                  size: _vendorPickerPortraitSize,
+                                  builder: portraitBuilder,
+                                  fallbackColor: chrome.primary,
+                                ),
+                                const SizedBox(width: 9),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: <Widget>[
+                                      Text(
+                                        vendor.name,
+                                        style: const TextStyle(
+                                          fontSize:
+                                              ResourceMapPanelMetrics.primary,
+                                          fontWeight: FontWeight.w800,
                                         ),
+                                      ),
+                                      Text(
+                                        '<${vendor.role}>',
+                                        style: TextStyle(
+                                          color: chrome.accent,
+                                          fontSize:
+                                              ResourceMapPanelMetrics.secondary,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                      if (price != null)
                                         Text(
-                                          '<${vendor.role}>',
+                                          '${_formatVendorSilver(price)} silver',
                                           style: TextStyle(
-                                            color: chrome.accent,
+                                            color: chrome.positive,
                                             fontSize: ResourceMapPanelMetrics
                                                 .secondary,
                                             fontWeight: FontWeight.w700,
                                           ),
                                         ),
-                                        if (price != null)
-                                          Text(
-                                            '${_formatVendorSilver(price)} silver',
-                                            style: TextStyle(
-                                              color: chrome.positive,
-                                              fontSize: ResourceMapPanelMetrics
-                                                  .secondary,
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                      ],
-                                    ),
+                                    ],
                                   ),
-                                  const SizedBox(width: 3),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    color: chrome.muted,
-                                    size: 18,
-                                  ),
-                                ],
-                              ),
+                                ),
+                                const SizedBox(width: 3),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: chrome.muted,
+                                  size: 18,
+                                ),
+                              ],
                             ),
                           ),
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -21849,115 +21798,105 @@ class _VendorNpcMapCard extends StatelessWidget {
     final price = priceSilver;
     return ConstrainedBox(
       constraints: BoxConstraints(maxHeight: maximumHeight),
-      child: Material(
-        elevation: 18,
-        shadowColor: const Color(0x6B17100F),
-        color: chrome.paperRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: chrome.primary.withAlpha(176)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: DecoratedBox(
-          decoration: BoxDecoration(gradient: chrome.surfaceGradient),
-          child: SingleChildScrollView(
-            primary: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      _buildVendorPortrait(
-                        context,
-                        vendor: vendor,
-                        size: _vendorDetailsPortraitSize,
-                        builder: portraitBuilder,
-                        fallbackColor: chrome.primary,
+      child: ResourceMapGlassPane(
+        radius: 16,
+        child: SingleChildScrollView(
+          primary: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    _buildVendorPortrait(
+                      context,
+                      vendor: vendor,
+                      size: _vendorDetailsPortraitSize,
+                      builder: portraitBuilder,
+                      fallbackColor: chrome.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            vendor.name,
+                            style: chrome.headingStyle(
+                              fontSize: ResourceMapPanelMetrics.heading,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '<${vendor.role}>',
+                            style: TextStyle(
+                              color: chrome.accent,
+                              fontSize: ResourceMapPanelMetrics.secondary,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 12),
+                    ),
+                    MapQuietIconButton(
+                      key: ValueKey<String>(
+                        'resource-map-close-vendor-details-${vendor.id}',
+                      ),
+                      tooltip: 'Close seller details',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: onClose,
+                      icon: const Icon(Icons.close_rounded, size: 18),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 9,
+                  ),
+                  decoration: BoxDecoration(
+                    color: chrome.fillAlpha(chrome.paper, 218 / 255),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(color: chrome.divider),
+                  ),
+                  child: Row(
+                    children: <Widget>[
+                      SizedBox.square(
+                        dimension: ResourceMapPanelMetrics.artwork,
+                        child: itemIcon,
+                      ),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
                             Text(
-                              vendor.name,
-                              style: chrome.headingStyle(
-                                fontSize: ResourceMapPanelMetrics.heading,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '<${vendor.role}>',
-                              style: TextStyle(
-                                color: chrome.accent,
-                                fontSize: ResourceMapPanelMetrics.secondary,
+                              itemName,
+                              style: const TextStyle(
+                                fontSize: ResourceMapPanelMetrics.primary,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                      MapQuietIconButton(
-                        key: ValueKey<String>(
-                          'resource-map-close-vendor-details-${vendor.id}',
-                        ),
-                        tooltip: 'Close seller details',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: onClose,
-                        icon: const Icon(Icons.close_rounded, size: 18),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 9,
-                    ),
-                    decoration: BoxDecoration(
-                      color: chrome.fillAlpha(chrome.paper, 218 / 255),
-                      borderRadius: BorderRadius.circular(11),
-                      border: Border.all(color: chrome.divider),
-                    ),
-                    child: Row(
-                      children: <Widget>[
-                        SizedBox.square(
-                          dimension: ResourceMapPanelMetrics.artwork,
-                          child: itemIcon,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
+                            if (price != null)
                               Text(
-                                itemName,
-                                style: const TextStyle(
-                                  fontSize: ResourceMapPanelMetrics.primary,
+                                '${_formatVendorSilver(price)} silver',
+                                style: TextStyle(
+                                  color: chrome.positive,
+                                  fontSize: ResourceMapPanelMetrics.secondary,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              if (price != null)
-                                Text(
-                                  '${_formatVendorSilver(price)} silver',
-                                  style: TextStyle(
-                                    color: chrome.positive,
-                                    fontSize: ResourceMapPanelMetrics.secondary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                            ],
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -22286,16 +22225,8 @@ class _PlannedLodgingSummary extends StatelessWidget {
       );
     }
 
-    return Material(
-      elevation: 14,
-      shadowColor: const Color(0x770D1916),
-      color: context.mapChrome.paperRaised,
-      surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.mapChrome.divider),
-      ),
-      clipBehavior: Clip.antiAlias,
+    return ResourceMapGlassPane(
+      radius: 16,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(13, 10, 9, 11),
         child: Column(
@@ -23679,15 +23610,8 @@ class _MapLayerToggleButton extends StatelessWidget {
     return Semantics(
       button: true,
       toggled: selected,
-      child: Material(
-        elevation: 8,
-        shadowColor: const Color(0x66000000),
-        color: context.mapChrome.fillAlpha(context.mapChrome.chromeBase, .94),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
-          side: BorderSide(color: context.mapChrome.ink.withValues(alpha: .11)),
-        ),
-        clipBehavior: Clip.antiAlias,
+      child: ResourceMapGlassPane(
+        radius: 18,
         child: SizedBox.square(
           dimension: 44,
           child: MapQuietIconButton(

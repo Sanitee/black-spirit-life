@@ -173,7 +173,7 @@ void main() {
     final dialog = tester.widget<AlertDialog>(
       find.byKey(const ValueKey<String>('resource-map-shop-lodging-dialog')),
     );
-    expect(dialog.backgroundColor, chrome.paperRaised);
+    expect(dialog.backgroundColor, chrome.chromeBase.withValues(alpha: .82));
     final title = tester.widget<Text>(find.textContaining('Shop lodging'));
     expect(title.style?.color, chrome.ink);
     expect(title.style?.fontFamily, chrome.headingFontFamily);

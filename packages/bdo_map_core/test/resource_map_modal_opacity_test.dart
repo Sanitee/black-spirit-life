@@ -113,17 +113,14 @@ void main() {
       (tester.widget<AlertDialog>(alert).backgroundColor ??
               theme.dialogTheme.backgroundColor)!
           .a,
-      greaterThan(.90),
+      closeTo(.82, .001),
     );
     // The captured modal theme must not change the underlying map preference.
     final map = tester.element(find.byType(BdoResourceMap));
     expect(map.mapChrome.uiOpacity, mapOpacity);
     expect(
       map.mapChrome.paperRaised.a,
-      closeTo(
-        base.withUiOpacity(mapOpacity).paperRaised.a,
-        .000001,
-      ),
+      closeTo(base.withUiOpacity(mapOpacity).paperRaised.a, .000001),
     );
     expect(tester.takeException(), isNull);
   }

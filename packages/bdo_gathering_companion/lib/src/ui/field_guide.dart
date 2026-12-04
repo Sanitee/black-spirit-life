@@ -17,6 +17,7 @@ import 'field_desk_materials.dart';
 import 'item_artwork.dart';
 import 'market_presentation.dart';
 import 'theme.dart';
+import 'map_frame.dart';
 
 typedef SpotMarketPriceLoader =
     Future<Map<String, int>> Function(Map<String, String> itemsById);
@@ -434,12 +435,14 @@ class FieldGuide extends StatefulWidget {
     this.marketPriceLoader,
     this.marketQuoteLoader,
     this.marketOrderBookLoader,
+    this.marketRegion = 'eu',
     this.sharedMarketLoader,
     this.sharedMarketUpdates,
     this.marketFreshFor = const Duration(minutes: 2),
     this.bairogCalculatorData,
     this.bairogSettings = const BairogCalculatorSettings(),
     this.navigationRequest = 0,
+    this.mapLeftInset = 0,
     this.initialFiltersExpanded = false,
     this.useLabel = 'Use spot',
     this.onReturnToChecklist,
@@ -462,6 +465,7 @@ class FieldGuide extends StatefulWidget {
 
   /// Rich quote loader for hosts that can explicitly request current buy orders.
   final SpotMarketOrderBookLoader? marketOrderBookLoader;
+  final String marketRegion;
   final GatheringSharedMarketLoader? sharedMarketLoader;
   final Stream<GatheringMarketReceipt>? sharedMarketUpdates;
   final Duration marketFreshFor;
@@ -472,6 +476,7 @@ class FieldGuide extends StatefulWidget {
   final BairogCalculatorData? bairogCalculatorData;
   final BairogCalculatorSettings bairogSettings;
   final int navigationRequest;
+  final double mapLeftInset;
   final bool initialFiltersExpanded;
   final String useLabel;
   final VoidCallback? onReturnToChecklist;
@@ -594,7 +599,38 @@ class _FieldGuideState extends State<FieldGuide> {
     if (old.sharedMarketUpdates != widget.sharedMarketUpdates) {
       _subscribeSharedMarket();
     }
+    final regionChanged = old.marketRegion != widget.marketRegion;
+    if (regionChanged) {
+      final scope = _marketLoadScope;
+      final wasReading = _usesMarket || _sharedMarketIds.isNotEmpty;
+      ++_sharedMarketGeneration;
+      _cancelSharedMarketWaiter();
+      _sharedMarketPublishTimer?.cancel();
+      _sharedMarketPublishTimer = null;
+      _marketLoad = null;
+      _marketLoadScope = null;
+      _marketLoading = false;
+      _marketError = null;
+      _sharedMarketIds.clear();
+      _pendingSharedReceipts.clear();
+      _sharedPreorderParts.clear();
+      _marketQuotes = const {};
+      _unavailableMarketIds = const {};
+      _baseCoveredAtById.clear();
+      _baseRetryAfterById.clear();
+      _preorderCoveredAtById.clear();
+      _preorderRetryAfterById.clear();
+      if (wasReading) {
+        final generation = _sharedMarketGeneration;
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && generation == _sharedMarketGeneration) {
+            unawaited(_loadMarketQuotes(scope: scope));
+          }
+        });
+      }
+    }
     final projectionInputsChanged =
+        regionChanged ||
         old.catalog != widget.catalog ||
         old.bairogCalculatorData != widget.bairogCalculatorData ||
         !old.bairogSettings.hasSameValuesAs(widget.bairogSettings);
@@ -2675,7 +2711,7 @@ class _FieldGuideState extends State<FieldGuide> {
         return SingleChildScrollView(
           key: const ValueKey('spot-guide-scroll'),
           controller: _detailScroll,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          padding: EdgeInsets.fromLTRB(widget.mapLeftInset + 16, 16, 16, 24),
           child: _detail(spot),
         );
       }
@@ -2757,17 +2793,21 @@ class _FieldGuideState extends State<FieldGuide> {
         children: [
           Positioned.fill(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
+              padding: widget.mapLeftInset > 0
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.fromLTRB(14, 4, 14, 14),
               child: _map(
-                constraints.maxHeight - 18,
-                viewInsets: EdgeInsets.only(left: sidebarWidth),
+                constraints.maxHeight - (widget.mapLeftInset > 0 ? 0 : 18),
+                viewInsets: EdgeInsets.only(
+                  left: sidebarWidth + widget.mapLeftInset,
+                ),
               ),
             ),
           ),
           Positioned(
-            top: 0,
+            top: widget.mapLeftInset > 0 ? 12 : 0,
             bottom: 0,
-            left: 0,
+            left: widget.mapLeftInset,
             width: sidebarWidth,
             // This is a floating reading lane, not another full-height
             // painted panel. Its hit region shields the map through gaps
@@ -2845,7 +2885,9 @@ class _FieldGuideState extends State<FieldGuide> {
             style: const TextStyle(fontSize: 15),
             onChanged: (_) => _filterChanged(),
             decoration: InputDecoration(
-              hintText: 'Search',
+              hintText: GatheringMapFrame.maybeOf(context) == null
+                  ? 'Search'
+                  : 'Find a gathering spot',
               // This field now sits directly over terrain, not a panel.
               fillColor: context.glass.row,
               prefixIcon: const Icon(Icons.search_rounded, size: 19),
@@ -2878,8 +2920,8 @@ class _FieldGuideState extends State<FieldGuide> {
       if (_usesMarket)
         Semantics(
           label: _ranking == _SpotRanking.demand
-              ? 'Refresh current EU Marketplace prices, listings, and preorders'
-              : 'Refresh current EU Marketplace prices, listings, and '
+              ? 'Refresh current ${widget.marketRegion.toUpperCase()} Marketplace prices, listings, and preorders'
+              : 'Refresh current ${widget.marketRegion.toUpperCase()} Marketplace prices, listings, and '
                     'out-of-stock preorders',
           button: true,
           child: _mapContentBox(
@@ -3106,6 +3148,7 @@ class _FieldGuideState extends State<FieldGuide> {
 
   Widget _compactFilterControl() => GlassControl(
     key: const ValueKey('spot-filter-compact-control'),
+    mapRow: true,
     radius: 9,
     child: InkWell(
       borderRadius: BorderRadius.circular(9),
@@ -3543,7 +3586,9 @@ class _FieldGuideState extends State<FieldGuide> {
   }
 
   Widget _spotCard(_SpotListEntry entry) {
-    final copperInlay = context.glass.visualPalette != null;
+    final copperInlay =
+        context.glass.visualPalette != null &&
+        GatheringMapFrame.maybeOf(context) == null;
     final cardRadius = copperInlay ? 8.0 : 10.0;
     final spot = entry.spot;
     final performance = entry.performance;
@@ -3583,6 +3628,7 @@ class _FieldGuideState extends State<FieldGuide> {
         selected: selected,
         child: GlassControl(
           key: cardKey,
+          mapRow: true,
           selected: selected,
           radius: cardRadius,
           leadingWidth: copperInlay ? 68 : 59,
@@ -4156,7 +4202,15 @@ class _FieldGuideState extends State<FieldGuide> {
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(flex: 2, child: name),
+                          Expanded(
+                            flex: 2,
+                            child:
+                                presentation.itemLabel?.call(
+                                  contribution.name,
+                                  name,
+                                ) ??
+                                name,
+                          ),
                           const SizedBox(width: 8),
                           Flexible(
                             child: Align(
@@ -5100,7 +5154,7 @@ class _FieldGuideState extends State<FieldGuide> {
         );
     final time = current == null
         ? ''
-        : ' · EU Marketplace ${_clockText(current.toLocal())}';
+        : ' · ${widget.marketRegion.toUpperCase()} Marketplace ${_clockText(current.toLocal())}';
     final missingIncome = summary.missingItemIds.isEmpty
         ? ''
         : ' · lower bound (${summary.missingItemIds.length} unavailable)';

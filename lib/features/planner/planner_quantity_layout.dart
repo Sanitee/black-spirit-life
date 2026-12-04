@@ -76,7 +76,10 @@ class PlannerCraftQuantities extends StatelessWidget {
                     children: [
                       Text(value.$1, style: labelStyle),
                       Text(
-                        formatQuantity(value.$2),
+                        formatQuantity(
+                          value.$2,
+                          fractionDigits: value.$1 == 'Results' ? 0 : null,
+                        ),
                         style: valueStyle,
                         key: ValueKey(
                           'planner-craft-quantity:${step.name}:${value.$1}',
@@ -273,107 +276,113 @@ class PlannerNeedQuantities extends StatelessWidget {
   Widget _emphasized(BuildContext context) {
     final widths = context
         .dependOnInheritedWidgetOfExactType<_NeedBadgeWidths>();
-    final item = Row(
+    final item = Column(
+      key: ValueKey('planner-need-info:$stableId'),
+      mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        leading,
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              identity,
-              const SizedBox(height: 8),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 16,
-                runSpacing: 6,
-                children: [
-                  SizedBox(
-                    width: widths?.need,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: NeedCountBadge(
-                        key: ValueKey('planner-need-quantity:$stableId:Need'),
-                        need: need,
-                      ),
-                    ),
-                  ),
-                  SizedBox(
-                    width: widths?.inventory,
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: InventoryCountBadge(
-                        key: ValueKey('planner-need-quantity:$stableId:Have'),
-                        owned: have,
-                        semanticLabel:
-                            'Inventory counted for this plan: ${formatQuantity(have)}',
-                        density: MarketBadgeDensity.comfortable,
-                      ),
-                    ),
-                  ),
-                  MissingCountBadge(
-                    key: ValueKey('planner-need-quantity:$stableId:Missing'),
-                    missing: missing,
-                  ),
-                ],
+        identity,
+        const SizedBox(height: 8),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 16,
+          runSpacing: 6,
+          children: [
+            SizedBox(
+              width: widths?.need,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: NeedCountBadge(
+                  key: ValueKey('planner-need-quantity:$stableId:Need'),
+                  need: need,
+                ),
               ),
-            ],
-          ),
+            ),
+            SizedBox(
+              width: widths?.inventory,
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: InventoryCountBadge(
+                  key: ValueKey('planner-need-quantity:$stableId:Have'),
+                  owned: have,
+                  semanticLabel:
+                      'Inventory counted for this plan: ${formatQuantity(have)}',
+                  density: MarketBadgeDensity.comfortable,
+                ),
+              ),
+            ),
+            MissingCountBadge(
+              key: ValueKey('planner-need-quantity:$stableId:Missing'),
+              missing: missing,
+            ),
+          ],
         ),
       ],
     );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        // Keep the item details together; move only the Add controls below
-        // when the column or enlarged text needs the extra room.
-        final purchase = KeyedSubtree(
-          key: ValueKey('planner-need-purchase:$stableId'),
-          child: actions,
-        );
-        Widget withPrices(Widget header) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            header,
-            if (marketDetails != null || marketPrices != null)
-              Padding(
-                padding: const EdgeInsets.only(left: 60, top: 10),
-                child: Wrap(
-                  spacing: 16,
-                  runSpacing: 6,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [?marketDetails, ?marketPrices],
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        KeyedSubtree(
+          key: ValueKey('planner-need-leading:$stableId'),
+          child: leading,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              // Keep the item details together; move only the Add controls below
+              // when the column or enlarged text needs the extra room.
+              final purchase = KeyedSubtree(
+                key: ValueKey('planner-need-purchase:$stableId'),
+                child: actions,
+              );
+              Widget withPrices(Widget header) => Column(
+                key: ValueKey('planner-need-body:$stableId'),
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  header,
+                  if (marketDetails != null || marketPrices != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Wrap(
+                        spacing: 16,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [?marketDetails, ?marketPrices],
+                      ),
+                    ),
+                ],
+              );
+              final sideBySideWidth = MediaQuery.textScalerOf(
+                context,
+              ).scale(350);
+              if (constraints.maxWidth < sideBySideWidth) {
+                return withPrices(
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      item,
+                      const SizedBox(height: 12),
+                      Align(alignment: Alignment.centerRight, child: purchase),
+                    ],
+                  ),
+                );
+              }
+              return withPrices(
+                Row(
+                  children: [
+                    Expanded(child: item),
+                    const SizedBox(width: 16),
+                    purchase,
+                  ],
                 ),
-              ),
-          ],
-        );
-        final sideBySideWidth =
-            60 + MediaQuery.textScalerOf(context).scale(350);
-        if (constraints.maxWidth < sideBySideWidth) {
-          return withPrices(
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                item,
-                const SizedBox(height: 12),
-                Align(alignment: Alignment.centerRight, child: purchase),
-              ],
-            ),
-          );
-        }
-        return withPrices(
-          Row(
-            children: [
-              Expanded(child: item),
-              const SizedBox(width: 16),
-              purchase,
-            ],
+              );
+            },
           ),
-        );
-      },
+        ),
+      ],
     );
   }
 

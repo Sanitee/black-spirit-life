@@ -1,0 +1,180 @@
+{
+  "owner": "Pearl Abyss",
+  "identity": "English PC knowledge entries and reviewed vendor portraits",
+  "portraits": [
+    {
+      "name": "Ahryung",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_02039.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02039.webp",
+      "sha256": "d008acbbee628d36d9f4786dbbae4a4580be33d6e896b6a65960f824c2eefcd3"
+    },
+    {
+      "name": "Bofin",
+      "asset": "assets/exchange_portraits/ic_00735.webp",
+      "knowledgeId": 735,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_00735.webp",
+      "sha256": "a61cff0d4bcbd69ac4a994779137d4e054d88b4253277983b35138b393f192a9"
+    },
+    {
+      "name": "Camellia Loggia",
+      "asset": "assets/exchange_portraits/ic_00029.webp",
+      "knowledgeId": 29,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_00029.webp",
+      "sha256": "e54b3803a442c60aac0cf42050742105d2e374ed46877999f66450dc00deca58"
+    },
+    {
+      "name": "Chulong",
+      "asset": "assets/exchange_portraits/ic_01967.webp",
+      "knowledgeId": 1967,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_01967.webp",
+      "sha256": "6336fcfe5a55d571137192d74e1b1f8326a73e09ec0c37ba220a6cde7279666b"
+    },
+    {
+      "name": "Crio",
+      "asset": "assets/exchange_portraits/ic_00012.webp",
+      "knowledgeId": 12,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_00012.webp",
+      "sha256": "77fa0084ffeec10bd64a86e9215d554950538c5cbbc37e4a33d9a3063224c5e0"
+    },
+    {
+      "name": "Dalishain",
+      "asset": "assets/exchange_portraits/ic_010411.webp",
+      "knowledgeId": 10411,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_010411.webp",
+      "sha256": "2e200ef969d983ab4e0e79daca9fdea78da8f48ab4663ce4e8c16e432a13cdf5"
+    },
+    {
+      "name": "Deokpal",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_02028.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02028.webp",
+      "sha256": "900a3a379f3530e4cf92655e8c420c1aadc2ded04322293e95c82f06f3c1b2ef"
+    },
+    {
+      "name": "Dohoon",
+      "asset": "assets/exchange_portraits/ic_02077.webp",
+      "knowledgeId": 2077,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02077.webp",
+      "sha256": "b95fccdbbe77a37baa339030d51da81b79f65fc635bc108aa7fc99953cf78896"
+    },
+    {
+      "name": "Dokkebi Princess",
+      "asset": "assets/exchange_portraits/ic_02073.webp",
+      "knowledgeId": 2073,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02073.webp",
+      "sha256": "20c076f338ccfd8c1d4f1aba5c87e3ce389cb39b0caed3df0f8f146d61e605f7"
+    },
+    {
+      "name": "Geowan",
+      "asset": "assets/exchange_portraits/ic_02040.webp",
+      "knowledgeId": 2040,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02040.webp",
+      "sha256": "8c39e6c640c84732356341e9d6df07ed5899815d8420818039721306299b8871"
+    },
+    {
+      "name": "Heo Seungwon",
+      "asset": "assets/exchange_portraits/ic_02298.webp",
+      "knowledgeId": 2298,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02298.webp",
+      "sha256": "37ac628f7c346a86c0b632ad14931c73261badaae88676fc448b6f765969a7f6"
+    },
+    {
+      "name": "Hyunyong",
+      "asset": "assets/exchange_portraits/ic_01975.webp",
+      "knowledgeId": 1975,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_01975.webp",
+      "sha256": "c533f9fdd6f25e1de6ce259e761116c0130d0311389a61008096cd2a81959cab"
+    },
+    {
+      "name": "Lafi Bedmountain",
+      "asset": "assets/exchange_portraits/ic_015532.webp",
+      "knowledgeId": 15532,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_015532.webp",
+      "sha256": "f5e26166157f79bd8faeadf566b1d2bf79182cff99a52f1ccee6c60fc540debe"
+    },
+    {
+      "name": "Liana",
+      "asset": "assets/exchange_portraits/ic_011020.webp",
+      "knowledgeId": 11020,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_011020.webp",
+      "sha256": "2dd3d41918b40a01d19fe440bd38821bb41e500849300ffe29cc0daafb96e1d5"
+    },
+    {
+      "name": "Livenia",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_02144.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02144.webp",
+      "sha256": "e898883a4185f513d0f32021718638d6e78ac58bd531e7846b1b6283384d3a61"
+    },
+    {
+      "name": "Maksoon",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_02006.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02006.webp",
+      "sha256": "33526cac28ed00ff476fbfcad1d5c63027cf9ab8ee8f4c136fa022bfdf7929be"
+    },
+    {
+      "name": "Miss Myo",
+      "asset": "assets/exchange_portraits/ic_02032.webp",
+      "knowledgeId": 2032,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02032.webp",
+      "sha256": "034271166a82206e0de19dfc9f9e2feaaa0878480fa41c8cd0cc12802666670d"
+    },
+    {
+      "name": "Nadia Rowen",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_00743.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_00743.webp",
+      "sha256": "58dc414a8a9a3b748a1497b66ca30e5c7f4396f7b9a474616e75c74cc8dc5797"
+    },
+    {
+      "name": "Ravinia",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_02143.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02143.webp",
+      "sha256": "b568a803a27ba884ecdbb6bc1138777c0f41e0325bc3e061eddce1de598cce73"
+    },
+    {
+      "name": "Rebinia",
+      "asset": "assets/exchange_portraits/ic_02139.webp",
+      "knowledgeId": 2139,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02139.webp",
+      "sha256": "deb0917b688ac92e7993cdc5b79c0437c578499fe78c8c5f2f0b2222474766ad"
+    },
+    {
+      "name": "Revinia",
+      "asset": "assets/exchange_portraits/ic_02140.webp",
+      "knowledgeId": 2140,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02140.webp",
+      "sha256": "1d494da92768cb123c96f98f94a7deaedeee5f577aa205ff7f61234633adca56"
+    },
+    {
+      "name": "Rovinia",
+      "asset": "assets/exchange_portraits/ic_02142.webp",
+      "knowledgeId": 2142,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02142.webp",
+      "sha256": "4f2b2032a48950248f6960284c95df26ee2b397bd623d166e53fbbf04d5bb8c0"
+    },
+    {
+      "name": "Ruvinia",
+      "asset": "assets/exchange_portraits/ic_02141.webp",
+      "knowledgeId": 2141,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_02141.webp",
+      "sha256": "dd9a1be18ac1056248eaffedcf905e3161c751ea0490d7bbd0b2ad4165921650"
+    },
+    {
+      "name": "Wapra",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_00662.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_00662.webp",
+      "sha256": "f338a4dd64dce5648a8197aa7b5b4e18d20d5e6ac58c1b449cd56810e32fd0c4"
+    },
+    {
+      "name": "Wolim",
+      "asset": "packages/bdo_map_core/assets/images/vendor_portraits/ic_01970.webp",
+      "source": "https://bdocodex.com/items/ui_artwork/ic_01970.webp",
+      "sha256": "538974b9b2cd5931f62fd2207d843f744245db854d96b5a97b34a6d44fab537c"
+    },
+    {
+      "name": "Yooan",
+      "asset": "assets/exchange_portraits/ic_01972.webp",
+      "knowledgeId": 1972,
+      "source": "https://bdocodex.com/items/ui_artwork/ic_01972.webp",
+      "sha256": "ae27521f50aebd4f8b15830f0a5583023e54f43671153126b2db8bc3bcd5b6ac"
+    }
+  ]
+}

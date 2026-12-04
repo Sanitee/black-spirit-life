@@ -8,6 +8,49 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('inline method with Auto stays usable at scale $scale', (
+      tester,
+    ) async {
+      final recipe = _matrixRecipe();
+      String? selected;
+      int? batch;
+      var automatic = 0;
+      await tester.pumpWidget(
+        _host(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: SizedBox(
+              width: 300,
+              child: RecipeVariantSelector(
+                recipe: recipe,
+                selectedVariantId: 'a-1x',
+                isAutomatic: true,
+                leading: const [Text('Simple Alchemy')],
+                onAutomaticSelected: () => automatic++,
+                onBatchSelected: (value) => batch = value,
+                onSelected: (value) => selected = value,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Simple Alchemy'), findsOneWidget);
+      await tester.tap(find.text('Auto'));
+      await tester.tap(find.text('100×'));
+      await tester.tap(find.text('B'));
+      await tester.pumpAndSettle();
+      expect(automatic, 1);
+      expect(batch, 100);
+      expect(selected, 'b-1x');
+      for (final element in find.byType(Text).evaluate()) {
+        final paragraph = element.renderObject as RenderParagraph;
+        expect(paragraph.didExceedMaxLines, isFalse);
+      }
+      expect(tester.takeException(), isNull);
+    });
+  }
   for (final size in const <Size>[Size(1200, 752), Size(1500, 940)]) {
     testWidgets(
       'route and batch controls stay independent at ${size.width.toInt()}x'

@@ -117,8 +117,12 @@ void main() {
         FocusManager.instance.primaryFocus?.unfocus();
         await _settle(tester);
 
-        await tester.ensureVisible(find.text('NA'));
-        await tester.tap(find.text('NA'));
+        final na = find.descendant(
+          of: find.byKey(const ValueKey('market-settings-content')),
+          matching: find.text('NA'),
+        );
+        await tester.ensureVisible(na);
+        await tester.tap(na);
         await _settle(tester);
         expect(fixture.controller.preferences.region, 'na');
         expect(app.marketTax.value.enabled, isFalse);

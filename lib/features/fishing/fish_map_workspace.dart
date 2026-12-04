@@ -1,6 +1,8 @@
 import 'package:bdo_fishing_core/bdo_fishing_core.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../visual/foundations/theme_spec.dart';
+
 /// The accepted standalone Fish Companion beneath the shared application tabs.
 class FishMapWorkspace extends StatelessWidget {
   const FishMapWorkspace({
@@ -15,9 +17,47 @@ class FishMapWorkspace extends StatelessWidget {
   final FishCompanionPageReadinessOverride? pageReadinessOverride;
 
   @override
-  Widget build(BuildContext context) => FishCompanionView(
-    runtimeHost: runtimeHost,
-    onPageStatusChanged: onPageStatusChanged,
-    pageReadinessOverride: pageReadinessOverride,
-  );
+  Widget build(BuildContext context) {
+    final theme = ThemeSpecScope.maybeOf(context);
+    return FishCompanionView(
+      appearance: theme == null ? null : fishAppearanceForTheme(theme),
+      runtimeHost: runtimeHost,
+      onPageStatusChanged: onPageStatusChanged,
+      pageReadinessOverride: pageReadinessOverride,
+    );
+  }
+}
+
+/// Fishing panels share application colors. The map and catch grades have their own key.
+Map<String, String> fishAppearanceForTheme(ThemeSpec theme) {
+  final p = theme.palette;
+  String css(Color color) =>
+      '#${(color.toARGB32() & 0xffffff).toRadixString(16).padLeft(6, '0')}';
+  return {
+    'color-scheme': theme.brightness.name,
+    '--map-heading-rule': theme.isSakuraNightGarden
+        ? "url('/map-section-rule.png')"
+        : 'none',
+    '--map-rule-line': theme.isSakuraNightGarden
+        ? 'transparent'
+        : css(p.trimBright),
+    '--bg': css(p.canvas),
+    '--bg-soft': css(p.surfaceInset),
+    '--surface': css(p.surface),
+    '--surface-2': css(p.surfaceRaised),
+    '--surface-3': css(p.surfaceInset),
+    '--text': css(p.text),
+    '--muted': css(p.textMuted),
+    '--muted-2': css(p.textMuted),
+    '--gold': css(p.primary),
+    '--gold-soft': css(p.primaryBright),
+    '--teal': css(p.primary),
+    '--teal-dark': css(p.surfaceInset),
+    '--host-trim': css(p.trim),
+    '--host-on-primary': css(
+      p.primary.computeLuminance() > .179
+          ? const Color(0xff000000)
+          : const Color(0xffffffff),
+    ),
+  };
 }

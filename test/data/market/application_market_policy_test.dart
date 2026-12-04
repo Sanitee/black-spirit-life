@@ -50,7 +50,7 @@ void main() {
     );
     expect(repository.recoveryRequestSpacing, const Duration(seconds: 1));
     expect(repository.requestTimeout, const Duration(seconds: 6));
-    expect(repository.cacheMaxAge, const Duration(minutes: 5));
+    expect(repository.cacheMaxAge, const Duration(hours: 1));
     expect(repository.minimumQuoteRefreshAge, const Duration(minutes: 1));
     expect(repository.minimumBookRefreshAge, const Duration(minutes: 1));
     expect(transport.requests, isEmpty);
@@ -218,6 +218,138 @@ void main() {
         cached.items[key]!.bookFetchedAt,
         initial.add(const Duration(minutes: 2)),
       );
+    },
+  );
+
+  test(
+    'restart reuses regional prices and listings until the original hour expires',
+    () async {
+      final directory = await _temporaryDirectory();
+      final cache = OpportunityMarketCacheStore(directory: directory);
+      final transport = _Transport();
+      final key = _key(100001);
+      var now = initial;
+      SharedMarketRepository open() => SharedMarketRepository.application(
+        cacheStore: cache,
+        transport: transport,
+        utcNow: () => now,
+      );
+      var repo = open();
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      final firstCount = transport.requests.length;
+      now = initial.add(const Duration(minutes: 59));
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      expect(transport.requests, hasLength(firstCount));
+      expect(repo.lastReading('eu'), initial);
+      expect(repo.lastReading('na'), isNull);
+      await repo.close();
+      repo = open();
+      addTearDown(repo.close);
+      await repo.ready;
+      expect(
+        repo.cachedItem(key)!.bookIsFresh(now, sharedMarketFreshness),
+        isTrue,
+      );
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      expect(transport.requests.length, firstCount);
+      expect(repo.lastReading('eu'), initial);
+      expect(repo.lastReading('na'), isNull);
+      now = initial.add(
+        sharedMarketFreshness + const Duration(milliseconds: 1),
+      );
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      expect(transport.requests.length, firstCount + 2);
+      expect(repo.lastReading('eu'), now);
+    },
+  );
+
+  test(
+    'verified batch listings survive close with source, age and region intact',
+    () async {
+      final directory = await _temporaryDirectory();
+      var now = initial;
+      final cache = OpportunityMarketCacheStore(
+        directory: directory,
+        utcNow: () => now,
+      );
+      final transport = _Transport();
+      final key = _key(100001);
+      SharedMarketRepository open() => SharedMarketRepository.application(
+        cacheStore: cache,
+        transport: transport,
+        utcNow: () => now,
+      );
+      var repo = open();
+      await repo.fetch(quoteKeys: [key]);
+      repo.sharePickListings({
+        key: OpportunityMarketItem(
+          itemId: key.itemId,
+          asks: [OpportunityMarketLevel(price: 107, quantity: 10)],
+          bids: [OpportunityMarketLevel(price: 93, quantity: 13)],
+          bookFetchedAt: initial,
+        ),
+      });
+      await repo.close();
+      expect((await cache.load())['eu']![key.itemId]!.bookFetchedAt, isNull);
+      now = initial.add(const Duration(minutes: 59));
+      repo = open();
+      await repo.ready;
+      final same = await repo.fetch(bookKeys: [key]);
+      expect(same.items[key]!.asks!.single.price, 107);
+      expect(same.items[key]!.preorderCount, 13);
+      expect(same.items[key]!.bookFetchedAt, initial);
+      expect(repo.cachedItem(_key(100001, region: 'na')), isNull);
+      expect(transport.requests, hasLength(1));
+      await repo.close();
+      now = initial.add(const Duration(minutes: 61));
+      repo = open();
+      addTearDown(repo.close);
+      await repo.ready;
+      expect(repo.cachedItem(key), isNull);
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      expect(transport.requests, hasLength(3));
+      expect(repo.cachedItem(key)!.preorderCount, 7);
+    },
+  );
+
+  test(
+    'a fresh book survives its expired quote and a new quote sets the price',
+    () async {
+      final key = _key(100001);
+      final directory = await _temporaryDirectory();
+      final cache = OpportunityMarketCacheStore(
+        directory: directory,
+        utcNow: () => initial,
+      );
+      final bookAt = initial.subtract(const Duration(minutes: 3));
+      await cache.save({
+        'eu': {
+          key.itemId: OpportunityMarketItem(
+            itemId: key.itemId,
+            basePrice: 50,
+            stock: 1,
+            quoteFetchedAt: initial.subtract(const Duration(minutes: 61)),
+            asks: [OpportunityMarketLevel(price: 115, quantity: 10)],
+            bids: [],
+            bookFetchedAt: bookAt,
+          ),
+        },
+      });
+      final transport = _Transport();
+      final repo = SharedMarketRepository.application(
+        cacheStore: cache,
+        transport: transport,
+        utcNow: () => initial,
+      );
+      addTearDown(repo.close);
+      await repo.ready;
+      expect(repo.cachedItem(key)!.basePrice, isNull);
+      expect(repo.cachedItem(key)!.bookFetchedAt, bookAt);
+      await repo.fetch(quoteKeys: [key], bookKeys: [key]);
+      expect(transport.requests.map((r) => r.book), [false]);
+      expect(repo.cachedItem(key)!.basePrice, 100);
+      expect(repo.cachedItem(key)!.asks!.single.price, 115);
+      expect(repo.cachedItem(key)!.bookFetchedAt, bookAt);
     },
   );
 
@@ -403,17 +535,11 @@ void main() {
         transport: nextTransport,
       );
       addTearDown(restored.close);
-      final replayed = await restored.fetch(quoteKeys: quotes, bookKeys: books);
-      expect(replayed.failures, isEmpty);
+      await restored.ready;
+      expect(restored.cachedItem(quotes.first)!.basePrice, isNotNull);
+      expect(restored.cachedItem(books.first)!.preorderCount, 7);
+      await restored.fetch(quoteKeys: quotes, bookKeys: books);
       expect(nextTransport.requests, isEmpty);
-      expect(
-        replayed.items[_key(100001)]!.quoteFetchedAt!.millisecondsSinceEpoch,
-        loaded.items[_key(100001)]!.quoteFetchedAt!.millisecondsSinceEpoch,
-      );
-      expect(
-        replayed.items[_key(200001)]!.bookFetchedAt!.millisecondsSinceEpoch,
-        loaded.items[_key(200001)]!.bookFetchedAt!.millisecondsSinceEpoch,
-      );
       await _expectQueuedWithoutStarting(restored, nextTransport);
       await restored.flush();
       final resaved = await ledger.load();

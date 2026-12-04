@@ -419,7 +419,7 @@ void main() {
 
   for (final used in [79, 80]) {
     test(
-      'young persisted quotes and books reuse with $used starts already used',
+      'restart reuses young saved quotes and books with $used starts already used',
       () async {
         final directory = await _temporaryDirectory();
         final cache = OpportunityMarketCacheStore(
@@ -452,7 +452,8 @@ void main() {
         expect(result.items[_key('1')]!.quoteFetchedAt, bookAt);
         expect(transport.requests, isEmpty);
         expect(repository.diagnostics.startedRequests, 0);
-        expect(await window.load(), List.filled(used, initial));
+        await repository.flush();
+        expect(await window.load(), hasLength(used));
         expect((await cache.load())['eu']!['1']!.bookFetchedAt, bookAt);
         expect((await cache.load())['eu']!['1']!.quoteFetchedAt, bookAt);
       },

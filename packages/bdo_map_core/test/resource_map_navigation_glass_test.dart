@@ -1,3 +1,4 @@
+import 'package:bdo_map_core/src/widgets/resource_map_glass_pane.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -323,7 +324,14 @@ void resourceMapNavigationGlassTests({
     expect(tester.takeException(), isNull);
     expect(find.byType(Scrollbar), findsNothing);
     expect(find.byType(RawScrollbar), findsNothing);
-    expect(find.byType(BackdropFilter), findsNothing);
+    // Each floating surface clips its own frost. Lists share that surface.
+    for (final element in find.byType(BackdropFilter).evaluate()) {
+      expect(
+        element.findAncestorWidgetOfExactType<ResourceMapGlassPane>(),
+        isNotNull,
+      );
+      expect(element.findAncestorWidgetOfExactType<ResourceMapPill>(), isNull);
+    }
     final captureDirectory = Platform.environment['RESOURCE_MAP_CAPTURE_DIR'];
     if (captureDirectory != null) {
       await tester.runAsync(() async {
@@ -565,7 +573,7 @@ void resourceMapNavigationGlassTests({
         final name = find.text('Acacia Tree').first;
         expect(name, findsOneWidget);
         final text = tester.widget<Text>(name);
-        expect(text.style!.fontSize, 16);
+        expect(text.style!.fontSize, 17);
         expect(text.style!.fontWeight, FontWeight.w700);
         expect(
           find.ancestor(of: name, matching: find.byType(ResourceMapPill)),
@@ -736,8 +744,7 @@ void resourceMapNavigationGlassTests({
     );
     await capture(tester, 'resource_map_task_home_1500');
     final home = tester.getRect(find.byType(ResourceMapFieldDesk));
-    expect(home.width, 200);
-    expect(home.height, lessThan(440));
+    expect(home, const Rect.fromLTWH(0, 0, 242, 940));
     expect(
       find.byKey(const ValueKey('resource-map-field-desk')),
       findsOneWidget,
@@ -948,8 +955,7 @@ void resourceMapNavigationGlassTests({
       final mapState = tester.state(find.byType(BdoResourceMap));
       final rail = find.byType(ResourceMapFieldDesk);
       final railBounds = tester.getRect(rail);
-      expect(railBounds.width, 200);
-      expect(railBounds.height, lessThan(440));
+      expect(railBounds, const Rect.fromLTWH(0, 0, 242, 752));
       await tap(tester, 'resource-map-home-find-material');
       expect(tester.state(find.byType(BdoResourceMap)), same(mapState));
       expect(tester.getRect(rail), railBounds);

@@ -74,11 +74,12 @@ double _opportunitiesMaximum(
       );
     }
   } else if (p.section == 'exchanges') {
-    final columns = (size.width / (420 * text.clamp(1, 2))).floor().clamp(1, 3);
+    final width = ExchangeBrowserLayout(size, text).rewardsWidth;
+    final columns = (width / (420 * text.clamp(1, 2))).floor().clamp(1, 3);
     final inner =
         math.min(
           560 * text.clamp(1, 2),
-          (size.width - (columns - 1) * 12) / columns,
+          (width - (columns - 1) * 12) / columns,
         ) -
         28;
     for (final quote in controller.exchangeQuotes) {

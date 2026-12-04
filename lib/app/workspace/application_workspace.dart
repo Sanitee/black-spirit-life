@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import '../../app_identity.dart';
 import '../../data/catalog/catalog_repository.dart';
 import '../../data/icons/custom_icon_store.dart';
+import '../../data/market/daily_market_snapshot.dart';
 import '../../data/market/shared_market_price_gateway.dart';
 import '../../data/market/shared_market_repository.dart';
 import '../../data/opportunities/opportunity_market_cache_store.dart';
@@ -27,12 +28,14 @@ import '../../domain/planner/reviewed_acquisition_choices.dart';
 import '../../domain/state/planner_state.dart';
 import '../../features/about/about.dart';
 import '../../features/appearance/appearance.dart';
+import '../../features/appearance/appearance_scene_backdrop.dart';
 import '../../features/appearance/planner_size_title_action.dart';
 import '../../features/data/data.dart';
 import '../../features/editor/editor.dart';
 import '../../features/gathering/gathering_workspace.dart';
 import '../../features/gathering/shared_gathering_market_loader.dart';
 import '../../features/inventory/inventory.dart';
+import '../../features/market/market_workspace.dart';
 import '../../features/opportunities/opportunities_controller.dart';
 import '../../features/opportunities/opportunities_item_actions.dart';
 import '../../features/opportunities/opportunities_size_title_action.dart';
@@ -48,9 +51,14 @@ import '../../features/resource_map/recipe_worker_controller.dart';
 import '../../features/resource_map/recipe_worker_panel.dart';
 import '../../features/resource_map/resource_map_theme_adapter.dart';
 import '../../features/resource_map/resource_map_workspace.dart';
+import '../../features/shared/availability_game_icon.dart';
 import '../../features/shared/custom_icon_store_scope.dart';
 import '../../features/shared/item_name_copy_scope.dart';
+import '../../features/shared/item_source_navigation_scope.dart';
+import '../../features/shared/market_refresh_menu.dart';
+import '../../features/shared/market_region_selector.dart';
 import '../../features/shared/mode_item_icon.dart';
+import '../../features/shared/npc_source_marker.dart';
 import '../../features/shell/shell.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../shared/overlays/draggable_overlay_surface.dart';
@@ -322,8 +330,18 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   late final CatalogRepository _catalogRepository;
   late final MarketRefreshCoordinator _marketCoordinator;
   late final SharedMarketRepository _sharedMarket;
+  DailyMarketFeed? _regionalFeed;
+  DailyMarketFeed get _regionalMarketPrices =>
+      _regionalFeed ??= DailyMarketFeed(
+        cacheDirectory: switch (_sharedMarket.cacheStore?.path) {
+          final path? => Directory(
+            '${File(path).parent.path}/market-snapshots',
+          ),
+          null => null,
+        },
+      );
   late final bool _ownsSharedMarket;
-  late final SharedGatheringMarketLoader _gatheringMarketLoader;
+  final _gatheringMarkets = <String, SharedGatheringMarketLoader>{};
   StreamSubscription<SharedMarketReceipt>? _marketSubscription;
   Timer? _marketPublication;
   final _pendingMarketReceipts = <String, Map<String, OpportunityMarketItem>>{};
@@ -334,7 +352,7 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   final _plannerMarketWork = <CraftMode, Future<void>>{};
   final _plannerMarketCancellation =
       <CraftMode, MarketCancellationController>{};
-  Timer? _plannerMarketTimer;
+  Timer? _plannerMarketTimer, _hourlyMarketCheck;
   late final InventorySessionController _inventorySessions;
   late final RecipeEditorSessionController _editorSessions;
   late final DataSessionController _dataSession;
@@ -365,7 +383,6 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   String? _personalDataRestartError;
   _ToastRequest? _activeToast;
   int _toastPresentation = 0;
-  Timer? _copyToastTimer;
   OverlayEntry? _copyToastOverlay;
   late final ApplicationWorkspacePresentationController _presentation;
   late final ApplicationAppearanceThemeController _appearanceTheme;
@@ -373,6 +390,9 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   final List<_TopWorkspaceDestination> _returnTrail = [];
   Widget? _resourceMapWorkspace;
   Widget? _gatheringWorkspace;
+  bool _marketVisited = false;
+  bool _prepareMarketPicks = false;
+  Timer? _marketPicksStartup;
   bool _fishMapVisited = false;
 
   PlannerApplicationController get _controller => widget.bundle.controller;
@@ -393,7 +413,7 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
     _presentation = ApplicationWorkspacePresentationController(_controller);
     _appearanceTheme = ApplicationAppearanceThemeController(_controller);
     WidgetsBinding.instance.addObserver(this);
-    _catalogRepository = CatalogRepository(widget.bundle.catalog);
+    _catalogRepository = CatalogRepository.cached(widget.bundle.catalog);
     _gatherChecklistBridge = PlannerGatherChecklistBridge(
       controller: _controller,
       catalog: _catalogRepository,
@@ -409,10 +429,23 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
             ),
           ),
         );
-    _gatheringMarketLoader = SharedGatheringMarketLoader(
-      repository: _sharedMarket,
-      region: 'eu',
-    );
+    if (_sharedMarket.cacheStore != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        _marketPicksStartup = Timer(const Duration(seconds: 2), () {
+          if (!mounted ||
+              !_controller.active.state.value.inventory.values.any(
+                (n) => n.isFinite && n >= 1,
+              )) {
+            return;
+          }
+          setState(() {
+            _prepareMarketPicks = true;
+            _marketVisited = true;
+          });
+        });
+      });
+    }
     final gateway =
         widget.marketGateway ??
         SharedMarketPriceGateway(repository: _sharedMarket);
@@ -787,11 +820,13 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
 
   @override
   void dispose() {
+    _regionalFeed?.close();
+    _marketPicksStartup?.cancel();
+    _hourlyMarketCheck?.cancel();
     _gatherChecklistBridge.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _activeToast = null;
     _toastPresentation += 1;
-    _copyToastTimer?.cancel();
     _removeCopyToast();
     _appearanceTheme.dispose();
     _presentation.dispose();
@@ -838,7 +873,27 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       child: ItemNameCopyScope(
         copyName: _copyName,
         copyText: _copyText,
-        child: _buildOverlayHost(active, restartPending),
+        child: ItemSourceNavigationScope(
+          openMap: _openPlannerMapLookup,
+          child: MarketConfirmationScope(
+            onConfirmed: (message, region) =>
+                _showCopyToast(message, region: region),
+            child: ValueListenableBuilder<ApplicationWorkspacePresentation>(
+              valueListenable: _presentation,
+              child: _buildOverlayHost(active, restartPending),
+              builder: (context, presentation, child) {
+                final spec = _appearanceTheme.value;
+                return ThemeSpecScope(
+                  spec: spec,
+                  child: StandardVisualScope(
+                    settings: presentation.standardSettings,
+                    child: Theme(data: spec.materialTheme(), child: child!),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -951,6 +1006,21 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
                                       .fishMapContentClipKey,
                                   clipBehavior: Clip.hardEdge,
                                   child: widget.fishMapWorkspace,
+                                ),
+                              ),
+                            if (_marketVisited)
+                              _retainedTopWorkspace(
+                                destination: _TopWorkspaceDestination.market,
+                                child: MarketWorkspace(
+                                  app: _controller,
+                                  catalog: _catalogRepository,
+                                  market: _sharedMarket,
+                                  dailyFeed: _regionalMarketPrices,
+                                  preparePicks: _prepareMarketPicks,
+                                  itemActions: _plannerActions,
+                                  active:
+                                      _topWorkspace ==
+                                      _TopWorkspaceDestination.market,
                                 ),
                               ),
                             if (_opportunitiesVisited)
@@ -1126,6 +1196,9 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
         case _TopWorkspaceDestination.gathering:
           _ensureGatheringWorkspace();
           break;
+        case _TopWorkspaceDestination.market:
+          _marketVisited = true;
+          break;
         case _TopWorkspaceDestination.fishMap:
           _fishMapVisited = true;
           break;
@@ -1140,6 +1213,7 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
         destination == _TopWorkspaceDestination.opportunities,
       );
     });
+    _scheduleHourlyMarketCheck();
   }
 
   void _openPlannerSize() {
@@ -1176,64 +1250,84 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   }
 
   void _ensureGatheringWorkspace() {
-    _gatheringWorkspace ??= GatheringWorkspace(
-      recipeChecklistController: _recipeChecklist,
-      recipeChecklistBuilder:
-          (context, hasSpot, onSpot, close, showLocations) =>
-              ValueListenableBuilder<ThemeSpec>(
-                valueListenable: _appearanceTheme,
-                builder: (context, spec, _) => ResourceMapThemeAdapter(
-                  spec: spec,
-                  child: RecipeWorkerPanel(
-                    controller: _recipeWorkers,
-                    checklist: true,
-                    onClose: close,
-                    hasSpot: (name) =>
-                        hasSpot(name) ||
-                        _recipeWorkers.pointsFor(name).isNotEmpty,
-                    onSpot: (name) {
-                      if (hasSpot(name)) {
-                        onSpot(name);
-                        return;
-                      }
-                      final points = _recipeWorkers.pointsFor(name);
-                      if (points.isEmpty) return;
-                      showLocations(
-                        GatheringRecipeLocations(
-                          item: name,
-                          sourceNote: _recipeWorkers.pointSourceNote(name),
-                          points: [
-                            for (final point in points)
-                              GatheringRecipePoint(
-                                id: point.id,
-                                x: point.location.x,
-                                z: point.location.z,
-                                label: point.label,
-                              ),
-                          ],
-                        ),
-                      );
-                    },
-                    artwork: (name, size) => ModeItemIcon(
-                      controller: _controller.active,
-                      name: name,
-                      size: size,
-                      catalogRepository: _catalogRepository,
-                      searchAcrossModes: true,
-                    ),
-                  ),
-                ),
-              ),
-      theme: _appearanceTheme,
-      durabilityController: widget.gatheringDurabilityController,
-      sharedMarketLoader: _gatheringMarketLoader.load,
-      sharedMarketUpdates: _gatheringMarketLoader.updates,
-      marketFreshFor: sharedMarketFreshness,
-      dataDirectory: Directory(
-        '${widget.bundle.stateRepository.paths.applicationDirectory.path}${Platform.pathSeparator}gathering',
+    _gatheringWorkspace ??= ValueListenableBuilder<CraftMode>(
+      valueListenable: _controller.activeMode,
+      builder: (_, mode, _) => ValueListenableBuilder<String>(
+        valueListenable: _controller.modes[mode]!.marketRegion,
+        builder: (_, region, _) {
+          final market = _gatheringMarkets.putIfAbsent(
+            region,
+            () => SharedGatheringMarketLoader(
+              repository: _sharedMarket,
+              region: region,
+            ),
+          );
+          return _buildGatheringWorkspace(market);
+        },
       ),
     );
   }
+
+  Widget _buildGatheringWorkspace(
+    SharedGatheringMarketLoader market,
+  ) => GatheringWorkspace(
+    itemLabel: (name, label) =>
+        itemNameWithVendor(_controller.active, name, label),
+    recipeChecklistController: _recipeChecklist,
+    recipeChecklistBuilder: (context, hasSpot, onSpot, close, showLocations) =>
+        ValueListenableBuilder<ThemeSpec>(
+          valueListenable: _appearanceTheme,
+          builder: (context, spec, _) => ResourceMapThemeAdapter(
+            spec: spec,
+            child: RecipeWorkerPanel(
+              controller: _recipeWorkers,
+              checklist: true,
+              onClose: close,
+              hasSpot: (name) =>
+                  hasSpot(name) || _recipeWorkers.pointsFor(name).isNotEmpty,
+              onSpot: (name) {
+                if (hasSpot(name)) {
+                  onSpot(name);
+                  return;
+                }
+                final points = _recipeWorkers.pointsFor(name);
+                if (points.isEmpty) return;
+                showLocations(
+                  GatheringRecipeLocations(
+                    item: name,
+                    sourceNote: _recipeWorkers.pointSourceNote(name),
+                    points: [
+                      for (final point in points)
+                        GatheringRecipePoint(
+                          id: point.id,
+                          x: point.location.x,
+                          z: point.location.z,
+                          label: point.label,
+                        ),
+                    ],
+                  ),
+                );
+              },
+              artwork: (name, size) => ModeItemIcon(
+                controller: _controller.active,
+                name: name,
+                size: size,
+                catalogRepository: _catalogRepository,
+                searchAcrossModes: true,
+              ),
+            ),
+          ),
+        ),
+    theme: _appearanceTheme,
+    durabilityController: widget.gatheringDurabilityController,
+    marketRegion: market.region,
+    sharedMarketLoader: market.load,
+    sharedMarketUpdates: market.updates,
+    marketFreshFor: sharedMarketFreshness,
+    dataDirectory: Directory(
+      '${widget.bundle.stateRepository.paths.applicationDirectory.path}${Platform.pathSeparator}gathering',
+    ),
+  );
 
   OpportunitiesController? _opportunitiesController;
   bool _opportunitiesVisited = false;
@@ -1241,8 +1335,12 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   OpportunitiesController _ensureOpportunitiesController() {
     if (_opportunitiesController case final existing?) return existing;
     final result = _opportunitiesController = OpportunitiesController(
+      exchangesOnly: true,
       autoCheck: widget.enableOpportunityAutoCheck,
       prefetchAll: true,
+      sharedPrices: widget.opportunityMarketServiceFactory == null
+          ? _regionalMarketPrices
+          : null,
       serviceFactory: widget.opportunityMarketServiceFactory,
       sharedMarket: widget.opportunityMarketServiceFactory == null
           ? _sharedMarket
@@ -1285,6 +1383,7 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       BdoResourceMapFocusRequest(
         materialName: materialName,
         resourceId: request.resourceId,
+        vendorId: request.vendorId,
         source: switch (request.source) {
           PlannerMapLookupSource.npcVendors =>
             BdoResourceMapFocusSource.npcVendors,
@@ -1398,6 +1497,10 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       forceRefresh: false,
       latestMarket: () => modeController.state.value.market,
     );
+    if (!mounted ||
+        modeController.state.value.market.region != result.market.region) {
+      return 'Region changed.';
+    }
     modeController.replaceMarketValues(
       prices: result.prices,
       stock: result.stock,
@@ -1446,10 +1549,10 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
   Future<void> _copyAfkLoad(String text) async {
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      _showCopyToast('AFK load list copied');
+      _showCopyToast('AFK batch list copied');
     } on Object catch (error) {
       _showToast(
-        'The AFK load list could not be copied because the Windows clipboard '
+        'The AFK batch list could not be copied because the Windows clipboard '
         'is unavailable. $error',
         error: true,
       );
@@ -1479,13 +1582,13 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
     _controller.active.navigate('data');
   }
 
-  void _showCopyToast(String message) {
-    _copyToastTimer?.cancel();
+  void _showCopyToast(String message, {String? region}) {
     if (!mounted) return;
     _removeCopyToast();
     // Above dialog barriers and item hover overlays, not behind them in the
     // workspace's Stack. IgnorePointer in the surface preserves all input.
-    final entry = _copyToastOverlay = OverlayEntry(
+    late final OverlayEntry entry;
+    entry = _copyToastOverlay = OverlayEntry(
       builder: (_) => Positioned.fill(
         child: IgnorePointer(
           child: Material(
@@ -1495,9 +1598,14 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
               builder: (context, presentation, _) =>
                   ApplicationCopyToastOverlay(
                     message: message,
+                    region: region,
+                    onDismissed: () {
+                      if (identical(_copyToastOverlay, entry)) {
+                        _removeCopyToast();
+                      }
+                    },
                     spec: presentation.spec,
                     standardSettings: presentation.standardSettings,
-                    workspaceVisual: presentation.titleVisual,
                   ),
             ),
           ),
@@ -1505,10 +1613,6 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       ),
     );
     Overlay.of(context, rootOverlay: true).insert(entry);
-    _copyToastTimer = Timer(const Duration(milliseconds: 1350), () {
-      _copyToastTimer = null;
-      _removeCopyToast();
-    });
   }
 
   void _removeCopyToast() {
@@ -1551,6 +1655,37 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       _topWorkspace == _TopWorkspaceDestination.planner &&
       _controller.activeMode.value == controller.mode &&
       controller.state.value.view == 'plan';
+
+  void _scheduleHourlyMarketCheck({DateTime? lastReading}) {
+    _hourlyMarketCheck?.cancel();
+    if (_topWorkspace != _TopWorkspaceDestination.planner &&
+        _topWorkspace != _TopWorkspaceDestination.opportunities) {
+      return;
+    }
+    final interval = sharedMarketFreshness + const Duration(milliseconds: 1);
+    final remaining = lastReading?.add(interval).difference(_sharedMarket.now);
+    _hourlyMarketCheck = Timer(
+      remaining != null && remaining > Duration.zero && remaining < interval
+          ? remaining
+          : interval,
+      () {
+        if (!mounted) return;
+        _scheduleHourlyMarketCheck();
+        if (_topWorkspace == _TopWorkspaceDestination.planner) {
+          _queuePlannerMarketCheck(_controller.active);
+        } else if (_topWorkspace == _TopWorkspaceDestination.opportunities) {
+          final controller = _opportunitiesController;
+          if (controller != null && !controller.scanning) {
+            controller.ensureMarketCurrent();
+            final last = _sharedMarket.lastReading(
+              controller.preferences.region,
+            );
+            if (last != null) _scheduleHourlyMarketCheck(lastReading: last);
+          }
+        }
+      },
+    );
+  }
 
   void _queuePlannerMarketCheck(ModeFeatureController controller) {
     if (!_plannerMarketIsActive(controller)) return;
@@ -1615,6 +1750,13 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
           fetchedAt: result.fetchedAt,
           region: result.region,
         );
+        if (_plannerMarketIsActive(controller)) {
+          _scheduleHourlyMarketCheck(
+            lastReading: result.fetchedAt > 0
+                ? DateTime.fromMillisecondsSinceEpoch(result.fetchedAt)
+                : null,
+          );
+        }
       } on Object {
         if (mounted && !cancellation.token.isCancelled) {
           _showToast(
@@ -2314,7 +2456,7 @@ class _ApplicationTitleStrip extends StatelessWidget {
                   onPressed: onOpenActivityDataFolder,
                 )
               : null;
-          final titleBar = ThemeSpecScope(
+          return ThemeSpecScope(
             spec: spec,
             child: StandardVisualScope(
               settings: presentation.standardSettings,
@@ -2337,6 +2479,19 @@ class _ApplicationTitleStrip extends StatelessWidget {
                         controller: updateController,
                         onUpdateNow: onUpdateNow,
                       ),
+                      if (activeWorkspace ==
+                              _TopWorkspaceDestination.resourceMap ||
+                          activeWorkspace == _TopWorkspaceDestination.gathering)
+                        ModeMarketRegionSelector(controller.active),
+                      if (activeWorkspace == _TopWorkspaceDestination.planner)
+                        ValueListenableBuilder<ModeState>(
+                          valueListenable: controller.active.state,
+                          child: ModeMarketRegionSelector(controller.active),
+                          builder: (_, state, child) =>
+                              state.view == 'inventory'
+                              ? child!
+                              : const SizedBox.shrink(),
+                        ),
                       ?workspaceAction,
                     ],
                   ),
@@ -2344,9 +2499,6 @@ class _ApplicationTitleStrip extends StatelessWidget {
               ),
             ),
           );
-          final visual = presentation.titleVisual;
-          if (visual == null) return titleBar;
-          return AppTitleBarVisualScope(visual: visual, child: titleBar);
         },
       );
 }
@@ -2431,10 +2583,11 @@ class _WorkspaceNavigation extends StatelessWidget {
       showAllLabels: active != _TopWorkspaceDestination.planner,
       returnLabel: switch (returnDestination) {
         _TopWorkspaceDestination.planner => 'Back to Planner',
-        _TopWorkspaceDestination.opportunities => 'Back to Opportunities',
+        _TopWorkspaceDestination.opportunities => 'Back to Exchanges',
         _TopWorkspaceDestination.resourceMap => 'Back to Resource Map',
         _TopWorkspaceDestination.gathering => 'Back to Gathering',
         _TopWorkspaceDestination.fishMap => 'Back to Fish Map',
+        _TopWorkspaceDestination.market => 'Back to Market',
         null => null,
       },
       onReturn: returnDestination == null ? null : onReturn,
@@ -2443,8 +2596,9 @@ class _WorkspaceNavigation extends StatelessWidget {
           tabKey: plannerKey,
           artworkAssetPath:
               'packages/bdo_map_core/assets/images/node_icons/14.png',
-          inactiveArtworkAssetPath:
-              'packages/bdo_map_core/assets/images/node_icons/gray/14.png',
+          inactiveArtworkAssetPath: active == _TopWorkspaceDestination.market
+              ? null
+              : 'packages/bdo_map_core/assets/images/node_icons/gray/14.png',
           label: 'Craft Planner',
           selected: active == _TopWorkspaceDestination.planner,
           onPressed: () => onChanged(_TopWorkspaceDestination.planner),
@@ -2452,7 +2606,7 @@ class _WorkspaceNavigation extends StatelessWidget {
         AppTitleTab(
           tabKey: const ValueKey<String>('top-workspace-tab-opportunities'),
           artworkAssetPath: 'assets/opportunities/items/66771.webp',
-          label: 'Opportunities',
+          label: 'Exchanges',
           selected: active == _TopWorkspaceDestination.opportunities,
           onPressed: () => onChanged(_TopWorkspaceDestination.opportunities),
         ),
@@ -2460,8 +2614,9 @@ class _WorkspaceNavigation extends StatelessWidget {
           tabKey: resourceMapKey,
           artworkAssetPath:
               'packages/bdo_map_core/assets/images/node_icons/0.png',
-          inactiveArtworkAssetPath:
-              'packages/bdo_map_core/assets/images/node_icons/gray/0.png',
+          inactiveArtworkAssetPath: active == _TopWorkspaceDestination.market
+              ? null
+              : 'packages/bdo_map_core/assets/images/node_icons/gray/0.png',
           artworkScale: 1.16,
           label: 'Resource Map',
           selected: active == _TopWorkspaceDestination.resourceMap,
@@ -2471,8 +2626,9 @@ class _WorkspaceNavigation extends StatelessWidget {
           tabKey: gatheringKey,
           artworkAssetPath:
               'packages/bdo_map_core/assets/images/node_icons/6.png',
-          inactiveArtworkAssetPath:
-              'packages/bdo_map_core/assets/images/node_icons/gray/6.png',
+          inactiveArtworkAssetPath: active == _TopWorkspaceDestination.market
+              ? null
+              : 'packages/bdo_map_core/assets/images/node_icons/gray/6.png',
           label: 'Gathering',
           selected: active == _TopWorkspaceDestination.gathering,
           onPressed: () => onChanged(_TopWorkspaceDestination.gathering),
@@ -2484,6 +2640,19 @@ class _WorkspaceNavigation extends StatelessWidget {
           label: 'Fish Map',
           selected: active == _TopWorkspaceDestination.fishMap,
           onPressed: () => onChanged(_TopWorkspaceDestination.fishMap),
+        ),
+        AppTitleTab(
+          tabKey: const ValueKey<String>("top-workspace-tab-market"),
+          artwork: AvailabilityGameIcon(
+            artwork: AvailabilityArtwork.stock,
+            size: 26,
+            color: active == _TopWorkspaceDestination.market
+                ? context.visualTheme.palette.primaryBright
+                : context.visualTheme.palette.textMuted,
+          ),
+          label: "Market",
+          selected: active == _TopWorkspaceDestination.market,
+          onPressed: () => onChanged(_TopWorkspaceDestination.market),
         ),
       ],
     );
@@ -2773,29 +2942,9 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
             ),
             RetainedVisualFamily.sakuraNightGarden =>
               const SakuraNightGardenBackdrop(),
-            RetainedVisualFamily.standard => StandardBackdrop(
-              backgroundId: _appearance.background,
-              blurSigma: _appearance.backdropBlur * 12,
-              atmosphere: StandardAtmosphere(
-                reduceMotion: reducedMotion,
-                settings: AtmosphereVisualSettings(
-                  style: _appearance.particleStyle,
-                  density: _appearance.particleDensity,
-                  opacity: _appearance.particleOpacity,
-                  minimumSize:
-                      _appearance.particleMinSize * _appearance.particleSize,
-                  maximumSize:
-                      _appearance.particleMaxSize * _appearance.particleSize,
-                  blur: _appearance.particleBlur,
-                  speed: _appearance.motionSpeed,
-                  strength: _appearance.motionIntensity,
-                  hue: _appearance.particleHue,
-                  customColor: _appearance.particleCustomColor,
-                  rainbow: _appearance.particleRainbow,
-                  neon: _appearance.particleNeon,
-                  animated: _appearance.liveBackdrop,
-                ),
-              ),
+            RetainedVisualFamily.standard => appearanceSceneBackdrop(
+              _appearance,
+              reducedMotion: reducedMotion,
             ),
           },
         ),

@@ -168,7 +168,15 @@ void main() {
               popupScroll.position.pixels,
               canScroll ? greaterThan(firstOffset) : 0,
             );
-            await wheel(rect.center, 100000);
+            // A lazy variable-height list refines its total extent as new
+            // recipes are reached. Keep scrolling until its real end is laid out.
+            for (var pass = 0; pass < 12; pass++) {
+              await wheel(rect.center, 100000);
+              if (popupScroll.position.pixels ==
+                  popupScroll.position.maxScrollExtent) {
+                break;
+              }
+            }
             expect(
               popupScroll.position.pixels,
               popupScroll.position.maxScrollExtent,

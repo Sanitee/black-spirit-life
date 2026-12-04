@@ -12,6 +12,7 @@ import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/visual.dart';
 import '../shared/availability_game_icon.dart';
 import '../shared/mode_item_icon.dart';
+import '../shared/npc_source_marker.dart';
 import '../shared/workshop_presentation.dart';
 import 'inventory_action_keys.dart';
 import 'inventory_amount_input_formatter.dart';
@@ -211,11 +212,15 @@ class _InventoryStorageItemRowState extends State<InventoryStorageItemRow> {
           backgroundColor: const WidgetStatePropertyAll(Colors.transparent),
           overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         ),
-        child: Text(
-          itemDisplayName(widget.item.name),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: nameStyle,
+        child: itemNameWithVendor(
+          widget.controller,
+          widget.item.name,
+          Text(
+            itemDisplayName(widget.item.name),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: nameStyle,
+          ),
         ),
       ),
     );

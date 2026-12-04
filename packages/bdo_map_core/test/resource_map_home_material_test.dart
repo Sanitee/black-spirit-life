@@ -4,318 +4,213 @@ import 'dart:ui' as ui;
 import 'package:bdo_map_core/src/widgets/resource_map_chrome_theme.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_discovery_home.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_field_desk.dart';
-import 'package:bdo_map_core/src/widgets/resource_map_pill.dart';
+import 'package:bdo_map_core/src/widgets/resource_map_glass_pane.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'support/map_menu_capture.dart';
 
-const _capture = ValueKey('actual-resource-home-material');
-
 void main() {
-  TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(loadMapMenuCaptureFonts);
-
-  testWidgets('real home normal and quiet artwork bays retain visible copper', (
-    tester,
-  ) async {
-    await _open(tester, .7);
-    final normal = _pill(tester, 'resource-map-home-find-material');
-    final quiet = _pill(tester, 'resource-map-home-saved');
-    final pixels = await _pixels(tester, [
-      normal.topLeft + const Offset(21, 5),
-      normal.topLeft + const Offset(100, 5),
-      quiet.topLeft + const Offset(21, 5),
-      quiet.topLeft + const Offset(100, 5),
-    ]);
-    final normalBay = pixels[0], normalFace = pixels[1];
-    final quietBay = pixels[2], quietFace = pixels[3];
-    for (final pair in [(normalBay, normalFace), (quietBay, quietFace)]) {
-      expect(pair.$1.r, greaterThan(.25));
-      expect(pair.$1.r - pair.$1.b, greaterThan(.065));
-      expect(pair.$1.r - pair.$2.r, greaterThan(.08));
-    }
-    expect(
-      (normalBay.r - quietBay.r).abs(),
-      lessThan(.025),
-      reason: 'Quiet actions keep quieter reading faces, not washed-out metal.',
-    );
-    expect(normal.height, quiet.height);
-    expect(normal.height, 52); // Retained 50px child plus the existing 1px rim.
-    for (final pill in tester.widgetList<ResourceMapPill>(
-      find.byType(ResourceMapPill),
-    )) {
-      expect(pill.leadingWidth, 52);
-      final pillFinder = find.byWidget(pill);
-      final mount = find.descendant(
-        of: pillFinder,
-        matching: find.byType(ResourceMapArtworkMount),
-      );
-      expect(tester.getSize(mount), const Size(30, 30));
-      expect(
-        tester.getCenter(mount).dx - tester.getTopLeft(pillFinder).dx,
-        26,
-        reason: 'The retained artwork sits in the middle of its 52px bay.',
-      );
-      expect(tester.getCenter(mount).dy, tester.getCenter(pillFinder).dy);
-    }
-    expect(tester.getSize(find.byType(ResourceMapFieldDesk)).width, 200);
-    expect(find.byType(BackdropFilter), findsNothing);
-    expect(find.byType(Opacity), findsNothing);
-    await captureMapMenu(
-      tester,
-      boundary: find.byKey(_capture),
-      name: 'resource-home-copper-70',
-    );
-    expect(tester.takeException(), isNull);
-  });
-
   testWidgets(
-    'home opacity endpoints keep artwork, dimensions and copper roles',
+    'the dock catches light on a blank map and frosts moving terrain',
     (tester) async {
-      Rect? firstBounds;
-      double? clearRed;
-      for (final opacity in [0.0, .7, 1.0]) {
-        await _open(tester, opacity);
-        final bounds = _pill(tester, 'resource-map-home-find-material');
-        firstBounds ??= bounds;
-        expect(bounds, firstBounds);
-        final colour = (await _pixels(tester, [
-          bounds.topLeft + const Offset(21, 5),
-        ])).single;
-        if (opacity == 0) {
-          clearRed = colour.r;
-          expect(colour.r, lessThan(.12));
-        } else {
-          expect(colour.r, greaterThan(clearRed! + .12));
-        }
-        final mounts = tester
-            .widgetList<CustomPaint>(find.byType(CustomPaint))
-            .map((widget) => widget.foregroundPainter)
-            .whereType<ResourceMapArtworkMountEdge>();
-        expect(mounts.length, 5);
-        for (final mount in mounts) {
-          expect(mount.light, const Color(0xFFA66C69));
-          expect(mount.accent, const Color(0xFFE8B0BF));
-          expect(
-            mount.opacity,
-            closeTo(
-              ResourceMapChromeThemeData.materialDensity(opacity),
-              .000001,
-            ),
-          );
-        }
-        for (final artwork in tester.widgetList<Image>(find.byType(Image))) {
-          expect(artwork.color, isNull);
-          expect(artwork.opacity, isNull);
-        }
-        final label = tester.widget<Text>(find.text('Materials'));
-        expect(label.style!.color, const Color(0xFFEEE5DC));
-        expect(label.style!.color!.a, 1);
-        expect(tester.takeException(), isNull);
-      }
-    },
-  );
-
-  testWidgets('home cards carry the raised edge above a quiet backplate', (
-    tester,
-  ) async {
-    await _open(tester, .7);
-    final bounds = _pill(tester, 'resource-map-home-find-material');
-    final colours = await _pixels(tester, [
-      bounds.topLeft + const Offset(100, 1),
-      bounds.topLeft + const Offset(100, 6),
-      // Compare the reading face's upper and side rims. The opposite side now
-      // contains the intentionally brighter full-density copper artwork bay.
-      bounds.topLeft + Offset(bounds.width - 2, bounds.height / 2),
-      bounds.topLeft + Offset(100, bounds.height - 2),
-      bounds.topLeft + Offset(100, bounds.height - 8),
-    ]);
-    expect(
-      colours[0].computeLuminance(),
-      greaterThan(colours[1].computeLuminance()),
-    );
-    expect(
-      colours[0].computeLuminance(),
-      greaterThan(colours[2].computeLuminance()),
-    );
-    expect(
-      colours[3].computeLuminance(),
-      lessThan(colours[4].computeLuminance()),
-    );
-
-    final rail = tester
-        .widgetList<CustomPaint>(find.byType(CustomPaint))
-        .map((widget) => widget.foregroundPainter)
-        .whereType<ResourceMapInstrumentEdge>()
-        .singleWhere((painter) => painter.quiet);
-    expect(rail.radius, 8);
-    expect(rail.opacity, _sakura().withUiOpacity(.7).materialOpacity);
-    final backplate = tester
-        .widgetList<Container>(
-          find.descendant(
-            of: find.byType(ResourceMapFieldDesk),
-            matching: find.byType(Container),
-          ),
-        )
-        .map((widget) => widget.decoration)
-        .whereType<BoxDecoration>()
-        .first;
-    expect(
-      (backplate.gradient! as LinearGradient).colors.map((colour) => colour.a),
-      _sakura()
-          .withUiOpacity(.7)
-          .surfaceGradient
-          .colors
-          .map((colour) => colour.a),
-      reason:
-          'Quieter pigmentation must not change the saved opacity envelope.',
-    );
-    final mounts = find.byType(ResourceMapArtworkMount);
-    for (final mount in mounts.evaluate()) {
-      final finder = find.byWidget(mount.widget);
-      final container = tester.widget<Container>(
-        find.descendant(of: finder, matching: find.byType(Container)),
-      );
-      expect(tester.getSize(finder), const Size(30, 30));
-      expect(container.alignment, Alignment.center);
-      expect(
-        (container.decoration! as BoxDecoration).borderRadius,
-        BorderRadius.circular(4),
-      );
-    }
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('rail shadow gutter stays vertically clipped while scrolling', (
-    tester,
-  ) async {
-    const scrollKey = ValueKey('resource-map-field-desk-scroll');
-    const searchKey = ValueKey('clip-search');
-    const footerKey = ValueKey('clip-footer');
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ResourceMapChromeTheme(
-            data: _sakura().withUiOpacity(.7),
-            child: RepaintBoundary(
-              key: _capture,
-              child: Align(
-                alignment: Alignment.topLeft,
+      await tester.binding.setSurfaceSize(const Size(800, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const scene = ValueKey('glass over map');
+      const night = Color(0xFF141218);
+      const land = Color(0xFFB09870);
+      Future<ByteData> render(
+        double opacity,
+        Color rightHalf, {
+        bool floating = false,
+        bool destinations = false,
+        bool expanded = false,
+      }) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Align(
+              alignment: Alignment.topLeft,
+              child: RepaintBoundary(
+                key: scene,
                 child: SizedBox(
-                  width: 200,
-                  height: 260,
-                  child: ResourceMapFieldDesk(
-                    onHome: () {},
-                    search: const ColoredBox(
-                      key: searchKey,
-                      color: Color(0xFF15356D),
-                      child: SizedBox(height: 30),
-                    ),
-                    controls: const ColoredBox(
-                      key: footerKey,
-                      color: Color(0xFF274E23),
-                      child: SizedBox(height: 20),
-                    ),
-                    navigation: Column(
-                      children: [
-                        for (var i = 0; i < 20; i++)
-                          ColoredBox(
-                            color: i.isEven
-                                ? const Color(0xFFE63627)
-                                : const Color(0xFFEBB430),
-                            child: const SizedBox(
-                              height: 50,
-                              width: double.infinity,
+                  width: 186,
+                  height: destinations ? 745 : 600,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Row(
+                        children: [
+                          const Expanded(
+                            child: ColoredBox(
+                              color: night,
+                              child: SizedBox.expand(),
                             ),
                           ),
-                      ],
-                    ),
+                          Expanded(
+                            child: ColoredBox(
+                              color: rightHalf,
+                              child: const SizedBox.expand(),
+                            ),
+                          ),
+                        ],
+                      ),
+                      ResourceMapChromeTheme(
+                        data: _sakura().withUiOpacity(opacity),
+                        child: floating
+                            ? const ResourceMapGlassPane(
+                                child: SizedBox.expand(),
+                              )
+                            : ResourceMapFieldDesk(
+                                navigation: destinations
+                                    ? ResourceMapDiscoveryHome(
+                                        onFindMaterial: () {},
+                                        onWorkerIncome: () {},
+                                        onSaved: () {},
+                                        onTodoList: () {},
+                                        onPlanMaterials: () {},
+                                        onBrowseWorkerNodes: () {},
+                                        onSetup: () {},
+                                      )
+                                    : const SizedBox.shrink(),
+                                onHome: () {},
+                              ),
+                      ),
+                    ],
                   ),
                 ),
               ),
             ),
           ),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    final clipFinder = find.byWidgetPredicate(
-      (widget) =>
-          widget is ClipRect && widget.clipper is ResourceMapRailShadowClipper,
-    );
-    final clip = tester.widget<ClipRect>(clipFinder);
-    final size = tester.getSize(clipFinder);
-    final bounds = tester.getRect(find.byKey(scrollKey));
-    expect(tester.getSize(find.byKey(scrollKey)), size);
-    expect(
-      clip.clipper!.getClip(size),
-      Rect.fromLTRB(-8, 0, size.width + 8, size.height),
-    );
-    expect(
-      tester.widget<SingleChildScrollView>(find.byKey(scrollKey)).clipBehavior,
-      Clip.none,
-    );
-    final points = [
-      tester.getCenter(find.byKey(searchKey)),
-      tester.getCenter(find.byKey(footerKey)),
-      Offset(bounds.center.dx, bounds.top - 3),
-      Offset(bounds.center.dx, bounds.bottom + 3),
-    ];
-    final protectedPixels = await _pixels(tester, points);
-    expect(protectedPixels.take(2), const [
-      Color(0xFF15356D),
-      Color(0xFF274E23),
-    ]);
-    await tester.drag(find.byKey(scrollKey), const Offset(0, -180));
-    await tester.pumpAndSettle();
-    expect(
-      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels,
-      greaterThan(0),
-    );
-    expect(tester.getRect(find.byKey(scrollKey)), bounds);
-    expect(
-      await _pixels(tester, points),
-      protectedPixels,
-      reason:
-          'Scrolled rows cannot paint over the search, heading or controls.',
-    );
-    expect(tester.takeException(), isNull);
-  });
-}
+        );
+        await tester.pumpAndSettle();
+        if (expanded) {
+          await tester.tap(
+            find.byKey(const ValueKey('resource-map-home-more-tools')),
+          );
+          await tester.pumpAndSettle();
+        }
+        final boundary = tester.renderObject<RenderRepaintBoundary>(
+          find.byKey(scene),
+        );
+        return (await tester.runAsync(() async {
+          final image = await boundary.toImage();
+          try {
+            return await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+          } finally {
+            image.dispose();
+          }
+        }))!;
+      }
 
-Future<void> _open(WidgetTester tester, double opacity) async {
-  tester.view.physicalSize = const Size(420, 700);
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.resetPhysicalSize);
-  addTearDown(tester.view.resetDevicePixelRatio);
-  await tester.pumpWidget(
-    MaterialApp(
-      home: Scaffold(
-        backgroundColor: const Color(0xFF141218),
-        body: ResourceMapChromeTheme(
-          data: _sakura().withUiOpacity(opacity),
-          child: RepaintBoundary(
-            key: _capture,
-            child: ColoredBox(
-              color: const Color(0xFF141218),
-              child: Align(
+      int red(ByteData pixels, int x, int y) =>
+          pixels.getUint8((y * 186 + x) * 4);
+      final blank = await render(.7, night);
+      expect(
+        (red(blank, 26, 245) - red(blank, 152, 245)).abs(),
+        greaterThan(8),
+      );
+
+      final clear = await render(0, land);
+      expect(red(clear, 92, 420), 0x14);
+      expect(red(clear, 93, 420), 0xB0);
+      final frosted = await render(.7, land);
+      expect(red(frosted, 120, 420) - red(blank, 120, 420), greaterThan(15));
+      // At the shoreline, reflected colour alone cannot soften the step.
+      expect(red(frosted, 92, 420) - red(blank, 92, 420), greaterThan(8));
+      expect(
+        (red(frosted, 93, 420) - red(frosted, 92, 420)).abs(),
+        lessThan(10),
+      );
+
+      // More of the same underlying terrain shows through at the lower edge.
+      final topContrast = red(frosted, 150, 100) - red(blank, 150, 100);
+      final lowerContrast = red(frosted, 150, 565) - red(blank, 150, 565);
+      expect(lowerContrast, greaterThan(topContrast + 22));
+
+      final floatingLand = await render(.6, land, floating: true);
+      final floatingNight = await render(.6, night, floating: true);
+      final upper = red(floatingLand, 150, 100) - red(floatingNight, 150, 100);
+      final lower = red(floatingLand, 150, 565) - red(floatingNight, 150, 565);
+      expect(lower, greaterThan(upper + 20));
+
+      // The clear window follows the real menu and footer, even as the latter
+      // changes height. A hard shoreline exposes lingering blur in the gap.
+      final menu = await render(.6, land, destinations: true);
+      final lastRow = find.byKey(const ValueKey('resource-map-home-checklist'));
+      final more = find.byKey(const ValueKey('resource-map-home-more-tools'));
+      final start = tester.getRect(lastRow).bottom.ceil();
+      final end = tester.getRect(more).top.floor();
+      final mid = (start + end) ~/ 2;
+      expect(end - start, greaterThan(180));
+      int contrast(ByteData pixels, int y) =>
+          red(pixels, 93, y) - red(pixels, 92, y);
+      expect(contrast(menu, start), lessThan(18));
+      expect(contrast(menu, (start + mid) ~/ 2), inInclusiveRange(20, 140));
+      expect(contrast(menu, mid), 0xB0 - 0x14);
+      expect(red(menu, 185, mid), 0xB0); // Includes the panel's far rim.
+      expect(contrast(menu, end - 1), lessThan(18));
+      final open = await render(.6, land, destinations: true, expanded: true);
+      final openEnd = tester.getRect(more).top.floor();
+      expect(openEnd, lessThan(end));
+      expect(
+        contrast(open, (start + openEnd) ~/ 2),
+        lessThan(contrast(menu, mid)),
+      );
+
+      final opaqueLand = await render(1, land, destinations: true);
+      final opaqueNight = await render(1, night, destinations: true);
+      expect(red(opaqueLand, 150, 420), red(opaqueNight, 150, 420));
+    },
+  );
+  for (final height in [944.0, 600.0, 320.0]) {
+    testWidgets('map destinations and bottom controls at $height high', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(Size(800, height));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final calls = <String>[];
+      final tools = find.byKey(const ValueKey('resource-map-home-more-tools'));
+      final opacity = find.byKey(const ValueKey('footer'));
+      final search = find.byKey(const ValueKey('search'));
+      final title = find.text('Resource Map');
+      final pane = find.byType(ResourceMapFieldDesk);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ResourceMapChromeTheme(
+            data: _sakura().withUiOpacity(.6),
+            child: Scaffold(
+              body: Align(
                 alignment: Alignment.topLeft,
                 child: SizedBox(
-                  width: 200,
+                  width: 242,
+                  height: height,
                   child: ResourceMapFieldDesk(
-                    search: const SizedBox(height: 30),
-                    onHome: () {},
+                    onHome: () => calls.add('home'),
+                    headerOrnament: const SizedBox(
+                      width: 192,
+                      height: 20,
+                      key: ValueKey('blossoms'),
+                    ),
+                    controls: const SizedBox(
+                      height: 46,
+                      key: ValueKey('footer'),
+                    ),
                     navigation: ResourceMapDiscoveryHome(
-                      onFindMaterial: () {},
+                      search: const SizedBox(
+                        height: 32,
+                        key: ValueKey('search'),
+                      ),
+                      selectedAction: 'find-material',
+                      onFindMaterial: () => calls.add('materials'),
                       onWorkerIncome: () {},
                       onHouses: () {},
                       onSaved: () {},
-                      onTodoList: () {},
+                      onTodoList: () => calls.add('to-do'),
                       onPlanMaterials: () {},
                       onBrowseWorkerNodes: () {},
-                      onSetup: () {},
+                      onSetup: () => calls.add('setup'),
                     ),
                   ),
                 ),
@@ -323,52 +218,56 @@ Future<void> _open(WidgetTester tester, double opacity) async {
             ),
           ),
         ),
-      ),
-    ),
-  );
-  for (final element in find.byType(Image).evaluate()) {
-    await tester.runAsync(
-      () => precacheImage((element.widget as Image).image, element),
-    );
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(search).top - tester.getRect(title).bottom,
+        greaterThanOrEqualTo(16),
+      );
+      expect(tester.getRect(pane).bottom - tester.getRect(opacity).bottom, 12);
+      final blossomBottom = tester
+          .getRect(find.byKey(const ValueKey('blossoms')))
+          .bottom;
+      final searchTop = tester.getRect(search).top;
+      expect(searchTop - blossomBottom, height >= 600 ? 45 : 24);
+      if (height >= 600) {
+        expect(
+          tester.getRect(opacity).top - tester.getRect(tools).bottom,
+          lessThanOrEqualTo(6),
+        );
+      }
+      await tester.ensureVisible(tools);
+      expect(tools.hitTestable(), findsOneWidget);
+      final materials = find.byKey(
+        const ValueKey('resource-map-home-find-material'),
+      );
+      expect(tester.getSize(materials).height, greaterThanOrEqualTo(42));
+      expect(
+        tester.widget<Text>(find.text('Materials')).style!.fontFamily,
+        'Georgia',
+      );
+      expect(find.byType(BackdropFilter), findsOneWidget);
+      final oldFooter = tester.getRect(opacity);
+      await tester.ensureVisible(materials);
+      await tester.tap(materials);
+      await tester.ensureVisible(tools);
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      if (height >= 600) expect(tester.getRect(search).top, searchTop);
+      final setup = find.text('Your setup');
+      await tester.ensureVisible(setup);
+      await tester.tap(setup);
+      await tester.ensureVisible(tools);
+      await tester.tap(tools);
+      await tester.pumpAndSettle();
+      final todo = find.text('To-do list');
+      await tester.ensureVisible(todo);
+      await tester.tap(todo);
+      expect(tester.getRect(opacity), oldFooter);
+      expect(calls, ['materials', 'setup', 'to-do']);
+      expect(tester.takeException(), isNull);
+    });
   }
-  await tester.pumpAndSettle();
-}
-
-Rect _pill(WidgetTester tester, String key) => tester.getRect(
-  find.descendant(
-    of: find.byKey(ValueKey(key)),
-    matching: find.byType(ResourceMapPill),
-  ),
-);
-
-Future<List<Color>> _pixels(WidgetTester tester, List<Offset> points) async {
-  final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(_capture),
-  );
-  final origin = tester.getTopLeft(find.byKey(_capture));
-  return (await tester.runAsync(() async {
-    final image = await boundary.toImage(pixelRatio: 1);
-    try {
-      final data = (await image.toByteData(
-        format: ui.ImageByteFormat.rawRgba,
-      ))!;
-      return [
-        for (final point in points) _pixel(data, image.width, point - origin),
-      ];
-    } finally {
-      image.dispose();
-    }
-  }))!;
-}
-
-Color _pixel(ByteData data, int width, Offset point) {
-  final offset = (point.dy.floor() * width + point.dx.floor()) * 4;
-  return Color.fromARGB(
-    data.getUint8(offset + 3),
-    data.getUint8(offset),
-    data.getUint8(offset + 1),
-    data.getUint8(offset + 2),
-  );
 }
 
 // These are the actual semantic roles from the shared Sakura Appearance.

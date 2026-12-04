@@ -213,7 +213,15 @@ void main() {
                 popupScroll.position.pixels,
                 canScroll ? greaterThan(firstOffset) : 0,
               );
-              await wheel(rect.center, 100000);
+              // Lazy variable-height recipes refine the estimated extent as
+              // they are reached; verify the actual end, not an early estimate.
+              for (var pass = 0; pass < 12; pass++) {
+                await wheel(rect.center, 100000);
+                if (popupScroll.position.pixels ==
+                    popupScroll.position.maxScrollExtent) {
+                  break;
+                }
+              }
               expect(
                 popupScroll.position.pixels,
                 popupScroll.position.maxScrollExtent,
@@ -255,9 +263,32 @@ void main() {
               final usedOffset = popupScroll.position.pixels;
               await tester.tap(recipeTab);
               await tester.pumpAndSettle();
-              expect(popupScroll.position.pixels, 0);
+              final recipeScroll = tester.state<ScrollableState>(
+                find.descendant(
+                  of: popup,
+                  matching: find.byWidgetPredicate(
+                    (w) =>
+                        w is Scrollable &&
+                        w.axisDirection == AxisDirection.down,
+                  ),
+                ),
+              );
+              expect(recipeScroll.position.pixels, 0);
               await tester.tap(usedTab);
               await tester.pumpAndSettle();
+              expect(
+                tester.state<ScrollableState>(
+                  find.descendant(
+                    of: popup,
+                    matching: find.byWidgetPredicate(
+                      (w) =>
+                          w is Scrollable &&
+                          w.axisDirection == AxisDirection.down,
+                    ),
+                  ),
+                ),
+                same(popupScroll),
+              );
               expect(popupScroll.position.pixels, usedOffset);
               await tester.sendKeyEvent(LogicalKeyboardKey.escape);
               await tester.pumpAndSettle();

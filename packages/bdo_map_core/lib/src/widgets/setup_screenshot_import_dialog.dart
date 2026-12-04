@@ -13,6 +13,7 @@ import '../model/resource_map_data.dart';
 import 'active_node_recording_import_dialog.dart';
 import 'draggable_dialog_surface.dart';
 import 'resource_map_chrome_theme.dart';
+import 'search_clear.dart';
 
 enum BdoSetupScreenshotImportMode { workerNodes, townHouses }
 
@@ -1732,7 +1733,15 @@ class _ScreenshotLocationTypeaheadState
                   labelText: widget.label,
                   hintText: widget.hint,
                   prefixIcon: Icon(widget.icon),
-                  suffixIcon: const Icon(Icons.search_rounded, size: 19),
+                  suffixIcon: MapSearchClear(
+                    controller: controller,
+                    enabled: widget.enabled,
+                    onClear: () {
+                      controller.clear();
+                      widget.onTextChanged();
+                      focusNode.requestFocus();
+                    },
+                  ),
                 ),
               ),
           optionsViewBuilder: (context, onSelected, options) {

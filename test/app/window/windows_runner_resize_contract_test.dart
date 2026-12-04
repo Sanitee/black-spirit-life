@@ -88,6 +88,26 @@ void main() {
     },
   );
 
+  test('custom frames suppress system border painting on activation', () {
+    final source = File('windows/runner/win32_window.cpp').readAsStringSync();
+    expect(
+      source,
+      matches(
+        RegExp(
+          r'if \(!use_native_frame_\) \{[^}]*'
+          r'DwmSetWindowAttribute\(window, kDwmBorderColorAttribute, &kNoDwmBorder',
+        ),
+      ),
+    );
+    final activation = source.substring(
+      source.indexOf('case WM_NCACTIVATE:'),
+      source.indexOf('case WM_DESTROY:'),
+    );
+    expect(activation, contains('if (!use_native_frame_ && !IsIconic(hwnd))'));
+    expect(activation, contains('DefWindowProc(hwnd, message, wparam, -1)'));
+    expect(activation, contains('break;'));
+  });
+
   test(
     'Windows runner prefers the high-performance GPU with safe fallback',
     () {

@@ -64,14 +64,24 @@ void main() {
   test(
     'all existing NPC prices survive mode-local zero-price placeholders',
     () {
-      expect(catalog.npcPurchasePrices, hasLength(13));
+      expect(catalog.npcPurchasePrices, hasLength(19));
+      for (final entry in {
+        'Jujube': 3200,
+        'Red Bean': 2000,
+        'Mungbean': 1000,
+        'Spring Water': 30,
+        'Base Sauce': 40,
+        'Corn Oil': 40,
+      }.entries) {
+        expect(price(name: entry.key).buyCost, entry.value, reason: entry.key);
+      }
       final known = <String, double>{...catalog.npcPurchasePrices};
       for (final entry in rules.vendorInfo.entries) {
         if (entry.value.price > 0) {
           known[entry.key.toLowerCase()] = entry.value.price;
         }
       }
-      expect(known, hasLength(35));
+      expect(known, hasLength(41));
       for (final entry in known.entries) {
         final input = price(name: entry.key, crafts: 3);
         expect(input.npcUnitPrice, entry.value, reason: entry.key);
@@ -85,6 +95,48 @@ void main() {
         () => catalog.npcPurchasePrices['mineral water'] = 1,
         throwsUnsupportedError,
       );
+    },
+  );
+
+  test(
+    'Jujube Tea shows a margin with only the tea and honey on the market',
+    () {
+      final recipes = catalog.snapshot.cooking.items;
+      final tea = recipes['Jujube Tea']!;
+      final honey = recipes['Cooking Honey']!.marketId!;
+      final quote =
+          OpportunityCalculator(
+            catalogNpcPrices: catalog.npcPurchasePrices,
+          ).evaluate(
+            recipe: tea,
+            recipes: recipes,
+            rules: rules,
+            state: _state(),
+            marketTax: MarketTax(),
+            now: now,
+            market: OpportunityMarketSnapshot(
+              region: 'eu',
+              items: {
+                for (final (id, price) in [
+                  (tea.marketId!, 3340),
+                  (honey, 1000),
+                ])
+                  id: OpportunityMarketItem(
+                    itemId: id,
+                    basePrice: price,
+                    stock: 2812,
+                    quoteFetchedAt: now,
+                  ),
+              },
+            ),
+          );
+      expect(
+        quote.ingredients
+            .singleWhere((input) => input.name == 'Jujube')
+            .buyCost,
+        16000,
+      );
+      expect(quote.listingProfit, isNotNull);
     },
   );
 

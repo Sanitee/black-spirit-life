@@ -4,7 +4,7 @@ import '../../visual/foundations/application_theme.dart';
 import '../../visual/foundations/theme_spec.dart';
 import '../state/planner_application_controller.dart';
 
-/// One live theme source for non-Fish features. Inventory, prices and timer
+/// One live theme source for feature workspaces. Inventory, prices and timer
 /// receipts do not notify it; retained tabs and their controllers stay mounted.
 class ApplicationAppearanceThemeController extends ValueNotifier<ThemeSpec> {
   ApplicationAppearanceThemeController(this.controller)

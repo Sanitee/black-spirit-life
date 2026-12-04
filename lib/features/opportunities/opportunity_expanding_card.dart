@@ -72,11 +72,11 @@ class _ExpandingCraftCardState extends State<_ExpandingCraftCard> {
     final experience = controller.preferences.craftSort == 'exp'
         ? controller.experienceForQuote(quote)
         : null;
-    final target = controller.plannerTargetFor(
+    late final target = controller.plannerTargetFor(
       quote.recipeName,
       variantId: quote.selectedVariantId,
     );
-    final openPlanner = OpportunityItemActionsScope.maybeOf(
+    late final openPlanner = OpportunityItemActionsScope.maybeOf(
       context,
     )?.openPlannerTarget;
     final explanation = [
@@ -263,11 +263,16 @@ class _ExpandingCraftCardState extends State<_ExpandingCraftCard> {
                                           CrossAxisAlignment.start,
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        OpportunityCopyName(
-                                          name: quote.recipeName,
-                                          style: spec.typography.body.copyWith(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w600,
+                                        itemNameWithVendor(
+                                          controller.modeController,
+                                          quote.recipeName,
+                                          OpportunityCopyName(
+                                            name: quote.recipeName,
+                                            style: spec.typography.body
+                                                .copyWith(
+                                                  fontSize: 17,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
                                           ),
                                         ),
                                         const SizedBox(height: 6),
@@ -295,13 +300,21 @@ class _ExpandingCraftCardState extends State<_ExpandingCraftCard> {
                                                   showFrame: false,
                                                 ),
                                               ),
-                                              amount(
-                                                profit,
-                                                headline: true,
-                                                textKey: ValueKey(
-                                                  'craft-per-item-profit:${quote.recipeName}',
+                                              if (profit == null)
+                                                _MissingCraftPrice(
+                                                  quote: quote,
+                                                  allOwned: _allOwned,
+                                                  hasSalePrice:
+                                                      comparison.sale != null,
+                                                )
+                                              else
+                                                amount(
+                                                  profit,
+                                                  headline: true,
+                                                  textKey: ValueKey(
+                                                    'craft-per-item-profit:${quote.recipeName}',
+                                                  ),
                                                 ),
-                                              ),
                                             ],
                                           ),
                                         ),
@@ -639,7 +652,7 @@ class _ExpandingCraftCardState extends State<_ExpandingCraftCard> {
                           );
                         },
                       ),
-                      if (target != null && openPlanner != null)
+                      if (openPlanner != null && target != null)
                         OpportunityButton.label(
                           'Planner',
                           key: ValueKey('craft-planner:${quote.recipeName}'),
@@ -656,6 +669,48 @@ class _ExpandingCraftCardState extends State<_ExpandingCraftCard> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MissingCraftPrice extends StatelessWidget {
+  const _MissingCraftPrice({
+    required this.quote,
+    required this.allOwned,
+    required this.hasSalePrice,
+  });
+
+  final OpportunityQuote quote;
+  final bool allOwned, hasSalePrice;
+
+  @override
+  Widget build(BuildContext context) {
+    final missing = [
+      for (final input in quote.ingredients)
+        if (allOwned
+            ? input.allSaleAfterTax == null
+            : input.comparisonCost == null)
+          itemDisplayName(input.name),
+    ];
+    final label = quote.expectedOutput == null
+        ? 'Yield unknown'
+        : !hasSalePrice
+        ? 'No sale price'
+        : missing.isNotEmpty
+        ? 'Missing cost'
+        : 'Profit unknown';
+    final reasons = [
+      if (!hasSalePrice && quote.expectedOutput != null)
+        'No sale price for ${itemDisplayName(quote.recipeName)}.',
+      if (missing.isNotEmpty) 'Missing prices: ${missing.join(', ')}.',
+    ];
+    return AppTooltip(
+      message: reasons.isEmpty ? label : reasons.join('\n'),
+      child: Text(
+        label,
+        key: ValueKey('craft-per-item-profit:${quote.recipeName}'),
+        style: context.visualTheme.typography.meta,
       ),
     );
   }

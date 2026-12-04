@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../app/state/planner_application_controller.dart';
 import '../../visual/foundations/theme_spec.dart';
 
 /// Content-sized NA/EU segments sharing one theme-coloured pill.
@@ -65,4 +66,19 @@ class MarketRegionSelector extends StatelessWidget {
       ),
     );
   }
+}
+
+class ModeMarketRegionSelector extends StatelessWidget {
+  const ModeMarketRegionSelector(this.controller, {super.key});
+
+  final ModeFeatureController controller;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<String>(
+    valueListenable: controller.marketRegion,
+    builder: (_, region, _) => MarketRegionSelector(
+      region: region,
+      onChanged: controller.setMarketRegion,
+    ),
+  );
 }

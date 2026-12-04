@@ -2,10 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:bdo_craft_planner_flutter/data/market/daily_market_snapshot.dart';
 import 'package:bdo_craft_planner_flutter/data/market/shared_market_repository.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_controller.dart';
+import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_preferences.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_theme.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_visuals.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunity_refresh_control.dart';
@@ -19,6 +21,53 @@ const _marketKey = ValueKey('market-control');
 
 void main() {
   setUpAll(_loadFonts);
+
+  testWidgets('refresh menu sends each choice to its own source', (
+    tester,
+  ) async {
+    final feed = _RefreshTestFeed();
+    final controller = _Controller(DateTime.now)..sharedPrices = feed;
+    addTearDown(controller.sharedPrices!.close);
+    await tester.pumpWidget(_host(controller));
+    for (final choice in ['Refresh from GitHub', 'Check live market']) {
+      await tester.tap(find.byKey(_buttonKey));
+      await tester.pumpAndSettle();
+      expect(find.text('Latest shared prices'), findsNothing);
+      expect(find.text('Fetch current listings'), findsNothing);
+      expect(find.textContaining('Checked '), findsNothing);
+      expect(
+        find.text('Available 01.12.2026 · 14:25'),
+        feed.published == null ? findsNothing : findsOneWidget,
+      );
+      await tester.tap(find.text(choice));
+      await tester.pumpAndSettle();
+      feed.published = DateTime(2026, 12, 1, 14, 25);
+    }
+    expect(controller.sharedReads, 1);
+    expect(controller.refreshCalls, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
+
+  testWidgets('market updates share one refresh check per visible frame', (
+    tester,
+  ) async {
+    final controller = _Controller(tester.binding.clock.now);
+    await tester.pumpWidget(_host(controller));
+    final reads = controller.reads;
+    for (var i = 0; i < 12; i++) {
+      controller.changed();
+    }
+    await tester.pump();
+    expect(controller.reads, reads + 1);
+    controller.scanning = true;
+    controller.changed();
+    await tester.pump();
+    expect(find.text('Stop check'), findsOneWidget);
+    expect(controller.reads, reads + 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+    controller.dispose();
+  });
 
   testWidgets(
     'counter is inside the disabled button and never refreshes itself',
@@ -534,6 +583,17 @@ Widget _host(
   ),
 );
 
+class _RefreshTestFeed extends DailyMarketFeed {
+  DateTime? published;
+  @override
+  Future<MarketSnapshotTime?> snapshotTime(
+    String region, {
+    DailyMarketSnapshot? inUse,
+  }) async => published == null
+      ? null
+      : (at: published!, status: MarketFileStatus.available);
+}
+
 class _Controller extends ChangeNotifier implements OpportunitiesController {
   _Controller(this.now, {int seconds = 0})
     : until = now().add(Duration(seconds: seconds));
@@ -549,6 +609,24 @@ class _Controller extends ChangeNotifier implements OpportunitiesController {
   bool pendingWork = false;
   bool providerPaused = false;
   SharedMarketRepository? broker;
+
+  @override
+  DailyMarketFeed? sharedPrices;
+  @override
+  OpportunitiesPreferences preferences = OpportunitiesPreferences();
+  @override
+  DailyMarketSnapshot? get appliedSharedFile => null;
+  @override
+  DateTime? get sharedPricesAt => null;
+
+  int sharedReads = 0;
+  @override
+  Future<void> refreshSharedPrices({
+    bool manual = true,
+    void Function(DailyMarketSnapshot?)? onApplied,
+  }) async {
+    sharedReads++;
+  }
 
   bool get hasControlListener => hasListeners;
 

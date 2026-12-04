@@ -177,10 +177,14 @@ final class PlannerMapLookupRequest {
     required this.materialName,
     required this.source,
     this.resourceId,
+    this.vendorId,
   });
 
   final String materialName;
   final String? resourceId;
+
+  /// Optional exact seller to focus instead of fitting every seller.
+  final String? vendorId;
   final PlannerMapLookupSource source;
 }
 

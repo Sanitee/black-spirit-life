@@ -1,8 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:bdo_fishing_core/src/runtime/fish_companion_runtime.dart';
+import 'package:bdo_fishing_core/src/runtime/fish_game_pin_bridge.dart';
+import 'package:bdo_fishing_core/src/runtime/fish_game_pins.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:webview_flutter_windows/webview_flutter_windows.dart';
@@ -112,11 +115,13 @@ Future<FishCompanionPageStatus> waitForFishCompanionPageTerminalStatus(
   Future<Object?> Function(String script) executeScript, {
   Duration pollInterval = const Duration(milliseconds: 80),
   Duration timeout = const Duration(seconds: 60),
+  bool Function()? isCurrent,
 }) async {
   assert(!pollInterval.isNegative);
   assert(timeout > Duration.zero);
   final elapsed = Stopwatch()..start();
   while (elapsed.elapsed < timeout) {
+    if (isCurrent?.call() == false) throw const FishCompanionStartupCanceled();
     final remaining = timeout - elapsed.elapsed;
     Object? result;
     try {
@@ -145,16 +150,34 @@ Future<FishCompanionPageStatus> waitForFishCompanionPageTerminalStatus(
   throw TimeoutException('Fish Map did not finish loading.', timeout);
 }
 
+/// Replace just the previously applied palette, preserving local UI and map opacity.
+@visibleForTesting
+String fishAppearanceScript(Map<String, String>? appearance) =>
+    """
+(() => {
+  const root = document.documentElement;
+  if (!root || window.top !== window) return;
+  const colors = ${jsonEncode(appearance)};
+  for (const key of (window.bslAppearanceKeys || [])) root.style.removeProperty(key);
+  window.bslAppearanceKeys = Object.keys(colors || {});
+  if (!colors) { delete root.dataset.bslAppearance; return; }
+  for (const [key, value] of Object.entries(colors)) root.style.setProperty(key, value);
+  root.dataset.bslAppearance = colors['color-scheme'];
+})()
+""";
+
 /// The accepted standalone Fish Companion, hosted without a replacement UI.
 class FishCompanionView extends StatefulWidget {
   const FishCompanionView({
     required this.runtimeHost,
+    this.appearance,
     this.onPageStatusChanged,
     this.pageReadinessOverride,
     super.key,
   });
 
   final FishCompanionRuntimeHost runtimeHost;
+  final Map<String, String>? appearance;
   final ValueChanged<FishCompanionPageStatus>? onPageStatusChanged;
   final FishCompanionPageReadinessOverride? pageReadinessOverride;
 
@@ -169,6 +192,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
   StreamSubscription<dynamic>? _sourceLinkMessages;
   final _sourceLink = FishyStuffSourceLink();
   bool _sourceLinkFailureShown = false;
+  bool _suspended = false;
   Object? _error;
   FishCompanionPageStatus _pageStatus = FishCompanionPageStatus.starting;
   int _initializationGeneration = 0;
@@ -187,10 +211,28 @@ class _FishCompanionViewState extends State<FishCompanionView>
   @override
   void didUpdateWidget(covariant FishCompanionView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (identical(oldWidget.runtimeHost, widget.runtimeHost)) return;
+    if (identical(oldWidget.runtimeHost, widget.runtimeHost)) {
+      final controller = _controller;
+      if (controller != null &&
+          !mapEquals(oldWidget.appearance, widget.appearance)) {
+        unawaited(_applyAppearance(controller));
+      }
+      return;
+    }
     oldWidget.runtimeHost.detachSurface(this);
     widget.runtimeHost.attachSurface(this);
     unawaited(_restartForRuntimeHostChange());
+  }
+
+  Future<void> _applyAppearance(WebviewController controller) async {
+    if (!mounted || !identical(controller, _controller)) return;
+    try {
+      await controller.executeScript(fishAppearanceScript(widget.appearance));
+    } on PlatformException {
+      // A replacement document requests the current appearance after navigation.
+    } on StateError {
+      // The window closed with a platform call outstanding.
+    }
   }
 
   Future<void> _restartForRuntimeHostChange() async {
@@ -204,12 +246,25 @@ class _FishCompanionViewState extends State<FishCompanionView>
   }
 
   Future<void> _initialize() async {
+    _suspended = false;
     final generation = ++_initializationGeneration;
     _updatePageStatus(FishCompanionPageStatus.starting);
     final controller = WebviewController();
     _initializingController = controller;
     try {
       final runtime = await widget.runtimeHost.ready();
+      if (!mounted || generation != _initializationGeneration) return;
+      final gamePins = FishGamePinBridge(
+        FishGamePins(
+          documents: FishGamePins.windowsDocuments,
+          loadCatalog: () => rootBundle.loadString(
+            'packages/bdo_fishing_core/assets/fish_companion/static/game-pin-points.json',
+          ),
+          gameIsRunning: FishGamePins.windowsGameIsRunning,
+          preferenceFile: () async =>
+              File('${runtime.personalDataRoot.path}/game-pin-account.json'),
+        ),
+      );
       await runtime.webViewDataRoot.create(recursive: true);
       await initializeFishCompanionWebViewEnvironment(
         () => WebviewController.initializeEnvironment(
@@ -230,10 +285,34 @@ class _FishCompanionViewState extends State<FishCompanionView>
       await controller.addScriptToExecuteOnDocumentCreated(
         fishyStuffSourceLinkScript,
       );
-      await _sourceLinkMessages?.cancel();
-      _sourceLinkMessages = controller.webMessage.listen(
-        (message) => unawaited(_handleSourceLinkMessage(message)),
+      final origin = jsonEncode(runtime.uri.origin);
+      await controller.addScriptToExecuteOnDocumentCreated(
+        "if (window.top === window && location.origin === $origin) {"
+        "document.addEventListener('DOMContentLoaded', () => {"
+        "${fishAppearanceScript(widget.appearance)};"
+        "window.chrome.webview.postMessage('bsl:request-appearance');"
+        "}, {once: true});}",
       );
+      await _sourceLinkMessages?.cancel();
+      _sourceLinkMessages = controller.webMessage.listen((message) {
+        if (message == 'bsl:request-appearance') {
+          unawaited(_applyAppearance(controller));
+          return;
+        }
+        if (message is String && message.startsWith(fishGamePinMessagePrefix)) {
+          unawaited(
+            _handleGamePinMessage(
+              controller,
+              runtime.uri,
+              generation,
+              message,
+              gamePins,
+            ),
+          );
+        } else {
+          unawaited(_handleSourceLinkMessage(message));
+        }
+      });
       await _primeHeadlessSurfaceSize(controller);
       await controller.loadUrl(runtime.uri.toString());
 
@@ -248,10 +327,16 @@ class _FishCompanionViewState extends State<FishCompanionView>
         _controller = controller;
         _error = null;
       });
-      final pageStatus = await _waitForPageTerminalStatus(controller);
+      final pageStatus = await _waitForPageTerminalStatus(
+        controller,
+        generation,
+      );
+      if (!mounted || generation != _initializationGeneration) return;
+      await _applyAppearance(controller);
       if (!mounted || generation != _initializationGeneration) return;
       _updatePageStatus(pageStatus);
     } catch (error) {
+      if (!mounted || generation != _initializationGeneration) return;
       await _sourceLinkMessages?.cancel();
       _sourceLinkMessages = null;
       final stillOwned =
@@ -267,6 +352,42 @@ class _FishCompanionViewState extends State<FishCompanionView>
         _error = error;
       });
       _updatePageStatus(FishCompanionPageStatus.failed);
+    }
+  }
+
+  Future<void> _handleGamePinMessage(
+    WebviewController controller,
+    Uri expected,
+    int generation,
+    Object? message,
+    FishGamePinBridge gamePins,
+  ) async {
+    bool active() =>
+        mounted &&
+        generation == _initializationGeneration &&
+        identical(_controller, controller);
+    if (!active()) return;
+    try {
+      final current = await controller.executeScript(
+        'window.top === window ? location.href : ""',
+      );
+      final uri = current is String ? Uri.tryParse(current) : null;
+      if (!active() ||
+          uri == null ||
+          uri.scheme != expected.scheme ||
+          uri.host != expected.host ||
+          uri.port != expected.port ||
+          uri.path != expected.path) {
+        return;
+      }
+      final response = await gamePins.handle(message);
+      if (response != null && active()) {
+        await controller.executeScript(
+          'window.dispatchEvent(new CustomEvent("bsl-game-pin-response", {detail: ${jsonEncode(response)}}))',
+        );
+      }
+    } on Object {
+      // A disposed/replaced page cannot receive or redirect the response.
     }
   }
 
@@ -304,6 +425,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
   }
 
   Future<void> _initializeTestPageStatus() async {
+    _suspended = false;
     final generation = ++_initializationGeneration;
     await WidgetsBinding.instance.endOfFrame;
     try {
@@ -335,11 +457,15 @@ class _FishCompanionViewState extends State<FishCompanionView>
 
   Future<FishCompanionPageStatus> _waitForPageTerminalStatus(
     WebviewController controller,
+    int generation,
   ) {
     final override = widget.pageReadinessOverride;
     if (override != null) return override();
     final _FishCompanionScriptExecutor executor = controller.executeScript;
-    return waitForFishCompanionPageTerminalStatus(executor);
+    return waitForFishCompanionPageTerminalStatus(
+      executor,
+      isCurrent: () => mounted && generation == _initializationGeneration,
+    );
   }
 
   void _updatePageStatus(FishCompanionPageStatus status) {
@@ -370,6 +496,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
     if (!mounted || _controller != null || _initializingController != null) {
       return;
     }
+    setState(() => _suspended = false);
     if (_isFlutterTest) {
       await _initializeTestPageStatus();
     } else {
@@ -379,7 +506,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
 
   Future<void> _releaseWebViewSurface({required bool updateState}) async {
     _initializationGeneration += 1;
-    await _sourceLinkMessages?.cancel();
+    final messages = _sourceLinkMessages;
     _sourceLinkMessages = null;
     final controllers = <WebviewController>{
       ?_initializingController,
@@ -390,18 +517,22 @@ class _FishCompanionViewState extends State<FishCompanionView>
     if (updateState && mounted) {
       setState(() {
         _error = null;
+        _suspended = true;
         _pageStatus = FishCompanionPageStatus.starting;
       });
     }
+    await messages?.cancel();
     for (final controller in controllers) {
       try {
-        await controller.stop().timeout(const Duration(seconds: 2));
+        if (controller.value.isInitialized) {
+          await controller.stop().timeout(const Duration(seconds: 2));
+        }
       } on Object {
         // A controller still initializing or already closing needs no stop.
       }
       await controller.dispose();
     }
-    await WebviewController.releaseFocus();
+    if (controllers.isNotEmpty) await WebviewController.releaseFocus();
   }
 
   @override
@@ -413,12 +544,13 @@ class _FishCompanionViewState extends State<FishCompanionView>
 
   @override
   Widget build(BuildContext context) {
+    if (_suspended) return const _FishCompanionStarting(closing: true);
     final controller = _controller;
     if (controller != null) {
       return FishCompanionPageSurface(
         pageStatus: _pageStatus,
         content: ColoredBox(
-          color: const Color(0xFF0A0E12),
+          color: Theme.of(context).scaffoldBackgroundColor,
           child: Webview(
             controller,
             key: const Key('fish-companion-webview'),
@@ -465,7 +597,9 @@ class FishCompanionPageSurface extends StatelessWidget {
 }
 
 class _FishCompanionStarting extends StatefulWidget {
-  const _FishCompanionStarting();
+  const _FishCompanionStarting({this.closing = false});
+
+  final bool closing;
 
   @override
   State<_FishCompanionStarting> createState() => _FishCompanionStartingState();
@@ -481,7 +615,7 @@ class _FishCompanionStartingState extends State<_FishCompanionStarting>
     if (!_isFlutterTest) {
       _controller = AnimationController(
         vsync: this,
-        duration: const Duration(milliseconds: 1500),
+        duration: const Duration(milliseconds: 2200),
       );
     }
   }
@@ -489,16 +623,26 @@ class _FishCompanionStartingState extends State<_FishCompanionStarting>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncMotion();
+  }
+
+  @override
+  void didUpdateWidget(_FishCompanionStarting oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.closing != widget.closing) _syncMotion();
+  }
+
+  void _syncMotion() {
     final controller = _controller;
     if (controller == null) return;
     final reduceMotion =
         MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduceMotion) {
+    if (reduceMotion || widget.closing) {
       controller
         ..stop()
         ..value = 0.18;
     } else if (!controller.isAnimating) {
-      controller.repeat();
+      controller.repeat(reverse: true);
     }
   }
 
@@ -510,106 +654,71 @@ class _FishCompanionStartingState extends State<_FishCompanionStarting>
 
   @override
   Widget build(BuildContext context) {
-    final animation = _controller;
+    final label = widget.closing ? 'Closing Fish Map…' : 'Opening Fish Map…';
+    const art = Image(
+      key: Key('fish-companion-loading-app-icon'),
+      image: AssetImage(
+        'assets/fish_companion/static/black-spirit-life.png',
+        package: 'bdo_fishing_core',
+      ),
+      width: 96,
+      height: 96,
+      filterQuality: FilterQuality.high,
+    );
+    final glow = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: RadialGradient(
+          colors: [
+            Theme.of(context).colorScheme.primary.withAlpha(75),
+            Colors.transparent,
+          ],
+        ),
+      ),
+    );
     return ColoredBox(
-      color: const Color(0xFF0A0E12),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
         child: Semantics(
           key: const Key('fish-companion-loading-semantics'),
           excludeSemantics: true,
-          container: true,
           liveRegion: true,
-          label: 'Preparing Fish Map. Loading the current fishing tables.',
+          label: label,
           child: RepaintBoundary(
-            key: const Key('fish-companion-starting'),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                SizedBox.square(
-                  dimension: 112,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: <Widget>[
-                      if (animation == null)
-                        const CustomPaint(
-                          size: Size.square(108),
-                          painter: _FishLoadingOrbitPainter(0.18),
-                        )
-                      else
-                        AnimatedBuilder(
-                          animation: animation,
-                          builder: (context, child) => CustomPaint(
-                            size: const Size.square(108),
-                            painter: _FishLoadingOrbitPainter(animation.value),
-                          ),
-                        ),
-                      Container(
-                        width: 78,
-                        height: 78,
-                        padding: const EdgeInsets.all(9),
-                        decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(
-                            color: const Color(
-                              0xFF6CB7C8,
-                            ).withValues(alpha: 0.7),
-                          ),
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: <Color>[
-                              Color(0xFF17232B),
-                              Color(0xFF0B1218),
-                            ],
-                          ),
-                          boxShadow: <BoxShadow>[
-                            BoxShadow(
-                              color: const Color(
-                                0xFF6CB7C8,
-                              ).withValues(alpha: 0.2),
-                              blurRadius: 20,
-                              spreadRadius: 1,
+            key: ValueKey(
+              widget.closing
+                  ? 'fish-companion-closing'
+                  : 'fish-companion-starting',
+            ),
+            child: SizedBox.square(
+              dimension: 132,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Positioned.fill(
+                    child: _controller == null || widget.closing
+                        ? glow
+                        : AnimatedBuilder(
+                            animation: _controller!,
+                            child: glow,
+                            builder: (_, child) => Transform.scale(
+                              scale:
+                                  .91 +
+                                  .18 *
+                                      Curves.easeInOut.transform(
+                                        _controller!.value,
+                                      ),
+                              child: child,
                             ),
-                            const BoxShadow(
-                              color: Color(0x66000000),
-                              blurRadius: 14,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Image.asset(
-                          'assets/fish_companion/data/cache/icons-4x/00008479.webp',
-                          key: const Key('fish-companion-loading-game-icon'),
-                          package: 'bdo_fishing_core',
-                          fit: BoxFit.contain,
-                          filterQuality: FilterQuality.high,
-                        ),
-                      ),
-                    ],
+                          ),
                   ),
-                ),
-                const SizedBox(height: 18),
-                const Text(
-                  'Preparing Fish Map',
-                  style: TextStyle(
-                    color: Color(0xFFF2F5F7),
-                    fontSize: 18,
-                    height: 1.15,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 0.1,
+                  CustomPaint(
+                    foregroundPainter: widget.closing || _controller == null
+                        ? null
+                        : _EmblemGlint(_controller!),
+                    child: art,
                   ),
-                ),
-                const SizedBox(height: 7),
-                const Text(
-                  'Loading the current fishing tables…',
-                  style: TextStyle(
-                    color: Color(0xFFA7B6BF),
-                    fontSize: 13,
-                    height: 1.25,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -618,56 +727,35 @@ class _FishCompanionStartingState extends State<_FishCompanionStarting>
   }
 }
 
-class _FishLoadingOrbitPainter extends CustomPainter {
-  const _FishLoadingOrbitPainter(this.progress);
-
-  final double progress;
+/// Light travels along the gold rim. The artwork itself stays still.
+class _EmblemGlint extends CustomPainter {
+  _EmblemGlint(this.phase) : super(repaint: phase);
+  final Animation<double> phase;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final center = size.center(Offset.zero);
-    final rect = Rect.fromCircle(
-      center: center,
-      radius: size.shortestSide / 2 - 4,
+    final rect = (Offset.zero & size).deflate(2);
+    final x = rect.left + rect.width * phase.value;
+    final band = Rect.fromCenter(
+      center: Offset(x, 0),
+      width: 42,
+      height: size.height,
     );
-    final rotation = progress * math.pi * 2;
-    final primary = Paint()
-      ..color = const Color(0xFF78CAD8)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.2
-      ..strokeCap = StrokeCap.round;
-    final secondary = Paint()
-      ..color = const Color(0xFF8C4860).withValues(alpha: 0.72)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round;
-    final guide = Paint()
-      ..color = const Color(0xFF6CB7C8).withValues(alpha: 0.13)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-
-    canvas.drawArc(rect, 0, math.pi * 2, false, guide);
-    canvas.drawArc(rect, rotation - 0.35, math.pi * 0.72, false, primary);
-    canvas.drawArc(
-      rect.deflate(6),
-      -rotation - 0.15,
-      math.pi * 0.46,
-      false,
-      secondary,
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect, const Radius.circular(18)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..shader = const LinearGradient(
+          colors: [Color(0x00FFE4B1), Color(0xB0FFE4B1), Color(0x00FFE4B1)],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+        ).createShader(band),
     );
-
-    final dotAngle = rotation + math.pi * 0.37;
-    final dotRadius = rect.width / 2;
-    final dotCenter = Offset(
-      center.dx + math.cos(dotAngle) * dotRadius,
-      center.dy + math.sin(dotAngle) * dotRadius,
-    );
-    canvas.drawCircle(dotCenter, 3, Paint()..color = const Color(0xFFB8EDF3));
   }
 
   @override
-  bool shouldRepaint(_FishLoadingOrbitPainter oldDelegate) =>
-      oldDelegate.progress != progress;
+  bool shouldRepaint(_EmblemGlint old) => old.phase != phase;
 }
 
 class _FishCompanionUnavailable extends StatelessWidget {
@@ -682,7 +770,7 @@ class _FishCompanionUnavailable extends StatelessWidget {
         error is PlatformException &&
         (error as PlatformException).code == 'environment_creation_failed';
     return ColoredBox(
-      color: const Color(0xFF0A0E12),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
@@ -691,9 +779,9 @@ class _FishCompanionUnavailable extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
-                const Icon(
+                Icon(
                   Icons.phishing_rounded,
-                  color: Color(0xFF6CB7C8),
+                  color: Theme.of(context).colorScheme.primary,
                   size: 38,
                 ),
                 const SizedBox(height: 14),
@@ -702,8 +790,8 @@ class _FishCompanionUnavailable extends StatelessWidget {
                       ? 'Microsoft Edge WebView2 is required to open Fish Map.'
                       : 'Fish Map could not start.',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Color(0xFFF2F5F7),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 16,
                     fontWeight: FontWeight.w700,
                   ),
@@ -711,10 +799,6 @@ class _FishCompanionUnavailable extends StatelessWidget {
                 const SizedBox(height: 16),
                 FilledButton(
                   onPressed: onRetry,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF6CB7C8),
-                    foregroundColor: const Color(0xFF071116),
-                  ),
                   child: const Text('Try again'),
                 ),
               ],

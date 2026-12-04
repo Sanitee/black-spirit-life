@@ -155,7 +155,7 @@ void main() {
           await press(tester, key('output-back'));
           expect(
             tester.widget<TextField>(key('actual-output')).controller!.text,
-            '1500',
+            '1.500',
           );
           await press(tester, key('complete-round'));
           await press(tester, key('output-confirm'));

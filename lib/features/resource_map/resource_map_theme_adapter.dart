@@ -4,7 +4,22 @@ import 'package:flutter/material.dart';
 import '../../app/state/planner_application_controller.dart';
 import '../../visual/foundations/application_theme.dart';
 import '../../visual/foundations/theme_spec.dart';
+import '../../visual/sakura_night_garden/sakura_botanical_assets.dart';
 import '../shared/shared_silver_amount.dart';
+
+Widget? mapHeaderOrnament(ThemeSpec? theme) =>
+    theme?.isSakuraNightGarden == true
+    ? const SizedBox(
+        width: 192,
+        child: FittedBox(
+          child: SizedBox(
+            width: 172,
+            height: 18,
+            child: SakuraSectionRuleAsset(),
+          ),
+        ),
+      )
+    : null;
 
 Widget _withSharedSilver(
   ThemeSpec spec,

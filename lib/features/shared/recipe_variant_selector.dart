@@ -29,6 +29,7 @@ class RecipeVariantSelector extends StatelessWidget {
     this.isAutomatic = false,
     this.onAutomaticSelected,
     this.onBatchSelected,
+    this.leading = const [],
     super.key,
   });
 
@@ -36,6 +37,10 @@ class RecipeVariantSelector extends StatelessWidget {
   final String? selectedVariantId;
   final ValueChanged<String>? onSelected;
   final bool compact;
+
+  /// Method or quality controls that share the axes' content-sized wrap.
+  /// Keeping them in one wrap avoids a full-width nested selector in cards.
+  final List<Widget> leading;
   final bool isAutomatic;
   final VoidCallback? onAutomaticSelected;
 
@@ -94,7 +99,9 @@ class RecipeVariantSelector extends StatelessWidget {
         .toList(growable: false);
     if (availableVariants.isEmpty ||
         (availableVariants.length < 2 && !showSingleAllowedIdentity)) {
-      return const SizedBox.shrink();
+      return leading.isEmpty
+          ? const SizedBox.shrink()
+          : RecipeSwitchAxes(children: leading);
     }
     final requested = recipe.variantById(selectedVariantId);
     final defaultVariant = recipe.defaultVariant;
@@ -162,6 +169,7 @@ class RecipeVariantSelector extends StatelessWidget {
     );
 
     final axes = <Widget>[
+      ...leading,
       if (routes.length > 1 ||
           (showSingleAllowedIdentity && recipe.hasRecipeRouteChoices))
         RecipeSwitchAxis(

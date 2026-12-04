@@ -10,6 +10,7 @@ import 'readable_select_controls.dart';
 import 'resource_map_chrome_theme.dart';
 import 'resource_map_panel_metrics.dart';
 import 'resource_map_silver_presentation.dart';
+import 'search_clear.dart';
 
 class BdoRoyalWorkshopManager extends StatefulWidget {
   const BdoRoyalWorkshopManager({
@@ -676,27 +677,28 @@ class _BdoRoyalWorkshopManagerState extends State<BdoRoyalWorkshopManager> {
             ),
           ),
           fieldViewBuilder: (context, controller, focusNode, onFieldSubmitted) {
+            void change(String value) {
+              final match = _matchingGood(value, area.kind);
+              _updateTask(
+                area,
+                areaPlan,
+                activeIndex,
+                slotPlan.copyWith(
+                  selectedGoodId: match?.id,
+                  clearSelectedGood: match == null,
+                  recordedGoodName: value,
+                  isRareOrSpecial: match?.rareRoll ?? slotPlan.isRareOrSpecial,
+                  clearNetSilverPerCycle: match?.rareRoll == true,
+                ),
+              );
+            }
+
             return TextField(
               controller: controller,
               focusNode: focusNode,
               maxLines: null,
               onSubmitted: (_) => onFieldSubmitted(),
-              onChanged: (value) {
-                final match = _matchingGood(value, area.kind);
-                _updateTask(
-                  area,
-                  areaPlan,
-                  activeIndex,
-                  slotPlan.copyWith(
-                    selectedGoodId: match?.id,
-                    clearSelectedGood: match == null,
-                    recordedGoodName: value,
-                    isRareOrSpecial:
-                        match?.rareRoll ?? slotPlan.isRareOrSpecial,
-                    clearNetSilverPerCycle: match?.rareRoll == true,
-                  ),
-                );
-              },
+              onChanged: change,
               decoration: InputDecoration(
                 labelText: area.kind == BdoRoyalWorkshopKind.production
                     ? 'Item'
@@ -707,9 +709,23 @@ class _BdoRoyalWorkshopManagerState extends State<BdoRoyalWorkshopManager> {
                       : Icons.inventory_2_outlined,
                   size: 19,
                 ),
-                suffixIcon: const Tooltip(
-                  message: 'Names only. Check the item shown in your workshop.',
-                  child: Icon(Icons.info_outline_rounded, size: 18),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MapSearchClear(
+                      controller: controller,
+                      onClear: () {
+                        controller.clear();
+                        change('');
+                        focusNode.requestFocus();
+                      },
+                    ),
+                    const Tooltip(
+                      message:
+                          'Names only. Check the item shown in your workshop.',
+                      child: Icon(Icons.info_outline_rounded, size: 18),
+                    ),
+                  ],
                 ),
               ),
             );

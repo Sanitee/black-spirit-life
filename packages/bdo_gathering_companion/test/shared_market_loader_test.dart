@@ -70,7 +70,12 @@ void main() {
   late Catalog catalog;
   setUpAll(() async => catalog = await Catalog.load());
 
-  Future<void> mount(WidgetTester tester, _Feed feed) async {
+  Future<void> mount(
+    WidgetTester tester,
+    _Feed feed, {
+    String region = 'eu',
+    bool navigate = true,
+  }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(1500, 940);
     addTearDown(tester.view.reset);
@@ -85,6 +90,7 @@ void main() {
           body: FieldGuide(
             catalog: catalog,
             bairogCalculatorData: catalog.bairogCalculatorData,
+            marketRegion: region,
             sharedMarketLoader: feed.load,
             sharedMarketUpdates: feed.updates.stream,
             marketFreshFor: const Duration(hours: 3),
@@ -94,6 +100,7 @@ void main() {
       ),
     );
     await tester.pump();
+    if (!navigate) return;
     await tester.tap(find.byKey(const ValueKey('spot-filter-compact-control')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('spot-ranking-profit')));
@@ -112,6 +119,30 @@ void main() {
     await tester.pump();
     await feed.close();
   }
+
+  testWidgets(
+    'switching region drops pending stock and keeps the spot filter',
+    (tester) async {
+      final eu = _Feed(), na = _Feed();
+      await mount(tester, eu);
+      final old = eu.calls.single;
+      eu.base(old, snakeStock: 321);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.widget<Text>(snakeFinder()).data, '321');
+      await mount(tester, na, region: 'na', navigate: false);
+      await tester.pump();
+      expect(old.cancelled, isTrue);
+      expect(find.text('321'), findsNothing);
+      eu.base(old, snakeStock: 999);
+      na.base(na.calls.single, snakeStock: 17);
+      await tester.pump(const Duration(milliseconds: 120));
+      expect(tester.widget<Text>(snakeFinder()).data, '17');
+      na.calls.single.finish();
+      await tester.pumpAndSettle();
+      await unmount(tester, na);
+      await eu.close();
+    },
+  );
 
   testWidgets('shared receipts appear before the full load finishes', (
     tester,

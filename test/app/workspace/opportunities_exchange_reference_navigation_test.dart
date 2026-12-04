@@ -13,6 +13,93 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/application_test_harness.dart';
 
 void main() {
+  testWidgets('new seals can be chosen and old balances are ignored', (
+    tester,
+  ) async {
+    configureApplicationTestSurface(tester, const Size(1500, 940));
+    final loaded = (await tester.runAsync(ApplicationTestHarness.create))!;
+    await tester.runAsync(loaded.disposeControllerOnly);
+    final harness = loaded.rebindControllerInCurrentZone();
+    final window = _Window();
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (_, child) => ThemeSpecScope(
+            spec: RetainedThemeRegistry.resolve(backgroundId: 'standard-dark'),
+            child: child!,
+          ),
+          home: ApplicationWorkspace(
+            bundle: harness.bundle,
+            marketGateway: const EmptyMarketGateway(),
+            windowHost: window,
+            fishMapWorkspace: const SizedBox.shrink(),
+            enableBetaUpdates: false,
+            enableOpportunityAutoCheck: false,
+            opportunityMarketServiceFactory: (region) =>
+                OpportunityMarketService(
+                  region: region,
+                  transport: _NoMarketRequests(),
+                ),
+          ),
+        ),
+      );
+      await tester.tap(_tab('opportunities'));
+      await tester.pump();
+      final controller = tester
+          .widget<OpportunitiesWorkspace>(find.byType(OpportunitiesWorkspace))
+          .controller;
+      await _completeIo(tester, controller.ready);
+      controller.change((prefs) {
+        prefs.section = 'exchanges';
+        prefs.currencyId = 'wallet-65619';
+        prefs.owned['wallet-65619'] = 1000;
+      });
+      await _completeIo(tester, controller.calculationSettled);
+      await _settle(tester);
+      await _settle(tester);
+      expect(controller.currency.id, 'sangpyeong');
+      expect(controller.owned, 0);
+      await tester.enterText(
+        find.descendant(
+          of: find.byKey(const ValueKey('exchange-search')),
+          matching: find.byType(EditableText),
+        ),
+        'Undying',
+      );
+      await _settle(tester);
+      expect(
+        find.byKey(const ValueKey('exchange-currency-wallet-65619')),
+        findsNothing,
+      );
+      await tester.tap(
+        find.byKey(
+          const ValueKey('exchange-currency-seal-of-the-undying-20261126'),
+        ),
+      );
+      await _completeIo(tester, controller.calculationSettled);
+      await _settle(tester);
+      expect(controller.preferences.owned['wallet-65619'], 1000);
+      expect(controller.currency.item.id, 980202);
+      expect(controller.owned, 0);
+      expect(find.text('Pit of the Undying · Weekly duels'), findsOneWidget);
+      expect(controller.exchangeQuotes, hasLength(28));
+      await tester.tap(
+        find
+            .byKey(const ValueKey('opportunity-item:exchange-icon:980202'))
+            .first,
+      );
+      await _settle(tester);
+      expect(find.byType(ItemReferenceCard), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    } finally {
+      if (window.beforeClose case final close?) {
+        await _completeIo(tester, close());
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _completeIo(tester, harness.dispose());
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+  });
   for (final scenario in [
     (fromIcon: false, nested: false, disableAnimations: true),
     (fromIcon: false, nested: false, disableAnimations: false),
@@ -51,6 +138,12 @@ void main() {
       try {
         await tester.pumpWidget(
           MaterialApp(
+            builder: (_, child) => ThemeSpecScope(
+              spec: RetainedThemeRegistry.resolve(
+                backgroundId: 'standard-dark',
+              ),
+              child: child!,
+            ),
             home: ApplicationWorkspace(
               bundle: harness.bundle,
               marketGateway: const EmptyMarketGateway(),
@@ -90,16 +183,17 @@ void main() {
               widget.semanticLabel == 'Exchange details for Iridescent Maehwa',
         );
         await tester.scrollUntilVisible(
-          open,
-          300,
+          open.hitTestable(),
+          200,
           scrollable: find
               .descendant(
                 of: find.byKey(const PageStorageKey('exchange-sangpyeong')),
                 matching: find.byType(Scrollable),
               )
               .first,
-          maxScrolls: 40,
+          maxScrolls: 60,
         );
+        await tester.pump();
         if (!fromIcon || scenario.nested) {
           await tester.tap(open);
           await _settle(tester);
@@ -212,6 +306,7 @@ void main() {
         }
         await tester.pumpWidget(const SizedBox.shrink());
         await _completeIo(tester, harness.dispose());
+        await tester.pump(const Duration(milliseconds: 350));
       }
     });
   }

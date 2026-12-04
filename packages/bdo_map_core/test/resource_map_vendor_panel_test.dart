@@ -541,9 +541,9 @@ void _expectReadableVendorChoice(WidgetTester tester, Finder choice) {
       )
       .toList();
   expect(labels, hasLength(3));
-  expect(labels.first.style?.fontSize, 14);
+  expect(labels.first.style?.fontSize, 15);
   for (final label in labels) {
-    expect(label.style?.fontSize, anyOf(14, 12.5));
+    expect(label.style?.fontSize, anyOf(15, 13));
     expect(label.maxLines, isNull);
     expect(label.overflow, isNot(TextOverflow.ellipsis));
   }

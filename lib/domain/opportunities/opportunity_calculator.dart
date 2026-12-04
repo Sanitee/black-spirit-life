@@ -597,7 +597,9 @@ final class OpportunityCalculator {
     );
     // The same resolved formula is used for every substitute/grade candidate.
     // Build its catalog overlay once, not once per candidate.
-    final formulaRecipes = <String, Recipe>{...recipes, formula.name: formula};
+    final formulaRecipes = identical(recipes[formula.name], formula)
+        ? recipes
+        : <String, Recipe>{...recipes, formula.name: formula};
     PreparedIngredientPreview? preparedPreview;
     final issues = <OpportunityIssue>{};
     final outputId = _itemId(formula.name, recipes, rules);

@@ -86,6 +86,17 @@ final class OpportunityMarketItem {
   int? get preorderCount =>
       bids?.fold<int>(0, (sum, level) => sum + level.quantity);
 
+  /// Unit price at the highest level with an outstanding buy order.
+  int? get highestPreorderPrice {
+    int? highest;
+    for (final level in bids ?? const <OpportunityMarketLevel>[]) {
+      if (level.quantity > 0 && level.price > (highest ?? 0)) {
+        highest = level.price;
+      }
+    }
+    return highest;
+  }
+
   /// Merge only the parts actually fetched, never refreshing an old book when
   /// a quote arrives. Older responses cannot overwrite newer observations.
   OpportunityMarketItem mergeFrom(OpportunityMarketItem update) {

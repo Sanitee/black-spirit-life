@@ -1,11 +1,9 @@
-import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/state/planner_state.dart';
 import '../../visual/foundations/application_theme.dart';
 import '../../visual/visual.dart';
 import '../state/planner_application_controller.dart';
-import '../window/app_title_bar_visual.dart';
 
 enum ApplicationWorkspaceDestination {
   planner,
@@ -13,6 +11,7 @@ enum ApplicationWorkspaceDestination {
   gathering,
   fishMap,
   opportunities,
+  market,
 }
 
 /// Presentation only: never writes a Planner or standalone appearance setting.
@@ -21,128 +20,26 @@ class ApplicationWorkspacePresentation {
   const ApplicationWorkspacePresentation({
     required this.spec,
     required this.standardSettings,
-    this.titleVisual,
   });
   factory ApplicationWorkspacePresentation.resolve({
     required ApplicationWorkspaceDestination destination,
     required AppearanceSettings appearance,
-    required ResourceMapInterfaceStyle mapStyle,
   }) {
-    if (destination != ApplicationWorkspaceDestination.fishMap) {
-      return ApplicationWorkspacePresentation(
-        spec: destination == ApplicationWorkspaceDestination.planner
-            ? RetainedThemeRegistry.resolve(backgroundId: appearance.background)
-            : applicationThemeForAppearance(appearance),
-        standardSettings: StandardVisualSettings(
-          backgroundId: appearance.background,
-          accentHue: appearance.accentHue,
-          rainbow: appearance.rainbow,
-          neon: appearance.neon,
-        ),
-      );
-    }
-    // Fish keeps its existing independent chrome, regardless of Appearance.
-    final visual = AppTitleBarVisual.fishMap;
-    final palette = _palette(visual);
-    final reading = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [visual.tabHoverSurface, visual.tabSurface],
-    );
-    final base = StandardSpec.theme;
-    final spec = ThemeSpec(
-      id: 'application-chrome-${visual.id}',
-      displayName: visual.id,
-      family: RetainedVisualFamily.standard,
-      layoutProfile: base.layoutProfile,
-      brightness: Brightness.dark,
-      palette: palette,
-      typography: ThemeTypography(
-        display: base.typography.display.copyWith(
-          color: palette.text,
-          fontFamily: visual.fontFamily,
-        ),
-        section: base.typography.section.copyWith(
-          color: palette.text,
-          fontFamily: visual.fontFamily,
-        ),
-        body: base.typography.body.copyWith(
-          color: palette.text,
-          fontFamily: visual.fontFamily,
-        ),
-        meta: base.typography.meta.copyWith(
-          color: palette.textMuted,
-          fontFamily: visual.fontFamily,
-        ),
-        label: base.typography.label.copyWith(
-          color: palette.textMuted,
-          fontFamily: visual.fontFamily,
-        ),
-        button: base.typography.button.copyWith(
-          color: palette.text,
-          fontFamily: visual.fontFamily,
-        ),
-      ),
-      geometry: base.geometry,
-      materials: ThemeMaterials(
-        canvas: visual.titleGradient,
-        surface: reading,
-        surfaceRaised: reading,
-        primary: LinearGradient(
-          colors: [visual.tabSelectedSurface, visual.tabPressedSurface],
-        ),
-        secondary: reading,
-        modalScrim: base.materials.modalScrim,
-        lowShadow: base.materials.lowShadow,
-        highShadow: base.materials.highShadow,
-      ),
-      motion: const ThemeMotionCapabilities(
-        interactionDuration: Duration(milliseconds: 140),
-        supportsAtmosphere: false,
-        supportsButtonEffects: false,
-        supportsOrnament: false,
-      ),
-    );
     return ApplicationWorkspacePresentation(
-      spec: spec,
-      titleVisual: visual,
+      spec: destination == ApplicationWorkspaceDestination.planner
+          ? RetainedThemeRegistry.resolve(backgroundId: appearance.background)
+          : applicationThemeForAppearance(appearance),
       standardSettings: StandardVisualSettings(
-        backgroundId: spec.id,
-        accentHue: HSVColor.fromColor(palette.primary).hue,
+        backgroundId: appearance.background,
+        accentHue: appearance.accentHue,
+        rainbow: appearance.rainbow,
+        neon: appearance.neon,
       ),
     );
   }
 
   final ThemeSpec spec;
   final StandardVisualSettings standardSettings;
-  final AppTitleBarVisual? titleVisual;
-
-  static ThemePalette _palette(
-    AppTitleBarVisual visual, {
-    Color? surface,
-    Color? raised,
-    Color? positive,
-    Color? warning,
-    Color? danger,
-  }) => ThemePalette(
-    canvas: visual.titleGradient.colors.first,
-    canvasDeep: visual.titleGradient.colors.last,
-    surface: (surface ?? visual.tabSurface).withAlpha(255),
-    surfaceRaised: (raised ?? visual.tabHoverSurface).withAlpha(255),
-    surfaceInset: visual.tabPressedSurface,
-    primary: visual.tabAccent,
-    primaryBright: visual.tabHoverForeground,
-    secondary: visual.tabAccent,
-    trim: visual.tabDivider,
-    trimBright: visual.iconBorder,
-    text: visual.foreground,
-    textMuted: visual.tabForeground,
-    success: positive ?? visual.tabAccent,
-    warning: warning ?? StandardSpec.theme.palette.warning,
-    danger: danger ?? StandardSpec.theme.palette.danger,
-    shadow: const Color(0x99000000),
-    specular: visual.tabAccent.withAlpha(72),
-  );
 }
 
 /// One observable source for shared chrome, including overlays already open.
@@ -155,7 +52,6 @@ class ApplicationWorkspacePresentationController
         ApplicationWorkspacePresentation.resolve(
           destination: ApplicationWorkspaceDestination.planner,
           appearance: controller.active.state.value.appearance,
-          mapStyle: controller.resourceMapInterfaceStyle.value,
         ),
       ) {
     _mode = controller.active;
@@ -183,21 +79,22 @@ class ApplicationWorkspacePresentationController
 
   void _refresh() {
     final appearance = _mode.state.value.appearance;
-    final mapStyle = controller.resourceMapInterfaceStyle.value;
     final identity = (
       _destination,
       _destination == ApplicationWorkspaceDestination.planner
           ? appearance
-          : _destination == ApplicationWorkspaceDestination.fishMap
-          ? null
-          : (appearance.background, appearance.accentHue, appearance.neon),
+          : (
+              appearance.background,
+              appearance.accentHue,
+              appearance.neon,
+              appearance.rainbow,
+            ),
     );
     if (_identity == identity) return;
     _identity = identity;
     value = ApplicationWorkspacePresentation.resolve(
       destination: _destination,
       appearance: appearance,
-      mapStyle: mapStyle,
     );
   }
 

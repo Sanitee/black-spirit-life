@@ -182,6 +182,19 @@ void main() {
           await tester.sendKeyEvent(LogicalKeyboardKey.escape);
           await tester.pumpAndSettle();
           expect(k('planner-shopping-list-panel'), findsNothing);
+          // Narrow/enlarged layouts may not have built this lazy row yet.
+          await tester.scrollUntilVisible(
+            k('P20:Corn'),
+            160,
+            scrollable: find
+                .descendant(
+                  of: find.byKey(
+                    const PageStorageKey<String>('planner-need-first'),
+                  ),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          );
           await tester.ensureVisible(k('P20:Corn'));
           await tester.pumpAndSettle();
           await tap(tester, k('P20:Corn'));

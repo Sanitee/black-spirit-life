@@ -4,6 +4,22 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 const source = fs.readFileSync('packages/bdo_map_core/assets/data/resource_map.json');
 const map = JSON.parse(source);
+// Keep vendor lookups off the UI thread. This mode emits only silver prices.
+if (process.argv.includes('--vendor-prices')) {
+  const prices = new Map();
+  for (const listing of map.vendorListings) {
+    const {itemId, priceSilver} = listing;
+    if (!Number.isSafeInteger(itemId) || !Number.isSafeInteger(priceSilver) || priceSilver <= 0) continue;
+    prices.set(itemId, Math.min(prices.get(itemId) ?? Infinity, priceSilver));
+  }
+  console.log('// Generated from Resource Map by tool/build_item_source_index.mjs --vendor-prices.');
+  console.log('const resourceMapVendorPrices = <String, double>{');
+  for (const [id, price] of [...prices].sort((a, b) => a[0] - b[0])) {
+    console.log("  '" + id + "': " + price + ',');
+  }
+  console.log('};');
+  process.exit(0);
+}
 const catalog = JSON.parse(fs.readFileSync('assets/data/app-data.json'));
 const recipes = [catalog.items, catalog.cooking.items, catalog.processing.items];
 const reachable = new Set(Object.values(catalog.acquisitionInfo).map(r=>r.itemId).filter(Number.isInteger));

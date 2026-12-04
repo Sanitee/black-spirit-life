@@ -3,14 +3,15 @@ import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
-import '../../domain/catalog/item_name_presentation.dart';
 
+import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/visual.dart';
 import '../planner/planner_choice_market.dart';
+import '../shared/npc_source_marker.dart';
 import '../shared/recipe_variant_selector.dart';
 import '../shared/workshop_presentation.dart';
 import 'recipe_book_controller.dart';
@@ -309,9 +310,13 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                itemDisplayName(widget.sourceName),
-                style: ItemDetailStyle.title(spec),
+              itemNameWithVendor(
+                widget.controller.modeController,
+                widget.sourceName,
+                Text(
+                  itemDisplayName(widget.sourceName),
+                  style: ItemDetailStyle.title(spec),
+                ),
               ),
               const SizedBox(height: 5),
               Text(
@@ -452,9 +457,13 @@ class _UsedInResultCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                itemDisplayName(entry.name),
-                style: ItemDetailStyle.recipe(spec),
+              itemNameWithVendor(
+                controller.controllerForMode(entry.mode).modeController,
+                entry.name,
+                Text(
+                  itemDisplayName(entry.name),
+                  style: ItemDetailStyle.recipe(spec),
+                ),
               ),
               const SizedBox(height: 6),
               Wrap(

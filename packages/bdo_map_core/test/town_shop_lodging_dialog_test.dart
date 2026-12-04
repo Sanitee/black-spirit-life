@@ -489,7 +489,7 @@ void main() {
   ]) {
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-        '${chrome.variant.name} at ${scale * 100}% stays readable opaque and bounded',
+        '${chrome.variant.name} at ${scale * 100}% keeps its readable glass and fits the window',
         (tester) async {
           await tester.runAsync(loadMapMenuCaptureFonts);
           await _open(
@@ -499,7 +499,7 @@ void main() {
             onWorkers: (_) async => null,
           );
           final dialog = tester.widget<AlertDialog>(_key('dialog'));
-          expect(dialog.backgroundColor!.a, 1);
+          expect(dialog.backgroundColor!.a, closeTo(.82, .001));
           expect(
             tester.widget<Text>(find.text('Altinova')).style!.color,
             chrome.ink,

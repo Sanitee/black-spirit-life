@@ -116,6 +116,24 @@ void CheckGeometry(TestWindow& window, bool native,
   CheckHidden(window, label);
 }
 
+void CheckActivation(TestWindow& window, const std::string& label) {
+  const HWND hwnd = window.GetHandle();
+  RECT before{};
+  GetClientRect(hwnd, &before);
+  const LONG_PTR style = GetWindowLongPtr(hwnd, GWL_STYLE);
+  for (int cycle = 0; cycle < 8; ++cycle) {
+    SendMessage(hwnd, WM_NCACTIVATE, TRUE, 0);
+    Check(SendMessage(hwnd, WM_NCACTIVATE, FALSE, 0) != FALSE,
+          label + ": non-client deactivation completes");
+  }
+  RECT after{};
+  GetClientRect(hwnd, &after);
+  Check(Equal(before, after) && GetWindowLongPtr(hwnd, GWL_STYLE) == style &&
+            (style & WS_THICKFRAME) != 0,
+        label + ": activation cycles preserve geometry and resize style");
+  CheckHidden(window, label + " after activation cycles");
+}
+
 BOOL CALLBACK CollectMonitors(HMONITOR monitor, HDC, LPRECT, LPARAM data) {
   auto& areas = *reinterpret_cast<std::vector<RECT>*>(data);
   MONITORINFO info{};
@@ -164,7 +182,7 @@ void Exercise(TestWindow& window, bool native, const std::string& label,
   }
   std::cout << "ACTUAL_MONITOR_DPI_EVENTS " << label << " "
             << window.dpi_changes - prior_dpi_events << std::endl;
-  CheckHidden(window, label + " complete");
+  CheckActivation(window, label);
   window.Destroy();
 }
 }  // namespace

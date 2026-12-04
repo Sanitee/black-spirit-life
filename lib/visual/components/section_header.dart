@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../foundations/theme_spec.dart';
 import '../illuminated_ledger/ledger_ornament_painters.dart';
 import '../sakura_night_garden/sakura_botanical_assets.dart';
+import 'section_header_flow.dart';
 
 /// Theme-aware section title with a restrained retained-system divider.
 class SectionHeader extends StatelessWidget {
@@ -37,7 +38,6 @@ class SectionHeader extends StatelessWidget {
     final tokens = spec ?? context.visualTheme;
     final manuscript = tokens.family == RetainedVisualFamily.illuminatedLedger;
     final sakura = tokens.family == RetainedVisualFamily.sakuraNightGarden;
-    final displayTitle = manuscript ? title.toUpperCase() : title;
     final sectionFontSize = manuscript
         ? (tokens.typography.section.fontSize ?? 25)
         : sakura
@@ -50,13 +50,17 @@ class SectionHeader extends StatelessWidget {
 
     Text titleText() {
       final label = Text(
-        displayTitle,
+        title,
         key: titleKey,
         // Avalonia's Ledger TextBlock is a single no-wrap row. Retain a second
         // line only for the enlarged-text responsive layout.
-        maxLines: tokens.usesDenseSplitLayout && !enlargedText ? 1 : 2,
-        overflow: TextOverflow.ellipsis,
-        style: switch (tokens.family) {
+        maxLines: prioritizeTitle
+            ? null
+            : tokens.usesDenseSplitLayout && !enlargedText
+            ? 1
+            : 2,
+        overflow: prioritizeTitle ? TextOverflow.clip : TextOverflow.ellipsis,
+        style: (switch (tokens.family) {
           RetainedVisualFamily.illuminatedLedger =>
             tokens.typography.section.copyWith(color: tokens.palette.primary),
           RetainedVisualFamily.sakuraNightGarden =>
@@ -73,14 +77,14 @@ class SectionHeader extends StatelessWidget {
             letterSpacing: 0,
             height: 1.08,
           ),
-        },
+        }).smallCapsHeading,
       );
       return label;
     }
 
     Widget titleLabel() => titleBuilder?.call(titleText()) ?? titleText();
 
-    Widget metaLabel(String value) => ConstrainedBox(
+    ConstrainedBox metaLabel(String value) => ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 220),
       child: Text(
         value,
@@ -114,7 +118,10 @@ class SectionHeader extends StatelessWidget {
       ),
     );
 
-    final standardHeader = enlargedText && (meta != null || trailing != null)
+    final inlineTrailing = prioritizeTitle ? null : trailing;
+
+    final standardHeader =
+        enlargedText && (meta != null || inlineTrailing != null)
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
@@ -138,7 +145,7 @@ class SectionHeader extends StatelessWidget {
                   runSpacing: 6,
                   children: <Widget>[
                     if (meta case final value?) metaLabel(value),
-                    ?trailing,
+                    ?inlineTrailing,
                   ],
                 ),
               ),
@@ -156,7 +163,7 @@ class SectionHeader extends StatelessWidget {
                 const SizedBox(width: 12),
                 metaLabel(value),
               ],
-              if (trailing case final widget?) ...<Widget>[
+              if (inlineTrailing case final widget?) ...<Widget>[
                 const SizedBox(width: 12),
                 widget,
               ],
@@ -218,7 +225,7 @@ class SectionHeader extends StatelessWidget {
       ),
     );
 
-    final ledgerHeader = trailing == null
+    final ledgerHeader = inlineTrailing == null
         ? ledgerCore
         : enlargedText
         ? Column(
@@ -230,7 +237,7 @@ class SectionHeader extends StatelessWidget {
               Align(
                 key: trailingKey,
                 alignment: Alignment.centerRight,
-                child: trailing,
+                child: inlineTrailing,
               ),
             ],
           )
@@ -239,7 +246,7 @@ class SectionHeader extends StatelessWidget {
             children: <Widget>[
               Expanded(child: ledgerCore),
               const SizedBox(width: 10),
-              KeyedSubtree(key: trailingKey, child: trailing!),
+              KeyedSubtree(key: trailingKey, child: inlineTrailing),
             ],
           );
 
@@ -252,7 +259,7 @@ class SectionHeader extends StatelessWidget {
       builder: (context, constraints) {
         final label = titleLabel();
         final measure = TextPainter(
-          text: TextSpan(text: displayTitle, style: titleText().style),
+          text: TextSpan(text: title, style: titleText().style),
           textDirection: Directionality.of(context),
           textScaler: MediaQuery.textScalerOf(context),
           maxLines: 1,
@@ -298,7 +305,7 @@ class SectionHeader extends StatelessWidget {
                     ],
                   ],
                 ),
-                if (trailing case final widget?) ...<Widget>[
+                if (inlineTrailing case final widget?) ...<Widget>[
                   const SizedBox(height: 6),
                   Align(
                     key: trailingKey,
@@ -330,7 +337,7 @@ class SectionHeader extends StatelessWidget {
                   const SizedBox(width: 12),
                   metaLabel(value),
                 ],
-                if (trailing case final widget?) ...<Widget>[
+                if (inlineTrailing case final widget?) ...<Widget>[
                   const SizedBox(width: 12),
                   KeyedSubtree(key: trailingKey, child: widget),
                 ],
@@ -338,16 +345,50 @@ class SectionHeader extends StatelessWidget {
             ),
     );
 
+    Widget header = switch (tokens.family) {
+      RetainedVisualFamily.illuminatedLedger => ledgerHeader,
+      RetainedVisualFamily.sakuraNightGarden => sakuraHeader,
+      RetainedVisualFamily.standard => standardHeader,
+    };
+    if (prioritizeTitle && trailing != null) {
+      double widthOf(String text, TextStyle style) {
+        final painter = TextPainter(
+          text: TextSpan(
+            text: text,
+            style: DefaultTextStyle.of(context).style.merge(style),
+          ),
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+          maxLines: 1,
+        )..layout();
+        final width = painter.width.ceilToDouble() + 1;
+        painter.dispose();
+        return width;
+      }
+
+      final minimumTitleWidth =
+          widthOf(title, titleText().style!) +
+          (meta == null
+              ? 0
+              : 12 +
+                    widthOf(
+                      meta!,
+                      (metaLabel(meta!).child! as Text).style!,
+                    ).clamp(0, 220));
+      header = SectionHeaderFlow(
+        minimumTitleWidth: minimumTitleWidth,
+        forceStack: enlargedText,
+        direction: Directionality.of(context),
+        horizontalGap: manuscript ? 10 : 12,
+        verticalGap: manuscript && enlargedText ? 10 : 6,
+        title: header,
+        actions: KeyedSubtree(key: trailingKey, child: trailing!),
+      );
+    }
+
     return Semantics(
       header: true,
-      child: Padding(
-        padding: padding,
-        child: switch (tokens.family) {
-          RetainedVisualFamily.illuminatedLedger => ledgerHeader,
-          RetainedVisualFamily.sakuraNightGarden => sakuraHeader,
-          RetainedVisualFamily.standard => standardHeader,
-        },
-      ),
+      child: Padding(padding: padding, child: header),
     );
   }
 }

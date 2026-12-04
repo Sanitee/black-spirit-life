@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import '../../domain/catalog/enhanceable_market_items.dart';
@@ -13,7 +14,8 @@ final class OpportunityMarketCacheStore {
     required Directory directory,
     DateTime Function()? utcNow,
     AtomicFileCommitter committer = const RenameAtomicFileCommitter(),
-  }) : _clock = utcNow ?? DateTime.now,
+  }) : _source = 'pearl-abyss',
+       _clock = utcNow ?? DateTime.now,
        _file = AtomicFileStore(
          directory: directory,
          fileName: 'opportunity-market-cache.json',
@@ -22,6 +24,21 @@ final class OpportunityMarketCacheStore {
          preserveMalformedTarget: true,
        );
 
+  OpportunityMarketCacheStore._listings(OpportunityMarketCacheStore publisher)
+    : _clock = publisher._clock,
+      _source = 'arsha',
+      _file = AtomicFileStore(
+        directory: publisher._file.directory,
+        fileName: 'market-verified-listings.json',
+        utcNow: publisher._clock,
+        committer: publisher._file.committer,
+        preserveMalformedTarget: true,
+      );
+
+  OpportunityMarketCacheStore verifiedListings() =>
+      OpportunityMarketCacheStore._listings(this);
+
+  final String _source;
   static const _maxBytes = 64 * 1024 * 1024;
   static const _maxItems = 20000;
   static const _maxLevels = 10000;
@@ -30,21 +47,45 @@ final class OpportunityMarketCacheStore {
 
   String get path => _file.targetPath;
 
-  Future<Map<String, Map<String, OpportunityMarketItem>>> load() async {
+  Future<Map<String, Map<String, OpportunityMarketItem>>> load({
+    DateTime? asOf,
+    Duration? maxAge,
+  }) async {
     final file = File(path);
     if (!await file.exists()) return {};
     if (await file.length() > _maxBytes) {
       throw const FormatException('Market cache is too large');
     }
-    final decoded = _decode(await file.readAsBytes());
-    final now = _clock();
+    final bytes = await file.readAsBytes();
+    return _readReceipts(bytes, _source, asOf ?? _clock(), maxAge);
+  }
+
+  static Future<Map<String, Map<String, OpportunityMarketItem>>> _readReceipts(
+    Uint8List bytes,
+    String source,
+    DateTime now,
+    Duration? maxAge,
+  ) async {
+    if (bytes.length >= 256 * 1024) {
+      return Isolate.run(() => _readCurrent(bytes, source, now, maxAge));
+    }
+    return _readCurrent(bytes, source, now, maxAge);
+  }
+
+  static Map<String, Map<String, OpportunityMarketItem>> _readCurrent(
+    Uint8List bytes,
+    String source,
+    DateTime now,
+    Duration? maxAge,
+  ) {
+    final decoded = _decode(bytes, source);
     // A future receipt must never become valid later merely by waiting. Keep a
     // valid other half of the item, but discard the future part on hydration.
     final result = <String, Map<String, OpportunityMarketItem>>{};
     for (final region in decoded.entries) {
       final items = <String, OpportunityMarketItem>{};
       for (final entry in region.value.entries) {
-        final item = _withoutFuture(entry.value, now);
+        final item = _withinWindow(entry.value, now, maxAge);
         if (item != null) items[entry.key] = item;
       }
       result[region.key] = items;
@@ -53,19 +94,25 @@ final class OpportunityMarketCacheStore {
   }
 
   Future<void> save(
-    Map<String, Map<String, OpportunityMarketItem>> regions,
-  ) async {
+    Map<String, Map<String, OpportunityMarketItem>> regions, {
+    DateTime? asOf,
+    Duration? maxAge,
+  }) async {
+    final now = asOf ?? _clock();
     await _file.writeJson({
       'version': 1,
-      'source': 'pearl-abyss',
+      'source': _source,
       'regions': {
         for (final region in regions.entries)
           region.key: {
             for (final entry in region.value.entries)
-              entry.key: _encode(entry.value),
+              if (maxAge == null)
+                entry.key: _encode(entry.value)
+              else if (_withinWindow(entry.value, now, maxAge) case final item?)
+                entry.key: _encode(item),
           },
       },
-    }, validate: _decode);
+    }, validate: (bytes) => _decode(bytes, _source));
   }
 
   static Map<String, Object?> _encode(OpportunityMarketItem item) => {
@@ -93,6 +140,7 @@ final class OpportunityMarketCacheStore {
 
   static Map<String, Map<String, OpportunityMarketItem>> _decode(
     Uint8List bytes,
+    String source,
   ) {
     if (bytes.length > _maxBytes) {
       throw const FormatException('Market cache is too large');
@@ -100,7 +148,7 @@ final class OpportunityMarketCacheStore {
     final root = jsonDecode(utf8.decode(bytes));
     if (root is! Map ||
         root['version'] != 1 ||
-        root['source'] != 'pearl-abyss' ||
+        root['source'] != source ||
         root['regions'] is! Map) {
       throw const FormatException('Unsupported market cache');
     }
@@ -200,14 +248,17 @@ final class OpportunityMarketCacheStore {
     return OpportunityMarketLevel(price: price, quantity: quantity);
   }
 
-  static OpportunityMarketItem? _withoutFuture(
+  static OpportunityMarketItem? _withinWindow(
     OpportunityMarketItem item,
     DateTime now,
+    Duration? maxAge,
   ) {
-    final quote =
-        item.quoteFetchedAt != null && !item.quoteFetchedAt!.isAfter(now);
-    final book =
-        item.bookFetchedAt != null && !item.bookFetchedAt!.isAfter(now);
+    bool current(DateTime? time) =>
+        time != null &&
+        !time.isAfter(now) &&
+        (maxAge == null || now.difference(time) <= maxAge);
+    final quote = current(item.quoteFetchedAt);
+    final book = current(item.bookFetchedAt);
     if (!quote && !book) return null;
     return OpportunityMarketItem(
       itemId: item.itemId,

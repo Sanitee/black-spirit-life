@@ -100,6 +100,16 @@ void main() {
       }
       expect(find.byType(CompanionHome), findsOneWidget);
       await tester.pumpAndSettle();
+      expect(find.text('Gathering Map'), findsOneWidget);
+      await tester.tap(find.text('More tools'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('open-bairog-source')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('glass-opacity-slider')),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('More tools'));
+      await tester.pumpAndSettle();
       final featureState = tester.state(find.byType(GatheringCompanionFeature));
       final homeState = tester.state(find.byType(CompanionHome));
       final home = tester.widget<CompanionHome>(find.byType(CompanionHome));
@@ -151,7 +161,7 @@ void main() {
           tester
               .getSize(find.byKey(const ValueKey('gathering-field-rail')))
               .width,
-          198, // Approved 212px hosted rail, less its 10px/4px outer inset.
+          242, // Shared with the Resource Map dock.
         );
         for (final stage in ['prepare', 'gather', 'history', 'spots']) {
           expect(find.byKey(ValueKey('workflow-$stage')), findsNothing);
@@ -194,6 +204,16 @@ void main() {
         expect(retainedInput.controller!.text, 'Wolf');
         expect(tester.takeException(), isNull);
       }
+      tester.view.physicalSize = const Size(880, 710);
+      await tester.pumpAndSettle();
+      expect(find.text('Gathering Map'), findsOneWidget);
+      expect(find.byKey(const ValueKey('gathering-field-rail')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('open-gathering-buffs')),
+        findsOneWidget,
+      );
+      expect(tester.state(find.byType(FieldGuide)), same(fieldState));
+      expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
       await tester.runAsync(() async {

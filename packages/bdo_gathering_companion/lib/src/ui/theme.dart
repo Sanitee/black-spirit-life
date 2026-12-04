@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import '../assets.dart';
 import 'item_artwork.dart';
+import 'map_frame.dart';
 import 'visual_palette.dart';
 
 /// Keeps ordinary action labels semantic without opening hover text.
@@ -1163,6 +1164,14 @@ class GlassSurface extends StatelessWidget {
   Widget _buildSurface(BuildContext context) {
     final borderRadius = BorderRadius.circular(radius);
     final glass = context.glass;
+    final frame = GatheringMapFrame.maybeOf(context);
+    if (frame != null && gradient == null) {
+      return frame.pane(
+        glass.opacityPercent / 100,
+        radius,
+        Padding(padding: padding, child: child),
+      );
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: borderRadius,
@@ -1214,6 +1223,7 @@ class GlassControl extends StatefulWidget {
     this.leadingHeight,
     this.trailingWidth = 0,
     this.copperInlay = false,
+    this.mapRow = false,
   });
 
   final Widget child;
@@ -1224,6 +1234,7 @@ class GlassControl extends StatefulWidget {
   final double? leadingWidth, leadingHeight;
   final double trailingWidth;
   final bool copperInlay;
+  final bool mapRow;
 
   @override
   State<GlassControl> createState() => _GlassControlState();
@@ -1246,6 +1257,22 @@ class _GlassControlState extends State<GlassControl> {
     final glass = context.glass;
     final borderRadius = BorderRadius.circular(widget.radius);
     final selected = widget.selected;
+    if (widget.mapRow && GatheringMapFrame.maybeOf(context) != null) {
+      final colors = glass.colors;
+      return Material(
+        color: Color.lerp(
+          colors.surface,
+          selected ? colors.accent : colors.canvasDeep,
+          selected ? .18 : .15,
+        )!.withValues(alpha: (.18 + .78 * glass.opacityPercent / 100)),
+        shape: RoundedRectangleBorder(
+          borderRadius: borderRadius,
+          side: BorderSide(color: selected ? colors.accent : glass.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: widget.child,
+      );
+    }
     final hovered = _feedbackEnabled && (widget.hovered || _hover || _focus);
     final pressed = _feedbackEnabled && _pressed;
     final copper =

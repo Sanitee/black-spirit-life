@@ -8,3 +8,4 @@ export 'src/ui/visual_palette.dart' show CompanionVisualPalette;
 export 'src/ui/market_presentation.dart';
 export 'src/reference_feature.dart'
     show isGatheringReferenceMode, runGatheringReferenceMode;
+export 'src/ui/map_frame.dart';

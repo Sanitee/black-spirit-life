@@ -2,6 +2,8 @@ import 'package:bdo_number_input/bdo_number_input.dart';
 import 'dart:async';
 import 'package:bdo_number_format/bdo_number_format.dart';
 import 'package:flutter/material.dart';
+import 'package:bdo_ui_symbols/bdo_ui_symbols.dart' show BdoLocationPinIcon;
+import 'ui/search_clear.dart';
 import 'package:flutter/services.dart';
 import 'assets.dart';
 import 'recipe_checklist.dart';
@@ -18,6 +20,7 @@ import 'services/stable_v017_migration.dart';
 import 'ui/buff_picker.dart';
 import 'ui/field_desk_materials.dart';
 import 'ui/field_guide.dart';
+import 'ui/map_frame.dart';
 import 'ui/gathering_setup_dialog.dart';
 import 'ui/gathering_preparation_panel.dart';
 import 'ui/gathering_stone_stat_review.dart';
@@ -33,6 +36,7 @@ class CompanionHome extends StatefulWidget {
     required this.store,
     required this.glassOpacityPercent,
     required this.onGlassOpacityChanged,
+    this.marketRegion = 'eu',
     this.sharedMarketLoader,
     this.sharedMarketUpdates,
     this.marketFreshFor = const Duration(minutes: 2),
@@ -46,6 +50,7 @@ class CompanionHome extends StatefulWidget {
   final SessionStore store;
   final int glassOpacityPercent;
   final ValueChanged<int> onGlassOpacityChanged;
+  final String marketRegion;
   final GatheringSharedMarketLoader? sharedMarketLoader;
   final Stream<GatheringMarketReceipt>? sharedMarketUpdates;
   final Duration marketFreshFor;
@@ -59,6 +64,7 @@ class CompanionHome extends StatefulWidget {
 }
 
 class _CompanionHomeState extends State<CompanionHome> {
+  bool _mapToolsOpen = false;
   bool _recipeChecklistOpen = false;
   bool _returnToRecipeChecklist = false;
   GatheringRecipeLocations? _recipeLocations;
@@ -624,52 +630,99 @@ class _CompanionHomeState extends State<CompanionHome> {
     required String detail,
     required String artwork,
     required VoidCallback? onTap,
-  }) => GlassControl(
-    radius: 8,
-    leadingWidth: 49,
-    copperInlay: true,
-    child: InkWell(
-      key: ValueKey(keyName),
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 60),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 49,
-              child: Center(child: GameIcon(artwork, size: 32, recessed: true)),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 9, 8, 11),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      detail,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: context.gatheringColors.muted,
-                      ),
-                    ),
-                  ],
+  }) {
+    if (GatheringMapFrame.maybeOf(context) != null) {
+      return ListTile(
+        key: ValueKey(keyName),
+        onTap: onTap,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+        minVerticalPadding: 6,
+        horizontalTitleGap: 10,
+        leading: Container(
+          width: 34,
+          height: 34,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: context.glass.row,
+            border: Border.all(color: context.glass.line),
+          ),
+          child: GameIcon(
+            artwork,
+            size: 24,
+            backgroundColor: Colors.transparent,
+          ),
+        ),
+        title: Text(
+          title,
+          style: TextStyle(
+            fontFamily: 'Georgia',
+            fontFeatures: const [FontFeature.enable('smcp')],
+            fontWeight: FontWeight.w700,
+            fontSize: 19,
+            color: context.gatheringColors.ink,
+          ),
+        ),
+        subtitle: keyName == 'open-gathering-buffs'
+            ? Text(
+                detail,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: context.gatheringColors.muted,
+                ),
+              )
+            : null,
+      );
+    }
+    return GlassControl(
+      radius: 8,
+      leadingWidth: 49,
+      copperInlay: true,
+      child: InkWell(
+        key: ValueKey(keyName),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 60),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 49,
+                child: Center(
+                  child: GameIcon(artwork, size: 32, recessed: true),
                 ),
               ),
-            ),
-          ],
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(10, 9, 8, 11),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        detail,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: context.gatheringColors.muted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _fieldDeskExternal({required bool garmoth}) => Semantics(
     link: true,
@@ -702,110 +755,143 @@ class _CompanionHomeState extends State<CompanionHome> {
     ),
   );
 
-  Widget _fieldDeskRail() => SingleChildScrollView(
-    key: const ValueKey('gathering-field-rail-scroll'),
-    padding: const EdgeInsets.fromLTRB(10, 12, 4, 12),
-    child: GlassSurface(
-      key: const ValueKey('gathering-field-rail'),
-      padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            'Gathering',
-            style: TextStyle(
-              fontFamily: 'Georgia',
-              fontSize: 24,
-              fontWeight: FontWeight.w700,
-              color: context.gatheringColors.ink,
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 17),
-            child: Divider(height: 1, color: context.glass.strongLine),
-          ),
-          _fieldDeskAction(
-            keyName: 'open-gathering-setup',
-            title: 'Your stats',
-            detail: 'Edit character',
-            artwork: 'assets/icons/items/735353.webp',
-            onTap: _estimateSetupSaving ? null : _showEstimateSetup,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
-            child: Column(
-              children: [
-                _fieldDeskStat(
-                  'Mastery',
-                  _preparation.statsConfirmed
-                      ? countText(_preparation.baseSettings.mastery)
-                      : '—',
-                ),
-                const SizedBox(height: 6),
-                _fieldDeskStat(
-                  'Drop rate',
-                  _preparation.statsConfirmed
-                      ? '${numberText(_preparation.baseSettings.gatheringDropRatePercent)}%'
-                      : '—',
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'Before buffs',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: context.gatheringColors.muted,
-                    ),
+  Widget _fieldDeskRail() {
+    final frame = GatheringMapFrame.maybeOf(context);
+    final actions = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _fieldDeskAction(
+          keyName: 'open-gathering-setup',
+          title: 'Your stats',
+          detail: 'Edit character',
+          artwork: 'assets/icons/items/735353.webp',
+          onTap: _estimateSetupSaving ? null : _showEstimateSetup,
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
+          child: Column(
+            children: [
+              _fieldDeskStat(
+                'Mastery',
+                _preparation.statsConfirmed
+                    ? countText(_preparation.baseSettings.mastery)
+                    : '—',
+              ),
+              const SizedBox(height: 6),
+              _fieldDeskStat(
+                'Drop rate',
+                _preparation.statsConfirmed
+                    ? '${numberText(_preparation.baseSettings.gatheringDropRatePercent)}%'
+                    : '—',
+              ),
+              const SizedBox(height: 8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Before buffs',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: context.gatheringColors.muted,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          _fieldDeskAction(
-            keyName: 'open-gathering-buffs',
-            title: 'Buffs',
-            detail: '$_recommendationLabel · ${_buffIds.length} selected',
-            artwork: 'assets/icons/buffs/791.webp',
-            onTap: _showRecommendedBuffs,
+        ),
+        _fieldDeskAction(
+          keyName: 'open-gathering-buffs',
+          title: 'Buffs',
+          detail: '$_recommendationLabel · ${_buffIds.length} selected',
+          artwork: 'assets/icons/buffs/791.webp',
+          onTap: _showRecommendedBuffs,
+        ),
+        if (widget.recipeChecklistBuilder != null) ...[
+          const SizedBox(height: 10),
+          TextButton.icon(
+            key: const ValueKey('gathering-recipe-checklist'),
+            onPressed: () =>
+                setState(() => _recipeChecklistOpen = !_recipeChecklistOpen),
+            icon: const Icon(Icons.checklist_rounded),
+            label: const Text('Checklist'),
           ),
-          if (widget.recipeChecklistBuilder != null) ...[
-            const SizedBox(height: 10),
-            TextButton.icon(
-              key: const ValueKey('gathering-recipe-checklist'),
-              onPressed: () =>
-                  setState(() => _recipeChecklistOpen = !_recipeChecklistOpen),
-              icon: const Icon(Icons.checklist_rounded),
-              label: const Text('Checklist'),
-            ),
-          ],
-          const SizedBox(height: 18),
-          Text(
-            'Guides & tracking',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: context.gatheringColors.muted,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _fieldDeskExternal(garmoth: false),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: _fieldDeskExternal(garmoth: true),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 10, bottom: 5),
-            child: Divider(height: 1, color: context.glass.line),
-          ),
-          Wrap(spacing: 1, runSpacing: 3, children: _workspaceUtilities()),
         ],
+      ],
+    );
+    final tools = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _fieldDeskExternal(garmoth: false),
+        ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: _fieldDeskExternal(garmoth: true),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 5),
+          child: Divider(height: 1, color: context.glass.line),
+        ),
+        Wrap(
+          spacing: 1,
+          runSpacing: 3,
+          children: _workspaceUtilities(includeOpacity: frame == null),
+        ),
+      ],
+    );
+    if (frame != null) {
+      return KeyedSubtree(
+        key: const ValueKey('gathering-field-rail'),
+        child: frame.dock(
+          widget.glassOpacityPercent / 100,
+          actions,
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              TextButton.icon(
+                onPressed: () => setState(() => _mapToolsOpen = !_mapToolsOpen),
+                icon: Icon(
+                  _mapToolsOpen ? Icons.expand_less : Icons.expand_more,
+                  size: 18,
+                ),
+                label: const Text('More tools'),
+              ),
+              if (_mapToolsOpen) tools,
+              _glassOpacitySlider(),
+            ],
+          ),
+        ),
+      );
+    }
+    return SingleChildScrollView(
+      key: const ValueKey('gathering-field-rail-scroll'),
+      padding: const EdgeInsets.fromLTRB(10, 12, 4, 12),
+      child: GlassSurface(
+        key: const ValueKey('gathering-field-rail'),
+        padding: const EdgeInsets.fromLTRB(12, 18, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text(
+              'Gathering',
+              style: TextStyle(
+                fontFamily: 'Georgia',
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Divider(height: 34),
+            actions,
+            const SizedBox(height: 18),
+            const Text('Guides & tracking'),
+            tools,
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _fieldDeskStat(String label, String value) => Row(
     children: [
@@ -894,29 +980,33 @@ class _CompanionHomeState extends State<CompanionHome> {
             ),
           ),
         if (!dialog) const SizedBox(width: 5),
-        SizedBox(
-          width: dialog ? 190 : 104,
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 3,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-            ),
-            child: Slider(
-              key: ValueKey(
-                dialog ? 'glass-opacity-dialog-slider' : 'glass-opacity-slider',
+        Flexible(
+          child: SizedBox(
+            width: dialog ? 190 : 104,
+            child: SliderTheme(
+              data: SliderTheme.of(context).copyWith(
+                trackHeight: 3,
+                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
               ),
-              min: 0,
-              max: 100,
-              divisions: 100,
-              value: widget.glassOpacityPercent.toDouble(),
-              label: '${widget.glassOpacityPercent}%',
-              onChanged: _opacitySaving || _estimateSetupSaving || _saving
-                  ? null
-                  : (value) => widget.onGlassOpacityChanged(value.round()),
-              onChangeEnd: _opacitySaving || _estimateSetupSaving || _saving
-                  ? null
-                  : (value) => _persistGlassOpacity(value.round()),
+              child: Slider(
+                key: ValueKey(
+                  dialog
+                      ? 'glass-opacity-dialog-slider'
+                      : 'glass-opacity-slider',
+                ),
+                min: 0,
+                max: 100,
+                divisions: 100,
+                value: widget.glassOpacityPercent.toDouble(),
+                label: '${widget.glassOpacityPercent}%',
+                onChanged: _opacitySaving || _estimateSetupSaving || _saving
+                    ? null
+                    : (value) => widget.onGlassOpacityChanged(value.round()),
+                onChangeEnd: _opacitySaving || _estimateSetupSaving || _saving
+                    ? null
+                    : (value) => _persistGlassOpacity(value.round()),
+              ),
             ),
           ),
         ),
@@ -1512,8 +1602,10 @@ class _CompanionHomeState extends State<CompanionHome> {
             vertical: rail ? 15 : 11,
           ),
           textStyle: Theme.of(context).textTheme.labelLarge!.copyWith(
+            fontFamily: 'Georgia',
+            fontFeatures: const [FontFeature.enable('smcp')],
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
         onPressed:
@@ -1590,6 +1682,7 @@ class _CompanionHomeState extends State<CompanionHome> {
               'Gathering',
               style: TextStyle(
                 fontFamily: 'Georgia',
+                fontFeatures: const [FontFeature.enable('smcp')],
                 fontSize: 22,
                 fontWeight: FontWeight.w700,
                 color: context.gatheringColors.ink,
@@ -1621,8 +1714,8 @@ class _CompanionHomeState extends State<CompanionHome> {
     ),
   );
 
-  List<Widget> _workspaceUtilities() => [
-    if (_page == 2)
+  List<Widget> _workspaceUtilities({bool includeOpacity = true}) => [
+    if (includeOpacity && _page == 2)
       GatheringQuietIconButton(
         key: const ValueKey('open-glass-opacity'),
         onPressed: _showGlassOpacity,
@@ -1659,19 +1752,32 @@ class _CompanionHomeState extends State<CompanionHome> {
           child: GatheringStageReveal(
             key: const ValueKey('workflow-stage-reveal'),
             stage: _page,
-            child: Text(
-              switch (_page) {
-                2 => 'Find a spot',
-                3 => 'Preparation',
-                0 => 'Gathering session',
-                _ => 'Journal',
-              },
-              style: TextStyle(
-                fontFamily: 'Georgia',
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: context.gatheringColors.ink,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  switch (_page) {
+                    2 =>
+                      GatheringMapFrame.maybeOf(context) != null
+                          ? 'Gathering Map'
+                          : 'Find a spot',
+                    3 => 'Preparation',
+                    0 => 'Gathering session',
+                    _ => 'Journal',
+                  },
+                  style: TextStyle(
+                    fontFamily: 'Georgia',
+                    fontFeatures: const [FontFeature.enable('smcp')],
+                    fontSize: 24,
+                    fontWeight: FontWeight.w700,
+                    color: context.gatheringColors.ink,
+                  ),
+                ),
+                if (!rail &&
+                    GatheringMapFrame.maybeOf(context)?.ornament != null)
+                  GatheringMapFrame.maybeOf(context)!.ornament!,
+              ],
             ),
           ),
         ),
@@ -1685,7 +1791,7 @@ class _CompanionHomeState extends State<CompanionHome> {
     ),
   );
 
-  Widget _stageBody() => Theme(
+  Widget _stageBody(double dockWidth) => Theme(
     key: const ValueKey('gathering-retained-stages'),
     data: companionTheme(
       opacityPercent: _page == 2 ? widget.glassOpacityPercent : 90,
@@ -1694,7 +1800,7 @@ class _CompanionHomeState extends State<CompanionHome> {
     // Only the stage heading animates. The retained map/editor is never faded
     // into an offscreen layer or translated during navigation.
     child: _hostedFieldDesk
-        ? _spotGuide()
+        ? _spotGuide(dockWidth)
         : IndexedStack(
             index: _page,
             children: [
@@ -1706,9 +1812,9 @@ class _CompanionHomeState extends State<CompanionHome> {
           ),
   );
 
-  Widget _spotGuide() => Stack(
+  Widget _spotGuide([double dockWidth = 0]) => Stack(
     children: [
-      Positioned.fill(child: _spotGuideMap()),
+      Positioned.fill(child: _spotGuideMap(dockWidth)),
       if (_recipeLocations case final locations?) ...[
         Positioned.fill(
           child: SpotMap(
@@ -1719,12 +1825,12 @@ class _CompanionHomeState extends State<CompanionHome> {
             nodes: catalog.mapNodes,
             overview: true,
             locationPoints: locations.points,
-            viewInsets: const EdgeInsets.only(top: 68),
+            viewInsets: EdgeInsets.only(top: 68, left: dockWidth),
           ),
         ),
         Positioned(
           top: 8,
-          left: 12,
+          left: 12 + dockWidth,
           right: 60,
           child: GlassSurface(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -1752,9 +1858,9 @@ class _CompanionHomeState extends State<CompanionHome> {
         Positioned(
           top: 8,
           bottom: 12,
-          left: 12,
+          left: 12 + dockWidth,
           child: SizedBox(
-            width: (MediaQuery.sizeOf(context).width - 40)
+            width: (MediaQuery.sizeOf(context).width - dockWidth - 40)
                 .clamp(0, 430)
                 .toDouble(),
             child: GlassSurface(
@@ -1785,11 +1891,13 @@ class _CompanionHomeState extends State<CompanionHome> {
     ],
   );
 
-  Widget _spotGuideMap() => TickerMode(
+  Widget _spotGuideMap(double dockWidth) => TickerMode(
     enabled: _page == 2,
     child: FieldGuide(
       key: const ValueKey('gathering-spot-guide'),
+      mapLeftInset: dockWidth,
       catalog: catalog,
+      marketRegion: widget.marketRegion,
       sharedMarketLoader: widget.sharedMarketLoader,
       sharedMarketUpdates: widget.sharedMarketUpdates,
       marketFreshFor: widget.marketFreshFor,
@@ -1834,67 +1942,101 @@ class _CompanionHomeState extends State<CompanionHome> {
               constraints.maxHeight >= 540 * textScale;
           // The row and retained stage slot never move when a window crosses
           // the rail breakpoint. Resizing must not recreate the map or draft.
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+          final glassDock = rail && GatheringMapFrame.maybeOf(context) != null;
+          final dockWidth = glassDock
+              ? (242.0 * textScale).clamp(242.0, 312.0).toDouble()
+              : 0.0;
+          return Stack(
+            fit: StackFit.expand,
             children: [
-              SizedBox(
-                width: rail ? (_hostedFieldDesk ? 212 : 160) * textScale : 0,
-                child: rail
-                    ? (_hostedFieldDesk ? _fieldDeskRail() : _workflowRail())
-                    : const SizedBox.shrink(),
-              ),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _workspaceHeader(rail: rail),
-                    if (!rail)
-                      _hostedFieldDesk ? _fieldDeskToolbar() : _workflowBar(),
-                    if (_hostedFieldDesk &&
-                        _preparation.requiresStoneStatReview)
-                      const Padding(
-                        padding: EdgeInsets.fromLTRB(18, 0, 18, 10),
-                        child: GatheringStoneStatReview(),
-                      ),
-                    if (_page == 2 && !rail && !_hostedFieldDesk)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                        child: _spotSetupSummary(),
-                      ),
-                    if (_notice case final notice?)
-                      Container(
-                        key: const ValueKey('app-notice'),
-                        color: context.glass.row,
-                        padding: const EdgeInsets.fromLTRB(18, 4, 8, 4),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.info_outline,
-                              color: context.gatheringColors.gold,
-                              size: 20,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(
+                    width: rail && !glassDock
+                        ? (_hostedFieldDesk ? 212 : 160) * textScale
+                        : 0,
+                    child: rail && !glassDock
+                        ? (_hostedFieldDesk
+                              ? _fieldDeskRail()
+                              : _workflowRail())
+                        : const SizedBox.shrink(),
+                  ),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (!glassDock) _workspaceHeader(rail: rail),
+                        if (!rail)
+                          _hostedFieldDesk
+                              ? _fieldDeskToolbar()
+                              : _workflowBar(),
+                        if (_hostedFieldDesk &&
+                            _preparation.requiresStoneStatReview)
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              dockWidth + 18,
+                              0,
+                              18,
+                              10,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                notice,
-                                style: const TextStyle(fontSize: 14),
-                              ),
+                            child: const GatheringStoneStatReview(),
+                          ),
+                        if (_page == 2 && !rail && !_hostedFieldDesk)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+                            child: _spotSetupSummary(),
+                          ),
+                        if (_notice case final notice?)
+                          Container(
+                            key: const ValueKey('app-notice'),
+                            color: context.glass.row,
+                            padding: EdgeInsets.fromLTRB(
+                              dockWidth + 18,
+                              4,
+                              8,
+                              4,
                             ),
-                            GatheringQuietIconButton(
-                              onPressed: () => setState(() => _notice = null),
-                              tooltip: 'Dismiss',
-                              icon: const Icon(Icons.close, size: 18),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  Icons.info_outline,
+                                  color: context.gatheringColors.gold,
+                                  size: 20,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    notice,
+                                    style: const TextStyle(fontSize: 14),
+                                  ),
+                                ),
+                                GatheringQuietIconButton(
+                                  onPressed: () =>
+                                      setState(() => _notice = null),
+                                  tooltip: 'Dismiss',
+                                  icon: const Icon(Icons.close, size: 18),
+                                ),
+                              ],
                             ),
-                          ],
+                          ),
+                        Expanded(
+                          key: const ValueKey('gathering-retained-workspace'),
+                          child: _stageBody(dockWidth),
                         ),
-                      ),
-                    Expanded(
-                      key: const ValueKey('gathering-retained-workspace'),
-                      child: _stageBody(),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
+              if (glassDock)
+                Positioned(
+                  left: 0,
+                  top: 0,
+                  bottom: 0,
+                  width: dockWidth,
+                  child: _fieldDeskRail(),
+                ),
             ],
           );
         },
@@ -1994,7 +2136,7 @@ class _CompanionHomeState extends State<CompanionHome> {
   Widget _emptyStage() => Center(
     child: FilledButton.icon(
       onPressed: () => _openGuide(),
-      icon: const Icon(Icons.map_outlined),
+      icon: const BdoLocationPinIcon(),
       label: const Text('Choose a spot'),
     ),
   );
@@ -2820,6 +2962,13 @@ class _CompanionHomeState extends State<CompanionHome> {
                           ? 'Spot, session type, or note'
                           : 'Spot, gathering type, or note',
                       prefixIcon: const Icon(Icons.search, size: 20),
+                      suffixIcon: GatheringSearchClear(
+                        controller: _historySearch,
+                        onClear: () {
+                          _historySearch.clear();
+                          setState(() => _historyQuery = '');
+                        },
+                      ),
                     ),
                   );
                   final methodFilter = InputDecorator(
@@ -3167,7 +3316,7 @@ class _CompanionHomeState extends State<CompanionHome> {
           TextButton.icon(
             key: ValueKey('history-location-${session.id}'),
             onPressed: () => _openGuide(location),
-            icon: const Icon(Icons.map_outlined, size: 18),
+            icon: const BdoLocationPinIcon(size: 18),
             label: const Text('Location'),
           ),
         if (stableV017Location == null)

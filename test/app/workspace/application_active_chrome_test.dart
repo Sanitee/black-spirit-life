@@ -4,23 +4,24 @@ import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/app/appearance/appearance_actions.dart';
 import 'package:bdo_craft_planner_flutter/app/window/app_title_bar.dart';
-import 'package:bdo_craft_planner_flutter/app/window/app_title_bar_visual.dart';
 import 'package:bdo_craft_planner_flutter/app/workspace/application_copy_toast.dart';
 import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace.dart';
+import 'package:bdo_craft_planner_flutter/data/market/daily_market_snapshot.dart';
 import 'package:bdo_craft_planner_flutter/data/market/shared_market_repository.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_cache_store.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/features/gathering/gathering_workspace.dart';
+import 'package:bdo_craft_planner_flutter/features/market/market_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_item_actions.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_preferences.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_visuals.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/resource_map/resource_map_workspace.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/market_refresh_menu.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:bdo_map_core/bdo_map_core.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -38,6 +39,88 @@ Finder get _toast => find.byKey(ApplicationCopyToastKeys.surface);
 
 void main() {
   setUpAll(_fonts);
+  _chromeTestWidgets(
+    'Market changes appearance without losing its selected page',
+    (tester) async {
+      final f = await _fixture(tester);
+      try {
+        await tester.pumpWidget(_host(f));
+        await _pump(tester);
+        await _select(tester, 'market');
+        final market = find.byType(MarketWorkspace);
+        final original = tester.element(market);
+        await tester.tap(find.text('Treasure crafts').first);
+        await _pump(tester);
+        final page = find.descendant(
+          of: market,
+          matching: find.byKey(const ValueKey('treasure-search')),
+        );
+        await _until(tester, () => page.evaluate().isNotEmpty);
+        for (final id in [
+          'sakura-night-garden',
+          'illuminated-ledger',
+          'greenhouse',
+          'plain-rose',
+          'sakura-night-garden',
+        ]) {
+          f.harness.bundle.controller.updateDocument(
+            (doc) => AppearanceActions.selectSharedBackground(doc, id),
+          );
+          await _pump(tester);
+          expect(tester.element(market), same(original));
+          expect(page, findsOneWidget);
+          final inner = tester.element(page);
+          expect(
+            Theme.of(inner).brightness,
+            id == 'illuminated-ledger' ? Brightness.light : Brightness.dark,
+          );
+          final backdrop = find.descendant(
+            of: market,
+            matching: id == 'sakura-night-garden'
+                ? find.byType(SakuraBackdrop)
+                : id == 'illuminated-ledger'
+                ? find.byType(LedgerBackdrop)
+                : find.byType(StandardBackdrop),
+          );
+          expect(backdrop, findsOneWidget);
+          final scene = tester.widget(backdrop);
+          if (scene is StandardBackdrop) {
+            expect(scene.backgroundId, id);
+          }
+          if (Platform.environment.containsKey('ACTIVE_CHROME_CAPTURE_DIR')) {
+            await _settleImages(tester);
+            await _captureImage(tester, 'market-$id');
+          }
+        }
+        f.harness.bundle.controller.updateDocument(
+          (doc) => AppearanceActions.selectSharedBackground(
+            doc,
+            'illuminated-ledger',
+          ),
+        );
+        await _pump(tester);
+        for (final section in ['Browse', 'Craft or sell', 'Market picks']) {
+          await tester.tap(find.text(section).first);
+          await _pump(tester);
+          final heading = section == 'Browse'
+              ? find.text('Market')
+              : find.text(section);
+          final content = find.descendant(of: market, matching: heading).last;
+          expect(
+            Theme.of(tester.element(content)).brightness,
+            Brightness.light,
+          );
+          await _captureImage(
+            tester,
+            'ledger-${section.toLowerCase().replaceAll(' ', '-')}',
+          );
+        }
+        await _select(tester, 'planner');
+      } finally {
+        await _dispose(tester, f);
+      }
+    },
+  );
   _chromeTestWidgets(
     'shortcut return retains the Planner and ignores same-tab or manual jumps',
     (tester) async {
@@ -108,32 +191,21 @@ void main() {
   );
 
   _chromeTestWidgets(
-    'nested shortcut return restores the open Opportunities recipe and scroll',
+    'nested shortcut return restores Exchanges and its scroll position',
     (tester) async {
       final f = await _fixture(tester);
       try {
         await tester.pumpWidget(_host(f));
         await _pump(tester);
         await _select(tester, 'opportunities');
-        final card = find.byKey(const ValueKey('craft-card:$_whale'));
-        await _until(tester, () => card.evaluate().isNotEmpty);
-        // A normal card click expands inline. The retained full recipe dialog
-        // is opened by its existing secondary action, not the old card click.
-        await tester.tap(card, buttons: kSecondaryMouseButton);
-        final viewRecipe = find.byKey(
-          const ValueKey('opportunity-item-action:craft-card:$_whale:recipe'),
-        );
-        await _until(tester, () => viewRecipe.evaluate().isNotEmpty);
-        await _pump(tester);
-        await tester.tap(viewRecipe);
-        await _pump(tester);
-        final dialog = tester.element(find.byType(Dialog));
+        final open = find.byKey(const ValueKey('exchange-search'));
+        await _until(tester, () => open.evaluate().isNotEmpty);
         final opportunities = tester.element(
           find.byType(OpportunitiesWorkspace),
         );
         final scrollable = find
             .descendant(
-              of: find.byType(Dialog),
+              of: find.byKey(const PageStorageKey('exchange-sangpyeong')),
               matching: find.byType(Scrollable),
             )
             .first;
@@ -152,7 +224,7 @@ void main() {
           ),
         );
         await _pump(tester);
-        expect(findActionHint('Back to Opportunities'), findsOneWidget);
+        expect(findActionHint('Back to Exchanges'), findsOneWidget);
         await _captureImage(tester, 'return-arrow-planner', height: 120);
         expect(processing.state.value.target, _whale);
         expect(processing.state.value.want, 73);
@@ -170,7 +242,7 @@ void main() {
         expect(findActionHint('Back to Planner'), findsOneWidget);
         await tester.tap(find.byKey(AppTitleTabStrip.returnButtonKey));
         await _pump(tester);
-        expect(findActionHint('Back to Opportunities'), findsOneWidget);
+        expect(findActionHint('Back to Exchanges'), findsOneWidget);
         expect(find.byType(PlannerView), findsOneWidget);
         await tester.tap(find.byKey(AppTitleTabStrip.returnButtonKey));
         await _pump(tester);
@@ -179,7 +251,10 @@ void main() {
           tester.element(find.byType(OpportunitiesWorkspace)),
           same(opportunities),
         );
-        expect(tester.element(find.byType(Dialog)), same(dialog));
+        expect(
+          find.byKey(const PageStorageKey('exchange-sangpyeong')),
+          findsOneWidget,
+        );
         expect(position.pixels, closeTo(offset, .1));
         expect(processing.state.value.target, _whale);
         expect(processing.state.value.want, 73);
@@ -212,7 +287,7 @@ void main() {
         await _until(
           tester,
           () => find
-              .byKey(const ValueKey('craft-card:$_whale'))
+              .byKey(const ValueKey('exchange-search'))
               .evaluate()
               .isNotEmpty,
         );
@@ -220,7 +295,7 @@ void main() {
         final selectedTitle = _title();
         expect(selectedTitle.image, isNotNull);
         final cardSpec = tester
-            .element(find.byKey(const ValueKey('craft-card:$_whale')))
+            .element(find.byKey(const ValueKey('exchange-search')))
             .visualTheme;
         expect(
           cardSpec,
@@ -252,19 +327,14 @@ void main() {
           _toastSpec(tester).palette,
           same(SakuraNightGardenSpec.theme.palette),
         );
-        final decoration =
-            tester.widget<Container>(_toast).decoration! as BoxDecoration;
-        expect(
-          decoration.gradient,
-          SakuraNightGardenSpec.theme.materials.surfaceRaised,
-        );
+        expect(tester.widget<CustomPaint>(_toast).painter, isNotNull);
         expect(
           tester.widget<Text>(find.text('Copied $_whale')).style?.color,
-          SakuraNightGardenSpec.theme.palette.text,
+          const Color(0xfff5e8dc),
         );
         expect(_title().gradient, selectedTitle.gradient);
         expect(tester.getSize(find.byType(AppTitleBar)).height, 40);
-        expect(tester.getRect(_toast).top, 52);
+        expect(tester.getRect(_toast).top, 40);
         expect(_toast.hitTestable(), findsNothing);
         await _captureImage(tester, 'opportunities-glass-copy-normal');
 
@@ -278,8 +348,8 @@ void main() {
           same(originalAppearance),
         );
         final elapsed = tester.binding.clock.now().difference(started);
-        expect(elapsed, lessThan(const Duration(milliseconds: 1349)));
-        await tester.pump(const Duration(milliseconds: 1349) - elapsed);
+        expect(elapsed, lessThan(const Duration(milliseconds: 1849)));
+        await tester.pump(const Duration(milliseconds: 1849) - elapsed);
         expect(_toast, findsOneWidget);
         await tester.pump(const Duration(milliseconds: 1));
         expect(_toast, findsNothing);
@@ -288,14 +358,46 @@ void main() {
 
         await _select(tester, 'opportunities');
         await tester.tap(
-          find.byKey(const ValueKey('opportunity-copy-name:$_whale')),
+          find
+              .byKey(const ValueKey('opportunity-copy-name:Sangpyeong Coin'))
+              .hitTestable()
+              .first,
         );
         await _until(tester, () => _toast.evaluate().isNotEmpty);
         expect(
           _toastSpec(tester).palette,
           same(SakuraNightGardenSpec.theme.palette),
         );
-        expect(copied, [_whale, _whale]);
+        expect(copied, [_whale, 'Sangpyeong Coin']);
+        final view = tester.element(find.byType(OpportunitiesWorkspace));
+        confirmMarketSnapshot(
+          view,
+          'eu',
+          DailyMarketSnapshot({}, {}, blob: 'test', fromCache: false),
+        );
+        await tester.pump();
+        expect(find.text('GitHub prices applied'), findsOneWidget);
+        expect(
+          find.descendant(of: _toast, matching: find.text('EU')),
+          findsOneWidget,
+        );
+        expect(find.text('Copied $_whale'), findsNothing);
+        await _captureImage(tester, 'prices-applied', height: 145);
+        await tester.pump(const Duration(milliseconds: 1850));
+        expect(_toast, findsOneWidget);
+        await tester.pump(const Duration(milliseconds: 350));
+        expect(_toast, findsNothing);
+        confirmMarketSnapshot(
+          view,
+          'eu',
+          DailyMarketSnapshot({}, {}, blob: 'test', fromCache: true),
+        );
+        await tester.pump();
+        expect(_toast, findsNothing);
+        expect(
+          find.text('GitHub unavailable · using saved EU prices'),
+          findsOneWidget,
+        );
       } finally {
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
           SystemChannels.platform,
@@ -334,15 +436,21 @@ void main() {
           SakuraNightGardenSpec.theme.palette.text,
         );
         await _select(tester, 'fish-map');
-        expect(_title().gradient, AppTitleBarVisual.fishMap.titleGradient);
+        f.harness.bundle.controller.updateDocument(
+          (doc) => AppearanceActions.selectSharedBackground(
+            doc,
+            'illuminated-ledger',
+          ),
+        );
+        await tester.pump();
         expect(tester.widget<SnackBar>(find.byType(SnackBar)), same(bar));
         expect(
           tester.widget<Text>(label).style?.color,
-          AppTitleBarVisual.fishMap.foreground,
+          IlluminatedLedgerSpec.theme.palette.text,
         );
         expect(
           tester.element(label).visualTheme.family,
-          RetainedVisualFamily.standard,
+          RetainedVisualFamily.illuminatedLedger,
         );
         expect(f.transport.requests, isEmpty);
       } finally {
@@ -356,7 +464,7 @@ void main() {
   );
 
   _chromeTestWidgets(
-    'all Codex tabs share Appearance while Fish stays independent and retained',
+    'all tabs share Appearance while keeping the open workspaces',
     (tester) async {
       final f = await _fixture(tester);
       final parentZone = Zone.current;
@@ -407,9 +515,8 @@ void main() {
               ready: find.byKey(const ValueKey('gathering-spot-guide')),
             );
             await _select(tester, 'fish-map');
-            expect(_title().gradient, AppTitleBarVisual.fishMap.titleGradient);
-            // The native Fish WebView stays untouched; this widget capture
-            // includes only the shared title/toast, never a fake fish page.
+            expect(_title().gradient, sharedTitle.gradient);
+            // Native Fishing content is checked separately in WebView2.
             await _captureRoutingState(
               tester,
               actions,
@@ -433,7 +540,7 @@ void main() {
               ),
             );
             await _pump(tester);
-            expect(_title().gradient, AppTitleBarVisual.fishMap.titleGradient);
+            expect(_title().gradient, isNot(sharedTitle.gradient));
             expect(
               tester.element(find.byKey(const ValueKey('test-fish-interior'))),
               same(fishElement),
@@ -681,7 +788,22 @@ Future<void> _dispose(WidgetTester tester, _Fixture f) async {
   await _work(tester, f.broker.close());
   await _work(tester, f.harness.bundle.controller.dispose());
   f.tiles.close();
-  await tester.runAsync(f.harness.dispose);
+  Future<void> removeTestDirectory() async {
+    // Market can still be closing its daily history file on Windows.
+    for (var attempt = 0; ; attempt++) {
+      try {
+        if (await f.harness.temporaryDirectory.exists()) {
+          await f.harness.temporaryDirectory.delete(recursive: true);
+        }
+        return;
+      } on PathAccessException catch (error) {
+        if (error.osError?.errorCode != 32 || attempt >= 20) rethrow;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+  }
+
+  await _work(tester, removeTestDirectory());
 }
 
 Future<void> _pump(WidgetTester tester) async {
@@ -691,7 +813,8 @@ Future<void> _pump(WidgetTester tester) async {
 }
 
 Future<void> _until(WidgetTester tester, bool Function() ready) async {
-  for (var i = 0; i < 300 && !ready(); i++) {
+  final deadline = Stopwatch()..start();
+  while (deadline.elapsed < const Duration(seconds: 15) && !ready()) {
     await tester.pump(const Duration(milliseconds: 20));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 5)),

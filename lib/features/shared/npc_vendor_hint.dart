@@ -1,8 +1,21 @@
 import '../../app/state/planner_application_controller.dart';
+import '../../data/catalog/catalog_repository.dart';
+import '../../data/catalog/resource_map_vendor_prices.dart';
+import '../../domain/catalog/temporarily_archived_items.dart';
+
+// Each assembled recipe map belongs to one mode and is replaced when recipe
+// metadata changes. Old maps and their hints can be collected together.
+final _hintsByRecipes = Expando<Map<String, String?>>();
 
 /// Display-only vendor information. A known source does not imply a known
 /// silver price (some shops use another currency).
 String? npcVendorHint(ModeFeatureController controller, String name) {
+  final recipes = controller.recipes;
+  final hints = _hintsByRecipes[recipes] ??= {};
+  return hints.putIfAbsent(name, () => _resolveVendorHint(controller, name));
+}
+
+String? _resolveVendorHint(ModeFeatureController controller, String name) {
   final acquisition = controller.resolveItemAcquisition(name);
   if (const {'removed', 'temporarily_archived'}.contains(acquisition?.status)) {
     return null;
@@ -41,5 +54,12 @@ String? npcVendorHint(ModeFeatureController controller, String name) {
         .toSet()
         .join('\n');
   }
-  return source.npcPrice > 0 ? 'NPC vendor' : null;
+  if (source.npcPrice > 0) return 'NPC vendor';
+  final id = CatalogRepository.cached(
+    controller.owner.catalog,
+  ).bundledMarketId(name);
+  return resourceMapVendorPrices.containsKey(id) &&
+          !isTemporarilyArchivedItem(name, itemId: id)
+      ? 'NPC vendor'
+      : null;
 }

@@ -22,10 +22,12 @@ typedef GatheringSilverBuilder =
 class GatheringMarketPresentation extends InheritedTheme {
   const GatheringMarketPresentation({
     required this.stockBuilder,
+    this.itemLabel,
     required this.silverBuilder,
     required super.child,
     super.key,
   });
+  final Widget Function(String, Widget)? itemLabel;
   final GatheringStockBuilder stockBuilder;
   final GatheringSilverBuilder silverBuilder;
 
@@ -35,11 +37,13 @@ class GatheringMarketPresentation extends InheritedTheme {
   Widget wrap(BuildContext context, Widget child) =>
       GatheringMarketPresentation(
         stockBuilder: stockBuilder,
+        itemLabel: itemLabel,
         silverBuilder: silverBuilder,
         child: child,
       );
   @override
   bool updateShouldNotify(GatheringMarketPresentation oldWidget) =>
+      itemLabel != oldWidget.itemLabel ||
       stockBuilder != oldWidget.stockBuilder ||
       silverBuilder != oldWidget.silverBuilder;
 }

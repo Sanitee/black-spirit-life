@@ -44,7 +44,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.byType(ResourceMapPill), findsOneWidget);
       final label = tester.widget<Text>(find.text('Find nodes'));
-      expect(label.style!.fontSize, 16);
+      expect(label.style!.fontSize, ResourceMapPanelMetrics.optionLabel);
       expect(label.style!.fontWeight, FontWeight.w700);
       final textStyle = DefaultTextStyle.of(
         tester.element(find.text('Find nodes')),
@@ -629,7 +629,7 @@ void main() {
               final actionRect = tester.getRect(action);
               final labelRect = tester.getRect(label);
               final text = tester.widget<Text>(label);
-              expect(text.style!.fontSize, ResourceMapPanelMetrics.optionLabel);
+              expect(text.style!.fontSize, 19);
               expect(text.overflow, isNot(TextOverflow.ellipsis));
               expect(actionRect.contains(labelRect.topLeft), isTrue);
               expect(

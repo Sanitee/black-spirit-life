@@ -1,10 +1,12 @@
 import 'dart:io';
 
 import 'package:bdo_gathering_companion/bdo_gathering_companion.dart';
+import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../visual/foundations/theme_spec.dart';
+import '../resource_map/resource_map_theme_adapter.dart';
 import '../shared/shared_silver_amount.dart';
 import '../shared/source_availability_badges.dart';
 
@@ -36,21 +38,25 @@ class GatheringWorkspace extends StatelessWidget {
   const GatheringWorkspace({
     required this.dataDirectory,
     this.durabilityController,
+    this.marketRegion = 'eu',
     this.sharedMarketLoader,
     this.sharedMarketUpdates,
     this.marketFreshFor = const Duration(minutes: 2),
     this.theme,
     this.recipeChecklistBuilder,
+    this.itemLabel,
     this.recipeChecklistController,
     super.key,
   });
 
   final Directory dataDirectory;
   final GatheringDurabilityController? durabilityController;
+  final String marketRegion;
   final GatheringSharedMarketLoader? sharedMarketLoader;
   final Stream<GatheringMarketReceipt>? sharedMarketUpdates;
   final Duration marketFreshFor;
   final ValueListenable<ThemeSpec>? theme;
+  final Widget Function(String, Widget)? itemLabel;
   final GatheringRecipeChecklistBuilder? recipeChecklistBuilder;
   final GatheringRecipeChecklistController? recipeChecklistController;
 
@@ -60,19 +66,51 @@ class GatheringWorkspace extends StatelessWidget {
     if (source == null) {
       return ThemeSpecScope.maybeOf(context) == null
           ? _feature(null)
-          : _presentedFeature(null);
+          : _presentedFeature(ThemeSpecScope.of(context));
     }
     return ValueListenableBuilder<ThemeSpec>(
       valueListenable: source,
-      builder: (context, value, child) => ThemeSpecScope(
-        spec: value,
-        child: _presentedFeature(gatheringPaletteForTheme(value)),
-      ),
+      builder: (context, value, child) =>
+          ThemeSpecScope(spec: value, child: _presentedFeature(value)),
     );
   }
 
-  Widget _presentedFeature(CompanionVisualPalette? palette) =>
-      GatheringSharedMarketStyle(child: _feature(palette));
+  Widget _presentedFeature(ThemeSpec theme) {
+    final colors = resourceMapChromeThemeForPlannerTheme(theme);
+    final ornament = mapHeaderOrnament(theme);
+    return GatheringMapFrame(
+      ornament: ornament,
+      dock: (opacity, menu, footer) => ResourceMapChromeTheme(
+        data: colors.withUiOpacity(opacity),
+        child: ResourceMapFieldDesk(
+          title: 'Gathering Map',
+          headerOrnament: ornament,
+          controls: footer,
+          navigation: LayoutBuilder(
+            builder: (context, bounds) => !bounds.hasBoundedHeight
+                ? menu
+                : ResourceMapGlassPane.navigationViewport(
+                    context,
+                    sideInset: ResourceMapFieldDesk.sideInset,
+                    child: SingleChildScrollView(
+                      primary: false,
+                      key: const ValueKey('gathering-field-rail-scroll'),
+                      child: menu,
+                    ),
+                  ),
+          ),
+        ),
+      ),
+      pane: (opacity, radius, content) => ResourceMapChromeTheme(
+        data: colors.withUiOpacity(opacity),
+        child: ResourceMapGlassPane(radius: radius, child: content),
+      ),
+      child: GatheringSharedMarketStyle(
+        itemLabel: itemLabel,
+        child: _feature(gatheringPaletteForTheme(theme)),
+      ),
+    );
+  }
 
   Widget _feature(CompanionVisualPalette? palette) => GatheringCompanionFeature(
     recipeChecklistBuilder: recipeChecklistBuilder,
@@ -80,6 +118,7 @@ class GatheringWorkspace extends StatelessWidget {
     visualPalette: palette,
     dataDirectory: dataDirectory,
     durabilityController: durabilityController,
+    marketRegion: marketRegion,
     sharedMarketLoader: sharedMarketLoader,
     sharedMarketUpdates: sharedMarketUpdates,
     marketFreshFor: marketFreshFor,
@@ -89,10 +128,16 @@ class GatheringWorkspace extends StatelessWidget {
 
 /// Presentation adapter shared by the hosted feature and native review fixtures.
 class GatheringSharedMarketStyle extends StatelessWidget {
-  const GatheringSharedMarketStyle({required this.child, super.key});
+  const GatheringSharedMarketStyle({
+    required this.child,
+    this.itemLabel,
+    super.key,
+  });
+  final Widget Function(String, Widget)? itemLabel;
   final Widget child;
   @override
   Widget build(BuildContext context) => GatheringMarketPresentation(
+    itemLabel: itemLabel,
     stockBuilder: (context, {required stock, preorders, stockKey}) =>
         SourceAvailabilityBadges(
           stock: stock,

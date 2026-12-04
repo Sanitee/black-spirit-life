@@ -81,6 +81,20 @@ verify_pinned_file("${VELOPACK_IMPORT_LIBRARY}"
 set(FLUTTER_MANAGED_DIR "${CMAKE_CURRENT_SOURCE_DIR}/flutter")
 add_subdirectory(${FLUTTER_MANAGED_DIR})
 
+# Check item mappings AND decodable artwork before creating any Windows bundle.
+# Run Dart directly so this does not contend with Flutter's build lock.
+get_directory_property(BSL_FLUTTER_ROOT DIRECTORY "${FLUTTER_MANAGED_DIR}"
+  DEFINITION FLUTTER_ROOT)
+add_custom_target(BlackSpiritItemIcons
+  COMMAND "${BSL_FLUTTER_ROOT}/bin/cache/dart-sdk/bin/dart.exe"
+    "--packages=${CMAKE_CURRENT_SOURCE_DIR}/../.dart_tool/package_config.json"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../tool/verify_item_icons.dart"
+    "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/.."
+  COMMENT "Checking all bundled item icons"
+  VERBATIM)
+add_dependencies(flutter_assemble BlackSpiritItemIcons)
+
 # Application build; see runner/CMakeLists.txt.
 include(CTest)
 add_subdirectory("runner")

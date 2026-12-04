@@ -302,7 +302,7 @@ void main() {
     },
   );
 
-  test('substitute pricing accepts cheaper partial stock over full supply', () {
+  test('substitute pricing prefers full supply over cheaper partial stock', () {
     final result = engine.buildPlan(
       mode: CraftMode.processing,
       recipes: <String, Recipe>{
@@ -337,7 +337,7 @@ void main() {
 
     expect(
       result.firstWhereStep('Target').ingredients.single.name,
-      'Cheap but scarce',
+      'Fully stocked',
     );
   });
 
@@ -453,7 +453,7 @@ void main() {
 
     expect(
       result.firstWhereStep('Target').ingredients.single.name,
-      'Ignored inventory',
+      'Fully stocked',
     );
   });
 
@@ -596,8 +596,8 @@ void main() {
         .firstWhereStep('Target')
         .ingredients
         .single;
-    expect(chosenPartial.name, 'Worth two');
-    expect(chosenPartial.need, 40);
+    expect(chosenPartial.name, 'Worth one');
+    expect(chosenPartial.need, 70);
   });
 
   test('owned substitute fallback compares useful coverage, not raw units', () {

@@ -18,7 +18,7 @@ class OpportunitiesSizeTitleAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ContentSizeTitleAction(
-    label: 'Opportunities size',
+    label: 'Exchanges size',
     heading: 'Size',
     overlayId: 'opportunities-size',
     triggerKey: triggerKey,

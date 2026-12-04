@@ -14,6 +14,31 @@ void main() {
     repository = CatalogRepository(const BundledCatalogParser().parse(source));
   });
 
+  test('shared indexes reuse one snapshot and isolate replacement catalogs', () {
+    final original = repository.snapshot;
+    final shared = CatalogRepository.cached(original);
+    expect(CatalogRepository.cached(original), same(shared));
+    final replacement = CatalogSnapshot(
+      sourceSha256: original.sourceSha256,
+      sourceByteCount: original.sourceByteCount,
+      alchemy: original.alchemy,
+      cooking: original.cooking,
+      processing: original.processing,
+      supportingData: {
+        ...original.supportingData,
+        'itemIconGrades': {'Wheat': '4'},
+      },
+      collisions: original.collisions,
+    );
+    final replaced = CatalogRepository.cached(replacement);
+    expect(replaced, isNot(same(shared)));
+    expect(replaced.itemIconGrade('Wheat'), 4);
+    expect(shared.itemIconGrade('Wheat'), repository.itemIconGrade('Wheat'));
+    expect(shared.itemIconGrade('Wheat'), isNot(4));
+    expect(shared.iconDataUri(CraftMode.cooking, 'Wheat'),
+        repository.iconDataUri(CraftMode.cooking, 'Wheat'));
+  });
+
   test('exact icon spelling wins across a case-only collision', () {
     final lower = repository.iconDataUri(
       CraftMode.cooking,

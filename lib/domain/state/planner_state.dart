@@ -355,6 +355,19 @@ class AfkCraftProgress {
 bool _sameAfkIdentity(String left, String right) =>
     left.trim().toLowerCase() == right.trim().toLowerCase();
 
+enum MarketLoadingSpirit {
+  smoke('Smoke Spirit'),
+  blossom('Blossom chase');
+
+  const MarketLoadingSpirit(this.label);
+
+  static const defaultValue = MarketLoadingSpirit.smoke;
+  final String label;
+
+  static MarketLoadingSpirit? fromName(Object? name) =>
+      values.where((spirit) => spirit.name == name).firstOrNull;
+}
+
 class PlannerState {
   PlannerState({
     this.schemaVersion = 1,
@@ -369,6 +382,7 @@ class PlannerState {
     required this.marketTax,
     AfkWeightProfile? afkWeightProfile,
     this.showDeleteTools = false,
+    this.marketLoadingSpirit = MarketLoadingSpirit.defaultValue,
     double plannerContentScale = PlannerContentScale.defaultValue,
     Map<String, Object?> extensions = const {},
   }) : processingYields = _immutableMap(processingYields),
@@ -392,6 +406,7 @@ class PlannerState {
   final MarketTax marketTax;
   final AfkWeightProfile afkWeightProfile;
   final bool showDeleteTools;
+  final MarketLoadingSpirit marketLoadingSpirit;
   final double plannerContentScale;
   final Map<String, Object?> extensions;
 
@@ -413,6 +428,7 @@ class PlannerState {
     MarketTax? marketTax,
     AfkWeightProfile? afkWeightProfile,
     bool? showDeleteTools,
+    MarketLoadingSpirit? marketLoadingSpirit,
     double? plannerContentScale,
     Map<String, Object?>? extensions,
   }) => PlannerState(
@@ -429,6 +445,7 @@ class PlannerState {
     marketTax: marketTax ?? this.marketTax,
     afkWeightProfile: afkWeightProfile ?? this.afkWeightProfile,
     showDeleteTools: showDeleteTools ?? this.showDeleteTools,
+    marketLoadingSpirit: marketLoadingSpirit ?? this.marketLoadingSpirit,
     plannerContentScale: plannerContentScale ?? this.plannerContentScale,
     extensions: extensions ?? this.extensions,
   );
@@ -446,6 +463,7 @@ class PlannerState {
     'marketTax': marketTax.toJson(),
     'afkWeightProfile': afkWeightProfile.toJson(),
     'showDeleteTools': showDeleteTools,
+    'marketLoadingSpirit': marketLoadingSpirit.name,
     'plannerContentScale': plannerContentScale,
     if (extensions.isNotEmpty) 'extensions': extensions,
   };

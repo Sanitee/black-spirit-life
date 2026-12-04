@@ -100,7 +100,7 @@ void main() {
   test('stale and future books do not become preorder prices', () {
     final now = DateTime.utc(2026, 9, 24, 14);
     for (final time in [
-      now.subtract(const Duration(minutes: 6)),
+      now.subtract(const Duration(minutes: 61)),
       now.add(const Duration(seconds: 1)),
     ]) {
       final row = sharedMarketPriceRow(

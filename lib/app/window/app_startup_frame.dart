@@ -9,9 +9,10 @@ import 'app_title_bar.dart';
 /// Native client-area frame shared by loading, failure, and first-launch
 /// migration surfaces before the full planner workspace is available.
 class AppStartupFrame extends StatelessWidget {
-  const AppStartupFrame({required this.child, super.key});
+  const AppStartupFrame({required this.child, this.backgroundColor, super.key});
 
   final Widget child;
+  final Color? backgroundColor;
 
   @override
   Widget build(BuildContext context) {
@@ -30,7 +31,9 @@ class AppStartupFrame extends StatelessWidget {
           children: <Widget>[
             const AppTitleBar(),
             Expanded(
-              child: spec.isSakuraNightGarden
+              child: backgroundColor != null
+                  ? ColoredBox(color: backgroundColor!, child: content)
+                  : spec.isSakuraNightGarden
                   ? SakuraNightGardenBackdrop(child: content)
                   : StandardBackdrop(
                       backgroundId: context.standardVisual.backgroundId,

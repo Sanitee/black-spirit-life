@@ -1103,7 +1103,13 @@ void _expectSummary(
     final finder = find.byKey(
       ValueKey('planner-craft-quantity:${step.name}:${entry.key}'),
     );
-    expect(tester.widget<Text>(finder).data, formatQuantity(entry.value));
+    expect(
+      tester.widget<Text>(finder).data,
+      formatQuantity(
+        entry.value,
+        fractionDigits: entry.key == 'Results' ? 0 : null,
+      ),
+    );
     expect(tester.widget<Text>(finder).style?.fontSize, 16);
     expect(tester.widget<Text>(finder).style?.fontWeight, FontWeight.w700);
     final valueBounds = tester.getRect(finder);

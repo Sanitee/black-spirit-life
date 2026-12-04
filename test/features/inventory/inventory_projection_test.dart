@@ -13,6 +13,48 @@ import 'package:flutter_test/flutter_test.dart';
 import 'inventory_test_fixture.dart';
 
 void main() {
+  test('folded catalog collisions retain active-mode recipe identity and spelling', () {
+    final base = inventoryCatalog();
+    final herb = base.alchemy.items['Sunrise Herb']!;
+    final other = base.alchemy.items['Salt']!;
+    final cooking = ModeCatalog(
+      mode: CraftMode.cooking,
+      items: {
+        ...base.cooking.items,
+        ' Sunrise Herb ': herb,
+        'SUNRISE HERB': other,
+      },
+      iconDataUris: base.cooking.iconDataUris,
+      defaults: base.cooking.defaults,
+      metadata: base.cooking.metadata,
+      searchAliases: base.cooking.searchAliases,
+    );
+    final controller = PlannerApplicationController(
+      catalog: CatalogSnapshot(
+        sourceSha256: 'folded-collision-fixture',
+        sourceByteCount: 1,
+        alchemy: base.alchemy,
+        cooking: cooking,
+        processing: base.processing,
+        supportingData: base.supportingData,
+        collisions: const [],
+      ),
+      initialState: inventoryDocument(showDeleteTools: false),
+      saveState: (state) async => state,
+      saveDebounce: Duration.zero,
+    );
+    addTearDown(controller.dispose);
+    for (final mode in CraftMode.values) {
+      final projection = InventoryProjection.assemble(controller.modes[mode]!);
+      final item = projection.items.singleWhere((item) => item.name.trim().toLowerCase() == 'sunrise herb');
+      final expectedMode = mode == CraftMode.cooking ? CraftMode.cooking : CraftMode.alchemy;
+      final expectedKey = mode == CraftMode.cooking ? ' Sunrise Herb ' : 'Sunrise Herb';
+      expect(item.name, expectedKey.trim(), reason: mode.name);
+      expect(item.recipe, same(controller.modes[expectedMode]!.recipes[expectedKey]), reason: mode.name);
+      expect(item.sourceNote, 'Gathered near Heidel roads.');
+    }
+  });
+
   test('production quality alternatives match Avalonia inventory groups', () {
     final catalog = const BundledCatalogParser().parse(
       File('assets/data/app-data.json').readAsStringSync(),

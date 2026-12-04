@@ -1,6 +1,8 @@
 import '../../domain/opportunities/exchange_models.dart';
 import 'exchange_additional_items.dart';
 
+part 'exchange_wallet_catalog.dart';
+
 const _loml = ExchangeSource(
   'Official Land of the Morning Light exchanges',
   'https://blackdesert.pearlabyss.com/Asia/fr-FR/News/Notice/Detail?_boardNo=3855',
@@ -16,6 +18,10 @@ const _life = ExchangeSource(
 const _fairy = ExchangeSource(
   'Official Fairy’s Breath changes · 14 May 2026',
   'https://blackdesert.pearlabyss.com/Asia/en-US/News/Notice/Detail?_boardNo=13195',
+);
+const _novemberRewards = ExchangeSource(
+  'NA/EU patch notes · 26 November 2026',
+  'https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US',
 );
 const _boss = ExchangeSource(
   'Official Morning Light Boss Token exchanges',
@@ -75,6 +81,66 @@ const _courserMaterials = ExchangeSource(
 /// No buyPrice field is used as sale income.
 const exchangeItems = <int, ExchangeItem>{
   ...additionalExchangeItems,
+  ..._walletItems,
+  980202: ExchangeItem(
+    id: 980202,
+    name: "Seal of the Undying",
+    iconAsset: 'assets/opportunities/items/980202.webp',
+  ),
+  17795: ExchangeItem(
+    id: 17795,
+    name: "Combat/Skill EXP Exchange Coupon",
+    iconAsset: 'assets/opportunities/items/17795.webp',
+  ),
+  767984: ExchangeItem(
+    id: 767984,
+    name: "Rare Belongings of an Adventurer",
+    iconAsset: 'assets/opportunities/items/767984.webp',
+  ),
+  761907: ExchangeItem(
+    id: 761907,
+    name: "Bundle of 1,000 Crow Coins",
+    iconAsset: 'assets/opportunities/items/761907.webp',
+  ),
+  756310: ExchangeItem(
+    id: 756310,
+    name: "Crow's Sacred Chest",
+    iconAsset: 'assets/opportunities/items/756310.webp',
+  ),
+  1161: ExchangeItem(
+    id: 1161,
+    name: "Perfume of Charm",
+    iconAsset: 'assets/opportunities/items/1161.webp',
+    marketable: true,
+    vendorSellPrice: 100000,
+  ),
+  1200: ExchangeItem(
+    id: 1200,
+    name: "Perfume of Insight",
+    iconAsset: 'assets/opportunities/items/1200.webp',
+    marketable: true,
+    vendorSellPrice: 156540,
+  ),
+  721062: ExchangeItem(
+    id: 721062,
+    name: "Crow Coin Bundle",
+    iconAsset: 'assets/opportunities/items/721062.webp',
+  ),
+  65632: ExchangeItem(
+    id: 65632,
+    name: "Finto's Filling Juice",
+    iconAsset: 'assets/opportunities/items/65632.webp',
+  ),
+  65633: ExchangeItem(
+    id: 65633,
+    name: "Finto's Sweet Juice",
+    iconAsset: 'assets/opportunities/items/65633.webp',
+  ),
+  65634: ExchangeItem(
+    id: 65634,
+    name: "Finto's Fresh Juice",
+    iconAsset: 'assets/opportunities/items/65634.webp',
+  ),
   761321: ExchangeItem(
     id: 761321,
     name: "Morning's Gratitude Token",
@@ -1195,7 +1261,9 @@ ExchangeCurrency _currency({
   required List<ExchangeRoute> routes,
   List<String> notes = const [],
   List<ExchangeSource> sources = const [],
+  ExchangeSource? identitySource,
   bool legacy = false,
+  DateTime? availableBefore,
 }) {
   final item = exchangeItems[itemId]!;
   return ExchangeCurrency(
@@ -1203,6 +1271,7 @@ ExchangeCurrency _currency({
     item: item,
     sourceActivity: activity,
     legacy: legacy,
+    availableBefore: availableBefore,
     routes: List.unmodifiable([
       ...routes,
       if (item.vendorSellPrice != null)
@@ -1216,7 +1285,10 @@ ExchangeCurrency _currency({
         ),
     ]),
     notes: notes,
-    sources: List.unmodifiable([_itemSource(itemId), ...sources]),
+    sources: List.unmodifiable([
+      identitySource ?? _itemSource(itemId),
+      ...sources,
+    ]),
   );
 }
 
@@ -1240,11 +1312,12 @@ ExchangeRoute _worker(String species, int iconId, String npc) => ExchangeRoute(
 
 /// Reviewed exchange options, not a claim to cover every event token or shop
 /// in the game. See the source review for explicit exclusions.
-final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
+final List<ExchangeCurrency> _allExchangeCurrencies = List.unmodifiable([
   _currency(
     id: 'sangpyeong',
     itemId: 66771,
-    activity: 'Land of the Morning Light',
+    activity:
+        'Land of the Morning Light quests and Black Shrine rewards. Take coins from inventory to the NPC listed for your reward.',
     sources: [_loml],
     notes: const [
       'Each row is a separate choice.',
@@ -1517,6 +1590,9 @@ final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
     id: 'fairys-breath',
     itemId: 821371,
     activity: 'Gathering',
+    notes: const [
+      'Take Fairy’s Breath from inventory to Dalishain in a major city.',
+    ],
     sources: [_fairy],
     routes: [
       _route('fairy-grass', 10, 5439, 30, 'Dalishain · major cities'),
@@ -1612,11 +1688,95 @@ final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
     ],
   ),
   _currency(
+    id: 'seal-of-the-undying-20261126',
+    itemId: 980202,
+    activity: 'Pit of the Undying · Weekly duels',
+    notes: const ['Uses seals earned from 26 Nov 2026.'],
+    identitySource: const ExchangeSource(
+      'New seal · Korean client',
+      'https://bdocodex.com/kr/item/980202/',
+    ),
+    sources: [_novemberRewards],
+    routes: [
+      // (reward item, seal cost, quantity, exchange limit)
+      for (final (item, cost, quantity, limit) in const [
+        (17795, 6000, 1, 1),
+        (289250, 9000, 1, 1),
+        (289200, 3000, 1, 2),
+        (289150, 2000, 1, 2),
+        (289100, 1000, 1, 2),
+        (16080, 700, 1000, 5),
+        (761907, 50, 1, 10),
+        (890001, 150, 1, 10),
+        (761801, 10, 1, 10),
+        (767984, 600, 1, 5),
+      ])
+        _route(
+          'undying-family-$item',
+          cost,
+          item,
+          quantity,
+          'Manage Currency',
+          limit: ExchangeLimit.family(limit),
+          sources: [_novemberRewards],
+        ),
+      for (final (item, cost, quantity, limit) in const [
+        (820022, 80, 10, 1),
+        (1178, 80, 10, 1),
+        (734, 80, 10, 1),
+        (771, 80, 10, 1),
+        (748, 80, 10, 1),
+        (1161, 80, 10, 1),
+        (1200, 80, 10, 1),
+        (576, 10, 10, 5),
+        (733, 10, 5, 5),
+        (16080, 100, 100, 5),
+        (756310, 100, 1, 5),
+      ])
+        _route(
+          'undying-weekly-$item',
+          cost,
+          item,
+          quantity,
+          'Manage Currency',
+          limit: ExchangeLimit.weekly(limit),
+          sources: [_novemberRewards],
+        ),
+      for (final (item, cost) in const [
+        (17572, 20),
+        (752023, 1),
+        (721062, 10),
+        (45026, 3),
+        (65633, 1),
+        (65634, 1),
+        (65632, 1),
+      ])
+        _route(
+          'undying-repeat-$item',
+          cost,
+          item,
+          1,
+          'Manage Currency',
+          sources: [_novemberRewards],
+        ),
+    ],
+  ),
+  _currency(
     id: 'morning-light-boss-token',
     itemId: 761952,
-    activity: 'Land of the Morning Light world bosses',
-    sources: [_boss, _bossCrystalLimit],
+    activity:
+        'Land of the Morning Light world bosses · Hwanghae party boss hauls',
+    sources: [_boss, _bossCrystalLimit, _novemberRewards],
     routes: [
+      _route(
+        'morning-token-family-embers',
+        2,
+        767079,
+        50,
+        'Manage Currency',
+        limit: const ExchangeLimit.unconfirmed(),
+        sources: [_itemSource(761952)],
+      ),
       _route(
         'morning-token-gold',
         1,
@@ -1649,151 +1809,7 @@ final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
     id: 'hunters-seal',
     itemId: 44186,
     activity: 'Bosses and combat rewards',
-    notes: const ['Only the current repeatable exchanges are included.'],
-    routes: [
-      _route('hunter-black-stone', 3, 16001, 1, 'Manage Currency'),
-      _route('hunter-weapon-reform', 5, 4910, 1, 'Manage Currency'),
-      _route('hunter-armor-reform', 5, 4911, 1, 'Manage Currency'),
-    ],
-  ),
-  _currency(
-    id: 'imperial-cuisine-seal',
-    itemId: 1017,
-    activity: 'Imperial Cooking delivery',
-    notes: const [
-      'These are Golden Seals, not the older Shiny or separate Splendid seals.',
-      'Equipment rewards are unenhanced.',
-    ],
-    routes: [
-      for (final entry in const [
-        (10000, 705037, 1),
-        (10000, 16486, 1),
-        (10000, 16487, 1),
-        (500, 3743, 1),
-        (400, 4992, 1),
-        (200, 16181, 1),
-        (100, 5861, 1),
-        (50, 9065, 50),
-        (50, 9064, 100),
-      ])
-        _route(
-          'cuisine-seal-${entry.$2}',
-          entry.$1,
-          entry.$2,
-          entry.$3,
-          'Manage Currency',
-          notes: entry.$2 == 16181
-              ? const [
-                  'The tool inside is random. Its resale value is not estimated.',
-                ]
-              : const [],
-        ),
-    ],
-  ),
-  _currency(
-    id: 'imperial-alchemy-seal',
-    itemId: 1018,
-    activity: 'Imperial Alchemy delivery',
-    notes: const [
-      'These are Golden Seals, not the older Shiny or separate Splendid seals.',
-      'Equipment rewards are unenhanced.',
-    ],
-    routes: [
-      for (final entry in const [
-        (5000, 705047, 1),
-        (5000, 16482, 1),
-        (5000, 16479, 1),
-        (250, 4994, 1),
-        (100, 3744, 1),
-        (100, 5862, 1),
-        (80, 16181, 1),
-        (40, 4918, 1),
-      ])
-        _route(
-          'alchemy-seal-${entry.$2}',
-          entry.$1,
-          entry.$2,
-          entry.$3,
-          'Manage Currency',
-          notes: entry.$2 == 16181
-              ? const [
-                  'The tool inside is random. Its resale value is not estimated.',
-                ]
-              : const [],
-        ),
-      _route(
-        'alchemy-seal-trace-box',
-        50,
-        5960,
-        50,
-        'Manage Currency',
-        containerItemId: 8072,
-        notes: const [
-          'Open the Imperial Trace Box to receive 50 Trace of Nature.',
-        ],
-        sources: [_itemSource(8072)],
-      ),
-    ],
-  ),
-  _currency(
-    id: 'imperial-training-seal',
-    itemId: 1020,
-    activity: 'Imperial Horse delivery',
-    notes: const [
-      'These are Golden Seals, not the separate Splendid seals.',
-      'Equipment rewards are unenhanced.',
-    ],
-    routes: [
-      for (final entry in const [
-        (100, 705015, 1),
-        (100, 705156, 1),
-        (50, 52506, 1),
-        (50, 52606, 1),
-        (50, 52706, 1),
-        (50, 52906, 1),
-        (50, 52806, 1),
-        (40, 757032, 1),
-        (40, 757030, 1),
-        (15, 50018, 1),
-        (12, 66191, 1),
-        (12, 4993, 1),
-        (5, 50006, 1),
-        (2, 16069, 1),
-        (2, 8071, 1),
-        (1, 50802, 1),
-        (1, 50803, 1),
-      ])
-        _route(
-          'training-seal-${entry.$2}',
-          entry.$1,
-          entry.$2,
-          entry.$3,
-          'Manage Currency',
-          notes: entry.$2 == 16069 || entry.$2 == 8071
-              ? const [
-                  'The reward inside is random. Its resale value is not estimated.',
-                ]
-              : const [],
-        ),
-      _route(
-        'training-seal-vera',
-        100,
-        47594,
-        1,
-        'Manage Currency',
-        limit: const ExchangeLimit.oncePerFamily(),
-        requirements: const [
-          'Confirm this exchange is available in your Manage Currency.',
-        ],
-        sources: [
-          _itemSource(1020),
-          const ExchangeSource(
-            'Official Imperial Training exchange announcement',
-            'https://store.steampowered.com/news/posts/?appids=582660&enddate=1600788879',
-          ),
-        ],
-      ),
-    ],
+    routes: [..._hunterSealRoutes()],
   ),
   _currency(
     id: 'atanis-element',
@@ -1873,39 +1889,6 @@ final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
           ),
         ],
       ),
-    ],
-  ),
-  _currency(
-    id: 'imperial-fishing-seal',
-    itemId: 1019,
-    activity: 'Imperial Fishing delivery',
-    notes: const [
-      'These are the current Golden seals, not the Shiny or Splendid versions.',
-      'Equipment rewards are unenhanced.',
-    ],
-    routes: [
-      for (final entry in const [
-        (2000, 705052),
-        (250, 4995),
-        (250, 4988),
-        (70, 44164),
-        (50, 49717),
-        (50, 49718),
-        (50, 49719),
-        (50, 49720),
-        (40, 49705),
-        (40, 49706),
-        (40, 49707),
-        (40, 49708),
-        (25, 50809),
-      ])
-        _route(
-          'fishing-seal-${entry.$2}',
-          entry.$1,
-          entry.$2,
-          1,
-          'Manage Currency',
-        ),
     ],
   ),
   _currency(
@@ -2315,4 +2298,104 @@ final List<ExchangeCurrency> exchangeCatalog = List.unmodifiable([
         ),
     ],
   ),
+  ..._walletCurrencies(),
 ]);
+
+List<ExchangeCurrency> exchangeCatalogAt(DateTime time) => List.unmodifiable(
+  _allExchangeCurrencies.where(
+    (c) => c.availableBefore == null || time.isBefore(c.availableBefore!),
+  ),
+);
+
+List<ExchangeCurrency> get exchangeCatalog {
+  final now = DateTime.now().toUtc();
+  final day = DateTime.utc(now.year, now.month, now.day);
+  if (_catalogDay != day) {
+    _catalogDay = day;
+    _todayCatalog = exchangeCatalogAt(day);
+  }
+  return _todayCatalog;
+}
+
+DateTime? _catalogDay;
+List<ExchangeCurrency> _todayCatalog = const [];
+
+// Physical items that can be taken from inventory to an exchange NPC.
+const exchangeInventoryIds = {
+  66771,
+  66783,
+  821371,
+  820014,
+  9780,
+  9781,
+  9795,
+  9796,
+  9799,
+  757004,
+  44328,
+  54031,
+  756056,
+  761321,
+};
+
+String _exchangeSearchText(String value) =>
+    value.toLowerCase().replaceAll(RegExp("['’]"), '');
+
+typedef ExchangeRewardOffer = ({ExchangeRoute route, ExchangeReward reward});
+
+List<ExchangeRewardOffer> findExchangeRewardOffers(
+  ExchangeCurrency currency,
+  String query,
+) {
+  final text = _exchangeSearchText(query).trim();
+  if (text.isEmpty) return const [];
+  final terms = text.split(RegExp(r'\s+'));
+  bool matches(ExchangeReward reward) =>
+      terms.every(_exchangeSearchText(reward.name).contains);
+  return [
+    for (final route in currency.routes)
+      for (final reward in [
+        ...route.rewards,
+        if (route.rewardContainer != null)
+          ExchangeReward.item(route.rewardContainer),
+      ])
+        if (matches(reward)) (route: route, reward: reward),
+  ];
+}
+
+List<ExchangeCurrency> findExchangeCurrencies(
+  String query, {
+  required int Function(ExchangeCurrency) owned,
+}) {
+  final terms = _exchangeSearchText(
+    query,
+  ).trim().split(RegExp(r'\s+')).where((term) => term.isNotEmpty);
+  int rank(ExchangeCurrency c) {
+    final name = _exchangeSearchText(c.item.name);
+    if (terms.every(name.contains)) return 0;
+    if (findExchangeRewardOffers(c, query).isNotEmpty) return 1;
+    final text = [
+      name,
+      c.sourceActivity,
+      ...c.routes.expand(
+        (r) => [
+          r.location,
+          if (r.rewardContainer != null) r.rewardContainer!.name,
+          ...r.rewards.map((v) => v.name),
+        ],
+      ),
+    ].join(' ').toLowerCase();
+    return terms.every(_exchangeSearchText(text).contains) ? 2 : 3;
+  }
+
+  final matches = [
+    for (final c in exchangeCatalog)
+      (currency: c, rank: rank(c), held: owned(c) > 0),
+  ]..removeWhere((entry) => entry.rank == 3);
+  matches.sort((a, b) {
+    if (a.rank != b.rank) return a.rank.compareTo(b.rank);
+    if (a.held != b.held) return a.held ? -1 : 1;
+    return a.currency.item.name.compareTo(b.currency.item.name);
+  });
+  return [for (final entry in matches) entry.currency];
+}

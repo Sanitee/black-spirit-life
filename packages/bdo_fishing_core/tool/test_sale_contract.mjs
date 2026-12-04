@@ -53,24 +53,63 @@ check("sessionOriginWorld({locationName:'Velia'})", null);
 run("state.nodes=[{world:{x:0,z:0}}]");
 check("sessionOriginWorld({locationName:'Unknown place'})", null);
 run("state.nodes=[]");
-assert.match(run("offerDestinationOptions('Old town & trader')"), /Old town &amp; trader/);
+run(`
+  state.map.worldTransform={left:0,top:0,sectorPerPixel:1,positionFactor:1};
+  const table={rgb:1,name:'Test event spot',zoneRole:'named-table',center:{x:0,y:0}};
+  state.zones=[table];
+  state.zoneByRgb.set(1,table);
+  state.nodes=[{name:'Far trader',waypointId:1853,world:{x:1470500,z:0}},
+    {name:'Local trader',waypointId:1,world:{x:0,z:0}}];
+  globalThis.route={locationName:'Old spot label',zoneRgb:1,zoneName:table.name};
+`);
+check("sessionOriginWorld(route).basis", "table-center");
+check("sessionOriginWorld({locationName:'Test event spot'}).basis", "table-center");
+check("sessionOriginWorld({zoneRgb:1,zoneName:'Somewhere else'})", null);
+check("sessionOriginWorld({...route,point:{x:1470500,y:0}}).exact", true);
+check("saleOffersFor(route)[0].distance", 100);
+check("saleOffersFor(route).find(x=>x.name==='Local trader').distance", 0);
+check("saleOffersFor({...route,sale:{destination:'Far trader',distanceBonusPercent:0}})[0].distance", 100);
+check("saleOffersFor({...route,sale:{destination:'Local trader',distanceBonusPercent:55}})[0].distance", 0);
+check("saleOffersFor({...route,sale:{details:{traders:[{name:'Far trader',distance:0,quotes:{1:117}}]}}})[0].distance", 100);
+check("saleOffersFor({...route,sale:{details:{traders:[{name:'Far trader',distance:0,quotes:{1:117}}]}}})[0].quotes[1]", 117);
+check("saleOffersFor({...route,point:{x:1470500,y:0},sale:{destination:'Far trader',distanceBonusPercent:100}})[0].distance", 0);
+check("saleOffersFor({locationName:'Unknown',sale:{destination:'Far trader',distanceBonusPercent:0}})[0].distance", null);
+check("saleOffersFor({locationName:'Unknown',sale:{destination:'Far trader',distanceBonusPercent:65}})[0].distance", 65);
+check("distanceBonusBetween({x:0,z:0},{world:{x:3000000,z:0}})", 150);
+run(`
+  state.saleOriginReference=[
+    {rgb:2,name:'Old event beach',x:147050,z:0},
+    {rgb:3,name:'Test event spot',x:294100,z:0}
+  ];
+`);
+check("sessionOriginWorld({locationName:' Old  Event Beach ',zoneRgb:1}).x", 147050);
+check("sessionOriginWorld({locationName:'Test event spot',zoneRgb:3}).x", 0);
+check("sessionOriginWorld({locationName:'Old event beach',zoneName:'Test event spot',zoneRgb:1})", null);
+check("sessionOriginWorld({locationName:'Old event beach',point:{x:123,y:40}}).x", 123);
+run("state.map.worldTransform=null");
+check("sessionOriginWorld({locationName:'Old event beach',point:{x:123,y:40}}).x", 147050);
+check("sessionOriginWorld({locationName:'South of Old event beach'})", null);
+check("saleOriginChoices(namedSaleSpots())[0].places.length", 2);
+run("state.nodes=[]");
+assert.match(run("sellingTraderOptions('Old town & trader')"), /Old town &amp; trader/);
 checks++;
 run(`
   globalThis.savedRender=renderSaleOffers;
+  globalThis.savedClock=renderSaleClock;
   renderSaleOffers=()=>{};
-  const stub=()=>({classList:{toggle(){},remove(){}},setAttribute(){},dataset:{}});
-  for(const key of ['saleTitle','saleOrigin','saleTankValue','saleBargain','saleSoldAt',
-    'saleFinalAmount','saleDelete','saleBackdrop']) els[key]=stub();
+  renderSaleClock=()=>{};
+  const stub=()=>({classList:{toggle(){},remove(){}},setAttribute(){},focus(){},dataset:{}});
+  for(const key of ['saleClose','saleModal','saleFinalAmount','saleDelete','saleBackdrop']) els[key]=stub();
   state.sessions=[{id:'old',items:[],sale:{destination:'Old town & trader',
     distanceBonusPercent:123,bargainBonusPercent:12.5,finalAmount:12345,
     marketPercent:90,soldAt:'2026-11-01T10:00:00Z'}}];
   openSalePlanner('old');
 `);
-check("state.salePlanner.offers[0].destination", 'Old town & trader');
+check("state.salePlanner.offers[0].name", 'Old town & trader');
 check("state.salePlanner.offers[0].distance", 123);
-check("els.saleBargain.textContent", '12,5%');
+check("saleBargainBonus(salePlannerSession())", 12.5);
 check("els.saleFinalAmount.value", '12.345');
-run('renderSaleOffers=savedRender');
+run('renderSaleOffers=savedRender; renderSaleClock=savedClock');
 run(`globalThis.synthetic = {
   id:'synthetic-sale', tradingRank:'Guru', tradingLevel:100,
   items:[{itemId:1,name:'Test fish A',count:2,unitPrice:100},
@@ -89,25 +128,77 @@ run(`
   request=async (url, options)=>{sent.push({url,payload:JSON.parse(options.body)});};
   loadSessions=async()=>{}; closeSalePlanner=()=>{}; renderJournal=()=>{};
   showToast=message=>notices.push(message);
-  Object.assign(els, {saleSoldAt:{value:'2026-11-02T12:00'},
-    saleFinalAmount:{value:'123.456',focus(){}},saleSave:{disabled:false}});
+  Object.assign(els, {saleFinalAmount:{value:'123.456',focus(){}},saleSave:{disabled:false},
+    saleEstimate:{disabled:false},saleDelete:{disabled:false}});
   state.sessions=[synthetic];
-  state.salePlanner={sessionId:synthetic.id,selected:0,
-    offers:[{destination:'Synthetic destination',distance:100,quotes:{1:130,2:80}}]};
+  state.salePlanner={sessionId:synthetic.id,date:'2026-11-02',hour:12,minute:0,
+    offers:[{name:'Synthetic destination',distance:100}],
+    picks:new Map([['1',{trader:'Synthetic destination',distance:100,percentage:130}],['2',{trader:'Synthetic destination',distance:100,percentage:80}]]),
+    quotes:new Map([['Synthetic destination',{1:130,2:80}]])};
 `);
 for (const bonus of [0,12.5,50]) {
   run(`synthetic.sale={bargainBonusPercent:${bonus}}`);
-  await run('saveRecordedSale()');
+  await run('saveRecordedSale("actual")');
   check('sent.at(-1).payload.bargainBonusPercent', bonus);
   check('sent.at(-1).payload.finalAmount', 123456);
   check('els.saleSave.disabled', false);
 }
 run("sent.length=0; els.saleFinalAmount.value='0'");
-await run('saveRecordedSale()');
+await run('saveRecordedSale("actual")');
 check('sent.length', 0);
-assert.match(html, /before freshness and assuming a successful bargain/);
-assert.match(html, /Distance is approximate/);
-assert.match(html, /Imperial delivery is not included/);
+await run('saveRecordedSale("estimated")');
+check('sent.at(-1).payload.details.kind', 'estimated');
+check('sent.at(-1).payload.finalAmount', 2220);
+run(`
+  sent.length=0;
+  state.salePlanner.offers[0].distance=null;
+  for (const route of state.salePlanner.picks.values()) route.distance=null;
+`);
+check('saleAmounts(synthetic, sessionCatches(synthetic)).total', null);
+check('saleAmounts(synthetic, sessionCatches(synthetic)).offer', 740);
+await run('saveRecordedSale("estimated")');
+check('sent.length', 0);
+run("els.saleFinalAmount.value='123.456'");
+await run('saveRecordedSale("actual")');
+check('sent.at(-1).payload.details.traders[0].distance', 0);
+check('sent.at(-1).payload.finalAmount', 123456);
+run(`
+  synthetic.items=[{itemId:1,name:'Large catch',count:100,unitPrice:1000},
+    {itemId:2,name:'At boundary',count:1,unitPrice:1000},
+    {itemId:3,name:'Over boundary',count:1,unitPrice:1000}];
+  synthetic.sale={bargainBonusPercent:0};
+  state.salePlanner={sessionId:synthetic.id,planMode:'convenient',planMarket:'EU:serendia:1',picks:new Map(),
+    availableOffers:[{name:'Bukpo',distance:0}],
+    market:{region:'EU',group:'Serendia',channel:1,records:new Map([['EU:serendia',
+      [100,85,84].map((percentage,i)=>({channel:1,trader:'Bukpo',itemId:i+1,percentage})).concat(
+      [70,100,100].map((percentage,i)=>({channel:2,trader:'Bukpo',itemId:i+1,percentage}))) ]])}};
+  applySalePlan(sessionCatches(synthetic));
+`);
+check("state.salePlanner.picks.get('1').channel.channel",1);
+check("state.salePlanner.picks.get('2').channel.channel",1);
+check("state.salePlanner.picks.get('3').channel.channel",2);
+check('state.salePlanner.planExceptions',1);
+run("state.salePlanner.market.channel=2; applySalePlan(sessionCatches(synthetic))");
+check("state.salePlanner.picks.get('2').channel.channel",1);
+run("state.salePlanner.planMode='profit'; applySalePlan(sessionCatches(synthetic))");
+check("state.salePlanner.picks.get('2').channel.channel",2);
+check("state.salePlanner.picks.get('3').percentage",100);
+run("state.salePlanner.planMode='manual'; state.salePlanner.market.channel=1; applySalePlan(sessionCatches(synthetic))");
+check("state.salePlanner.picks.get('2').channel.channel",2);
+check('saleQuoteFor({quotes:{}},synthetic.items[0])',null);
+check('saleQuoteFor({quotes:{1:100}},synthetic.items[0])',100);
+run(`state.salePlanner.picks.clear();
+  state.salePlanner.market.records.get('EU:serendia').forEach(record=>{if(record.itemId===3)record.percentage=null;});
+  state.salePlanner.planMode='convenient'; applySalePlan(sessionCatches(synthetic));`);
+check('state.salePlanner.planFallback',true);
+check("state.salePlanner.picks.has('3')",false);
+check('saleAmounts(synthetic,synthetic.items).total',null);
+check('saleCandidateRoutes(sessionCatches(synthetic)[2]).length',0);
+run("state.salePlanner.market.region='NA'; state.salePlanner.picks.clear()");
+check('saleCandidateRoutes(sessionCatches(synthetic)[0]).length',0);
+assert.match(html, /id="saleTitle">Selling/);
+assert.match(html, /id="saleTraders"/);
+assert.match(html, /Record estimated sale/);
 assert.doesNotMatch(fs.readFileSync(script, 'utf8'), />Fish tank value</);
 checks += 4;
 console.log(JSON.stringify({syntheticOnly:true,checks,personalDataAccess:false}));

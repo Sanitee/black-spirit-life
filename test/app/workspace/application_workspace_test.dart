@@ -590,9 +590,9 @@ void main() {
       expect(find.byType(SnackBar), findsNothing);
       expect(
         tester.getRect(find.byKey(ApplicationCopyToastKeys.surface)).top,
-        52,
+        40,
       );
-      await tester.pump(const Duration(milliseconds: 1349));
+      await tester.pump(const Duration(milliseconds: 1849));
       expect(find.byKey(ApplicationCopyToastKeys.overlay), findsOneWidget);
       await tester.pump(const Duration(milliseconds: 1));
       expect(find.byKey(ApplicationCopyToastKeys.overlay), findsNothing);

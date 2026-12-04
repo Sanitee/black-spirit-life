@@ -159,7 +159,7 @@ class _DataViewState extends State<DataView> {
       _session._personalDataPath.text = personalDataPath;
     }
     _changes = Listenable.merge(<Listenable>[
-      ...widget.controller.modes.values.map((mode) => mode.state),
+      ...widget.controller.modes.values.map((mode) => mode.contentState),
       widget.controller.activeMode,
       widget.controller.deleteToolsEnabled,
       widget.controller.marketTax,

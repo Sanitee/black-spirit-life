@@ -99,8 +99,18 @@ final class InventoryProjection {
     final editedNames = <String>{};
     final aliasKeywordsByName = <String, List<String>>{};
 
-    void addRecipe(Map<String, Recipe> target, String name, Recipe recipe) {
-      if (!target.keys.any((existing) => _same(existing, name))) {
+    final recipeNames = <String>{};
+    final bundledNames = <String>{};
+    void addRecipe(
+      Map<String, Recipe> target,
+      Set<String> names,
+      String name,
+      Recipe recipe,
+    ) {
+      // The first spelling and recipe win, just as in the former scan.
+      // Folding each existing key again for every insertion made first-open
+      // preparation quadratic in the size of the bundled catalog.
+      if (names.add(_fold(name))) {
         target[name] = recipe;
       }
     }
@@ -168,10 +178,10 @@ final class InventoryProjection {
       final state = states[index];
       for (final entry in modeControllers[index].recipes.entries) {
         recordTaxonomyRecipe(entry.key, entry.value, mode);
-        addRecipe(recipes, entry.key, entry.value);
+        addRecipe(recipes, recipeNames, entry.key, entry.value);
       }
       for (final entry in owner.catalog.forMode(mode).items.entries) {
-        addRecipe(bundledItems, entry.key, entry.value);
+        addRecipe(bundledItems, bundledNames, entry.key, entry.value);
       }
       for (final entry in state.ingredientMeta.entries) {
         metadataByName.putIfAbsent(_fold(entry.key), () => entry.value);
@@ -193,6 +203,12 @@ final class InventoryProjection {
       }
     }
     final bundledByName = _foldedValues(bundledItems);
+    // Preserve the first case-insensitive match used by the former linear
+    // lookup, without rescanning the complete catalog for every item.
+    final recipesByName = <String, Recipe>{};
+    for (final entry in recipes.entries) {
+      recipesByName.putIfAbsent(_fold(entry.key), () => entry.value);
+    }
     final inventoryByName = _foldedValues(
       owner.documentSnapshot.alchemy.inventory,
     );
@@ -219,7 +235,7 @@ final class InventoryProjection {
     final items = <InventoryItemRecord>[];
     for (final name in names.values) {
       final foldedName = _fold(name);
-      final recipe = _foldedRecipe(recipes, foldedName);
+      final recipe = recipesByName[foldedName];
       // Keep existing belongings accessible without suggesting archived items
       // to people who do not own them. No saved amount is removed.
       if (isTemporarilyArchivedItem(name, itemId: recipe?.marketId) &&
@@ -349,13 +365,6 @@ final class InventoryProjection {
   }) => items
       .where((item) => _same(item.category, category) && item.matches(search))
       .toList(growable: false);
-}
-
-Recipe? _foldedRecipe(Map<String, Recipe> recipes, String foldedName) {
-  for (final entry in recipes.entries) {
-    if (_fold(entry.key) == foldedName) return entry.value;
-  }
-  return null;
 }
 
 const _craftedBloods = <String>{

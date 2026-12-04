@@ -171,6 +171,7 @@ class PortableV4Codec {
     }
     if (scopes.settings) {
       data['processingYields'] = state.processingYields;
+      data['marketLoadingSpirit'] = state.marketLoadingSpirit.name;
       data['plannerContentScale'] = state.plannerContentScale;
       data['afkWeightProfile'] = _withoutExtensions(
         state.afkWeightProfile.toJson(),
@@ -253,6 +254,7 @@ class PortableV4Codec {
       'marketTax',
       'afkWeightProfile',
       'plannerContentScale',
+      'marketLoadingSpirit',
     }, r'$.data');
 
     final presentModes = <CraftMode>{};
@@ -343,6 +345,12 @@ class PortableV4Codec {
     }
     if (scopes.settings && afkWeightProfile != null) {
       result = result.copyWith(afkWeightProfile: afkWeightProfile);
+    }
+    final spirit = MarketLoadingSpirit.fromName(
+      _caseValueOptional(data, 'marketLoadingSpirit'),
+    );
+    if (scopes.settings && spirit != null) {
+      result = result.copyWith(marketLoadingSpirit: spirit);
     }
     final plannerContentScale = _caseValueOptional(data, 'plannerContentScale');
     if (scopes.settings && plannerContentScale != null) {

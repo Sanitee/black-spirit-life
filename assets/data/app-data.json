@@ -3227,6 +3227,8 @@
     "Perfume of Tenacity": {
       "type": "alchemy",
       "baseOutput": 1,
+      "outputMin": 1,
+      "outputMax": 1,
       "group": "Perfumes",
       "ingredients": [
         {
@@ -4824,6 +4826,8 @@
     "Corrupt Oil of Immortality": {
       "type": "alchemy",
       "baseOutput": 1,
+      "outputMin": 1,
+      "outputMax": 1,
       "group": "Oils",
       "ingredients": [
         {
@@ -7426,7 +7430,8 @@
     "Morning Light Boss Token": "data:image/webp;base64,UklGRpwKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAAA////////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD///////////////////////////////////////8AAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg4wIAABANAJ0BKiwALAAQAEwA28xOivNXWYMz6HPPWTY+lTF22K4n2zep8qix0+qR/Sf9byufl/97/Yj4BvIA9kfoqnA575TWB+DJiyvbHl2yIqO17jCt+HWu8fvdJcHmHlZtO2B4HHxwnosUzIbObQOD34AAAOZXWx7/TpR+uidrc+6ZwOHMuEt9xdp1FOgNcnxzznfx86fU3RJ0BAq1V3VJDD1ede02Jaw90r82P/xFAAu3kf1Mgf/ES/GuKwoz17LA02+kBwZd4oIG/RWfXEt6AQ/+YZmoaPBnAN2XXCY+AdVapuGTq/W0R1Wl+R5XEBFcqqLI9f0jqnokYkn9YVep1IjHxME8WX8CgkFBRJVj8XsZzxOQHclxVDmO8ILd6HkyePypjpjMvEaUaU+4H+r4PqFqxDTGdhj+jQH7T9mKKtZtX1yZw4my8z66KP/lYwzBXQo8y4DXY158sYBy784N6AXNjtCiwJOr1ygyK110YpeviYT7FfWWYF7kwQBqIWGdqf2j09JEJO4+uijSlbnlAy8/cUej1IHTryZxs7/nAwPNU7ZynBDDsZnw31rn2Lkb3Wr9oLh8fJHTEQTQLDou23Oc0FDUaXdoJT1y3P3yJHKY+ST3z150MiW57z811tu7t9q540Mh4PrlqQBqfqOXlW3/+XCnKT6G5ZhljpZS+/1TlJUEpu3gROciyBbt+KEkEHVtl1zkYsDZMudRRAxMPoeXbKXOIQ7iiUlyAgw+2R3Ln/sbKPoh69KiINo+gyuIRsxUPe9Uh39+Q14QJnJVBpyLxUlT8ZLR2fYR0lNxp783FCXULVTWe7Z2FCTItScqyCbd8nMMJI9eNbx4lrxjBA+y8SmZgltW2/H7f/gO+tq12HCskyQwY9ORvA0Aw1MIVc58vUlHswPz338uZ5DX+Sa/0yB8P6pZasPnMu//hdYUWCxW9tX/s5Ds4fbONEx2pkJIjy5+cXz0BI3q6gpxbFtAAAAA",
     "Dormant Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
     "Finely Polished Pine Plywood": "data:image/webp;base64,UklGRoAJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8A////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAAAA/////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggxwEAAJAHAJ0BKiwALAAQAEwDOR9bqoVAOi9HZ8hZQVanmZ+AF2ATIByo5WzpsYniRIukdV7PKRh+k524DFD9a0M8zf95IbrKQAD+663/+adS5HerlNEQ9vXcBNfTXCFDT66Xw2d/Dtj9vjeWwrkNj8kCGq8zDTXIjUZ69UXqxj4xylWucAkP7xc6MZEvNq8ywqqJTNZe/3q//4QH/8Ca//44lxVR4tolc2Jo27ahSYS5i95mtd6NEpbF2pNX3cMbU6skCkkXosB0nwAXAiopoaQb6+Na/y3IMruGwYjN4+eofjr9pw2mb8xySyyZasWPPiXYKZq6BNUtSJ3nJ2iQ9r6fhHfqJ7FXb//VtmfB2lPbHj9BnwZmHQj71+fE/iqJU3B8uZNDgn3v582ys8y/kUWY0VaWttAW08c+lpfg9GULXtU6NvGV9aEBRhdNG+wji06yqDVVTeH8985+YY3Ql5qIajJFeDbuBAWSVkQCntzU/cqdhPCQEGywONrD6JIJB2Z4f5cua1pgmmOJh+H/BWFgNUsm+7CTw7Fex+nWAi8MgaRWBnS39tbPcFQYJhLDyjeLSWIOCUCJFi3hINTh9JXn/zqgm/KDEYAAAA==",
-    "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA=="
+    "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
+    "High-Quality Pepper": "data:image/webp;base64,UklGRmgJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//wD///////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAD///////8AAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAP///////wAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA////////////////////////////AAD/////////AAAAAAAAAAAAAAAAAAD/////////AAAAAP////8AAP////8AAP//////////AAAAAAAAAAAAAAAAAAD//////wAAAAAAAAD/AAAA/wAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAA//8AAAD/AAAAAAAA////AAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAP//////AAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggrwEAAPAHAJ0BKiwALAAQAEwDuHop7GVQqAdEzo9Jrk3HODsBlAnPz1H+t7kQtyzV1OM8t9b58tLqp6KOQjAjn40ZI0NheAMWZy4lGAD+7s2U//auIQai+3J5tqs+a6NDoDpMAzmzCvBhjO2IucizdH730RdR45D1OYrpQzoj0rIF7pYSF9SOcq4+ZopNDtuI9J8c7qbJlGFbmWnP9eKdfFj7lRcj7n3Q5P4V5eWi129j6/0fHtbKOX73QAFm4v3FhnUZ6iQSkbyqPQ34//ExX+yf70tbPZAo8aeTjB8j5BlwiEE8h/iQFxtHsySGYl+ZpmPPbz1ck05NQPDziaf/mcOO/DW7F9eB9q2v39461C55uEy3d+iWkzQNfquKb0RaGQPLdl6HLfWCgB7SSTMgnsq83EUqUeiuQ8FXrjfVomyEPJc0gH0ucDvjcIVTKX4j2mYcDifmJuAIT8xvelSAoNQ7wIYy7/L3LWZDIUfFhUymhcV/CyI0KspbOzcKXDR3I0ihxIkJepAZIhlYsvz/9P7/vHfEVXKvkreU2YEuRaMggWp5Bt9grVdBVNfCG4QpqnAAAA=="
   },
   "groupOverrides": {
     "looney elixir": "Elixirs",
@@ -15462,6 +15467,7 @@
       },
       "Base Sauce": {
         "type": "gathered",
+        "npcPrice": 40,
         "baseOutput": 1,
         "group": "Processing",
         "ingredients": [],
@@ -17370,6 +17376,7 @@
       },
       "Spring Water": {
         "type": "gathered",
+        "npcPrice": 30,
         "baseOutput": 1,
         "group": "Gatherables",
         "ingredients": [],
@@ -17405,6 +17412,7 @@
       },
       "Mungbean": {
         "type": "gathered",
+        "npcPrice": 1000,
         "baseOutput": 1,
         "group": "Base Items",
         "ingredients": [],
@@ -17440,6 +17448,7 @@
       },
       "Red Bean": {
         "type": "gathered",
+        "npcPrice": 2000,
         "baseOutput": 1,
         "group": "Base Items",
         "ingredients": [],
@@ -17454,6 +17463,7 @@
       },
       "Corn Oil": {
         "type": "gathered",
+        "npcPrice": 40,
         "baseOutput": 1,
         "group": "Base Items",
         "ingredients": [],
@@ -17475,6 +17485,7 @@
       },
       "Jujube": {
         "type": "gathered",
+        "npcPrice": 3200,
         "baseOutput": 1,
         "group": "Base Items",
         "ingredients": [],
@@ -18424,7 +18435,8 @@
       "Morning Light Boss Token": "data:image/webp;base64,UklGRpwKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAAA////////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD///////////////////////////////////////8AAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg4wIAABANAJ0BKiwALAAQAEwA28xOivNXWYMz6HPPWTY+lTF22K4n2zep8qix0+qR/Sf9byufl/97/Yj4BvIA9kfoqnA575TWB+DJiyvbHl2yIqO17jCt+HWu8fvdJcHmHlZtO2B4HHxwnosUzIbObQOD34AAAOZXWx7/TpR+uidrc+6ZwOHMuEt9xdp1FOgNcnxzznfx86fU3RJ0BAq1V3VJDD1ede02Jaw90r82P/xFAAu3kf1Mgf/ES/GuKwoz17LA02+kBwZd4oIG/RWfXEt6AQ/+YZmoaPBnAN2XXCY+AdVapuGTq/W0R1Wl+R5XEBFcqqLI9f0jqnokYkn9YVep1IjHxME8WX8CgkFBRJVj8XsZzxOQHclxVDmO8ILd6HkyePypjpjMvEaUaU+4H+r4PqFqxDTGdhj+jQH7T9mKKtZtX1yZw4my8z66KP/lYwzBXQo8y4DXY158sYBy784N6AXNjtCiwJOr1ygyK110YpeviYT7FfWWYF7kwQBqIWGdqf2j09JEJO4+uijSlbnlAy8/cUej1IHTryZxs7/nAwPNU7ZynBDDsZnw31rn2Lkb3Wr9oLh8fJHTEQTQLDou23Oc0FDUaXdoJT1y3P3yJHKY+ST3z150MiW57z811tu7t9q540Mh4PrlqQBqfqOXlW3/+XCnKT6G5ZhljpZS+/1TlJUEpu3gROciyBbt+KEkEHVtl1zkYsDZMudRRAxMPoeXbKXOIQ7iiUlyAgw+2R3Ln/sbKPoh69KiINo+gyuIRsxUPe9Uh39+Q14QJnJVBpyLxUlT8ZLR2fYR0lNxp783FCXULVTWe7Z2FCTItScqyCbd8nMMJI9eNbx4lrxjBA+y8SmZgltW2/H7f/gO+tq12HCskyQwY9ORvA0Aw1MIVc58vUlHswPz338uZ5DX+Sa/0yB8P6pZasPnMu//hdYUWCxW9tX/s5Ds4fbONEx2pkJIjy5+cXz0BI3q6gpxbFtAAAAA",
       "Dormant Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
       "Finely Polished Pine Plywood": "data:image/webp;base64,UklGRoAJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8A////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAAAA/////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggxwEAAJAHAJ0BKiwALAAQAEwDOR9bqoVAOi9HZ8hZQVanmZ+AF2ATIByo5WzpsYniRIukdV7PKRh+k524DFD9a0M8zf95IbrKQAD+663/+adS5HerlNEQ9vXcBNfTXCFDT66Xw2d/Dtj9vjeWwrkNj8kCGq8zDTXIjUZ69UXqxj4xylWucAkP7xc6MZEvNq8ywqqJTNZe/3q//4QH/8Ca//44lxVR4tolc2Jo27ahSYS5i95mtd6NEpbF2pNX3cMbU6skCkkXosB0nwAXAiopoaQb6+Na/y3IMruGwYjN4+eofjr9pw2mb8xySyyZasWPPiXYKZq6BNUtSJ3nJ2iQ9r6fhHfqJ7FXb//VtmfB2lPbHj9BnwZmHQj71+fE/iqJU3B8uZNDgn3v582ys8y/kUWY0VaWttAW08c+lpfg9GULXtU6NvGV9aEBRhdNG+wji06yqDVVTeH8985+YY3Ql5qIajJFeDbuBAWSVkQCntzU/cqdhPCQEGywONrD6JIJB2Z4f5cua1pgmmOJh+H/BWFgNUsm+7CTw7Fex+nWAi8MgaRWBnS39tbPcFQYJhLDyjeLSWIOCUCJFi3hINTh9JXn/zqgm/KDEYAAAA==",
-      "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA=="
+      "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
+      "High-Quality Pepper": "data:image/webp;base64,UklGRmgJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//wD///////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAD///////8AAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAP///////wAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA////////////////////////////AAD/////////AAAAAAAAAAAAAAAAAAD/////////AAAAAP////8AAP////8AAP//////////AAAAAAAAAAAAAAAAAAD//////wAAAAAAAAD/AAAA/wAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAA//8AAAD/AAAAAAAA////AAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAP//////AAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggrwEAAPAHAJ0BKiwALAAQAEwDuHop7GVQqAdEzo9Jrk3HODsBlAnPz1H+t7kQtyzV1OM8t9b58tLqp6KOQjAjn40ZI0NheAMWZy4lGAD+7s2U//auIQai+3J5tqs+a6NDoDpMAzmzCvBhjO2IucizdH730RdR45D1OYrpQzoj0rIF7pYSF9SOcq4+ZopNDtuI9J8c7qbJlGFbmWnP9eKdfFj7lRcj7n3Q5P4V5eWi129j6/0fHtbKOX73QAFm4v3FhnUZ6iQSkbyqPQ34//ExX+yf70tbPZAo8aeTjB8j5BlwiEE8h/iQFxtHsySGYl+ZpmPPbz1ck05NQPDziaf/mcOO/DW7F9eB9q2v39461C55uEy3d+iWkzQNfquKb0RaGQPLdl6HLfWCgB7SSTMgnsq83EUqUeiuQ8FXrjfVomyEPJc0gH0ucDvjcIVTKX4j2mYcDifmJuAIT8xvelSAoNQ7wIYy7/L3LWZDIUfFhUymhcV/CyI0KspbOzcKXDR3I0ihxIkJepAZIhlYsvz/9P7/vHfEVXKvkreU2YEuRaMggWp5Bt9grVdBVNfCG4QpqnAAAA=="
     },
     "groupOverrides": {},
     "meta": {},
@@ -19290,7 +19302,7 @@
       "canonicalName": "Ancient Magic Crystal - Addis",
       "itemId": 15649,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19314,6 +19326,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19321,7 +19349,7 @@
       "canonicalName": "Ancient Magic Crystal - Carmae",
       "itemId": 15605,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19345,6 +19373,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19352,7 +19396,7 @@
       "canonicalName": "Ancient Magic Crystal - Cobelinus",
       "itemId": 15602,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19376,6 +19420,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19383,7 +19443,7 @@
       "canonicalName": "Ancient Magic Crystal - Harphia",
       "itemId": 15601,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19407,6 +19467,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19414,7 +19490,7 @@
       "canonicalName": "Ancient Magic Crystal - Hystria",
       "itemId": 15604,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19438,6 +19514,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19445,7 +19537,7 @@
       "canonicalName": "Ancient Magic Crystal - Viper",
       "itemId": 15603,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19469,6 +19561,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19476,7 +19584,7 @@
       "canonicalName": "Ancient Magic Crystal of Crimson Flame - Power",
       "itemId": 15606,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19500,6 +19608,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19507,7 +19631,7 @@
       "canonicalName": "Ancient Magic Crystal of Nature - Adamantine",
       "itemId": 15616,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19531,6 +19655,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19538,7 +19678,7 @@
       "canonicalName": "Ancient Magic Crystal of Nature - Fighting Spirit",
       "itemId": 15712,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19562,6 +19702,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -19569,7 +19725,7 @@
       "canonicalName": "Ancient Magic Crystal of Nature - Giant",
       "itemId": 15714,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -19590,6 +19746,22 @@
               "url": "https://www.naeu.playblackdesert.com/de-DE/Wiki?wikiNo=44",
               "supports": [
                 "current-mechanic"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
               ]
             }
           ]
@@ -20293,7 +20465,7 @@
       "routes": [
         {
           "kind": "replacement_item",
-          "summary": "For Awakened Spirit's Crystal, use the obtainable named variant Black Essence: Black Spirit Crystal. Exchange 20 Golden Seal - [Imperial Conquest] through Manage Currency.",
+          "summary": "For Awakened Spirit's Crystal, use the obtainable named variant Black Essence: Black Spirit Crystal. Exchange 20 Imperial Reward Seal - [Subjugation] through Manage Currency.",
           "availability": "permanent",
           "confidence": "high",
           "sources": [
@@ -22749,7 +22921,7 @@
       "canonicalName": "Combined Magic Crystal - Gervish",
       "itemId": 15662,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -22773,6 +22945,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -22780,7 +22968,7 @@
       "canonicalName": "Combined Magic Crystal - Hoom",
       "itemId": 15664,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -22804,6 +22992,22 @@
               ]
             }
           ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
         }
       ]
     },
@@ -22811,7 +23015,7 @@
       "canonicalName": "Combined Magic Crystal - Macalod",
       "itemId": 15663,
       "status": "reviewed",
-      "reviewedAt": "2026-07-24",
+      "reviewedAt": "2026-11-26",
       "routes": [
         {
           "kind": "monster_drop",
@@ -22832,6 +23036,22 @@
               "url": "https://www.naeu.playblackdesert.com/de-DE/Wiki?wikiNo=44",
               "supports": [
                 "current-mechanic"
+              ]
+            }
+          ]
+        },
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
               ]
             }
           ]
@@ -46746,7 +46966,7 @@
       "routes": [
         {
           "kind": "npc_exchange",
-          "summary": "Exchange Golden Seal - [Imperial Training] ×1 or Horse Race Seal ×1 in Manage Currency.",
+          "summary": "Exchange Imperial Reward Seal - [Training] ×1 or Horse Race Seal ×1 in Manage Currency.",
           "availability": "permanent",
           "confidence": "high",
           "sources": [
@@ -50077,7 +50297,7 @@
       "routes": [
         {
           "kind": "npc_exchange",
-          "summary": "Exchange 40 Old Moon Grand Prix Coins with Gula at Stonetail Horse Ranch, or exchange 40 Golden Seal - [Imperial Training] through Manage Currency.",
+          "summary": "Exchange 40 Old Moon Grand Prix Coins with Gula at Stonetail Horse Ranch, or exchange 25 Imperial Reward Seal - [Training] through Manage Currency.",
           "availability": "permanent",
           "confidence": "high",
           "sources": [
@@ -50348,7 +50568,7 @@
       "routes": [
         {
           "kind": "npc_exchange",
-          "summary": "Exchange Golden Seal - [Imperial Training] ×1 or Horse Race Seal ×2 in Manage Currency.",
+          "summary": "Exchange Imperial Reward Seal - [Training] ×1 or Horse Race Seal ×2 in Manage Currency.",
           "availability": "permanent",
           "confidence": "high",
           "sources": [
@@ -57280,6 +57500,102 @@
           ]
         }
       ]
+    },
+    "Ancient Magic Crystal of Abundance - Armor": {
+      "canonicalName": "Ancient Magic Crystal of Abundance - Armor",
+      "itemId": 15610,
+      "status": "reviewed",
+      "routes": [
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ],
+      "reviewedAt": "2026-11-26"
+    },
+    "Ancient Magic Crystal of Enchantment - Agility": {
+      "canonicalName": "Ancient Magic Crystal of Enchantment - Agility",
+      "itemId": 15624,
+      "status": "reviewed",
+      "routes": [
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ],
+      "reviewedAt": "2026-11-26"
+    },
+    "Ancient Magic Crystal of Abundance - Resonance": {
+      "canonicalName": "Ancient Magic Crystal of Abundance - Resonance",
+      "itemId": 15614,
+      "status": "reviewed",
+      "routes": [
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ],
+      "reviewedAt": "2026-11-26"
+    },
+    "Ancient Magic Crystal of Abundance - Healing": {
+      "canonicalName": "Ancient Magic Crystal of Abundance - Healing",
+      "itemId": 15613,
+      "status": "reviewed",
+      "routes": [
+        {
+          "kind": "container",
+          "summary": "Field bosses · Chance from a Magic Crystal Box.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "NA/EU field boss rewards · 26 Nov 2026",
+              "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10869&countryType=en-US",
+              "supports": [
+                "container-contents",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ],
+      "reviewedAt": "2026-11-26"
     }
   },
   "vendorInfo": {
@@ -133104,7 +133420,8 @@
       "Morning Light Boss Token": "data:image/webp;base64,UklGRpwKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAAAA////////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD///////////////////////////////////////8AAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP///////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg4wIAABANAJ0BKiwALAAQAEwA28xOivNXWYMz6HPPWTY+lTF22K4n2zep8qix0+qR/Sf9byufl/97/Yj4BvIA9kfoqnA575TWB+DJiyvbHl2yIqO17jCt+HWu8fvdJcHmHlZtO2B4HHxwnosUzIbObQOD34AAAOZXWx7/TpR+uidrc+6ZwOHMuEt9xdp1FOgNcnxzznfx86fU3RJ0BAq1V3VJDD1ede02Jaw90r82P/xFAAu3kf1Mgf/ES/GuKwoz17LA02+kBwZd4oIG/RWfXEt6AQ/+YZmoaPBnAN2XXCY+AdVapuGTq/W0R1Wl+R5XEBFcqqLI9f0jqnokYkn9YVep1IjHxME8WX8CgkFBRJVj8XsZzxOQHclxVDmO8ILd6HkyePypjpjMvEaUaU+4H+r4PqFqxDTGdhj+jQH7T9mKKtZtX1yZw4my8z66KP/lYwzBXQo8y4DXY158sYBy784N6AXNjtCiwJOr1ygyK110YpeviYT7FfWWYF7kwQBqIWGdqf2j09JEJO4+uijSlbnlAy8/cUej1IHTryZxs7/nAwPNU7ZynBDDsZnw31rn2Lkb3Wr9oLh8fJHTEQTQLDou23Oc0FDUaXdoJT1y3P3yJHKY+ST3z150MiW57z811tu7t9q540Mh4PrlqQBqfqOXlW3/+XCnKT6G5ZhljpZS+/1TlJUEpu3gROciyBbt+KEkEHVtl1zkYsDZMudRRAxMPoeXbKXOIQ7iiUlyAgw+2R3Ln/sbKPoh69KiINo+gyuIRsxUPe9Uh39+Q14QJnJVBpyLxUlT8ZLR2fYR0lNxp783FCXULVTWe7Z2FCTItScqyCbd8nMMJI9eNbx4lrxjBA+y8SmZgltW2/H7f/gO+tq12HCskyQwY9ORvA0Aw1MIVc58vUlHswPz338uZ5DX+Sa/0yB8P6pZasPnMu//hdYUWCxW9tX/s5Ds4fbONEx2pkJIjy5+cXz0BI3q6gpxbFtAAAAA",
       "Dormant Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
       "Finely Polished Pine Plywood": "data:image/webp;base64,UklGRoAJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8A////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAD///////////////////////////////////////////8AAAAAAAAAAAAA/////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAAA//////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAA/////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAP///////////////////////////////////////////////wAAAAAAAAAA////////////////////////////////////////////////AAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAAAA/////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggxwEAAJAHAJ0BKiwALAAQAEwDOR9bqoVAOi9HZ8hZQVanmZ+AF2ATIByo5WzpsYniRIukdV7PKRh+k524DFD9a0M8zf95IbrKQAD+663/+adS5HerlNEQ9vXcBNfTXCFDT66Xw2d/Dtj9vjeWwrkNj8kCGq8zDTXIjUZ69UXqxj4xylWucAkP7xc6MZEvNq8ywqqJTNZe/3q//4QH/8Ca//44lxVR4tolc2Jo27ahSYS5i95mtd6NEpbF2pNX3cMbU6skCkkXosB0nwAXAiopoaQb6+Na/y3IMruGwYjN4+eofjr9pw2mb8xySyyZasWPPiXYKZq6BNUtSJ3nJ2iQ9r6fhHfqJ7FXb//VtmfB2lPbHj9BnwZmHQj71+fE/iqJU3B8uZNDgn3v582ys8y/kUWY0VaWttAW08c+lpfg9GULXtU6NvGV9aEBRhdNG+wji06yqDVVTeH8985+YY3Ql5qIajJFeDbuBAWSVkQCntzU/cqdhPCQEGywONrD6JIJB2Z4f5cua1pgmmOJh+H/BWFgNUsm+7CTw7Fex+nWAi8MgaRWBnS39tbPcFQYJhLDyjeLSWIOCUCJFi3hINTh9JXn/zqgm/KDEYAAAA==",
-      "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA=="
+      "Fairy's Breath": "data:image/webp;base64,UklGRmoKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAv//////////////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////////wICAgIC/wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////8CAv///wICAgICAgICAgICAgICAgICAgICAgIC//////////////////////////8CAgIC/wICAgICAgICAgICAgICAgICAgL/////////////////////////////Av8CAgICAgICAgICAgICAgICAgICAv////////////////////////////////8C/wICAgICAgICAgICAgIC/wIC/////////////////////////////////////wICAgICAgICAgICAgICAgL//////////////////////////////////////wICAgICAgICAgICAgICAv////////////////////////////////////////8CAgICAgICAgICAgIC/////////////////////////////////////////wICAgICAgICAgICAgL/////////////////////////////////////////AgICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL//////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAv////////////////////////////////////////////8CAgICAgICAgIC//////////////////////////////////////////////8CAgICAgICAgIC/////////////////////////////////////////////wICAgICAgICAgL/////////////////////////////////////////////AgICAgICAgICAgL///////////////////////////////////////////8CAgICAgICAgICAv///////////////////////////////////////////wICAgICAgICAgICAv//////////////////////////////////////////AgICAgICAgICAgIC//////////////////////////////////////////8CAgICAgICAgICAgL//////////////////////////////////////////wICAgICAgICAgICAgL///////////////////////////////////////8CAgICAgICAgICAgICAv///////////////////////////////////////wICAgICAgICAgICAgICAv//////////////////////////////////////AgICAgICAgICAgICAgICAv///////////////////////////////////wICAgICAgICAgICAgICAgICAv//////////////////////////////////AgICAgICAgICAgICAgICAgICAv///////////////////////////////wICAgICAgICAgICAgICAgICAgICAgL///////////////////////////8CAgICAgICAgICAgICAgIC/wICAgICAgIC////////////////////////AgICAgICAgICAgICAgICAgICAgICAgICAgIC/////////////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL//////////////wICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgL/////AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgBWUDggsQIAABAMAJ0BKiwALAAQAEwDdG8JLqD8IK/eO/QC+M8QBaAclv/B8Qfx/9Fe4f9cv+sMMl9Aj+S/6L8o8L/nL79pvbj7hjzkuoa3kQiMCObBCt7Tn0yp/6kEpVVMuA05I4lJSWWnYwNUGN4qQAD+TO0NCE55ILHnLuH1YpfAj0WVaZ8Aj9dZ1GjLC50R43rj/nwYfEPhRFJD+KmxU/DFKghUUn+kWkbcjNZfvTTG9KuKzXaoSHMb4//8cTsG9hiRalDNe9W2mTEQwlpJboJFX/HeX/6c//pJR3HiqDxxG5Pkwi5jaPMFF6yssBjqqWJaz+IHLTd+AJciTlGwfMuHM4Oqh/s5hQIvLr7T3LZV+jb1d42Wf/yz9ulueaulGJv3SOaWqNh//IJrtcJWfXsUVjLWQ2tEIr3oXtoeNC1wiQhI+v5bd54z4sXfy8uUzdHcp2u9KCIhABg3j3y/+I3if6P9H7TBt+Ac//v6bF7o3Tn7vzVhtKVvHzFP4R+Fh1KfY9/p+bV7KxbJq9ib4l8oijwhZfy5cdkS39uiiVb/FkZWav5P/fTxYxbwNJCMxC0c3qHHwGqDtKZqg5//0390SFzpxh04E/4Bp7GHGt68pD0JOjrZf//XOwQ1w007+I/+HY9EDSuTze1lEwvno60SaBTjYxNqbZydOOYma+c41VMt7vVOhZYNqTDVJ8aGKD2S/ZhT4d88T/Zfo1AItRAlOU3H5awxHzjOb5aAO+uVWeJ3gl8/fucqCNgcvj5VubRy9DQdFR+C3kfTAPAaqbUcFm7Af6Ph9E1L2hiawG1J88r6xOfjNPKvKuLzM3AX5fcUtE7fNovAuyLnWDU2+H5JxK1gf1X/+R/Sa/8GevUHltf/4sA+/fyvLOZeHotBkXspb7jkEjfMliMHnTtzk7voPSFOEOAAAA==",
+      "High-Quality Pepper": "data:image/webp;base64,UklGRmgJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//wD///////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAD///////8AAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAP///////wAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA////////////////////////////AAD/////////AAAAAAAAAAAAAAAAAAD/////////AAAAAP////8AAP////8AAP//////////AAAAAAAAAAAAAAAAAAD//////wAAAAAAAAD/AAAA/wAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAA//8AAAD/AAAAAAAA////AAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAP//////AAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggrwEAAPAHAJ0BKiwALAAQAEwDuHop7GVQqAdEzo9Jrk3HODsBlAnPz1H+t7kQtyzV1OM8t9b58tLqp6KOQjAjn40ZI0NheAMWZy4lGAD+7s2U//auIQai+3J5tqs+a6NDoDpMAzmzCvBhjO2IucizdH730RdR45D1OYrpQzoj0rIF7pYSF9SOcq4+ZopNDtuI9J8c7qbJlGFbmWnP9eKdfFj7lRcj7n3Q5P4V5eWi129j6/0fHtbKOX73QAFm4v3FhnUZ6iQSkbyqPQ34//ExX+yf70tbPZAo8aeTjB8j5BlwiEE8h/iQFxtHsySGYl+ZpmPPbz1ck05NQPDziaf/mcOO/DW7F9eB9q2v39461C55uEy3d+iWkzQNfquKb0RaGQPLdl6HLfWCgB7SSTMgnsq83EUqUeiuQ8FXrjfVomyEPJc0gH0ucDvjcIVTKX4j2mYcDifmJuAIT8xvelSAoNQ7wIYy7/L3LWZDIUfFhUymhcV/CyI0KspbOzcKXDR3I0ihxIkJepAZIhlYsvz/9P7/vHfEVXKvkreU2YEuRaMggWp5Bt9grVdBVNfCG4QpqnAAAA=="
     },
     "groupOverrides": {},
     "meta": {
@@ -142255,7 +142572,8 @@
     "morning light boss token": 3,
     "dormant fairy's breath": 3,
     "finely polished pine plywood": 3,
-    "fairy's breath": 3
+    "fairy's breath": 3,
+    "high-quality pepper": 1
   },
   "itemIconEmptyArtwork": [
     "[event] drieghan fragments",
@@ -142420,7 +142738,8 @@
     "821472": 3,
     "890054": 3,
     "890055": 2,
-    "980170": 3
+    "980170": 3,
+    "7323": 1
   },
   "itemIconArtwork": {
     "[1st anniversary] moon and stars earrings a": "data:image/webp;base64,UklGRjYJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAD///8AAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAP////8AAP///wAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAD///////8A/wAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAD/AAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAA/wD//////////wAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAA//////8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggfQEAANAIAJ0BKiwALAAQAEwCzm/0CXQJtV4hvhx9gC0bvwAwsnrEd/akDzP1U/v6yVDbKzjUlDjVu5R2nLpsewG+m/BKYdeuYisSNGj/GvcNEgAA/uuD/6k//+o1v/+oUC66pZjpUWwDqlYZ5f5oyffgYJ2igVXyWehaBlUybVr2Snq4Itf/cG/HDqFLd6FtvF9J/c5/2L9EE22M9wtJxtFQ55oLZuklJrqkn9ancDrWv0KMSI+WDFpY62dnxTsgWwtCUEhp92xbYtmzyvR3HUFqVOb93HWwLjZOMS044uTaLas4fK1kcX99f8clj0QfEvb1/wdN0M4RQYYTtIs999YGLKpma+Yt/TVicAyNSLB4/Dsqxe7vdcO9NV4uGj54m2f8uf9lP/9iH/6O8eglUqvHCHtGHebBuQsE+mltnLiXzcfgrbEvm4/AcWc0hmT/fN+9W3Hvb92MheVWJJ/57H/r7jLhcx62Fnn2EdMiMb0v9PfmxkQkOyaDJAIR6gwAAAA=",
@@ -146438,7 +146757,8 @@
     "perfume of resolve": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAsCAYAAAAehFoBAAAQaElEQVR4nIVZD1RTV5r/vfeSEAyERDBCYQMRBLFUhGJRiuNZWqpV26qd9nTr1G51tlu3lp3W7ky3S52zbbfOOuOeM47dabvzp2PHs+60Y/9orUilh4HBoghCqWgWjNKkSaM0MRB5Jry8Pd9974VHdHd/53y5971333u/97vf/e53bzi/8xgA8PQDgAMvcGpdoJ+rvHEKQBZVqXSbrHHteoGtEL3eXiOANABmALZ0cSjqvC8bZJ1PumE2l1P7SQDXWJm7kO6Vi6JB2R6PyqL6MAAS/YTpbQAi+WZm7ildCx1RDTPIpkAjrZGVvOFLBj1ZKp33ZZ+tf6vsLAAyYjcLQLp6X7r6Tk41/fsF1bRrsPpEzhViBio9dvMNN3N6svvCbWka0cNfn7S5x31UT+u+2OlQiWptGdn8RrGj/q0ydsJ5Xw4e9de9qxLWTBNFI6YnqkE+uz6XtSOF6ZjqHruZlfov1H8xKWfoFz1ZZdYC7fr97nFfYYGtcCrf5oyq59JUsuKDfYGOpbvCqb3CNXwhngAwplqIut4Wiwpho8WgI0ruIFUPr57Neu9kmLmH1cfcgcgybp7ZZpnzOz+hA7qZnbySSLAvL8jIY086YpYnPWcCcC3O7fGcCbxVXlP9mwujF+zznPPo8uwQ/hPhM1YUPeE9Z68aR0/LB6hcOy3YJPczKvoBVBY+UIK2+06x57s+j8Oz1Ihbw3bWrvCc8N1LC6R3T58beGdZ46Obxr4Z5bPnOtFhjSZFPem0zPAh5hIqURPZH4ePVHrOBJ4ksg2bq29veKLqzdDV0EvhSPjRC6MXSA0N88J91tV9TeUfaSf6D0vYtzX+7wC2a2QJbc9lyJ5lJrntWYtMpPXoXB9H9lzngrFvRukwkdpd+Vdjuuig+pR3wq9dj9FgVeuntTJ0NfStzWobtmfZEbpKPQwmdfiMtRjAG1QnhSvXCjTeP+38fkt/5/db9nVsOUqGLQ+H1rtOxE5Su1//wS6PLpBYF3Ssi71X/77xobFvRv+alNXcsyAS13yd82WZoLkE+SIHWeDNlhyDRprUPmKWtcjwJrlGeU11s3o8O3Q1NBtZR23kEgAaAdwjrdl566Y3TNj3VAz9HyfceVOr33TeX9w/+tFIv/P+YsSD2Vd0oq0L/WXG+1TZuNPMXVogYdxkTZIl4h6EBa/VCF8WRU8wwlq4IcKCl0unxpry9iGrU7JkWKPRici6YMAHW4b5T+q1W8iOiE/HaxpLDmzdtYq96OiB/exixR2rmYmGMM63DF8+/HzLOjqfO7FdI8z63ZruFXeuPSnXu/NfWe7O31EsZFA0oUEnX7QB/kyzHMxQyFKpEJMFIjsjNo5ZHOTHbLRGJyKW6ERkxJKROaARVQ01jSWvbd21ij/VOszue2Tb3iRhwqHtR1G2smTO2p+t/KD0nmJym0LVnKrZ/vHwHVxnqe+l5f9doLkiLtoYFwpl7LnBDCMXzDCphDmJjGelAmHM4oDbUUHq0rGFVKZSvX5L3p24pfpHuGXrrlUlW6r2oqd1GKdah6EnfWDvthmkqb7mHTPy7mCvJdIEBxGtd+fjtTXdsl2EOtcpzNRS63GehywoCrPDBK+SpbjE6tEJZdyRykQ+7048teYQ9le/gJ/m1eOnRLamsQSqS6B5ExuDSZTeUwL3sRFGuvSekn0AjlU/YzpWvc34WPU2pas75ntty935pHJSMJsyI2sqJ3ue8xcdpzJDm4G6YQ1bchy3q5Hh9qAofUv+T+b6t76j5eXKgBz+lM1CePu9t9GwqiZJcPDkIGobp49laS5aPuhm9ZXrauUCYz1XsnI6Tnd/Yixtf3+QVPVQcwcXIx7Kl9DJtGreMRHHYO4skEvQhKF9iX6wIXolCEsOzcDTCP6u6BXj3aGXqF5ytyLBq/VbZ7Rp+O7yGcc2cx5WravF0Q+6qeTEqWmyr98mvhdddh7t7w9eX7G+gkq4IL4G4Mc1GxYp/jIR57VBR7GZu1B0DCKkLDtM3CQkfgB2lyXHcTp4brCHNSkqf0hTmH3xlb4c1f+KADxe/k8dNDiTsGQpytc2LkF366mkwivX1TLiu8vxHsCMcPZI4OPwivUVX61YXyETaZLwjY37uJ6DA0YiHY3fZghmGClSMLc1iJBgns49eCLLvmxBBSxzHLd7vvIzojfBRQD/3Ha051/aWpRvI7hyzMwl9vyQzSHwBJSplwgvtG/ctiV3vxbWKJvDivUV19rfH5R37Hsk+YyegwPbajYselP3rmTE4IZdnyDKxW2OhIXlFOfTsrlYVjbiWTlO+xddmf6ihV4Kl1JMSpPiUlY0HrWoPk9zeJ437x3yv2cHPlP81A8/7nvCgfN9UbjPRNGQ+zRKljsw3BF8FkDckV1Dz/taJeI3G6OTamJEkDM2BxD8XTI6IDSXhhNgLVayQEOUY/M5axDlWAg0ma6y+7+dcJZOEFEt5xWMAjBz+medsenlpkT/Z93o/6ybzwy1oqxKi37Aqs0VjPDee9tmqUl8KtLUmP51/IwIz3OYb6lULkT7URIpdlOsLPYdO4zyrdtH2CCL8sn5mhAjhVNwnX6kOIvTGTrTgz3r/s2KukS6rMpCymrXk18x8KWPTTqpsO/Jg6USSjBXcO/4iHultbh0JLO4dCQycr7YEOXjsCSSozCpcAppcgck4lKW5g75SzJfXPp3Bfj5iyBlmZFbtHzmR+liCw79ViHakBtkpFe9WPEiKW0+VI7ndxz8DQAts7uiS7IIzwD4BalrqcS96IcUGXFjfMQNIs6dms/um10QtyQifMwomRJCxJAp+MwF1FUmcYKNSLYEIKKnst51NP1902466P68W97z1h5978CVWz5DtcAEhVcFO5qbZKejlrVv3rz7JxU1pR9KPpbV9XU5ul4/4Tjxtzvn/gDe33c/Y12UX1XwvaWbvS2208HjbW+pjzjN4nBEiMuITzs6IXMqkhg3WCVboUUIX4oGAFTR+draWkZ2z8/3oLu7m6PV3Ku7KOUFGhrrpj9Nw0Wgvb0b7X/qxsuv7uF+8NgOVCwpwyNb175w4JeHPyzPUz6QyOru6tPeR5OXRtbicp02RARlFEX4mKwmzTPWdeFLbDXEaNgKLShfWkvKElk0NTXBUWJEW2sXI0ulJZflHgzdrYOovNXFyK74Ti0rD/zyMCiAEemKU+4yyYcvtfbLgssQ+cYL66L8P0cGfH/2/v5zBAdM3Y67GpjClnku8FbJCKtkJLKaQb/OmtHdKxwsF9bIEoikVpIRSc0IRFLDjmblHiJNqFhS+kLd5TrUXa7T1IR1kbKGtC7Kp4J8PYnoBQ94iZOYSxj5BGJCHKIBcpwHrexI7UQIAS6EQHYIgZiYEy5rPXIIjXU1sAoSIt8GEbmWzsyRtxB1y9fA44kwK8ithBS3ITe/Ct6gBKu1ktlD/7AMQ1Nd6B/qwvJ7yxYcWrjf9+P527tETyg+HvPj7TO74TMFUJBVJhxM/NclV274g5DZawyZvWmj85DGfNjCkrSkO5AlooKV1ynM9hiuuCNf+q6M3YqbYHjEw0zgpiPOqHcU7Z+3s/qWpi2oWVyDXTuexcs7d6O9g/WM9vzkTbXmFdgTfvmV/enHX2qy7/B/UWgkjvz4LYryfJRPIMonpCgnJV0iKliZuqkLwZxS662+K9qkBBTMUULfyIgnaUSSsP/d/ck6gcj2nOlBw+oHFVfppNU/hCWm6mSbnngfusV2It38v2zmgHdIRlJYIcpJiPKZpC5SCLP9JQ0a6YMdJxhJDcXFrqSyzgInMyLKyJyZzjd0IIV3pp4k0injJ5H5Nc3oSBgEwQgrjHRRMBnMcpQ3yLMSUSmukKadBQrso5ml5qIQ/LFZJrOpf2gY/eqENCt9ehr2+4KIRpW0c+i8GxUV1RjzBXQ7VeqmFoDy+eVIwC72FrU9bjwLLDMp4+5E+DN5re0p7orM5hLOJBSwBD6YaZRxLaLs/IgGYUZkiAtWKdUlrKVmRNyUpyhw5udh1OfHyPBw0ggORx6Cl5Ukf3CwF56vRuH6C7ZsvymqF067hB4/uvgcGu2r9MslBt48leDMU1JC3wVGKaId67vlYsQtegpVomSpWHXvKgSDfjjmKLtGQZW4hpsQl3rP9s44cbdtJZvA7ratlFtDR+EYjxMXWSt50aAsMkhl0SBIMT5TVt1Bm0hmvFOvcCpe/8XeG0hq2PJXj7Jyw5oNaH62GQ+uZYNvgtIC1bi+s32zPw23/AfNap+GW4y6LTQ2xoJWk2xQOSV4VghCgo8nJLB1ldLQII7ThGdKT3cKJvGrSZkvdhW44Ps6BCqHLtIsqiAzg6KGEaEQ2xFCti0PvisehCKz8PpvX1cayQKqlyTHcM7G0qfn2z8/yDKljXc+GXFMmp6kerPlSQxyMIylS7JlCvBmGkHraSZvjOe5uCBoisomeZzV45w1OfOFhkKj8zbMG61eUpEkOE1yGtYMO7PxiemdzMA3ydUww69/dZC9trq6/Fxve7e2Y309cIm1MzmiMAQtTF25YDye5MWEVRtrMZhdiHGZrG6UI0nC4XNhcsBOqlfVTJO26giPT4whMhFihPNzXfAFpkMeYXWjEoMJ1dXlpt7eofMqSUY6t5BNxwlHdEaKoK+Dj/E8SN24kIwUjDypG+fYBEL4ikJbaCjUqSosa8StGTlM5fzcUmaEoWFlIJWXVCN3LiNxM8R6e4d2qUSvk1HeHbTcQFTLIuX8SIzjyXkFOQ4ZojxpEGlZKpuEywkLPyLzpkEZORE+lOFN9xiGYm2HjkTMc4CFS53c0MUhBCJeNO/YjrraeiSm4swEQzpstjxERRHGNBm1i2vwwMoH4Mp1YeiLXgyd68LGzd+B2Q5T4PL5tFCG59rQWKcswiOI8EyKphCOlIUwag/JnhxR9tggx4U45l67hvF0jgYdMGlI7q6wfGLSMEmuIosGMWFPt0ohkQVxUkCsu+3BP3R98ceHX6WB8fxu1FQsR2Vl5fTkEQiyCELhj+ANKovkRZWLMNA/gFd3vYCGxuVoa+0YamvtdK9e3EDRIG6fZY2HrkWoTrF3Rm6uh7aRwrI00cDIar7MSOtuJsLXG+5Z9uO2lq6HG1bWgUh3fNKPTY9vSj6wxDmdaxC0j+nv78djmx5DQ6Ny3Nba+TcNjfXAZVyzpWdSUs6I+63pfF5kUvZbdbOjipKxKPjJJOUZkMPp4YRoVAaw3Wy9bjNnEuHL7GXHusqbt7N96CTZysWVjNTNULm4krWjsq21A3VVa/4VgLutlY1hbR3OympvSM6LiFgzdGM837vMJXPHaz6GfosqYJ+5zek3hPU7iGaP36/s/dOgu6u0J6/Khm3f+4kWmgaXlVQpI09FOsBmoaf2KBslB374Ie0TUxrHUrnqOeXjuhlVtoXUZAOQs+/K5Tz+OMY+8snZ9+czXpq++q6XU0Kd3p9E3d8Ht/cdd9f0eWJM9dUb6lmeHBqIulOEKSKPeKPpAPlCv82cPr2Gmv7fT//O/xOpfyzqkUoWKVO1RpzI4sjBTlqbJddnOvSnlESS1NXI3vDni4ax4wGZ1C391R1aO5mT5f/3o2YiNX9KPU726A2gTUT9/xs3hfbXrQZPyvH/AFc64v4ar9Y1AAAAAElFTkSuQmCC",
     "immortal: perfume of resolve": "data:image/png;base64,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",
     "khalk blood": "data:image/webp;base64,UklGRkAJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgghwEAAJAIAJ0BKiwALAAQAEwADFEaEMt/HdwBvMG8vTGWYwNrlgVP2QfcEEuMX1zy5Vxo5vnMQOFQ4Oln2XZ9a9KDpPtm2l+DG8pd+1nvR3gAAP73jBsf10ewR6+yQeCJQ/eb8PgmaQMDHlYmJbJS5MoVpZwpoosP0vRK4KZ4dQINuANLej0uVIhu80JpEiIk58v52mat07Wt8sPWB1rPF8t0CboVRQxiLveNWw8ZJKLnaM7GrZ2TrmPJzGLYEsXo7Sa4IlSy+FjW+wNrw892xg1npRJBoRaGtlddMNTQVHJWsAhBrx0T/pROQMxkdRxRAbP2YEZDaf/JEo22Uj1ePOtCrZZWTSTyQEU8sAYL23gzvEBUt2L3sb8ppQeX5PeAf3ZyEImQD7Hjpp9Un6nxfoGM3z9juF45/IOa+fNGqodL82i8QRaHjnBxNKDa8a6KAk+babjOa5pWKOBmphFJ3VB/BPYmDG0+iv+/UUExVj7CV1YHW6/YPciu/ZCmsmQDRaSagndoZndkAAAA",
-    "tainted khalk fluid": "data:image/png;base64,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"
+    "tainted khalk fluid": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACwAAAAsCAYAAAAehFoBAAAPRUlEQVR4nI1Zf3ATZ3p+pJXkteUfEgYbn30EYcfUROCzDzB2+ZEYm+QIpB3TNMwxIZlyf/RyNJ2euQSOzN01kzQ0A3MphUvnGtocKZ30R5zcQWiKQZmAY8dATXEVhB2DgrFj42AkS0har6RV5313P2Vt6Ezfmdfffutdfc/37PO977vfWg61ngFZ+NwSbhNIoGxN0MIdAFYN0Kzc0rmMZuWW/wVAM9rZxtdCN27TESd7POSUZlypIEnNfK/KXb9/WNzHNmEPZI+3eLfDZv6na80Vi+s+oxNYAmqAzk7m/wSblAB7mv6XMdxB/9CiTmpyAeSbrmek437HLfw/bAbg+5lmhZVYNlvvsM/RsKCZBpI6LhzJLXd7UD7Hg/PXfAVtK3bchj2ts5RwIJ2024hZLerMASB8/izA4wBKjf6kV26FX+lMvht+EWWovwcwM+Zac+VepsCsslk1WA05WEangkRVemQqaC93ezaPhoIDDVXNfUAzXao/8oQjg5QkpSNOYjrHWhAr0KLOQhpq7023rkMAl/4++C8nf+p62wA97pVbiwDEvHJrGngxS1XNvGU6DhMg4RbjvJAAASUQ1GcJtC3dEaF28HpgTqFc/ISsuFcqjpgzGo9kZOTayNMZ1R6ZDuXEE1FXPBHNjSeiv6fYxr8ly9sW4m4QwuuWBp7ae7znP9a++Pb3u7GlatwWkMdtgeJxWyCzs+KYRWGZAzFrFCFbQJfErIXFrBqazU7GkAYBTvsunawF8B3vwrrHahvrVwevDz0QvD6EYPAaXJkHTnm+XRYyiMk3NOxt/6Lmt3Tixvs7hgVrx194C65Fc7Fm9WLynwBYfPYw/grAqLimvXUHK+B4v49lZjOACglQFBCsM5smoMLTJS6WID9Cs4Y8nsobRmzgRQaApLOw/YuaV44/P2LdfLACJ144shCvA4OdfRjsvARfWEFX1wBfvGf3E088+FCw4Mhznu0Ayg3gjGvwVlDXsAhXpkjA4A1W6f9COiQNeiIur6f+MoGdCI39d/D6UJzY9SyqOksEutS5cwzAdlM0qM0ydukwM0tghXV9Osjta/t+h4dX/PD87MVkZpolYQDNmDRLrBNYYlQy+jk8CWhqODZRLtudKCkqRToEvytZCpc6dzoWi3kUVeYnI0FGoYRSJb97zuG6vj9p79n2DyTGY3/5FpoeWYKIEzhwqAMeVxldnmnYuI7GfvvDX9lPASH6jTuuYlmKZRJpU8yfoeHso5/Vlwi8AG0wJ5zXntPJ8bXY6NMa+baJnAfae7Y9c6DxGKqbF/DQW7a/gsaVNWjf2YbROw70nvyEQfee/ORsjfVJEavhLs5FDOEsWB2rHvpFMiBZiInQkc3UzzFau8tZYpcdDNJOYMljsViuAbrJAEzeVN28YCHruGcb/1D3eT1z9ZwPMMMEtmHjOnLLsaDvCCdbIOEqlrMzrqhxZ/OF0DCHLEMagmUOZ1aNmaRWZg1rHOIIsF1RYw5jInkENhaL5T351999qmq9m8Au0Pn2mDMjAxVGLI8PhkkOOLjzZRx7/GHzpbmXPhubU+ZVIiOBUFQQTOB4sZnirEgQOSYNC9B5iYyan8ioOaHpkDWRUUuUqJwvacVWSSt2/+G+tY9XrXOvRgoPIAVLxx8fsITHFZCf/M0neOPXb0CBO+sfnx/PNM3fb4n0VFjeu3kSnS8N/QTzxu5g3lhu2Bpc6VocOtM9dPLnkgVpyYIMtQzYYFOELaFZYpI1a9WQr1n1UBWeCj335XCQMtO3jFkvIvesc7V4HnZvNM5xcGv753bu7G8/eM+qX/adBnLLptcqMHgmsuvAiiu7Bs9E/Ma/rwWvjVc1b6ivqqteaU7jWQ0LHYvQJTRDwM0xNd9V5C6vW1pPMZJc2KLmX3haASR7/+Y4Rj4bmCEDsu5TvWjcwCAhJlVb14DFLZSt2QisAIzmDXUf+U71bRqbHN0Hk5kjA7Nsym4EljTOMdWIHA53kfuD4PD1nxpBnUE3/3whsWz3/SJoL2+oRsWqxfwbI58NMLtNG3SQPad6uSXQBJacmDUD9VSWsRPLnsqy/6yvbrhsKoxg1jBMmuWIYCw4u8FyPoFXvsZYWe6isVzVXZaruucFU30P1jzm3jjQFYTvjA/5yxcjnAI++fcgOg6NYngwjZd2/hrKnWLULd+I6Jcqyormo+v9czj8s/34g1/WPSPL7gdl2S3JsrtAjSl3lYTiVmOKU40pMi12UiJh4dwggJo0zNnNWGhkDgJqSEfIo1TM+unXmtdR+84eH/Zf2MH/PPqsD5c/0FNpydwSdv9VP3xdPj5XXbuAnEmqanEvNX7zutFKxvi0hkTRxbUOme0+tQPLwbg51+gTUOFzs49vpWtZbYtnydHdPixb78nqrP+3OlgytWoCwgg4lb+Dl4cZ9Kw3FpLVdWM8AkoZzlyE6SXErIqMI4TRF9mNWTWBzjLc/Gee1sung+g/E8T2fVwLZ5kV5r+qy3Pi9gQ7GQE+cbQLm59Zc88biwGWcIiSwJx99QLemAVdxK81BnBxky6TpJ0ymT1SNEb35K7eVLNEtsmOY/94HNZqfbAXth1EtCOJAXRnAbgcLlROP4TKgoewJKce/nJ94V2+fBG5tykpIgkbUgaDREhSlAWinBWvZ+zGrMzhTWj4m1kn7bJm53dFAl3R9WEAazbVrDp3ImA73dGL1489j873ekHH/lQ3u9kC03pldmW6j4GS19Yux9HfvImhM6FPZ5EsNGxmnfr31MNsRt9c3AjQkFIOTvC732xbRfd2nQigpa2BwXZ26MwRWK+tCVvlXXhX2Y+AqoMVrQc12d/c/swPU0O+0E0AN2eNb8ZDTNMZPZLNemcTFydNkUJUIbKUcjDDazbVrD53IgBiurVNj7HErjACTWDNVuOoyx4Tu+QAOq/5wjMex33WlLnPGua9BquGtFhofEHaeEWPuhOakYYVIO8vDrWt83VexoFX30Hj08sgqQ3YtX19dkAZbm6HUgF45Tq4bfO436Oc5Nbj+hEqSyux9Y9aY28d+qgrF6UqbGoGNjUMe5KKK378hoZT5kjBbrCsmYCyaRJS4liYp9FVBaCs+2NKPkDTI7U4eujlGdcQSHNLFlT6ufXI+ptv/coqvHXoo3/ijk1V2PU1oohIoVn1sGb0s5omGczYdTABnb1nUdn8Y8+jBLbnYx0AHfef5+L7HiPAW107smB1wLWoW1lJgMWewjCDNY+vA8uCNfCJDZlsHNaMWejBmjZuVKQk/bZK+tP844WPAig88LN3+GT7y09ngZvNr1zKtn6lzwR2GQP+wc7HYn3nh84xWN2IXQVJu2CXZSDwmDRsMWuYNEMOTY99atKKgnTcaZm4FaRX9oU1j9TVv7u7F4UZO7zLnkDPv8WhjAdRBg8mtBETZJ0wv9LD3mzbop9OAW1/WosxJdwf+PTrYC6KJgHctUqJJOvWniRwmVl4MoJls4bFbGguaeMVRX8ucSdFhYWvXGhr9p8egf/MKEpK9UrM1/lNFJjIjMxohdU6VmePG9cuR9Pa5bd8bwZmx13VHJ1oWAoAJg1rBrssDbOGqRXHeek4v7PleddzBfm4/3R2bwMTt/R9BGYy/VkW7ERm9L5gyZrWLkf32Yskhdu0f2ZqKYQSaN4UNC82I8vx6dlxWDNHCvV2STwdd+ZpCWfe1n0NO0gKxC4ZMezvP46S0mp2AlliqeBWPH4Cu71wD2pzVpvZ9XefvXjVBNYYmIESaErJHP9NLEPIglru0z0i7dFFytduRcsk3VomeffRl1xrMYIlE2OjCI4HULIEkC8kcCV1CV99fY2dskqBrYDbhHUKTbaNcGqFGKnoxlCiHxuX/wg7dz+rdR4bOu6ON0jQpuLQplKyLXEH2pSqZiIZxRKJKpZIUfBmgMJZpn+kj2pwYlQVmjY2ezKzNWwOcYuqft9Nrz3o9QUyDc16Sv1d5O9Q7ViOQfUiO9kl9TTqHC3cCuv169FiwUMFuOGPXB3+PEo6Io8YPq2oHHt5H250ZJQyDnm8pKgsbsKRMT191jA/AlOsg6mgrjy4twOzzmNxDqfVrBFYcyuswVuHNU9VXOn611HeCCSTHY6I7HBME2BXvjMqwJZXlH/XqIlnmAAqMFh+tf6M2COmlSgpY25R9NDNrauflV8XLPf6Ahan3Y6B6YtZ0A/nPIm+6U72HxS+jvfCB7Jgn//+DnQODL0//HmUAOsrNedWhgArqqqGY/GC0N2xBeUV5YtWNa6qHLk5cs1/ZeBz//Cl2yVF8696F9THhaYN8BkCS3SL/WDNWqgiOeXMS0456Xn9T2FpoVLTUozC0hI52l+GvtvHMNdagsmkHvdlCRhWLmMuSvDB1H4gpdcSq59qgPwIBoePJk8hJxNFjmJDjhKDzZFWKCo7HApid2zF5SUhJZP8MmFHWcKaLovFo//llt1fOe35hI2SiCjksxoWGhG0UxyO24tivJo79gxuIlwde/QdxtnyeCm8Bf5kDx+LtnG9F00tXuzf/e4bFPGQo5DHjFvEHnXa5Z5P3zXoh3tGvrzRc/5s1wlPWXVP3YONk56y6jtZVegRwggM32iEdewoisFexL8tQOPVFT0tey80Xth7oVExfSGaAZzAeu2NDHbXvq3oPu3/EMAXyEnQe1HM5KxfAh0OjROLBOzO6I1hAs7jhaKTiVB0kjcEBVBhYv9XxLmMAShhL4rlJqeck8YgS19d0bOnZn3x0vcSh365f9sRS08HR4HM1jx9d8ef1MvaphYv3T9oAAYzq7MrVj6HBoOgbJIYvTE8aYBPuAt4I5Qz7ux6mBYdFxXizTn7He6uQ0JSsqmxApqprEWd9LHEBVkp2nSw/LnF3yt8/PjzI0A6icGTYb6leqMLmw978FF7cPe1U+ELvNmSryQhq9Owp0VRkzLGE7UutZqSUDJyriweP9cORgyeIUMGbN7UNl46+beZBtp5BnKSoyWytSBWpCUlm6jgqr9XsGHzwYo/p+OBD/XPGkFf+G+vnQp/kP1O4YqFkasKJlPGbmkWtGntiOTAUI0C6B5JWOhLqCjdRGveLyZPR/gbG4PXkpJ5Tw1IKTQjyiq0j1oj50PPJrp9hbkRCXbGay5mxLsbA0+n05okSdRmJEkSQUBsoJgBZ+vhmbNRpRmfXaXC2LRw2vMy3Gxi01e0XxlOX0R1rSa5uqYagTOqAMvlt8TjCbC8jmaDHTu3hI//F6LMVT3TVu/UAAAAAElFTkSuQmCC",
+    "high-quality pepper": "data:image/webp;base64,UklGRmgJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////wAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//wD///////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP//////////////////////////////////////////AAAAAAAAAAAAAAAA//////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAAA/////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAD///////8AAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAP///////wAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA////////////////////////////AAD/////////AAAAAAAAAAAAAAAAAAD/////////AAAAAP////8AAP////8AAP//////////AAAAAAAAAAAAAAAAAAD//////wAAAAAAAAD/AAAA/wAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAA//8AAAD/AAAAAAAA////AAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAP//////AAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAD///////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggrwEAAPAHAJ0BKiwALAAQAEwDuHop7GVQqAdEzo9Jrk3HODsBlAnPz1H+t7kQtyzV1OM8t9b58tLqp6KOQjAjn40ZI0NheAMWZy4lGAD+7s2U//auIQai+3J5tqs+a6NDoDpMAzmzCvBhjO2IucizdH730RdR45D1OYrpQzoj0rIF7pYSF9SOcq4+ZopNDtuI9J8c7qbJlGFbmWnP9eKdfFj7lRcj7n3Q5P4V5eWi129j6/0fHtbKOX73QAFm4v3FhnUZ6iQSkbyqPQ34//ExX+yf70tbPZAo8aeTjB8j5BlwiEE8h/iQFxtHsySGYl+ZpmPPbz1ck05NQPDziaf/mcOO/DW7F9eB9q2v39461C55uEy3d+iWkzQNfquKb0RaGQPLdl6HLfWCgB7SSTMgnsq83EUqUeiuQ8FXrjfVomyEPJc0gH0ucDvjcIVTKX4j2mYcDifmJuAIT8xvelSAoNQ7wIYy7/L3LWZDIUfFhUymhcV/CyI0KspbOzcKXDR3I0ihxIkJepAZIhlYsvz/9P7/vHfEVXKvkreU2YEuRaMggWp5Bt9grVdBVNfCG4QpqnAAAA=="
   },
   "verifiedItemInformationReview": {
     "date": "2026-11-02",

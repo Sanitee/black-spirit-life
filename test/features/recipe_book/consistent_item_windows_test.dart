@@ -182,7 +182,7 @@ void main() {
           expect(toast.hitTestable(), findsNothing);
           expect(hover, findsOneWidget);
           await _captureImage(tester, '${spec.id}-${scale.toInt()}-copy');
-          await tester.pump(const Duration(milliseconds: 1400));
+          await tester.pump(const Duration(milliseconds: 1900));
           expect(toast, findsNothing);
           // Real mouse clicks, not controller calls: the tooltip must survive.
           await mouse.moveTo(tester.getCenter(find.byKey(_used)));

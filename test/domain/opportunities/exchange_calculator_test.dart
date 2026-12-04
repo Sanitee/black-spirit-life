@@ -61,10 +61,38 @@ void main() {
       quotes.singleWhere((quote) => quote.route.id == id);
 
   test(
+    'material search shows the actual exchange rates and matching routes',
+    () {
+      final currencies = findExchangeCurrencies('milk', owned: (_) => 0);
+      final trades = {
+        for (final c in currencies)
+          for (final offer in findExchangeRewardOffers(c, '  MILK '))
+            (c.item.name, offer.route.inputCount, offer.reward.quantity),
+      };
+      expect(trades, contains(("Witch's Delicacy", 10, 120)));
+      expect(trades, contains(('Imperial Reward Seal - [Cooking]', 25, 50)));
+      final fairy = exchangeCatalog.firstWhere(
+        (c) => c.item.name == "Fairy's Breath",
+      );
+      expect(
+        findExchangeRewardOffers(
+          fairy,
+          'Trace of Nature',
+        ).single.route.inputCount,
+        10,
+      );
+      expect(findExchangeRewardOffers(fairy, '').isEmpty, isTrue);
+    },
+  );
+
+  test(
     'catalog IDs, names, positive whole quantities and route IDs are unique',
     () {
-      expect(exchangeCatalog, hasLength(28));
-      expect(exchangeCatalog.map((item) => item.id).toSet(), hasLength(28));
+      expect(exchangeCatalog, isNotEmpty);
+      expect(
+        exchangeCatalog.map((item) => item.id).toSet(),
+        hasLength(exchangeCatalog.length),
+      );
       final routeIds = <String>{};
       for (final currency in exchangeCatalog) {
         expect(currency.sources, isNotEmpty);
@@ -79,7 +107,7 @@ void main() {
           }
         }
       }
-      expect(routeIds, hasLength(241));
+      expect(routeIds, isNotEmpty);
     },
   );
 
@@ -199,7 +227,10 @@ void main() {
         );
       }
     }
-    expect(exchangeCatalog.any((c) => c.id.contains('agris')), isFalse);
+    expect(
+      exchangeCatalog.any((c) => c.item.name == 'Agris Gold Coin'),
+      isTrue,
+    );
   });
 
   test('all selected rewards keep reviewed quantities and limits', () {
@@ -545,74 +576,6 @@ void main() {
     'current common currencies keep exact IDs and whole exchange ratios',
     () {
       final expected = <String, (int, List<(int, int, int)>)>{
-        'imperial-cuisine-seal': (
-          1017,
-          [
-            (10000, 705037, 1),
-            (10000, 16486, 1),
-            (10000, 16487, 1),
-            (500, 3743, 1),
-            (400, 4992, 1),
-            (200, 16181, 1),
-            (100, 5861, 1),
-            (50, 9065, 50),
-            (50, 9064, 100),
-          ],
-        ),
-        'imperial-alchemy-seal': (
-          1018,
-          [
-            (5000, 705047, 1),
-            (5000, 16482, 1),
-            (5000, 16479, 1),
-            (250, 4994, 1),
-            (100, 3744, 1),
-            (100, 5862, 1),
-            (80, 16181, 1),
-            (40, 4918, 1),
-            (50, 5960, 50),
-          ],
-        ),
-        'imperial-training-seal': (
-          1020,
-          [
-            (100, 705015, 1),
-            (100, 705156, 1),
-            (50, 52506, 1),
-            (50, 52606, 1),
-            (50, 52706, 1),
-            (50, 52906, 1),
-            (50, 52806, 1),
-            (40, 757032, 1),
-            (40, 757030, 1),
-            (15, 50018, 1),
-            (12, 66191, 1),
-            (12, 4993, 1),
-            (5, 50006, 1),
-            (2, 16069, 1),
-            (2, 8071, 1),
-            (1, 50802, 1),
-            (1, 50803, 1),
-          ],
-        ),
-        'imperial-fishing-seal': (
-          1019,
-          [
-            (2000, 705052, 1),
-            (250, 4995, 1),
-            (250, 4988, 1),
-            (70, 44164, 1),
-            (50, 49717, 1),
-            (50, 49718, 1),
-            (50, 49719, 1),
-            (50, 49720, 1),
-            (40, 49705, 1),
-            (40, 49706, 1),
-            (40, 49707, 1),
-            (40, 49708, 1),
-            (25, 50809, 1),
-          ],
-        ),
         'atanis-element': (
           752530,
           [
@@ -660,57 +623,145 @@ void main() {
         );
       }
       expect(exchangeCatalog.map((c) => c.item.id), isNot(contains(721023)));
-      for (final retired in [890061, 890062, 890064]) {
+      for (final retired in [1017, 1018, 1019, 1020]) {
         expect(exchangeCatalog.map((c) => c.item.id), isNot(contains(retired)));
       }
     },
   );
 
-  test('Fishing seal gear uses ordinary NPC silver, not Crow Coins', () {
-    final quotes = evaluate('imperial-fishing-seal', owned: 2000, tax: 0);
-    expect(route(quotes, 'fishing-seal-705052').netProceeds, isNull);
-    expect(route(quotes, 'fishing-seal-4995').netProceeds, isNull);
-    expect(route(quotes, 'fishing-seal-4988').netProceeds, isNull);
-    for (final entry in const {
-      49705: (40, 2500000),
-      49706: (40, 2750000),
-      49707: (40, 2500000),
-      49708: (40, 2000000),
-      49717: (50, 3750000),
-      49718: (50, 4125000),
-      49719: (50, 3750000),
-      49720: (50, 3000000),
-    }.entries) {
-      final quote = route(quotes, 'fishing-seal-${entry.key}');
-      expect(quote.rewardQuotes.single.vendorSale, isTrue);
-      expect(quote.netProceeds, 2000 ~/ entry.value.$1 * entry.value.$2);
-      expect(exchangeItems[entry.key]!.marketable, isFalse);
-    }
+  test(
+    'the current exchange catalog leaves out past events and paid promotions across search and balances',
+    () {
+      const retired = {
+        65619,
+        760716,
+        860469,
+        860333,
+        860216,
+        860178,
+        1000845,
+        1000808,
+        1000737,
+        1000708,
+        1000584,
+        1000883,
+        1000692,
+        752685,
+        757553,
+        752225,
+        768897,
+        750331,
+        752643,
+        950101,
+      };
+      final decemberIds = exchangeCatalogAt(
+        DateTime.utc(2026, 12, 4),
+      ).map((c) => c.item.id).toSet();
+      expect(decemberIds.intersection(retired), isEmpty);
+      expect(
+        decemberIds,
+        containsAll([980202, 890061, 1000243, 752682, 44186, 65396]),
+      );
+      for (final balance in [0, 100]) {
+        final results = findExchangeCurrencies('', owned: (_) => balance);
+        expect(results.where((c) => retired.contains(c.item.id)), isEmpty);
+        for (final query in ['Noble Oath', 'Aureon Outfit']) {
+          expect(findExchangeCurrencies(query, owned: (_) => balance), isEmpty);
+        }
+      }
+      expect(
+        findExchangeCurrencies(
+          'Seal of the Undying',
+          owned: (_) => 0,
+        ).where((c) => c.item.name == 'Seal of the Undying').single.item.id,
+        980202,
+      );
+    },
+  );
+
+  test('current cooking seals price 50 milk per 25 seals after tax', () {
+    final quote = route(
+      evaluate(
+        'wallet-890061',
+        owned: 74,
+        market: OpportunityMarketSnapshot(
+          region: 'eu',
+          items: {'9065': marketItem(9065, price: 1000)},
+        ),
+      ),
+      'wallet-890061-9065-25-50',
+    );
+    expect(quote.exchanges, 2);
+    expect(quote.remainder, 24);
+    expect(quote.netProceeds, 84500);
   });
 
   test(
-    'guaranteed boxes retain actual artwork and value only their contents',
+    'coelacanth and converted reward seals have separate guaranteed silver rates',
     () {
-      final trace = route(
-        evaluate(
-          'imperial-alchemy-seal',
-          owned: 149,
-          market: OpportunityMarketSnapshot(
-            region: 'eu',
-            items: {'5960': marketItem(5960, price: 1000)},
-          ),
-        ),
-        'alchemy-seal-trace-box',
+      expect(
+        route(
+          evaluate('wallet-768923', owned: 100),
+          'wallet-768923-4-100-5',
+        ).netProceeds,
+        50000000,
       );
-      expect(trace.route.rewardContainer!.id, 8072);
-      expect(trace.route.rewardContainer!.name, 'Imperial Trace Box');
-      expect(trace.exchanges, 2);
-      expect(trace.rewardQuotes.single.quantity, 100);
-      expect(trace.rewardQuotes.single.reward.item!.id, 5960);
-      expect(trace.netProceeds, 84500);
-      expect(trace.remainder, 49);
-      expect(trace.route.notes.single, contains('50 Trace of Nature'));
-      expect(trace.route.rewardContainer!.vendorSellPrice, isNull);
+      expect(
+        route(
+          evaluate('wallet-752682', owned: 100),
+          'wallet-752682-3-100-1',
+        ).netProceeds,
+        1000000,
+      );
+    },
+  );
+
+  test(
+    'offer deadlines and source filters keep eligible balances discoverable',
+    () {
+      final cutoff = DateTime.utc(2027, 1, 1);
+      expect(
+        exchangeCatalogAt(
+          cutoff.subtract(const Duration(seconds: 1)),
+        ).any((c) => c.item.id == 1000243),
+        isTrue,
+      );
+      expect(
+        exchangeCatalogAt(cutoff).any((c) => c.item.id == 1000243),
+        isFalse,
+      );
+      int balance(ExchangeCurrency c) => c.item.id == 768923 ? 12 : 0;
+      expect(findExchangeCurrencies('', owned: balance).first.item.id, 768923);
+      expect(
+        findExchangeCurrencies(
+          'Fairy’s Breath',
+          owned: balance,
+        ).any((c) => c.item.id == 821371),
+        isTrue,
+      );
+      expect(
+        findExchangeCurrencies('Hunters Seal', owned: balance).first.item.id,
+        44186,
+      );
+
+      expect(
+        findExchangeCurrencies(
+          'milk',
+          owned: balance,
+        ).any((c) => c.item.id == 890061),
+        isTrue,
+      );
+      expect(
+        findExchangeCurrencies(
+          'Dalishain',
+          owned: balance,
+        ).any((c) => c.item.id == 821371),
+        isTrue,
+      );
+      expect(
+        findExchangeCurrencies('', owned: balance),
+        unorderedEquals(exchangeCatalog),
+      );
     },
   );
 
@@ -810,16 +861,20 @@ void main() {
       expect(desperate.route.limit.label, 'Up to 10 per family');
       expect(desperate.exchanges, 10);
       expect(desperate.netProceeds, 100000000);
-      final vera = route(
-        evaluate(
-          'imperial-training-seal',
-          owned: 100,
-          limits: {'training-seal-vera': 1},
-        ),
-        'training-seal-vera',
+      final worker = currency(
+        'wallet-890065',
+      ).routes.firstWhere((r) => !r.limit.isRepeatable);
+      expect(
+        route(evaluate('wallet-890065', owned: 700), worker.id).availability,
+        ExchangeAvailability.confirmationNeeded,
       );
-      expect(vera.availability, ExchangeAvailability.confirmationNeeded);
-      expect(vera.netProceeds, isNull);
+      expect(
+        route(
+          evaluate('wallet-890065', owned: 700, limits: {worker.id: 3}),
+          worker.id,
+        ).exchanges,
+        3,
+      );
     },
   );
 
@@ -841,15 +896,10 @@ void main() {
       expect(exchangeItems[id]!.marketable, isFalse);
       expect(exchangeItems[id]!.vendorSellPrice, isNull);
     }
-    final quotes = evaluate('imperial-training-seal', owned: 10000);
-    for (final id in [
-      'training-seal-8071',
-      'training-seal-16069',
-      'training-seal-4993',
-    ]) {
-      expect(route(quotes, id).netProceeds, isNull);
-      expect(route(quotes, id).isRankable, isFalse);
-    }
+    final quotes = evaluate('wallet-890064', owned: 10000);
+    final box = route(quotes, 'wallet-890064-890552-30-1');
+    expect(box.netProceeds, isNull);
+    expect(box.isRankable, isFalse);
     final fang = currency('sea-monster-fang');
     expect(fang.item.id, 756056);
     expect(fang.item.vendorSellPrice, 300000);

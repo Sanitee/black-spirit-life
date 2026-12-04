@@ -10,14 +10,9 @@ double? recipeMarketUnitPrice(
 ) {
   if (item == null || item.unlisted) return null;
   final bookFresh = item.bookIsFresh(now, maxAge);
-  double? bid;
+  final bid = bookFresh ? item.highestPreorderPrice?.toDouble() : null;
   double? ask;
   if (bookFresh) {
-    for (final level in item.bids!) {
-      if (level.quantity > 0 && level.price > 0) {
-        bid = math.max(bid ?? 0, level.price.toDouble());
-      }
-    }
     for (final level in item.asks!) {
       if (level.quantity > 0 && level.price > 0) {
         ask = math.min(ask ?? double.infinity, level.price.toDouble());

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import uuid
 from collections import defaultdict
@@ -11,9 +12,38 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from . import activity
+
 
 class SessionValidationError(ValueError):
     """Raised when structured journal input is incomplete or unsafe."""
+
+
+SALE_SERVER_GROUPS = {
+    "Balenos": 6, "Serendia": 6, "Calpheon": 6, "Mediah": 6,
+    "Valencia": 6, "Ulukita": 3, "Edania": 3,
+}
+SALE_CHANNEL_SETTINGS_KEY = "sale-channel-settings"
+
+
+def _sale_region_group(region: Any, group: Any) -> tuple[str, str]:
+    if region not in ("NA", "EU") or not isinstance(group, str):
+        raise SessionValidationError("Choose a region and server group")
+    name = " ".join(group.split())
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9 '.-]{0,31}", name):
+        raise SessionValidationError("Enter a valid server group")
+    canonical = next((value for value in SALE_SERVER_GROUPS if value.casefold() == name.casefold()), name)
+    return region, canonical
+
+
+def _sale_channel(value: Any) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != {"region", "group", "channel"}:
+        raise SessionValidationError("Choose a region, server group and channel")
+    region, group = _sale_region_group(value["region"], value["group"])
+    channel = value["channel"]
+    if type(channel) is not int or not 1 <= channel <= SALE_SERVER_GROUPS.get(group, 6):
+        raise SessionValidationError("Choose a valid channel for this server group")
+    return {"region":region, "group":group, "channel":channel}
 
 
 FORBIDDEN_FIELD_PARTS = (
@@ -350,7 +380,8 @@ class SessionStore:
                     market_percent REAL NOT NULL,
                     distance_bonus_percent REAL NOT NULL,
                     bargain_bonus_percent REAL NOT NULL,
-                    final_amount INTEGER NOT NULL CHECK (final_amount >= 0)
+                    final_amount INTEGER NOT NULL CHECK (final_amount >= 0),
+                    details TEXT
                 );
 
                 CREATE TABLE IF NOT EXISTS app_settings (
@@ -358,12 +389,44 @@ class SessionStore:
                     value TEXT NOT NULL
                 );
 
+                CREATE TABLE IF NOT EXISTS sale_quote_observations (
+                    sequence INTEGER PRIMARY KEY,
+                    observation_id TEXT NOT NULL UNIQUE,
+                    region TEXT NOT NULL,
+                    server_group TEXT NOT NULL COLLATE NOCASE,
+                    channel INTEGER NOT NULL CHECK (channel BETWEEN 1 AND 6),
+                    trader TEXT NOT NULL COLLATE NOCASE,
+                    item_id INTEGER NOT NULL,
+                    percentage REAL NOT NULL CHECK (percentage BETWEEN 30 AND 130),
+                    observed_at TEXT NOT NULL
+                );
+
                 CREATE INDEX IF NOT EXISTS sessions_zone_idx ON sessions(zone_rgb, zone_name);
                 CREATE INDEX IF NOT EXISTS sessions_filter_idx ON sessions(method, style, mastery);
                 CREATE INDEX IF NOT EXISTS session_items_item_idx ON session_items(item_id);
                 CREATE INDEX IF NOT EXISTS session_sales_sold_idx ON session_sales(sold_at);
+                CREATE TABLE IF NOT EXISTS sale_quote_edits (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    observation_id TEXT NOT NULL UNIQUE,
+                    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+                    region TEXT NOT NULL, server_group TEXT NOT NULL, channel INTEGER NOT NULL,
+                    trader TEXT NOT NULL, item_id INTEGER NOT NULL,
+                    percentage REAL, observed_at TEXT NOT NULL
+                );
+                CREATE INDEX IF NOT EXISTS sale_quote_haul_idx
+                    ON sale_quote_edits(session_id, region, server_group, sequence);
+                CREATE TABLE IF NOT EXISTS sale_quote_rounds (
+                    session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+                    reset_sequence INTEGER NOT NULL
+                );
+
+                CREATE INDEX IF NOT EXISTS sale_quote_channel_idx
+                    ON sale_quote_observations(region, server_group, item_id, channel, trader, sequence);
                 """
             )
+            sale_columns = {row[1] for row in connection.execute("PRAGMA table_info(session_sales)")}
+            if "details" not in sale_columns:
+                connection.execute("ALTER TABLE session_sales ADD COLUMN details TEXT")
             columns = {row[1] for row in connection.execute("PRAGMA table_info(sessions)")}
             if "depth" not in columns:
                 connection.execute("ALTER TABLE sessions ADD COLUMN depth TEXT")
@@ -394,6 +457,7 @@ class SessionStore:
                     "ALTER TABLE sessions ADD COLUMN auto_fishing_delay_seconds INTEGER"
                 )
             profile_columns = {
+                "session_activity": "TEXT",
                 "fishing_rank": "TEXT",
                 "fishing_level": "INTEGER",
                 "trading_mastery": "INTEGER",
@@ -413,6 +477,34 @@ class SessionStore:
             for column, kind in profile_columns.items():
                 if column not in columns:
                     connection.execute(f"ALTER TABLE sessions ADD COLUMN {column} {kind}")
+
+    @staticmethod
+    def _read_activity(connection):
+        row = connection.execute("SELECT value FROM app_settings WHERE key='fishing_activity'").fetchone()
+        return json.loads(row["value"]) if row else {"revision": 0, "session": None}
+
+    @staticmethod
+    def _save_activity(connection, envelope):
+        connection.execute("INSERT INTO app_settings(key,value) VALUES('fishing_activity',?) "
+                           "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (json.dumps(envelope),))
+
+    def fishing_activity(self):
+        with self._connection() as connection:
+            return self._read_activity(connection)
+
+    def change_fishing_activity(self, payload):
+        if not isinstance(payload, dict):
+            raise SessionValidationError("Session changes are invalid.")
+        _assert_structured_only(payload)
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            current = self._read_activity(connection)
+            if payload.get("revision") != current["revision"]:
+                raise SessionValidationError("This session changed. Open it again.")
+            session = activity.transition(current["session"], payload.get("action"), changes=payload.get("session"))
+            updated = {"revision": current["revision"] + 1, "session": session}
+            self._save_activity(connection, updated)
+            return updated
 
     @staticmethod
     def _normalize_value_settings(payload: dict[str, Any]) -> dict[str, float]:
@@ -954,6 +1046,9 @@ class SessionStore:
         elif style != "afk":
             auto_fishing_delay = None
         bargain_bonus_percent = _bargain_bonus_percent(trading_rank, trading_level)
+        session_activity = activity.normalize(payload["activity"]) if payload.get("activity") else None
+        if session_activity:
+            payload = {**payload, **activity.timing(session_activity)}
         duration = _int(
             payload.get("durationMinutes") or payload.get("timeMinutes"), minimum=1, maximum=10080
         )
@@ -964,7 +1059,11 @@ class SessionStore:
         ended_at = _optional_iso_time(payload.get("endedAt"), field="endedAt")
         if (started_at is None) != (ended_at is None):
             raise SessionValidationError("Fishing start and end times must be saved together")
-        if started_at and ended_at:
+        if session_activity:
+            elapsed_seconds = (activity.stamp(ended_at, "stop") - activity.stamp(started_at, "start")).total_seconds()
+            if elapsed_seconds > 10080 * 60:
+                raise SessionValidationError("A fishing session cannot be longer than 7 days")
+        elif started_at and ended_at:
             started_value = datetime.fromisoformat(started_at.replace("Z", "+00:00"))
             ended_value = datetime.fromisoformat(ended_at.replace("Z", "+00:00"))
             elapsed_seconds = (ended_value - started_value).total_seconds()
@@ -1044,6 +1143,7 @@ class SessionStore:
             .isoformat(timespec="seconds")
             .replace("+00:00", "Z"),
             "caughtAt": caught_at,
+            "activity": session_activity,
             "startedAt": started_at,
             "endedAt": ended_at,
             "zoneRgb": zone_rgb,
@@ -1093,8 +1193,23 @@ class SessionStore:
         payload: dict[str, Any],
         catalog_lookup: Callable[[int], dict[str, Any] | None],
     ) -> dict[str, Any]:
+        receipt = None
+        if isinstance(payload, dict) and "activityRevision" in payload:
+            current = self.fishing_activity()
+            if payload.get("activityId") and current["revision"] != payload["activityRevision"]:
+                saved = self.get(payload["activityId"])
+                if saved and (saved.get("activity") or {}).get("id") == payload["activityId"]:
+                    return saved  # A lost response must not create the same haul twice.
+            if current["revision"] != payload["activityRevision"] or not current["session"] or current["session"]["id"] != payload.get("activityId"):
+                raise SessionValidationError("This session changed. Open it again.")
+            receipt = current
+            payload = {**payload, "activity": current["session"]}
         session = self._normalize(payload, catalog_lookup)
+        if receipt:
+            session["id"] = receipt["session"]["id"]
+            session["_activityReceipt"] = receipt
         self._write(session, preserve_created=False)
+        session.pop("_activityReceipt", None)
         session["catches"] = session["items"]
         return self._with_value_status(session)
 
@@ -1111,9 +1226,13 @@ class SessionStore:
             raise SessionValidationError(
                 "Preserved legacy aggregate sessions are read-only"
             )
+        if "activity" not in payload and existing.get("activity"):
+            payload = {**payload, "activity": existing["activity"]}
         session = self._normalize(payload, catalog_lookup, existing_id=session_id)
+        session["_activityOriginal"] = payload.get("activityOriginal", existing.get("activity"))
         session["createdAt"] = existing["createdAt"]
         self._write(session, preserve_created=True)
+        session.pop("_activityOriginal", None)
         session["catches"] = session["items"]
         return self._with_value_status(session)
 
@@ -1130,6 +1249,17 @@ class SessionStore:
 
     def _write(self, session: dict[str, Any], *, preserve_created: bool) -> None:
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            receipt = session.get("_activityReceipt")
+            if receipt and self._read_activity(connection) != receipt:
+                raise SessionValidationError("This session changed. Open it again.")
+            if preserve_created:
+                row = connection.execute("SELECT session_activity FROM sessions WHERE id=?", (session["id"],)).fetchone()
+                if not row:
+                    raise KeyError(session["id"])
+                stored = json.loads(row[0]) if row[0] else None
+                if stored != session.get("_activityOriginal"):
+                    raise SessionValidationError("This haul changed. Open it again before editing.")
             if preserve_created:
                 connection.execute(
                     """
@@ -1238,6 +1368,10 @@ class SessionStore:
                         session["verificationStatus"],
                     ),
                 )
+            connection.execute("UPDATE sessions SET session_activity=? WHERE id=?",
+                               (json.dumps(session["activity"]) if session.get("activity") else None, session["id"]))
+            if receipt:
+                self._save_activity(connection, {"revision": receipt["revision"] + 1, "session": None})
             connection.executemany(
                 """
                 INSERT INTO session_items (session_id, item_id, name, grade, count, unit_price)
@@ -1262,6 +1396,7 @@ class SessionStore:
             "id": row["id"],
             "createdAt": row["created_at"],
             "caughtAt": row["caught_at"],
+            "activity": json.loads(row["session_activity"]) if row["session_activity"] else None,
             "startedAt": row["started_at"],
             "endedAt": row["ended_at"],
             "zoneRgb": row["zone_rgb"],
@@ -1346,7 +1481,7 @@ class SessionStore:
             f"""
             SELECT session_id, sold_at, destination, current_tank_value,
                    market_percent, distance_bonus_percent, bargain_bonus_percent,
-                   final_amount
+                   final_amount, details
             FROM session_sales WHERE session_id IN ({placeholders})
             """,
             session_ids,
@@ -1360,8 +1495,21 @@ class SessionStore:
                 "distanceBonusPercent": row["distance_bonus_percent"],
                 "bargainBonusPercent": row["bargain_bonus_percent"],
                 "finalAmount": row["final_amount"],
+                **({"details": json.loads(row["details"])} if row["details"] else {}),
             }
             for row in rows
+        }
+
+    @staticmethod
+    def _sale_traders_key(session: sqlite3.Row) -> str:
+        place = session["location_name"] or session["zone_name"] or ""
+        return "sale-traders:" + (session["zone_rgb"] or "") + ":" + " ".join(place.casefold().split())
+
+    @staticmethod
+    def _sale_traders(connection: sqlite3.Connection) -> dict[str, list[str]]:
+        return {
+            row["key"]: json.loads(row["value"])
+            for row in connection.execute("SELECT key, value FROM app_settings WHERE key LIKE 'sale-traders:%'")
         }
 
     def get(self, session_id: str) -> dict[str, Any] | None:
@@ -1373,6 +1521,7 @@ class SessionStore:
             result["items"] = self._items(connection, [session_id]).get(session_id, [])
             result["catches"] = result["items"]
             result["sale"] = self._sales(connection, [session_id]).get(session_id)
+            result["saleTraders"] = self._sale_traders(connection).get(self._sale_traders_key(row), [])
             return self._with_value_status(result)
 
     def list(self, filters: dict[str, str]) -> list[dict[str, Any]]:
@@ -1397,14 +1546,182 @@ class SessionStore:
             session_ids = [row["id"] for row in rows]
             items = self._items(connection, session_ids)
             sales = self._sales(connection, session_ids)
+            sale_traders = self._sale_traders(connection)
             result = []
             for row in rows:
                 session = self._row_base(row)
                 session["items"] = items.get(row["id"], [])
                 session["catches"] = session["items"]
                 session["sale"] = sales.get(row["id"])
+                session["saleTraders"] = sale_traders.get(self._sale_traders_key(row), [])
                 result.append(self._with_value_status(session))
             return result
+
+    @staticmethod
+    def _read_sale_channels(connection: sqlite3.Connection) -> dict[str, Any]:
+        row = connection.execute(
+            "SELECT value FROM app_settings WHERE key=?", (SALE_CHANNEL_SETTINGS_KEY,)
+        ).fetchone()
+        settings = json.loads(row["value"]) if row else {"selection":None, "pins":[]}
+        return {**settings, "groups":SALE_SERVER_GROUPS}
+
+    def sale_channels(self) -> dict[str, Any]:
+        with self._connection() as connection:
+            return self._read_sale_channels(connection)
+
+    def update_sale_channels(self, payload: dict[str, Any]) -> dict[str, Any]:
+        if set(payload) not in ({"selection"}, {"channel", "pinned"}):
+            raise SessionValidationError("Invalid channel settings")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            settings = self._read_sale_channels(connection)
+            if "selection" in payload:
+                settings["selection"] = _sale_channel(payload["selection"]) if payload["selection"] is not None else None
+            else:
+                pinned = payload["pinned"]
+                if type(pinned) is not bool:
+                    raise SessionValidationError("Choose whether to pin this channel")
+                channel = _sale_channel(payload["channel"])
+                pins = settings["pins"]
+                same_group = [
+                    pin for pin in pins if pin["region"] == channel["region"]
+                    and pin["group"].casefold() == channel["group"].casefold()
+                ]
+                existing = next((pin for pin in same_group if pin["channel"] == channel["channel"]), None)
+                if pinned and not existing:
+                    if len(same_group) >= 3:
+                        raise SessionValidationError("Unpin a channel before pinning another")
+                    pins.append(channel)
+                elif not pinned and existing:
+                    pins.remove(existing)
+            connection.execute(
+                "INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                (SALE_CHANNEL_SETTINGS_KEY, json.dumps({key:settings[key] for key in ("selection","pins")})),
+            )
+            return settings
+
+    def sale_quotes(self, session_id: str, region: str, group: str) -> list[dict[str, Any]]:
+        region, group = _sale_region_group(region, group)
+        with self._connection() as connection:
+            if connection.execute("SELECT 1 FROM sessions WHERE id=?", (session_id,)).fetchone() is None:
+                raise KeyError(session_id)
+            rows = connection.execute(
+                """
+                SELECT channel, server_group AS "group", trader, item_id AS itemId, percentage, observed_at AS observedAt
+                FROM sale_quote_edits
+                WHERE sequence IN (
+                    SELECT MAX(quote.sequence) FROM sale_quote_edits AS quote
+                    JOIN session_items AS item ON item.item_id=quote.item_id AND item.session_id=quote.session_id
+                    WHERE quote.session_id=? AND quote.region=? AND quote.server_group=?
+                        AND quote.sequence > COALESCE((SELECT reset_sequence FROM sale_quote_rounds WHERE session_id=quote.session_id), 0)
+                    GROUP BY quote.channel, quote.trader, quote.item_id
+                )
+                ORDER BY sequence
+                """,
+                (session_id, region, group),
+            )
+            return [dict(row) for row in rows]
+
+    def record_sale_quote(self, session_id: str, payload: dict[str, Any]) -> dict[str, str]:
+        if set(payload) != {"id", "channel", "trader", "itemId", "percentage"}:
+            raise SessionValidationError("Invalid trade quote")
+        channel = _sale_channel(payload["channel"])
+        trader = payload["trader"]
+        item_id = payload["itemId"]
+        percentage = payload["percentage"]
+        try:
+            observation_id = str(uuid.UUID(payload["id"]))
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise SessionValidationError("Invalid quote identifier") from exc
+        if not isinstance(trader, str) or not _text(trader, maximum=80) or len(trader) > 80:
+            raise SessionValidationError("Choose a trade manager")
+        if type(item_id) is not int or not 1 <= item_id <= 2147483647:
+            raise SessionValidationError("Choose a valid fish")
+        if percentage is not None and (type(percentage) not in (int, float) or not 30 <= percentage <= 130):
+            raise SessionValidationError("Enter a valid percentage")
+        with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            if connection.execute(
+                "SELECT 1 FROM session_items WHERE session_id=? AND item_id=?", (session_id, item_id)
+            ).fetchone() is None:
+                raise SessionValidationError("The fish is not in this haul")
+            observed_at = datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00","Z")
+            inserted = connection.execute(
+                """INSERT INTO sale_quote_edits(
+                    observation_id,session_id,region,server_group,channel,trader,item_id,percentage,observed_at
+                ) VALUES (?,?,?,?,?,?,?,?,?) ON CONFLICT(observation_id) DO NOTHING""",
+                (observation_id, session_id, channel["region"], channel["group"], channel["channel"],
+                 trader.strip(), item_id, percentage, observed_at),
+            ).rowcount
+            if inserted and percentage is not None:
+                connection.execute(
+                    """INSERT INTO sale_quote_observations(
+                        observation_id,region,server_group,channel,trader,item_id,percentage,observed_at
+                    ) VALUES (?,?,?,?,?,?,?,?)""",
+                    (observation_id, channel["region"], channel["group"], channel["channel"],
+                     trader.strip(), item_id, percentage, observed_at),
+                )
+            row = connection.execute(
+                "SELECT session_id, observed_at FROM sale_quote_edits WHERE observation_id=?", (observation_id,)
+            ).fetchone()
+            if row["session_id"] != session_id:
+                raise SessionValidationError("Invalid quote identifier")
+            return {"observedAt":row["observed_at"]}
+
+    @staticmethod
+    def _normalize_sale_details(details: Any, item_ids: set[str]) -> dict[str, Any]:
+        required = {"kind", "traders", "picks"}
+        if not isinstance(details, dict) or not required <= set(details) <= required | {"channel", "routes"}:
+            raise SessionValidationError("Sale details are invalid")
+        kind, traders, picks = details["kind"], details["traders"], details["picks"]
+        if kind not in ("actual", "estimated") or not isinstance(traders, list) or not 1 <= len(traders) <= 3:
+            raise SessionValidationError("Choose up to three traders")
+        if not isinstance(picks, dict) or set(picks) != item_ids or any(
+            type(slot) is not int or not (-1 if "routes" in details else 0) <= slot < len(traders) for slot in picks.values()
+        ):
+            raise SessionValidationError("Choose a trader for each fish")
+        normalized = []
+        names = set()
+        for trader in traders:
+            if not isinstance(trader, dict) or set(trader) != {"name", "distance", "quotes"}:
+                raise SessionValidationError("A trader is invalid")
+            name = trader["name"]
+            if not isinstance(name, str) or not _text(name, maximum=80) or name in names:
+                raise SessionValidationError("Trader names must be unique")
+            names.add(name)
+            quotes = trader["quotes"]
+            if not isinstance(quotes, dict) or set(quotes) - item_ids:
+                raise SessionValidationError("Fish prices are invalid")
+            for quote in quotes.values():
+                _number(quote, minimum=30.0, maximum=130.0)
+            normalized.append({
+                "name": name,
+                "distance": _number(trader["distance"], minimum=0.0, maximum=150.0),
+                "quotes": {key: float(quote) for key, quote in quotes.items()},
+            })
+        result = {"kind":kind, "traders":normalized, "picks":picks}
+        if "channel" in details:
+            result["channel"] = _sale_channel(details["channel"])
+        if "routes" in details:
+            routes = details["routes"]
+            if not isinstance(routes, dict) or set(routes) - item_ids:
+                raise SessionValidationError("Sale choices are invalid")
+            result["routes"] = {}
+            for item_id, route in routes.items():
+                if not isinstance(route, dict) or not {"trader", "distance"} <= set(route) <= {"trader", "distance", "percentage", "channel"}:
+                    raise SessionValidationError("A sale choice is invalid")
+                name = _text(route["trader"], maximum=80)
+                if not name:
+                    raise SessionValidationError("Choose a trader")
+                normalized_route = {"trader":name, "distance":None if route["distance"] is None else _number(route["distance"], minimum=0, maximum=150)}
+                if "percentage" in route:
+                    normalized_route["percentage"] = _number(route["percentage"], minimum=30, maximum=130)
+                if "channel" in route:
+                    normalized_route["channel"] = _sale_channel(route["channel"])
+                result["routes"][item_id] = normalized_route
+            if kind == "estimated" and (set(routes) != item_ids or any("percentage" not in route for route in routes.values())):
+                raise SessionValidationError("Choose a quoted offer for every fish")
+        return result
 
     @staticmethod
     def _normalize_sale(payload: dict[str, Any], *, default_tank_value: int) -> dict[str, Any]:
@@ -1419,6 +1736,7 @@ class SessionStore:
             "distanceBonusPercent",
             "bargainBonusPercent",
             "finalAmount",
+            "details",
         }
         if set(payload) - allowed:
             raise SessionValidationError("A recorded sale contains an unknown field")
@@ -1455,8 +1773,9 @@ class SessionStore:
 
     def record_sale(self, session_id: str, payload: dict[str, Any]) -> dict[str, Any]:
         with self._connection() as connection:
+            connection.execute("BEGIN IMMEDIATE")
             session = connection.execute(
-                "SELECT total_value, legacy_aggregate_only FROM sessions WHERE id=?",
+                "SELECT total_value, legacy_aggregate_only, zone_rgb, zone_name, location_name FROM sessions WHERE id=?",
                 (session_id,),
             ).fetchone()
             if session is None:
@@ -1466,13 +1785,31 @@ class SessionStore:
                     "Preserved legacy aggregate sessions cannot record sales"
                 )
             sale = self._normalize_sale(payload, default_tank_value=session["total_value"])
+            details = None
+            if "details" in payload:
+                item_ids = {str(row[0]) for row in connection.execute(
+                    "SELECT item_id FROM session_items WHERE session_id=?", (session_id,)
+                )}
+                details = self._normalize_sale_details(payload["details"], item_ids)
+                names = [trader["name"] for trader in details["traders"]]
+                connection.execute(
+                    "INSERT INTO app_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+                    (self._sale_traders_key(session), json.dumps(names)),
+                )
+            else:
+                prior = connection.execute("SELECT details FROM session_sales WHERE session_id=?", (session_id,)).fetchone()
+                if prior and prior["details"]:
+                    details = json.loads(prior["details"])
+                    details["kind"] = "actual"
+            if details:
+                sale["details"] = details
             connection.execute(
                 """
                 INSERT INTO session_sales (
                     session_id, sold_at, destination, current_tank_value,
                     market_percent, distance_bonus_percent, bargain_bonus_percent,
-                    final_amount
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    final_amount, details
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(session_id) DO UPDATE SET
                     sold_at=excluded.sold_at,
                     destination=excluded.destination,
@@ -1480,7 +1817,8 @@ class SessionStore:
                     market_percent=excluded.market_percent,
                     distance_bonus_percent=excluded.distance_bonus_percent,
                     bargain_bonus_percent=excluded.bargain_bonus_percent,
-                    final_amount=excluded.final_amount
+                    final_amount=excluded.final_amount,
+                    details=excluded.details
                 """,
                 (
                     session_id,
@@ -1491,7 +1829,16 @@ class SessionStore:
                     sale["distanceBonusPercent"],
                     sale["bargainBonusPercent"],
                     sale["finalAmount"],
+                    json.dumps(details) if details else None,
                 ),
+            )
+            # Finish this haul's quote round atomically with its saved snapshot.
+            # History stays available; a replayed quote write cannot restore it.
+            connection.execute(
+                """INSERT INTO sale_quote_rounds(session_id,reset_sequence)
+                   VALUES (?,COALESCE((SELECT MAX(sequence) FROM sale_quote_edits WHERE session_id=?),0))
+                   ON CONFLICT(session_id) DO UPDATE SET reset_sequence=excluded.reset_sequence""",
+                (session_id, session_id),
             )
         return sale
 

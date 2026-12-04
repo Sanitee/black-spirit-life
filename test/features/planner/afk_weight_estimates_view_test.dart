@@ -59,7 +59,7 @@ void main() {
           find.byKey(const ValueKey('planner-afk-mode-maximum')),
         );
         await tester.pumpAndSettle();
-        expect(find.text('Estimated load'), findsOneWidget);
+        expect(find.text('Estimated batch'), findsOneWidget);
         expect(find.text('Expected finish'), findsOneWidget);
         expect(value(tester, 'planner-afk-reserved-weight'), '100 LT');
         expect(value(tester, 'planner-afk-expected-weight'), startsWith('≈ '));
@@ -118,7 +118,26 @@ void main() {
         expect(labelRect.center.dy, closeTo(buttonRect.center.dy, 1));
         expect(buttonRect.contains(labelRect.topLeft), isTrue);
         expect(buttonRect.contains(labelRect.bottomRight), isTrue);
+        final heading = tester.getRect(find.text('Estimated batch'));
+        expect(panel.contains(heading.topLeft), isTrue);
+        expect(panel.contains(heading.bottomRight), isTrue);
+        expect(
+          tester
+              .renderObject<RenderParagraph>(find.text('Estimated batch'))
+              .didExceedMaxLines,
+          isFalse,
+        );
+        final headingCenter = heading.center.dy;
+        for (final key in ['planner-afk-edit-profile', 'planner-afk-close']) {
+          expect(
+            tester.getCenter(find.byKey(ValueKey(key))).dy,
+            closeTo(headingCenter, 1),
+          );
+        }
+        expect(find.text('One full batch'), findsOneWidget);
+        await capture(tester, 'batch-${theme.id}-$scale');
         for (final key in [
+          'planner-afk-progress-copy',
           'planner-afk-total-weight',
           'planner-afk-expected-weight',
           'planner-afk-reserved-weight',

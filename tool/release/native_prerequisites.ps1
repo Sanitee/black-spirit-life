@@ -13,7 +13,7 @@ function Invoke-ReleaseNativePrerequisiteChecks {
         'windows/session_import/build-publish.ps1' = '292474676B155E5C14E1EAB49684232505241D8A245589F35C30514BE45B72D3'
         'windows/storage_ocr/BlackSpiritStorageOcr/build-publish.ps1' = '7C3214F69652101140440F4B95E41D49EA45945A88D3B8F738566FDA34FAC311'
         'windows/installer/CMakeLists.txt' = '1E861E045ADF98C8043AE5E9F1A7575C15A453861B27F29206EC3BB3082B8EB3'
-        'windows/CMakeLists.txt' = 'E416E4370D6AFFC4A187175E13D3667B0C695A2DFC136C23B92817D4146BD09F'
+        'windows/CMakeLists.txt' = '3B0FD5274ECC81BBA805DBFEC1C748C14D19085574CC3676477FDA7E7ACD90AD'
     }
     foreach ($relative in $contracts.Keys) {
         $pin = Get-ReleaseDependencyFilePin (Join-Path $ProjectRoot $relative) $relative

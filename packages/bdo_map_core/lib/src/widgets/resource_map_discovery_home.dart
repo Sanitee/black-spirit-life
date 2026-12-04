@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import 'resource_map_chrome_theme.dart';
 import 'resource_map_field_desk.dart';
+import 'resource_map_glass_pane.dart';
 import 'resource_map_menu_artwork.dart';
 import 'resource_map_panel_metrics.dart';
-import 'resource_map_pill.dart';
 
-/// Task-first map navigation. The host owns search, backing and scrolling.
+/// Primary map destinations and a bottom-aligned tools disclosure.
 class ResourceMapDiscoveryHome extends StatefulWidget {
   const ResourceMapDiscoveryHome({
     super.key,
@@ -17,6 +17,7 @@ class ResourceMapDiscoveryHome extends StatefulWidget {
     required this.onPlanMaterials,
     required this.onBrowseWorkerNodes,
     required this.onSetup,
+    this.search,
     this.onHouses,
     this.onPlannerNeeds,
     this.selectedAction,
@@ -34,6 +35,7 @@ class ResourceMapDiscoveryHome extends StatefulWidget {
   final VoidCallback? onPlannerNeeds;
   final String? selectedAction;
   final Widget? planArtwork;
+  final Widget? search;
 
   @override
   State<ResourceMapDiscoveryHome> createState() =>
@@ -48,128 +50,143 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
     final chrome = context.mapChrome;
     final reducedMotion = MediaQuery.disableAnimationsOf(context);
     const duration = Duration(milliseconds: 180);
+    final actions = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (widget.search case final search?) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: chrome.softOutline)),
+            ),
+            child: search,
+          ),
+          const SizedBox(height: 18),
+        ],
+        _DiscoveryAction(
+          key: const ValueKey('resource-map-home-find-material'),
+          artwork: ResourceMapMenuArtworkKind.materials,
+          title: 'Materials',
+          selected: widget.selectedAction == 'find-material',
+          onPressed: widget.onFindMaterial,
+        ),
+        const SizedBox(height: 1),
+        _DiscoveryAction(
+          key: const ValueKey('resource-map-home-worker-income'),
+          artwork: ResourceMapMenuArtworkKind.income,
+          title: widget.planArtwork == null ? 'Workers' : 'Plan',
+          customArtwork: widget.planArtwork,
+          selected: widget.selectedAction == 'worker-income',
+          onPressed: widget.onWorkerIncome,
+        ),
+        if (widget.onHouses case final onHouses?) ...[
+          const SizedBox(height: 1),
+          _DiscoveryAction(
+            key: const ValueKey('resource-map-home-houses'),
+            artwork: ResourceMapMenuArtworkKind.houses,
+            title: 'Houses',
+            selected: widget.selectedAction == 'houses',
+            onPressed: onHouses,
+          ),
+        ],
+        const SizedBox(height: 1),
+        _DiscoveryAction(
+          key: const ValueKey('resource-map-home-saved'),
+          artwork: ResourceMapMenuArtworkKind.saved,
+          title: 'Saved',
+          selected: widget.selectedAction == 'saved',
+          onPressed: widget.onSaved,
+        ),
+        const SizedBox(height: 1),
+        _DiscoveryAction(
+          key: const ValueKey('resource-map-home-checklist'),
+          artwork: ResourceMapMenuArtworkKind.checklist,
+          title: 'To-do list',
+          selected: widget.selectedAction == 'checklist',
+          onPressed: widget.onTodoList,
+        ),
+      ],
+    );
+    final disclosure = Align(
+      alignment: Alignment.centerLeft,
+      child: Semantics(
+        expanded: _moreToolsExpanded,
+        child: TextButton.icon(
+          key: const ValueKey('resource-map-home-more-tools'),
+          onPressed: () =>
+              setState(() => _moreToolsExpanded = !_moreToolsExpanded),
+          style: TextButton.styleFrom(
+            foregroundColor: chrome.muted,
+            backgroundColor: Colors.transparent,
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 2),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            textStyle: chrome.headingStyle(
+              fontSize: ResourceMapPanelMetrics.primary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+          icon: reducedMotion
+              ? Icon(
+                  _moreToolsExpanded ? Icons.expand_less : Icons.expand_more,
+                  size: 17,
+                )
+              : AnimatedRotation(
+                  turns: _moreToolsExpanded ? 0.5 : 0,
+                  duration: duration,
+                  child: const Icon(Icons.expand_more, size: 17),
+                ),
+          label: const Text('More tools'),
+        ),
+      ),
+    );
+    final tools = reducedMotion
+        ? _buildMoreTools()
+        : AnimatedSize(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topLeft,
+            child: _buildMoreTools(),
+          );
     return Material(
       type: MaterialType.transparency,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Column(
-            mainAxisSize: MainAxisSize.min,
+      child: LayoutBuilder(
+        builder: (context, bounds) {
+          if (!bounds.hasBoundedHeight) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                actions,
+                const SizedBox(height: 10),
+                disclosure,
+                tools,
+              ],
+            );
+          }
+          // Keep both the disclosure and the opacity control below it reachable.
+          // On a short map the two lists scroll independently when tools are open.
+          return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _DiscoveryAction(
-                key: const ValueKey('resource-map-home-find-material'),
-                artwork: ResourceMapMenuArtworkKind.materials,
-                title: 'Materials',
-                selected: widget.selectedAction == 'find-material',
-                compact: true,
-                onPressed: widget.onFindMaterial,
-              ),
-              const SizedBox(height: 7),
-              _DiscoveryAction(
-                key: const ValueKey('resource-map-home-worker-income'),
-                artwork: ResourceMapMenuArtworkKind.income,
-                title: widget.planArtwork == null ? 'Workers' : 'Plan',
-                customArtwork: widget.planArtwork,
-                selected: widget.selectedAction == 'worker-income',
-                compact: true,
-                onPressed: widget.onWorkerIncome,
-              ),
-              if (widget.onHouses case final onHouses?) ...[
-                const SizedBox(height: 7),
-                _DiscoveryAction(
-                  key: const ValueKey('resource-map-home-houses'),
-                  artwork: ResourceMapMenuArtworkKind.houses,
-                  title: 'Houses',
-                  selected: widget.selectedAction == 'houses',
-                  compact: true,
-                  onPressed: onHouses,
-                ),
-              ],
-              Divider(
-                key: const ValueKey('resource-map-personal-shortcuts-divider'),
-                height: 7,
-                thickness: .5,
-                indent: 10,
-                endIndent: 10,
-                color: chrome.readingOutline.withValues(
-                  alpha: .34 * chrome.materialOpacity,
+              Expanded(
+                child: ResourceMapGlassPane.navigationViewport(
+                  context,
+                  sideInset: ResourceMapFieldDesk.sideInset,
+                  child: SingleChildScrollView(
+                    primary: false,
+                    key: const ValueKey('resource-map-field-desk-scroll'),
+                    child: actions,
+                  ),
                 ),
               ),
-              _DiscoveryAction(
-                key: const ValueKey('resource-map-home-saved'),
-                artwork: ResourceMapMenuArtworkKind.saved,
-                title: 'Saved',
-                selected: widget.selectedAction == 'saved',
-                compact: true,
-                secondary: true,
-                onPressed: widget.onSaved,
-              ),
-              const SizedBox(height: 7),
-              _DiscoveryAction(
-                key: const ValueKey('resource-map-home-checklist'),
-                artwork: ResourceMapMenuArtworkKind.checklist,
-                title: 'To-do list',
-                selected: widget.selectedAction == 'checklist',
-                compact: true,
-                secondary: true,
-                onPressed: widget.onTodoList,
+              disclosure,
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: bounds.maxHeight * .48),
+                child: SingleChildScrollView(primary: false, child: tools),
               ),
             ],
-          ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              expanded: _moreToolsExpanded,
-              child: TextButton.icon(
-                key: const ValueKey('resource-map-home-more-tools'),
-                onPressed: () =>
-                    setState(() => _moreToolsExpanded = !_moreToolsExpanded),
-                style: TextButton.styleFrom(
-                  foregroundColor: chrome.muted,
-                  backgroundColor: chrome.chromeBase,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(chrome.controlRadius),
-                    side: BorderSide(color: chrome.softOutline),
-                  ),
-                  minimumSize: const Size(
-                    0,
-                    ResourceMapPanelMetrics.controlTarget,
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  textStyle: chrome.headingStyle(
-                    fontSize: ResourceMapPanelMetrics.primary,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-                icon: reducedMotion
-                    ? Icon(
-                        _moreToolsExpanded
-                            ? Icons.expand_less
-                            : Icons.expand_more,
-                        size: 22,
-                      )
-                    : AnimatedRotation(
-                        turns: _moreToolsExpanded ? 0.5 : 0,
-                        duration: duration,
-                        child: const Icon(Icons.expand_more, size: 22),
-                      ),
-                label: const Text('More tools'),
-              ),
-            ),
-          ),
-          if (reducedMotion)
-            _buildMoreTools()
-          else
-            AnimatedSize(
-              duration: duration,
-              curve: Curves.easeOutCubic,
-              alignment: Alignment.topLeft,
-              child: _buildMoreTools(),
-            ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -180,24 +197,28 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
           children: [
             if (widget.onPlannerNeeds case final onPlannerNeeds?)
               _DiscoveryAction(
+                secondary: true,
                 key: const ValueKey('resource-map-home-plan-needs'),
                 artwork: ResourceMapMenuArtworkKind.plan,
                 title: 'Needed for your plan',
                 onPressed: onPlannerNeeds,
               ),
             _DiscoveryAction(
+              secondary: true,
               key: const ValueKey('resource-map-home-plan-materials'),
               artwork: ResourceMapMenuArtworkKind.plan,
               title: 'Plan materials',
               onPressed: widget.onPlanMaterials,
             ),
             _DiscoveryAction(
+              secondary: true,
               key: const ValueKey('resource-map-home-browse-nodes'),
               artwork: ResourceMapMenuArtworkKind.findNodes,
               title: 'Browse worker nodes',
               onPressed: widget.onBrowseWorkerNodes,
             ),
             _DiscoveryAction(
+              secondary: true,
               key: const ValueKey('resource-map-home-setup'),
               artwork: ResourceMapMenuArtworkKind.connections,
               title: 'Your setup',
@@ -208,13 +229,12 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
       : const SizedBox.shrink();
 }
 
-class _DiscoveryAction extends StatelessWidget {
+class _DiscoveryAction extends StatefulWidget {
   const _DiscoveryAction({
     super.key,
     required this.artwork,
     required this.title,
     required this.onPressed,
-    this.compact = false,
     this.selected = false,
     this.secondary = false,
     this.customArtwork,
@@ -223,78 +243,109 @@ class _DiscoveryAction extends StatelessWidget {
   final ResourceMapMenuArtworkKind artwork;
   final String title;
   final VoidCallback onPressed;
-  final bool compact;
   final bool selected;
   final bool secondary;
   final Widget? customArtwork;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(
-      bottom: compact ? 0 : ResourceMapPanelMetrics.optionGap,
-    ),
-    child: ResourceMapPill(
-      selected: selected,
-      quiet: secondary,
-      leadingWidth: compact ? 52 : 48,
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: InkWell(
-          onTap: onPressed,
-          borderRadius: BorderRadius.circular(8),
+  State<_DiscoveryAction> createState() => _DiscoveryActionState();
+}
+
+class _DiscoveryActionState extends State<_DiscoveryAction> {
+  bool _hovered = false;
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final chrome = context.mapChrome;
+    final highlighted = widget.selected || _hovered || _focused;
+    final labelColor = highlighted ? chrome.ink : chrome.text;
+    return Semantics(
+      button: true,
+      selected: widget.selected,
+      child: InkWell(
+        onTap: widget.onPressed,
+        onHover: (value) => setState(() => _hovered = value),
+        onFocusChange: (value) => setState(() => _focused = value),
+        borderRadius: BorderRadius.circular(5),
+        hoverColor: Colors.transparent,
+        focusColor: Colors.transparent,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            gradient: highlighted
+                ? LinearGradient(
+                    colors: [
+                      chrome.primary.withValues(alpha: .23),
+                      chrome.primary.withValues(alpha: 0),
+                    ],
+                  )
+                : null,
+          ),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(
-              minHeight: ResourceMapPanelMetrics.optionHeight,
-            ),
+            constraints: BoxConstraints(minHeight: widget.secondary ? 40 : 50),
             child: Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                compact ? 10 : 6,
-                7,
-                8,
-                7,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               child: Row(
                 children: [
-                  ResourceMapArtworkMount(
-                    size: compact ? 30 : ResourceMapPanelMetrics.optionArtwork,
-                    child:
-                        customArtwork ??
-                        ResourceMapMenuArtwork(
-                          kind: artwork,
-                          size: compact
-                              ? 30
-                              : ResourceMapPanelMetrics.optionArtwork,
+                  Container(
+                    width: widget.secondary ? 28 : 34,
+                    height: widget.secondary ? 28 : 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: chrome.controlInset.withValues(
+                        alpha: .42 * chrome.materialOpacity,
+                      ),
+                      border: Border.all(
+                        color: chrome.accent.withValues(
+                          alpha: highlighted ? .72 : .32,
                         ),
+                      ),
+                    ),
+                    child: SizedBox.square(
+                      dimension: widget.secondary ? 22 : 26,
+                      child: widget.customArtwork != null
+                          ? ClipOval(child: widget.customArtwork)
+                          : ResourceMapMenuArtwork(
+                              kind: widget.artwork,
+                              size: widget.secondary ? 22 : 26,
+                            ),
+                    ),
                   ),
-                  SizedBox(width: compact ? 20 : 10),
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: TextStyle(
-                        color: context.mapChrome.ink,
-                        fontSize: ResourceMapPanelMetrics.optionLabel,
-                        fontWeight: secondary
-                            ? FontWeight.w600
-                            : FontWeight.w700,
-                        height: 1.12,
+                  SizedBox(width: widget.secondary ? 8 : 11),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.only(top: 4, bottom: 3),
+                      decoration: BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(
+                            color: highlighted
+                                ? chrome.accent
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                      child: Text(
+                        widget.title,
+                        style: widget.secondary
+                            ? TextStyle(
+                                color: labelColor,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                height: 1.2,
+                              )
+                            : resourceMapNavLettering(labelColor, 19),
                       ),
                     ),
                   ),
-                  if (!compact) ...[
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right,
-                      size: 18,
-                      color: context.mapChrome.muted,
-                    ),
-                  ],
                 ],
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }

@@ -9,6 +9,8 @@ import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state_json_codec.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/inventory_count_badge.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/missing_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -387,10 +389,7 @@ void main() {
             for (final name in ["Nev's Fragment", 'Reforge Stone - All AP']) {
               await _showInList(tester, _need(name));
               expect(
-                find.descendant(
-                  of: _need(name),
-                  matching: stockBadgeText('0'),
-                ),
+                find.descendant(of: _need(name), matching: stockBadgeText('0')),
                 findsOneWidget,
               );
               expect(
@@ -714,7 +713,10 @@ void _expectQueueGeometryAndQuantities(WidgetTester tester, PlanStep step) {
   }.entries) {
     expect(
       tester.widget<Text>(_craftQuantity(step.name, entry.key)).data,
-      formatQuantity(entry.value),
+      formatQuantity(
+        entry.value,
+        fractionDigits: entry.key == 'Results' ? 0 : null,
+      ),
     );
   }
   final header = tester.getRect(
@@ -779,9 +781,13 @@ void _expectAvailableNonMarketRow(
     (tester.widget<DecoratedBox>(edge).decoration as BoxDecoration).color,
     spec.plannerAvailableAccent,
   );
-  for (final label in ['Need', 'Have', 'Missing']) {
+  for (final badgeType in [
+    NeedCountBadge,
+    InventoryCountBadge,
+    MissingCountBadge,
+  ]) {
     expect(
-      find.descendant(of: row, matching: find.text(label)),
+      find.descendant(of: row, matching: find.byType(badgeType)),
       findsOneWidget,
     );
   }

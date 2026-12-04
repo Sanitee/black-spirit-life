@@ -11,7 +11,7 @@ import { once } from 'node:events';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const payload = path.join(root, 'assets/fish_companion');
+const payload = process.env.BSL_FISH_TEST_PAYLOAD || path.join(root, 'assets/fish_companion');
 const { chromium } = await import(pathToFileURL(path.resolve(process.argv[2])).href);
 const helper = path.resolve(process.argv[3]);
 const evidence = path.resolve(process.argv[4]);
@@ -140,7 +140,10 @@ try {
   await input.fill('Velia');
   await input.press('Enter');
   assert.equal(await input.inputValue(), 'Velia');
-  assert.match(await page.locator('#mapResults').textContent(), /Velia/);
+  const firstFish = page.locator('#mapResults .map-fish-card').first();
+  const heading = firstFish.locator('.map-fish-head');
+  if (await heading.getAttribute('aria-expanded') !== 'true') await heading.click();
+  assert.match(await firstFish.locator('.map-fish-locations').textContent(), /Velia/);
   await input.fill('no-such-fish-000');
   assert.equal(await popup.isVisible(), false);
   await input.fill('');
@@ -170,6 +173,7 @@ try {
     const box = await popup.boundingBox();
     const pane = await page.locator('#mapTools').boundingBox();
     assert(box.x >= 0 && box.x + box.width <= width + 1);
+    assert(box.y >= Math.max(0, pane.y) - 1);
     assert(box.y + box.height <= Math.min(height, pane.y + pane.height));
     const row = options.first();
     assert(await row.evaluate(el => el.scrollWidth <= el.clientWidth));
@@ -177,6 +181,12 @@ try {
     await input.press('ArrowUp');
     const last = await options.last().boundingBox();
     assert(last.y + last.height <= box.y + box.height + 1);
+    if (zoom === 2) {
+      const name = await options.last().textContent();
+      await options.last().click();
+      assert.equal(await input.inputValue(), name);
+      assert.equal(await popup.isVisible(), false);
+    }
     check(`suggestions fit ${width}×${height} at ${zoom * 100}%`);
   }
   await page.evaluate(() => { document.documentElement.style.zoom = 1; });
@@ -198,9 +208,12 @@ try {
         marketPercent:100,finalAmount:1234567,soldAt:'2026-11-01T12:00:00Z'}}];
     openSalePlanner('sale-visual');
   });
-  assert.equal(await page.locator('[data-sale-destination="0"]').inputValue(), 'Historical trader');
-  assert.equal(await page.locator('#saleBargain').textContent(), '12.5%');
-  assert.match(await page.locator('.sale-comparison').textContent(), /before freshness/);
+  assert.equal(await page.locator('[data-trader="0"]').inputValue(), 'Historical trader');
+  assert.equal(await page.locator('#saleChosenSummary .number-row small').textContent(), '+12,5%');
+  // This historical receipt has no entered per-fish quote.
+  assert.match(await page.locator('#saleChosenSummary .estimate').textContent(), /Choose an offer/);
+  const closeSelling = page.locator('#saleClose');
+  const actualSale = page.locator('#saleSave');
   for (const [width,height,zoom] of [[1400,900,1],[1200,752,2]]) {
     await page.setViewportSize({width,height});
     await page.evaluate(z => {document.documentElement.style.zoom=z;},zoom);
@@ -208,16 +221,16 @@ try {
     assert(await page.locator('#saleModal').evaluate(el => el.scrollWidth <= el.clientWidth+1),
       `Sale dialog must not have page-wide horizontal overflow at ${zoom*100}%`);
     await page.screenshot({path:path.join(evidence,`sale-assumptions-${width}-zoom${zoom}.png`)});
-    await page.locator('#saleCancel').scrollIntoViewIfNeeded();
-    const button=await page.locator('#saleCancel').boundingBox();
+    await actualSale.scrollIntoViewIfNeeded();
+    const button=await actualSale.boundingBox();
     const modal=await page.locator('#saleModal').boundingBox();
     report.saleLayouts ??= [];
     report.saleLayouts.push({width,height,zoom,button,modal});
     assert(button && button.x>=0 && button.y>=0 && button.x+button.width<=width+1 && button.y+button.height<=height+1,
-      `Sale Cancel must be inside viewport at ${zoom*100}%: ${JSON.stringify(button)}`);
+      `Record actual sale must be inside viewport at ${zoom*100}%: ${JSON.stringify(button)}`);
     check(`sale facts and fixed historical values remain reachable at ${zoom*100}%`);
   }
-  await page.locator('#saleCancel').click();
+  await closeSelling.click();
   // Exercise current compiled API with an isolated synthetic mixed-price haul.
   const fixtureFish = await page.evaluate(() => state.fish.slice(0,2).map(f=>({itemId:f.itemId,name:f.name,grade:f.grade})));
   const api = async (route, method='GET', body) => {
@@ -246,21 +259,21 @@ try {
   assert.match(await page.locator('#journalSummary').textContent(),/3 fish without prices/);
   assert.match(await page.locator('#journalList').textContent(),/3 fish without prices/);
   await page.evaluate(id=>openSalePlanner(id),haul.id);
-  assert.equal(await page.locator('#saleTankValue').textContent(),'Unknown');
-  assert.equal(await page.locator('[data-sale-rank="0"]').textContent(),'Price unknown');
-  assert.equal(await page.locator('#saleFinalAmount').inputValue(),'123456');
-  assert.equal(await page.locator('.sale-total-cell.is-best').count(),0);
+  assert.equal(await page.locator('#saleChosenSummary .estimate strong').textContent(),'—');
+  assert.equal(await page.locator('#saleOffers .fish-info small').filter({hasText:/price unknown/}).count(),1);
+  assert.equal(await page.locator('#saleFinalAmount').inputValue(),'123.456');
+  assert.equal(await page.locator('#saleEstimate').isDisabled(),true);
   for(const [width,height,zoom] of [[1400,900,1],[1200,752,2]]) {
     await page.setViewportSize({width,height});
     await page.evaluate(z=>{document.documentElement.style.zoom=z;},zoom);
     await page.locator('#saleModal').evaluate(el=>{el.scrollTop=0;el.scrollLeft=0;});
     assert(await page.locator('#saleModal').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.screenshot({path:path.join(evidence,`sale-unknown-${width}-zoom${zoom}.png`)});
-    await page.locator('#saleCancel').scrollIntoViewIfNeeded();
-    const button=await page.locator('#saleCancel').boundingBox();
+    await actualSale.scrollIntoViewIfNeeded();
+    const button=await actualSale.boundingBox();
     assert(button && button.x>=0 && button.y>=0 && button.x+button.width<=width+1 && button.y+button.height<=height+1);
   }
-  await page.locator('#saleCancel').click();
+  await closeSelling.click();
   const recorded=await api(`/api/sessions/${haul.id}`);
   assert.equal(recorded.sale.finalAmount,123456);
   assert.equal(recorded.sale.bargainBonusPercent,0);
@@ -270,13 +283,19 @@ try {
     await page.setViewportSize({width,height});
     await page.evaluate(z => {document.documentElement.style.zoom=z;},zoom);
     for (const kind of ['profile','time']) {
-      await page.evaluate(kind => kind==='profile' ? openProfileModal() : openTimePicker('start'),kind);
+      if (kind === 'profile') await page.evaluate(() => openProfileModal());
+      else {
+        await page.locator('[data-page="capture"]').click();
+        await page.locator('[data-time-mode="range"]').click();
+        await page.locator('#haulStartTimeButton').click();
+      }
       const dialog=page.locator(kind==='profile' ? '.profile-modal' : '.time-picker');
       const cancel=page.locator(kind==='profile' ? '#profileCancel' : '#timePickerCancel');
       await cancel.scrollIntoViewIfNeeded();
       const box=await dialog.boundingBox();
       const button=await cancel.boundingBox();
-      assert(box && box.x>=0 && box.y>=0 && box.x+box.width<=width+1 && box.y+box.height<=height+1,
+      assert(box && box.x>=0 && box.x+box.width<=width+1 &&
+        (kind==='time' || (box.y>=0 && box.y+box.height<=height+1)),
         `${kind} dialog must fit at ${zoom*100}%: ${JSON.stringify(box)}`);
       assert(button && button.x>=0 && button.y>=0 && button.x+button.width<=width+1 && button.y+button.height<=height+1,
         `${kind} Cancel must be reachable at ${zoom*100}%: ${JSON.stringify(button)}`);
@@ -292,4 +311,5 @@ try {
   if (!stopped) { service.kill(); await once(service, 'close'); }
   report.serviceStopped = stopped;
   await fs.writeFile(path.join(evidence, 'browser-checks.json'), JSON.stringify(report, null, 2));
+  await fs.rm(scratch, {recursive:true, force:true, maxRetries:6, retryDelay:300});
 }

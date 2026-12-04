@@ -263,7 +263,9 @@ class _WorkspaceSidebar extends StatelessWidget {
                         2;
                     final leadingGap = math.min(
                       maximumGap,
-                      ledger || sakura
+                      sakura
+                          ? 18.0
+                          : ledger
                           ? math.max(brandNavigationGap, authoredThemeGap)
                           : math.max(12.0, targetCenter - navigationExtent / 2),
                     );
@@ -477,21 +479,10 @@ class _NavigationButton extends StatelessWidget {
             Expanded(
               child: Text(
                 destination.label,
-                style: ledger
-                    ? const TextStyle(
-                        fontFamily: 'Georgia',
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      )
-                    : sakura
-                    ? spec.typography.button.copyWith(
-                        color: spec.palette.text,
-                        fontSize: standardNavigationLabelFontSize,
-                        fontWeight: FontWeight.w600,
-                      )
-                    : const TextStyle(
-                        fontSize: standardNavigationLabelFontSize,
-                      ),
+                style: const TextStyle().smallCapsHeading.copyWith(
+                  fontSize: ledger ? 16 : standardNavigationLabelFontSize,
+                  color: sakura ? spec.palette.text : null,
+                ),
               ),
             ),
           ],
@@ -663,7 +654,8 @@ class _ContentTransitionHostState extends State<_ContentTransitionHost>
       children: <Widget>[
         AnimatedBuilder(
           animation: _clock,
-          child: SizedBox.expand(child: widget.child),
+          // Cache the content layer beneath the moving/fading transition.
+          child: RepaintBoundary(child: SizedBox.expand(child: widget.child)),
           builder: (context, content) => FadeTransition(
             opacity:
                 immediate || widget.transition == ShellContentTransition.off

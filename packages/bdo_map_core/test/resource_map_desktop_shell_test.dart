@@ -1,3 +1,4 @@
+import 'package:bdo_map_core/src/widgets/resource_map_glass_pane.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_desktop_shell.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_chrome_theme.dart';
 import 'package:flutter/gestures.dart';
@@ -176,27 +177,12 @@ void main() {
       ),
     );
 
-    BoxDecoration surfaceDecoration(String key) =>
-        tester
-                .widget<DecoratedBox>(
-                  find
-                      .descendant(
-                        of: find.byKey(ValueKey<String>(key)),
-                        matching: find.byType(DecoratedBox),
-                      )
-                      .first,
-                )
-                .decoration
-            as BoxDecoration;
-
-    expect(
-      surfaceDecoration('leather-surface').gradient,
-      chrome.surfaceGradient,
-    );
-    expect(
-      surfaceDecoration('vellum-surface').gradient,
-      chrome.readingSurfaceGradient,
-    );
+    final panes = tester
+        .widgetList<ResourceMapGlassPane>(find.byType(ResourceMapGlassPane))
+        .toList();
+    expect(panes.length, 2);
+    expect(panes.first.tint, isNull);
+    expect(panes.last.tint, chrome.readingSurfaceGradient.colors.first);
     expect(
       DefaultTextStyle.of(tester.element(find.text('Vellum'))).style.color,
       chrome.readingInk,
@@ -1051,30 +1037,17 @@ void main() {
       const ValueKey<String>('resource-map-network-workbench'),
     );
     final surface = tester.widget<SizedBox>(surfaceFinder);
-    final islandFinder = find.descendant(
+    final islands = find.descendant(
       of: surfaceFinder,
-      matching: find.byType(DecoratedBox),
+      matching: find.byType(ResourceMapSurfaceIsland),
     );
-    final island = tester.widget<DecoratedBox>(islandFinder.first);
-    final decoration = island.decoration as BoxDecoration;
-    final gradient = decoration.gradient! as LinearGradient;
-
     expect(tester.getSize(surfaceFinder).height, 238);
     expect(surface.child, isA<Column>());
-    expect(decoration.color, isNull);
-    expect(decoration.borderRadius, BorderRadius.circular(12));
-    expect(decoration.border, isNotNull);
-    expect(decoration.boxShadow, hasLength(2));
-    expect(gradient.colors, hasLength(3));
-    expect(gradient.colors.every((color) => color.a < 1), isTrue);
+    expect(islands, findsWidgets);
     expect(
-      find.descendant(
-        of: islandFinder.first,
-        matching: find.byType(CustomPaint),
-      ),
-      findsWidgets,
+      find.descendant(of: islands, matching: find.byType(BackdropFilter)),
+      findsNWidgets(islands.evaluate().length),
     );
-    expect(find.byType(BackdropFilter), findsNothing);
     expect(find.byType(Card), findsNothing);
     expect(tester.takeException(), isNull);
   });

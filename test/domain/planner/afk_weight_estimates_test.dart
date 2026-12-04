@@ -240,7 +240,7 @@ Recipe recipeFor(String type, double? low, double? high, double base) => Recipe(
   type: type,
   baseOutput: base,
   group: null,
-  method: null,
+  method: type == 'processing' ? 'Grinding' : null,
   ingredients: const [],
   marketId: null,
   sourceNote: null,

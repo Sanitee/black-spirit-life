@@ -535,7 +535,7 @@ void main() {
             final label = tester.widget<Text>(
               find.descendant(of: row, matching: find.text(activity.label)),
             );
-            expect(label.style!.fontSize, 16);
+            expect(label.style!.fontSize, 17);
           }
           if (scale == 1) {
             await _settleVisibleGoldenImages(
@@ -2046,8 +2046,12 @@ void main() {
     );
     expect(canvas.nodeNetworkEdgeChanges, isNotEmpty);
 
+    final details = find.byKey(
+      const ValueKey<String>('resource-map-sidebar-details'),
+    );
+    await _settleVisibleGoldenImages(tester, root: details);
     await expectLater(
-      find.byKey(const ValueKey<String>('resource-map-sidebar-details')),
+      details,
       matchesGoldenFile('goldens/resource_map_node_quick_flyout.png'),
     );
     expect(
@@ -2895,7 +2899,7 @@ void main() {
             const ValueKey('resource-map-material-categories'),
           );
           final menu = tester.widget<ResourceMapAtlasCommandMenu>(menuFinder);
-          expect(ResourceMapAtlasCommandMenu.labelFontSize, 16);
+          expect(ResourceMapAtlasCommandMenu.labelFontSize, 17);
           expect(
             menu.actions.map((action) => action.badge),
             everyElement(isNull),
@@ -2923,7 +2927,7 @@ void main() {
               of: row,
               matching: find.text(action.label),
             );
-            expect(tester.widget<Text>(label).style!.fontSize, 16);
+            expect(tester.widget<Text>(label).style!.fontSize, 17);
             final paragraph = tester.renderObject<RenderParagraph>(label);
             expect(paragraph.didExceedMaxLines, isFalse);
             expect(tester.getRect(row).bottom, lessThanOrEqualTo(height - 16));
@@ -12695,8 +12699,8 @@ void main() {
       final labelBounds = tester
           .getRect(snakeTitle)
           .expandToInclude(tester.getRect(snakeNeed));
-      expect(tester.widget<Text>(snakeTitle).style!.fontSize, 16);
-      expect(tester.widget<Text>(snakeNeed).style!.fontSize, 12.5);
+      expect(tester.widget<Text>(snakeTitle).style!.fontSize, 17);
+      expect(tester.widget<Text>(snakeNeed).style!.fontSize, 13);
       expect(
         tester.getSize(snakeRow).height,
         closeTo(math.max(36, labelBounds.height) + 8, .1),

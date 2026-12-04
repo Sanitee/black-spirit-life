@@ -6,6 +6,8 @@ import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/planner/mastery_yields.dart';
+import 'package:bdo_craft_planner_flutter/domain/planner/planner_engine.dart';
+import 'package:bdo_craft_planner_flutter/domain/planner/planner_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -13,6 +15,28 @@ void main() {
 
   setUpAll(() {
     source = File('assets/data/app-data.json').readAsStringSync();
+  });
+
+  test('one Immortal Tenacity craft needs six oil crafts and one perfume', () {
+    final catalog = const BundledCatalogParser().parse(source);
+    const engine = PlannerEngine();
+    final finalRecipe =
+        catalog.processing.items['Immortal: Perfume of Tenacity']!;
+    expect(
+      {for (final i in finalRecipe.ingredients) i.name: i.quantity},
+      {'Corrupt Oil of Immortality': 6, 'Perfume of Tenacity': 1},
+    );
+    for (final mastery in [0, 1500, 3000]) {
+      final state = PlannerState(
+        target: finalRecipe.name,
+        alchemyMastery: mastery,
+      );
+      for (final ingredient in finalRecipe.ingredients) {
+        final recipe = catalog.alchemy.items[ingredient.name]!;
+        expect(engine.outputPerCraft(recipe: recipe, state: state), 1);
+      }
+      expect(engine.outputPerCraft(recipe: finalRecipe, state: state), 1);
+    }
   });
 
   test('loads the complete approved production catalog', () {
@@ -26,9 +50,9 @@ void main() {
     expect(catalog.collisions, hasLength(20));
     // Includes the exact bound Khan's Dim Magic artwork added after the shared
     // exchange-art pass, without making that quest item marketable.
-    expect(catalog.alchemy.iconDataUris.length, 568);
-    expect(catalog.cooking.iconDataUris.length, 730);
-    expect(catalog.processing.iconDataUris.length, 3582);
+    expect(catalog.alchemy.iconDataUris.length, 569);
+    expect(catalog.cooking.iconDataUris.length, 731);
+    expect(catalog.processing.iconDataUris.length, 3583);
     for (final mode in CraftMode.values) {
       expect(
         catalog.forMode(mode).iconDataUris["Khan's Dim Magic"],

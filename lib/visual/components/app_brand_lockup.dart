@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../foundations/theme_spec.dart';
 import '../illuminated_ledger/ledger_spec.dart';
 import '../sakura_night_garden/sakura_botanical_assets.dart';
-import '../sakura_night_garden/sakura_spec.dart';
 import '../standard/standard_spec.dart';
 import 'retained_asset_image.dart';
 
@@ -184,43 +183,37 @@ class _SakuraBrand extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(7, 10, 6, 5),
     child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         Text(
           'BLACK DESERT',
           maxLines: 1,
-          style: spec.typography.label.copyWith(
-            color: const Color(0xFFD8B7AD),
-            fontFamily: 'Georgia',
-            fontSize: 10,
-            fontWeight: FontWeight.w700,
-            letterSpacing: .25,
+          style: TextStyle(
+            fontFamily: 'Segoe UI',
+            fontSize: 8,
+            fontWeight: FontWeight.w600,
+            letterSpacing: 2.1,
+            color: spec.palette.textMuted,
+            height: 1.2,
           ),
         ),
-        const SizedBox(height: 3),
+        const SizedBox(height: 5),
         SizedBox(
           width: double.infinity,
+          height: 118,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              'Black Spirit\nLife',
+            child: Image.asset(
+              'assets/sakura/botanicals/book-title.png',
               key: AppBrandLockup.sakuraTitleKey,
-              maxLines: 2,
-              softWrap: false,
-              style: spec.typography.display.copyWith(
-                color: SakuraNightGardenSpec.warmIvory,
-                fontFamily: 'Georgia',
-                fontSize: 34,
-                fontWeight: FontWeight.w700,
-                letterSpacing: -.35,
-                height: 31 / 34,
-              ),
+              width: 187,
+              height: 118,
+              excludeFromSemantics: true,
+              filterQuality: FilterQuality.high,
             ),
           ),
         ),
-        const SizedBox(height: 4),
         _BrandRule(spec: spec),
       ],
     ),

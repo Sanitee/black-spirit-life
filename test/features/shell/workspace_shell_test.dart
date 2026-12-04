@@ -657,11 +657,10 @@ void main() {
           final action = find.byKey(destination.actionKey);
           final material = find.descendant(
             of: action,
-            matching: find.byKey(AppButton.materialKey),
+            matching: find.byKey(AppButton.navigationBorderKey),
           );
           final decoration =
-              tester.widget<AnimatedContainer>(material).decoration!
-                  as BoxDecoration;
+              tester.widget<DecoratedBox>(material).decoration as BoxDecoration;
           final border = decoration.border! as Border;
           final actionRect = tester.getRect(action);
           final materialRect = tester.getRect(material);

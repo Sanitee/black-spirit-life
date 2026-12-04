@@ -105,7 +105,9 @@ void main() {
           );
           if (name == 'Powder of Darkness') {
             expect(
-              find.text('Mine rocks with a pickaxe (rare)'),
+              find.text(
+                "Mine Iron deposits near Oze's House with a pickaxe (rare extra).",
+              ),
               findsOneWidget,
             );
           }

@@ -10,6 +10,7 @@ import '../../domain/formatting/planner_formatters.dart';
 import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/visual.dart';
 import '../shared/mode_item_icon.dart';
+import '../shared/npc_source_marker.dart';
 import '../shared/workshop_presentation.dart';
 import 'inventory_action_keys.dart';
 import 'inventory_amount_input_formatter.dart';
@@ -395,14 +396,20 @@ class _InventoryItemRowState extends State<InventoryItemRow> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
-              Text(
-                itemDisplayName(widget.item.name),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: spec.typography.body.copyWith(
-                  color: standard ? const Color(0xFFFFF0D0) : spec.palette.text,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
+              itemNameWithVendor(
+                widget.controller,
+                widget.item.name,
+                Text(
+                  itemDisplayName(widget.item.name),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: spec.typography.body.copyWith(
+                    color: standard
+                        ? const Color(0xFFFFF0D0)
+                        : spec.palette.text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
               ),
               const SizedBox(height: 2),

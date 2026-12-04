@@ -129,7 +129,7 @@ void main() {
           transport: transport,
           requestSpacing: Duration.zero,
           utcNow: () => savedFallback
-              ? now.subtract(const Duration(minutes: 6))
+              ? now.subtract(const Duration(minutes: 61))
               : DateTime.now(),
         );
         book.connectAvailabilityMarket(broker);

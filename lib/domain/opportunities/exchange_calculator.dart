@@ -99,7 +99,7 @@ List<ExchangeQuote> calculateExchangeOptions({
         } else {
           exchanges = math.min(
             exchanges,
-            math.min(remaining, route.limit.maximum!),
+            math.min(remaining, route.limit.maximum ?? remaining),
           );
         }
       }

@@ -766,7 +766,7 @@ void main() {
       final clearSearch = findActionHint('Clear recipe search');
       expect(clearSearch, findsOneWidget);
       expect(
-        find.ancestor(of: clearSearch, matching: find.byType(AppButton)),
+        find.descendant(of: clearSearch, matching: find.byType(IconButton)),
         findsOneWidget,
       );
 

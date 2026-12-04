@@ -60,7 +60,9 @@ void main() {
           expect(find.byType(Dialog), findsNothing);
           expect(_key('root-recipe-page'), findsNothing);
           expect(f.transport.quotes, isEmpty);
-          final quoteTime = f.controller.market.items[id]!.quoteFetchedAt;
+          final before = f.controller.market;
+          final quoteTime = before.items[id]!.quoteFetchedAt;
+          expect(f.controller.market, same(before));
           if (name == _whale) await _capture(tester, 'sturdy-card-before');
           f.transport.complete(id, preorders: count);
           final negative = name == _whale ? '−20.691' : '−249';
@@ -81,6 +83,8 @@ void main() {
           );
           expect(f.controller.market.items[id]!.quoteFetchedAt, quoteTime);
           expect(f.controller.market.items[id]!.preorderCount, count);
+          expect(before.items[id]!.bids, isNull);
+          expect(f.controller.market, isNot(same(before)));
           expect(f.transport.books, [id]);
           expect(f.transport.quotes, isEmpty);
           expect(find.byType(Dialog), findsNothing);

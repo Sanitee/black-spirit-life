@@ -206,7 +206,15 @@ void main() {
             'packages/bdo_map_core/assets/images/menu_artwork/house.webp',
           ]),
         );
-        expect(find.byType(BackdropFilter), findsNothing);
+        final railGlass = find.descendant(
+          of: find.byKey(const ValueKey('resource-map-field-desk')),
+          matching: find.byType(BackdropFilter),
+        );
+        expect(railGlass, findsOneWidget);
+        expect(
+          tester.getRect(railGlass),
+          tester.getRect(find.byKey(const ValueKey('resource-map-field-desk'))),
+        );
         final mapState = tester.state(find.byType(BdoResourceMap));
         final canvasState = tester.state(find.byType(BdoMapCanvas));
         final canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
@@ -355,7 +363,11 @@ void main() {
               .value,
           .7,
         );
-        expect(find.byType(BackdropFilter), findsNothing);
+        expect(railGlass, findsOneWidget);
+        expect(
+          tester.getRect(railGlass),
+          tester.getRect(find.byKey(const ValueKey('resource-map-field-desk'))),
+        );
         transitionEvidence.addAll({
           'finalCamera': _cameraValues(camera.camera),
           'finalVisualStyle': returnedPainter.visualStyle.name,

@@ -28,6 +28,7 @@ import '../shared/npc_vendor_hint.dart';
 import 'exchange_reference_information.dart';
 import 'plain_item_information.dart';
 import 'recipe_book_item_info.dart';
+import 'recipe_book_listing_identity.dart';
 import 'recipe_book_models.dart';
 import 'recipe_book_preview_routes.dart';
 import 'recipe_book_usage.dart';
@@ -263,7 +264,7 @@ final class RecipeBookController extends ChangeNotifier {
   bool get _searchesAllModes =>
       _routeHost == null &&
       callingContext == RecipeBookCallingContext.planner &&
-      _search.trim().isNotEmpty &&
+      (_search.trim().isNotEmpty || favoritesOnly) &&
       !showHidden &&
       !deleteSelectionMode;
 
@@ -433,7 +434,18 @@ final class RecipeBookController extends ChangeNotifier {
       for (final mode in CraftMode.values)
         if (mode != modeController.mode) controllerForMode(mode)._localSnapshot,
     ];
-    final entries = snapshots.expand((value) => value.entries).toList();
+    // Prefer the original Alchemy/Cooking family for identical catalog copies,
+    // independently of the mode from which the book was opened. Keep genuinely
+    // different formulas as separate entries and all routes in Details.
+    final distinct = <String, RecipeBookEntry>{};
+    for (final mode in CraftMode.values) {
+      for (final entry in snapshots.expand((value) => value.entries)) {
+        if (entry.mode == mode) {
+          distinct.putIfAbsent(_listingIdentity(entry.recipe), () => entry);
+        }
+      }
+    }
+    final entries = distinct.values.toList();
     entries.sort((a, b) {
       if (_marketSort.sortsAvailability) {
         final compared = controllerForMode(a.mode!)
@@ -460,24 +472,31 @@ final class RecipeBookController extends ChangeNotifier {
       if (nameOrder != 0) return nameOrder;
       return (a.mode!.index - b.mode!.index);
     });
+    final poolGroups = <String, ProcessingRecipeGroup>{};
+    for (final mode in CraftMode.values) {
+      final book = controllerForMode(mode);
+      final recipes = book.modeController.recipes;
+      final groups = book._processingGroups(recipes);
+      for (final name in book._poolNames(recipes)) {
+        poolGroups.putIfAbsent(
+          _listingIdentity(recipes[name]!),
+          () => groups[name] ?? ProcessingRecipeGroup.other,
+        );
+      }
+    }
     return RecipeBookSnapshot(
       entries: List.unmodifiable(entries),
       filteredCount: entries.length,
-      poolCount: snapshots.fold(0, (total, value) => total + value.poolCount),
+      poolCount: poolGroups.length,
       page: 0,
       pageCount: 1,
       groupCounts: [
         for (final group in ProcessingRecipeGroup.values)
           RecipeBookGroupCount(
             group: group,
-            count: snapshots.fold(
-              0,
-              (total, value) =>
-                  total +
-                  value.groupCounts
-                      .where((entry) => entry.group == group)
-                      .fold(0, (sum, entry) => sum + entry.count),
-            ),
+            count: group == ProcessingRecipeGroup.all
+                ? poolGroups.length
+                : poolGroups.values.where((value) => value == group).length,
           ),
       ],
     );
@@ -501,9 +520,7 @@ final class RecipeBookController extends ChangeNotifier {
         ? _processingConsumers(recipes)
         : const <String, List<String>>{};
     final processingGroups = _processingGroups(recipes);
-    final favorites = modeController.state.value.favoriteRecipes
-        .map(_fold)
-        .toSet();
+    final favorites = _favoriteIdentities();
     final groupCounts = <ProcessingRecipeGroup, int>{
       for (final group in ProcessingRecipeGroup.values) group: 0,
     };
@@ -520,7 +537,9 @@ final class RecipeBookController extends ChangeNotifier {
     for (final name in pool) {
       final recipe = recipes[name]!;
       final hidden = hiddenNames.contains(_fold(name));
-      if (!hidden && favoritesOnly && !favorites.contains(_fold(name))) {
+      if (!hidden &&
+          favoritesOnly &&
+          !favorites.contains(_listingIdentity(recipe))) {
         continue;
       }
       if ((usesProcessingPaging ||
@@ -570,7 +589,7 @@ final class RecipeBookController extends ChangeNotifier {
             mode: modeController.mode,
             name: name,
             recipe: recipe,
-            favorite: favorites.contains(_fold(name)),
+            favorite: favorites.contains(_listingIdentity(recipe)),
             selectedForDeletion: _containsFolded(_selectedForDeletion, name),
             hidden: isHidden,
             processingGroup:
@@ -1179,6 +1198,11 @@ final class RecipeBookController extends ChangeNotifier {
     final age = now.millisecondsSinceEpoch - market.fetchedAt;
     if (_availabilityMarket != null &&
         (market.fetchedAt <= 0 ||
+            (_availabilityMarket!.sessionOnly &&
+                market.fetchedAt <
+                    _availabilityMarket!
+                        .sessionStartedAt
+                        .millisecondsSinceEpoch) ||
             age < 0 ||
             age > sharedMarketFreshness.inMilliseconds)) {
       return null;
@@ -1423,24 +1447,55 @@ final class RecipeBookController extends ChangeNotifier {
     final recipe = recipeDefinitionFor(exact);
     if (recipe == null || !recipe.isCraftable) return;
     _clearUndo();
-    final current = modeController.state.value.favoriteRecipes;
-    final foldedName = _fold(exact);
-    final alreadyFavorite = current.any(
-      (favorite) => _fold(favorite) == foldedName,
-    );
-    final distinct = <String, String>{};
-    for (final favorite in current) {
-      if (_fold(favorite) == foldedName) continue;
-      final canonical = _canonicalCraftableName(favorite) ?? favorite;
-      distinct.putIfAbsent(_fold(canonical), () => canonical);
-    }
-    if (!alreadyFavorite) distinct[foldedName] = exact;
-    final sorted = distinct.values.toList()..sort(_compareExactNames);
-    modeController.updateState(
-      (state) => state.copyWith(favoriteRecipes: sorted),
-      immediate: true,
-    );
+    final identity = _listingIdentity(recipe);
+    final alreadyFavorite = _favoriteIdentities().contains(identity);
+    // Keep existing saves readable without a migration. Removing a shared star
+    // clears old equivalent copies atomically; adding stores one normal favorite.
+    modeController.owner.updateDocument((document) {
+      ModeState update(CraftMode mode) {
+        final state = document.forMode(mode);
+        if (!alreadyFavorite && mode != modeController.mode) return state;
+        final book = controllerForMode(mode);
+        final distinct = <String, String>{};
+        for (final favorite in state.favoriteRecipes) {
+          final savedRecipe = _foldedEntry(
+            book.modeController.recipes,
+            favorite,
+          )?.value;
+          if (alreadyFavorite &&
+              savedRecipe != null &&
+              _listingIdentity(savedRecipe) == identity) {
+            continue;
+          }
+          final canonical = book._canonicalCraftableName(favorite) ?? favorite;
+          distinct.putIfAbsent(_fold(canonical), () => canonical);
+        }
+        if (!alreadyFavorite) distinct[_fold(exact)] = exact;
+        final sorted = distinct.values.toList()..sort(_compareExactNames);
+        return listEquals(sorted, state.favoriteRecipes)
+            ? state
+            : state.copyWith(favoriteRecipes: sorted);
+      }
+
+      return document.copyWith(
+        alchemy: update(CraftMode.alchemy),
+        cooking: update(CraftMode.cooking),
+        processing: update(CraftMode.processing),
+      );
+    }, immediate: true);
   }
+
+  String _listingIdentity(Recipe recipe) => recipeBookListingIdentity(
+    recipe,
+    marketId: recipe.marketId ?? catalogRepository.bundledMarketId(recipe.name),
+  );
+
+  Set<String> _favoriteIdentities() => {
+    for (final source in modeController.owner.modes.values)
+      for (final name in source.state.value.favoriteRecipes)
+        if (_foldedEntry(source.recipes, name)?.value case final Recipe recipe)
+          if (recipe.isCraftable) _listingIdentity(recipe),
+  };
 
   void beginDeleteSelection() {
     if (!deleteToolsEnabled || _deleteSelectionMode) return;
@@ -2339,13 +2394,13 @@ final class RecipeBookController extends ChangeNotifier {
         ? _processingConsumers(recipes)
         : const <String, List<String>>{};
     final processingGroups = _processingGroups(recipes);
-    final favorites = modeController.state.value.favoriteRecipes
-        .map(_fold)
-        .toSet();
+    final favorites = _favoriteIdentities();
     final namesByFolded = <String, String>{};
     for (final name in pool) {
       final recipe = recipes[name]!;
-      if (favoritesOnly && !favorites.contains(_fold(name))) continue;
+      if (favoritesOnly && !favorites.contains(_listingIdentity(recipe))) {
+        continue;
+      }
       if ((usesProcessingPaging ||
               (_routeHost?.usesProcessingPaging ?? false)) &&
           _group != ProcessingRecipeGroup.all &&

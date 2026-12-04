@@ -218,6 +218,7 @@ class _BestUseDetailsSummaryState extends State<_BestUseDetailsSummary> {
             ],
           ),
         ),
+        stockController: controller,
       ),
     );
   }

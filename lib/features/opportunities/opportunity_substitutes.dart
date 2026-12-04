@@ -108,6 +108,7 @@ Future<bool> _chooseOpportunitySubstitutes(
         Navigator.of(context).pop();
       },
     ),
+    stockController: controller,
     maxWidth: 740,
     scrollBody: false,
   );
@@ -386,10 +387,14 @@ class _OpportunitySubstituteChooserState
               Expanded(
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: OpportunityCopyName(
-                    name: candidate.name,
-                    style: spec.typography.body.copyWith(
-                      fontWeight: FontWeight.w600,
+                  child: itemNameWithVendor(
+                    widget.controller.modeController,
+                    candidate.name,
+                    OpportunityCopyName(
+                      name: candidate.name,
+                      style: spec.typography.body.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ),

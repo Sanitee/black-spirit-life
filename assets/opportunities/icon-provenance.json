@@ -1488,6 +1488,2987 @@
       "asset": "assets/opportunities/items/4989.webp",
       "sha256": "3756F8EC4F11D482CA02D2397C199774205005C337151E0050377D12E3C456A5",
       "bytes": 2468
+    },
+    {
+      "id": 980202,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00980202.webp",
+      "asset": "assets/opportunities/items/980202.webp",
+      "sha256": "0F429885500A08D993D31925C17B49945F1DCC78A583106A9F4DF31FB11B6B5A",
+      "bytes": 2140
+    },
+    {
+      "id": 17795,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017694.webp",
+      "asset": "assets/opportunities/items/17795.webp",
+      "sha256": "9C216C4901D9B60EC21C856A6D83A1BCEFB4102AB85DC3DBFB241C4D12351589",
+      "bytes": 1160
+    },
+    {
+      "id": 767984,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045711_1.webp",
+      "asset": "assets/opportunities/items/767984.webp",
+      "sha256": "0EB9DAC72EBB89FE0A035BA03E7A9A7D070F520978327CD18DEC3F45686FE97B",
+      "bytes": 1780
+    },
+    {
+      "id": 761907,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016408.webp",
+      "asset": "assets/opportunities/items/761907.webp",
+      "sha256": "59E058C28F69E7055AEC7CC9081F30D5EF907FF7FC06BF499D8EDF6FD7BC19F1",
+      "bytes": 1306
+    },
+    {
+      "id": 756310,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016318.webp",
+      "asset": "assets/opportunities/items/756310.webp",
+      "sha256": "3E8E295EACC2BC0841F61A8F672D6EC8501E0F9519F63AFC9D681C3DF451E5C6",
+      "bytes": 1446
+    },
+    {
+      "id": 1161,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00001161.webp",
+      "asset": "assets/opportunities/items/1161.webp",
+      "sha256": "2263EDE9FFE1DA1DB3F6C4B9FBAECE2C3FB0B5E7E23179A492ACD08F4820595A",
+      "bytes": 1784
+    },
+    {
+      "id": 1200,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00001200.webp",
+      "asset": "assets/opportunities/items/1200.webp",
+      "sha256": "2634D46FAF86D56D33EDA6C7049AED9F7191F0EF369E92F508E2F1610550B906",
+      "bytes": 1904
+    },
+    {
+      "id": 721062,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016408.webp",
+      "asset": "assets/opportunities/items/721062.webp",
+      "sha256": "59E058C28F69E7055AEC7CC9081F30D5EF907FF7FC06BF499D8EDF6FD7BC19F1",
+      "bytes": 1306
+    },
+    {
+      "id": 65632,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00040452.webp",
+      "asset": "assets/opportunities/items/65632.webp",
+      "sha256": "ECE99B23B41F3607C27B24710D220FFAD3876AFBB5BF740587C058254B17B9EA",
+      "bytes": 1504
+    },
+    {
+      "id": 65633,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00040454.webp",
+      "asset": "assets/opportunities/items/65633.webp",
+      "sha256": "89672B17A06CC0549FDD10987A31DE4A749D1840B8799BCDAC43E4A7A327EB20",
+      "bytes": 1480
+    },
+    {
+      "id": 65634,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00040455.webp",
+      "asset": "assets/opportunities/items/65634.webp",
+      "sha256": "EA2BDACAD2AFCE0BAD59BC5DF20E657597851BE11B5761E9B4E4DD19EF273564",
+      "bytes": 1444
+    },
+    {
+      "id": 2,
+      "source": "https://bdocodex.com/items/new_icon/00000002_special.webp",
+      "itemReference": "https://bdocodex.com/us/item/2/",
+      "asset": "assets/opportunities/items/2.webp",
+      "sha256": "0248B8BC66C5A93868F9185C2C3E79E7D6C499EF7D48F5147D6B11925E9A79B4",
+      "bytes": 1106
+    },
+    {
+      "id": 796,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00000796.webp",
+      "itemReference": "https://bdocodex.com/us/item/796/",
+      "asset": "assets/opportunities/items/796.webp",
+      "sha256": "DE7E4B10D1A74CFA29F7E13678390D7E5516FF06078618F1365B081CBC5A32DC",
+      "bytes": 1104
+    },
+    {
+      "id": 1411,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00001411.webp",
+      "itemReference": "https://bdocodex.com/us/item/1411/",
+      "asset": "assets/opportunities/items/1411.webp",
+      "sha256": "BE0E962D06D367C811F8FFCDA07EBD0F20BC7D37A21CC717A94F57C6B0316E2D",
+      "bytes": 1988
+    },
+    {
+      "id": 1413,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00001412.webp",
+      "itemReference": "https://bdocodex.com/us/item/1413/",
+      "asset": "assets/opportunities/items/1413.webp",
+      "sha256": "D20015946F96AFE031BD7CE389106AA8615D51EB26592C78436549FD3B788C8E",
+      "bytes": 2038
+    },
+    {
+      "id": 1904,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001904.webp",
+      "itemReference": "https://bdocodex.com/us/item/1904/",
+      "asset": "assets/opportunities/items/1904.webp",
+      "sha256": "3BB142382C14354B64178E27738AFA83EDE449CE9BA0978FF0953562D31BF9AD",
+      "bytes": 1720
+    },
+    {
+      "id": 1905,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001905.webp",
+      "itemReference": "https://bdocodex.com/us/item/1905/",
+      "asset": "assets/opportunities/items/1905.webp",
+      "sha256": "3191383A74294A23B179D857D15132EE43FCBCD4DBD05A499E7AA95BC198316D",
+      "bytes": 1734
+    },
+    {
+      "id": 1906,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001906_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/1906/",
+      "asset": "assets/opportunities/items/1906.webp",
+      "sha256": "FBADC940C4D106E68A24549B651BA595065ACDBE129DBF15D4093FE45CE0343F",
+      "bytes": 1810
+    },
+    {
+      "id": 1907,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001907.webp",
+      "itemReference": "https://bdocodex.com/us/item/1907/",
+      "asset": "assets/opportunities/items/1907.webp",
+      "sha256": "AC58368B3FAB562034BC2CE3BB38806DB3130B6D0C7EC4ECF1075E9103BAF8E7",
+      "bytes": 1702
+    },
+    {
+      "id": 1908,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001908.webp",
+      "itemReference": "https://bdocodex.com/us/item/1908/",
+      "asset": "assets/opportunities/items/1908.webp",
+      "sha256": "2AE5F5E4F8E461DA9568A98A96D41092BE2E961BACB5063948A9522D7DD3E0BD",
+      "bytes": 1702
+    },
+    {
+      "id": 1909,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001909.webp",
+      "itemReference": "https://bdocodex.com/us/item/1909/",
+      "asset": "assets/opportunities/items/1909.webp",
+      "sha256": "47668C0EB09DEBC662D57221420621C5A9577CDE57EBCB1A1D21A525256C6375",
+      "bytes": 1712
+    },
+    {
+      "id": 1952,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001952.webp",
+      "itemReference": "https://bdocodex.com/us/item/1952/",
+      "asset": "assets/opportunities/items/1952.webp",
+      "sha256": "F14BFBAF8299956DEE4876B42BA47B6F8C6E3B82A76B66293470F1F0251FE679",
+      "bytes": 1532
+    },
+    {
+      "id": 1953,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001953.webp",
+      "itemReference": "https://bdocodex.com/us/item/1953/",
+      "asset": "assets/opportunities/items/1953.webp",
+      "sha256": "2334161D290E5A61C9D63E9C6095DE53640D9DEBFA373B08C8B9B9985727A614",
+      "bytes": 1530
+    },
+    {
+      "id": 1954,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001954.webp",
+      "itemReference": "https://bdocodex.com/us/item/1954/",
+      "asset": "assets/opportunities/items/1954.webp",
+      "sha256": "64C0C2A493D1B1DDF2D0E967249DC15C6257D6574B6584D7A3526C449297FEFF",
+      "bytes": 1522
+    },
+    {
+      "id": 1955,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001955.webp",
+      "itemReference": "https://bdocodex.com/us/item/1955/",
+      "asset": "assets/opportunities/items/1955.webp",
+      "sha256": "459E5E21F5CCB7ACCAAE2E87604F9525E0502B1E3AF5D8FBCD8A12AE3E0CCB7D",
+      "bytes": 1604
+    },
+    {
+      "id": 1956,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00001956.webp",
+      "itemReference": "https://bdocodex.com/us/item/1956/",
+      "asset": "assets/opportunities/items/1956.webp",
+      "sha256": "ED55F63F62CC42E0D742A3245971FB3F13985B4858C06C02928DA8C519A2DB72",
+      "bytes": 1606
+    },
+    {
+      "id": 3007,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_goblinbosshead_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/3007/",
+      "asset": "assets/opportunities/items/3007.webp",
+      "sha256": "14C247D5E4B9F9CE9009F34FE05D3F40CF1F7859A97E3FBE1370BDE8DEF05170",
+      "bytes": 3300
+    },
+    {
+      "id": 3013,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_impbosssword_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/3013/",
+      "asset": "assets/opportunities/items/3013.webp",
+      "sha256": "C132536D990429AA6781497EB3BAE59F1FDEBF0DB94FEAB120C7B88B3FA4A093",
+      "bytes": 3846
+    },
+    {
+      "id": 3040,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_boss_muscan_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/3040/",
+      "asset": "assets/opportunities/items/3040.webp",
+      "sha256": "74931069551F26960A5432A4465BF119B57EFA3CEA1F7B44313426EFEF5E3D2C",
+      "bytes": 4170
+    },
+    {
+      "id": 3042,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_z_booty_boss_calk_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/3042/",
+      "asset": "assets/opportunities/items/3042.webp",
+      "sha256": "055ED3BAEEF5B1965CF8BA821744298910A54BBAF0C8CDF67556CC1D7B349986",
+      "bytes": 2572
+    },
+    {
+      "id": 4912,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00004912.webp",
+      "itemReference": "https://bdocodex.com/us/item/4912/",
+      "asset": "assets/opportunities/items/4912.webp",
+      "sha256": "918891416ECE165034FB7F67802C7C19E2EE85063D4A9454113659D00BA35583",
+      "bytes": 1310
+    },
+    {
+      "id": 4913,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00004913.webp",
+      "itemReference": "https://bdocodex.com/us/item/4913/",
+      "asset": "assets/opportunities/items/4913.webp",
+      "sha256": "43B56017CEA391DD3272D2D7D83561629A08E50542FFAD7A60E10EF494EAF810",
+      "bytes": 1228
+    },
+    {
+      "id": 4987,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00004987.webp",
+      "itemReference": "https://bdocodex.com/us/item/4987/",
+      "asset": "assets/opportunities/items/4987.webp",
+      "sha256": "F3CD1A7C16A3C35D3D56007FA6074C0525E2B71E13A80794887F046B1C1DA2EF",
+      "bytes": 1800
+    },
+    {
+      "id": 4990,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00004996.webp",
+      "itemReference": "https://bdocodex.com/us/item/4990/",
+      "asset": "assets/opportunities/items/4990.webp",
+      "sha256": "768C4EFFCFA106DF54569F54A0B83B9B0CD26E902F96923CA9D7D5F0E90EB65F",
+      "bytes": 1634
+    },
+    {
+      "id": 4991,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00004996.webp",
+      "itemReference": "https://bdocodex.com/us/item/4991/",
+      "asset": "assets/opportunities/items/4991.webp",
+      "sha256": "768C4EFFCFA106DF54569F54A0B83B9B0CD26E902F96923CA9D7D5F0E90EB65F",
+      "bytes": 1634
+    },
+    {
+      "id": 5000,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00005000.webp",
+      "itemReference": "https://bdocodex.com/us/item/5000/",
+      "asset": "assets/opportunities/items/5000.webp",
+      "sha256": "192D778ED2EDE1D5DED2911F896B8562651912EF5DCC96D698B723FBF96F469C",
+      "bytes": 1752
+    },
+    {
+      "id": 5651,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00005651.webp",
+      "itemReference": "https://bdocodex.com/us/item/5651/",
+      "asset": "assets/opportunities/items/5651.webp",
+      "sha256": "6C2F5A567AEC538C7FE5D0D69AEC9723095794FEE7FB0C5CABAE2956ADD82D96",
+      "bytes": 1500
+    },
+    {
+      "id": 8010,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008010.webp",
+      "itemReference": "https://bdocodex.com/us/item/8010/",
+      "asset": "assets/opportunities/items/8010.webp",
+      "sha256": "F01465D5735ED92CA12A44D8869FC965455C978158B370755DBED6189CFC7115",
+      "bytes": 2228
+    },
+    {
+      "id": 8023,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008023.webp",
+      "itemReference": "https://bdocodex.com/us/item/8023/",
+      "asset": "assets/opportunities/items/8023.webp",
+      "sha256": "9EDD03F5081BEA48098C3CDE74896C607DA23818A380A46C6EF6618A16008F1E",
+      "bytes": 1518
+    },
+    {
+      "id": 8024,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008024.webp",
+      "itemReference": "https://bdocodex.com/us/item/8024/",
+      "asset": "assets/opportunities/items/8024.webp",
+      "sha256": "9C8F739C697A3DE1340C39071E6F7A22F262AC0274D855576E952BB0F41EA36D",
+      "bytes": 1664
+    },
+    {
+      "id": 8135,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008135.webp",
+      "itemReference": "https://bdocodex.com/us/item/8135/",
+      "asset": "assets/opportunities/items/8135.webp",
+      "sha256": "ACE2768420AEB736D0E5F5BEACC63FD4AF06A32E8632B632053F1BD1B43FC3B8",
+      "bytes": 1794
+    },
+    {
+      "id": 8145,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008145.webp",
+      "itemReference": "https://bdocodex.com/us/item/8145/",
+      "asset": "assets/opportunities/items/8145.webp",
+      "sha256": "D288789E22CB6A264432F9429F62D80F9A4B94064799EFDB4B731838506A3AC0",
+      "bytes": 2420
+    },
+    {
+      "id": 8146,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008146.webp",
+      "itemReference": "https://bdocodex.com/us/item/8146/",
+      "asset": "assets/opportunities/items/8146.webp",
+      "sha256": "A6331CD9747FEE965F3D69C35169F77827A9AB3464A1736790F2A7323160003F",
+      "bytes": 2564
+    },
+    {
+      "id": 8147,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008147.webp",
+      "itemReference": "https://bdocodex.com/us/item/8147/",
+      "asset": "assets/opportunities/items/8147.webp",
+      "sha256": "C58A2D43F85293600699ABC8BE27CFEE7CCC64666F5032E40E739E02EF6BCC0D",
+      "bytes": 2448
+    },
+    {
+      "id": 8148,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008148.webp",
+      "itemReference": "https://bdocodex.com/us/item/8148/",
+      "asset": "assets/opportunities/items/8148.webp",
+      "sha256": "853860AE6216D4AFC708C768A34FB482B197DB144A96BB6F401FB3429341DC9A",
+      "bytes": 1820
+    },
+    {
+      "id": 8149,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008149.webp",
+      "itemReference": "https://bdocodex.com/us/item/8149/",
+      "asset": "assets/opportunities/items/8149.webp",
+      "sha256": "4BFAA285BF501828516E8EDC127A72F807061110962E694394300EA09E9CD507",
+      "bytes": 1466
+    },
+    {
+      "id": 8181,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008181.webp",
+      "itemReference": "https://bdocodex.com/us/item/8181/",
+      "asset": "assets/opportunities/items/8181.webp",
+      "sha256": "7C5263365AACDEDEEDE791A329E38C7E9FBF014B4DAD006E48B7F4C023BD2272",
+      "bytes": 1520
+    },
+    {
+      "id": 8182,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008182.webp",
+      "itemReference": "https://bdocodex.com/us/item/8182/",
+      "asset": "assets/opportunities/items/8182.webp",
+      "sha256": "20E38C3112B51CD5F29BDD14F30ABD58D96A66034A06BA5A63E4B1AEEC9617F5",
+      "bytes": 1498
+    },
+    {
+      "id": 8417,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008417.webp",
+      "itemReference": "https://bdocodex.com/us/item/8417/",
+      "asset": "assets/opportunities/items/8417.webp",
+      "sha256": "32CC047AD54C751A93FD44C50C574A10B28B8EB6154AA77E294091CC02DC08A2",
+      "bytes": 1446
+    },
+    {
+      "id": 8917,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008926.webp",
+      "itemReference": "https://bdocodex.com/us/item/8917/",
+      "asset": "assets/opportunities/items/8917.webp",
+      "sha256": "D4CDF82368811B01126B2C79EF125A408B1BA0DACD67D403CBD59C32E3891658",
+      "bytes": 2126
+    },
+    {
+      "id": 9643,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00009643.webp",
+      "itemReference": "https://bdocodex.com/us/item/9643/",
+      "asset": "assets/opportunities/items/9643.webp",
+      "sha256": "798A588F8161D10CE011FE0D035637F213AEA7D086FF314B7E43FDBF482CA1FC",
+      "bytes": 2086
+    },
+    {
+      "id": 9768,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00009768.webp",
+      "itemReference": "https://bdocodex.com/us/item/9768/",
+      "asset": "assets/opportunities/items/9768.webp",
+      "sha256": "6572CD8E6B1F28D040F0DA676A26703F7FCD20275CDA93E24AE1FF1E5FA801D2",
+      "bytes": 1180
+    },
+    {
+      "id": 11653,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/15_necklace/00011653.webp",
+      "itemReference": "https://bdocodex.com/us/item/11653/",
+      "asset": "assets/opportunities/items/11653.webp",
+      "sha256": "672E4B6BB381E129E0C9D2FFE3985EC9AE0A981BA6D8296EBAB80CA53D9F01BF",
+      "bytes": 2388
+    },
+    {
+      "id": 11882,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/17_earring/00011882.webp",
+      "itemReference": "https://bdocodex.com/us/item/11882/",
+      "asset": "assets/opportunities/items/11882.webp",
+      "sha256": "2D7C01FEB1A6BDC2972ADE795F69B30FF17956DA0F7253968F413A9DF5EE9186",
+      "bytes": 2444
+    },
+    {
+      "id": 12094,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/16_ring/00012094_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/12094/",
+      "asset": "assets/opportunities/items/12094.webp",
+      "sha256": "2CB8983C34F0410CD614B6FA99D13DB0DF195C58753B02C9F67FDACD277A74F8",
+      "bytes": 2460
+    },
+    {
+      "id": 12276,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/18_belt/00012276.webp",
+      "itemReference": "https://bdocodex.com/us/item/12276/",
+      "asset": "assets/opportunities/items/12276.webp",
+      "sha256": "83867FC9623AFEB38FD0E0C67E8E3701CB8DFF86186E0D8C8084261079599744",
+      "bytes": 1996
+    },
+    {
+      "id": 15265,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015265_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15265/",
+      "asset": "assets/opportunities/items/15265.webp",
+      "sha256": "589025AE4F8A0891809F329E86C0AF2748C0C611DB358FE84EB326429C521D96",
+      "bytes": 1924
+    },
+    {
+      "id": 15268,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015268_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15268/",
+      "asset": "assets/opportunities/items/15268.webp",
+      "sha256": "4E66F0A5C6EEFF6255AB0491D11DB6C787D35B93D11A18F3C50F255255C56B32",
+      "bytes": 1988
+    },
+    {
+      "id": 15271,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015271_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15271/",
+      "asset": "assets/opportunities/items/15271.webp",
+      "sha256": "CCB1887C9C93D7DFC68DD22021AB5CE009603A24DD68F2EF2F0312DE80B6453D",
+      "bytes": 1954
+    },
+    {
+      "id": 15274,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015274_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15274/",
+      "asset": "assets/opportunities/items/15274.webp",
+      "sha256": "59F51F5ABA02E6E109A8D65632CA2C4E52C30E11B2798193EF9B48DAE049372D",
+      "bytes": 2008
+    },
+    {
+      "id": 15628,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015628_3.webp",
+      "itemReference": "https://bdocodex.com/us/item/15628/",
+      "asset": "assets/opportunities/items/15628.webp",
+      "sha256": "46E26021E5D7631FFE246CFAAE4595BD6937729D5265D49419796E04B3575D7E",
+      "bytes": 680
+    },
+    {
+      "id": 15629,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015629_5.webp",
+      "itemReference": "https://bdocodex.com/us/item/15629/",
+      "asset": "assets/opportunities/items/15629.webp",
+      "sha256": "40314ACA245F89BB75A38645EC8F4F5C901F4C11E0B011B6077C00D5C7DEB1C1",
+      "bytes": 824
+    },
+    {
+      "id": 15630,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015630_7.webp",
+      "itemReference": "https://bdocodex.com/us/item/15630/",
+      "asset": "assets/opportunities/items/15630.webp",
+      "sha256": "3B9ECDC66B8B6A42B00A14AC607B3C06E61CCAD4F97F7D2258062F0AB0CA5F3F",
+      "bytes": 880
+    },
+    {
+      "id": 15631,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015631_8.webp",
+      "itemReference": "https://bdocodex.com/us/item/15631/",
+      "asset": "assets/opportunities/items/15631.webp",
+      "sha256": "935A1E8D5A85BB900AC4F2261F147AE044215FC69996C1F1D6B2C00FC8057E10",
+      "bytes": 800
+    },
+    {
+      "id": 15632,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015632_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15632/",
+      "asset": "assets/opportunities/items/15632.webp",
+      "sha256": "F88938943954525BB60A8A2928518E56E40DEF344BC39028B4C928F08C1F085D",
+      "bytes": 788
+    },
+    {
+      "id": 15650,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015650_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/15650/",
+      "asset": "assets/opportunities/items/15650.webp",
+      "sha256": "F88938943954525BB60A8A2928518E56E40DEF344BC39028B4C928F08C1F085D",
+      "bytes": 788
+    },
+    {
+      "id": 15677,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/11_enchant_material/00015677_2.webp",
+      "itemReference": "https://bdocodex.com/us/item/15677/",
+      "asset": "assets/opportunities/items/15677.webp",
+      "sha256": "29F9577D63D82E3E7A3FE4C1ABEE9C7CD2021EC1756FC6E83BDAFE9E12441B7B",
+      "bytes": 930
+    },
+    {
+      "id": 16259,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016259.webp",
+      "itemReference": "https://bdocodex.com/us/item/16259/",
+      "asset": "assets/opportunities/items/16259.webp",
+      "sha256": "01C3D413713D8F80841C98350326137A7515E13F5E4C141A26136B2C514701E7",
+      "bytes": 896
+    },
+    {
+      "id": 16262,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016262.webp",
+      "itemReference": "https://bdocodex.com/us/item/16262/",
+      "asset": "assets/opportunities/items/16262.webp",
+      "sha256": "C62EC0B59013CD266515F1E6690887438F7F2581D2BECDB1DBA7A5B578E23AA3",
+      "bytes": 1710
+    },
+    {
+      "id": 16653,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00000734.webp",
+      "itemReference": "https://bdocodex.com/us/item/16653/",
+      "asset": "assets/opportunities/items/16653.webp",
+      "sha256": "770A100126D2B9636105D9CDDB09884BF2E3B74367D221EE8D2217F57C819707",
+      "bytes": 1436
+    },
+    {
+      "id": 16709,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/16709/",
+      "asset": "assets/opportunities/items/16709.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 16710,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/16710/",
+      "asset": "assets/opportunities/items/16710.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 16711,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/16711/",
+      "asset": "assets/opportunities/items/16711.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 16997,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00000748.webp",
+      "itemReference": "https://bdocodex.com/us/item/16997/",
+      "asset": "assets/opportunities/items/16997.webp",
+      "sha256": "590CF3317EC7E3BB9B54E0C5DD8F7D3BEA74C09AC59D34ED3B7C543E75115640",
+      "bytes": 904
+    },
+    {
+      "id": 17413,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017413.webp",
+      "itemReference": "https://bdocodex.com/us/item/17413/",
+      "asset": "assets/opportunities/items/17413.webp",
+      "sha256": "D1F917BDACE34DAB709FCD1AEC7F5149A42912D2A9C76BF42C377D2485E8EBDC",
+      "bytes": 1162
+    },
+    {
+      "id": 17567,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017567.webp",
+      "itemReference": "https://bdocodex.com/us/item/17567/",
+      "asset": "assets/opportunities/items/17567.webp",
+      "sha256": "D37A47208616D4B34D2DB882C8BC35C3F5405A2AA835FF8B662A21286F26A9F4",
+      "bytes": 924
+    },
+    {
+      "id": 17584,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017584.webp",
+      "itemReference": "https://bdocodex.com/us/item/17584/",
+      "asset": "assets/opportunities/items/17584.webp",
+      "sha256": "667261C3F398C9A917090F131B69BAC56A8315B78DFF934DDDBB08BC3A9FCBAB",
+      "bytes": 938
+    },
+    {
+      "id": 17598,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017598.webp",
+      "itemReference": "https://bdocodex.com/us/item/17598/",
+      "asset": "assets/opportunities/items/17598.webp",
+      "sha256": "CF4FD182B4851E654A6A06690891C68119D334616DC1C3F1C6998879B8B7A330",
+      "bytes": 932
+    },
+    {
+      "id": 17643,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017643.webp",
+      "itemReference": "https://bdocodex.com/us/item/17643/",
+      "asset": "assets/opportunities/items/17643.webp",
+      "sha256": "8DBFA1B9A9B7A4A24A305221885DD621951DE6A73064561739445BEFDE6751E2",
+      "bytes": 1856
+    },
+    {
+      "id": 17839,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000040_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/17839/",
+      "asset": "assets/opportunities/items/17839.webp",
+      "sha256": "207427FF6E0199606ED4E65ED78BD013EBB88AF1771061C04DB304AF7884E05D",
+      "bytes": 1176
+    },
+    {
+      "id": 17859,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000060_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/17859/",
+      "asset": "assets/opportunities/items/17859.webp",
+      "sha256": "8F6636AEA14EA46018BE7978DECCF11A88531E919DC211F6FFEAFE7E0C1E5D30",
+      "bytes": 1192
+    },
+    {
+      "id": 17879,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000080_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/17879/",
+      "asset": "assets/opportunities/items/17879.webp",
+      "sha256": "B2E0DF110DDA08864A48D2296C042CC2F6FE068C78F0B685BA0A1DB632991646",
+      "bytes": 1198
+    },
+    {
+      "id": 17900,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017643.webp",
+      "itemReference": "https://bdocodex.com/us/item/17900/",
+      "asset": "assets/opportunities/items/17900.webp",
+      "sha256": "8DBFA1B9A9B7A4A24A305221885DD621951DE6A73064561739445BEFDE6751E2",
+      "bytes": 1856
+    },
+    {
+      "id": 18423,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00018423.webp",
+      "itemReference": "https://bdocodex.com/us/item/18423/",
+      "asset": "assets/opportunities/items/18423.webp",
+      "sha256": "6DCFF3E79328A3E62C4CD232EB149C25D77E9DAEDBE58CED1E64BF5C4A7DF1D4",
+      "bytes": 1148
+    },
+    {
+      "id": 24213,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_etc_mediah_ancientceramics_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/24213/",
+      "asset": "assets/opportunities/items/24213.webp",
+      "sha256": "37D6CDBA06428C89D9D9B709ACEB35BB8CA9EF44B3DA70575DC29331B83AB93E",
+      "bytes": 1640
+    },
+    {
+      "id": 24214,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_etc_calpheon_ancientpot_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/24214/",
+      "asset": "assets/opportunities/items/24214.webp",
+      "sha256": "8E9899B229247776B6CAA8193C19D7B30B10C2DB43FAD9034A76DC3FFD6C58A0",
+      "bytes": 2946
+    },
+    {
+      "id": 24634,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_etc_calpheon_ancientmural_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/24634/",
+      "asset": "assets/opportunities/items/24634.webp",
+      "sha256": "311EFF555114EBC3FD1B56BD74E278C94217662562746E6F9BD54F2DDADCD0AE",
+      "bytes": 3742
+    },
+    {
+      "id": 24841,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_etc_mediah_ancientcreatures_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/24841/",
+      "asset": "assets/opportunities/items/24841.webp",
+      "sha256": "D9FD86EAC9E6D98484A6BAC5CB2254A8AF7F32BA1B02A758D97DAB2FB2712A21",
+      "bytes": 3374
+    },
+    {
+      "id": 31535,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_dpfo_dolphin_trophy_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/31535/",
+      "asset": "assets/opportunities/items/31535.webp",
+      "sha256": "5536D3201F487AB335D266C16145774CDA0EF867E185D72E9D4611A18F949BD9",
+      "bytes": 2356
+    },
+    {
+      "id": 31536,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_dpfo_whale_trophy_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/31536/",
+      "asset": "assets/opportunities/items/31536.webp",
+      "sha256": "E2DFE3442F94BDBD7090B22EAFE768113AAD1BA35678154A837643664FD0EF7E",
+      "bytes": 2658
+    },
+    {
+      "id": 31640,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/inhouse_dpw_revolver_01.webp",
+      "itemReference": "https://bdocodex.com/us/item/31640/",
+      "asset": "assets/opportunities/items/31640.webp",
+      "sha256": "4B9099809A19345E7BBBB361D69EC08847100D6AE12E17D7B483D0443E252B87",
+      "bytes": 990
+    },
+    {
+      "id": 31643,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_event_halloween_deco_23_combat.webp",
+      "itemReference": "https://bdocodex.com/us/item/31643/",
+      "asset": "assets/opportunities/items/31643.webp",
+      "sha256": "5F80375A72BBD964EB8B7BBB49D6AA661C0FC225A79883D5D7B45F0AA30C7424",
+      "bytes": 4900
+    },
+    {
+      "id": 31644,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/06_housing/mansion_dpf_event_halloween_deco_23_life.webp",
+      "itemReference": "https://bdocodex.com/us/item/31644/",
+      "asset": "assets/opportunities/items/31644.webp",
+      "sha256": "3A0D50159381FDA610D2D59CC14A1C6BA6A019065A281FA9508C720C3EBCC668",
+      "bytes": 4988
+    },
+    {
+      "id": 44350,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00044350.webp",
+      "itemReference": "https://bdocodex.com/us/item/44350/",
+      "asset": "assets/opportunities/items/44350.webp",
+      "sha256": "4EBDC3648E1E92C13DA3E1C07C5A30D8C3A7E950A28B24EF1C40F10B8F416C8B",
+      "bytes": 1266
+    },
+    {
+      "id": 44367,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00044367.webp",
+      "itemReference": "https://bdocodex.com/us/item/44367/",
+      "asset": "assets/opportunities/items/44367.webp",
+      "sha256": "39384DE104EDCA904D37B24536F0E03F13FE10794A0AD25BB9F13C61E57BC938",
+      "bytes": 864
+    },
+    {
+      "id": 44475,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00042679.webp",
+      "itemReference": "https://bdocodex.com/us/item/44475/",
+      "asset": "assets/opportunities/items/44475.webp",
+      "sha256": "0C4E93334E9BF07873B339625BA0F678D61121580699EF408626764A773D7F7C",
+      "bytes": 2330
+    },
+    {
+      "id": 44498,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00044498.webp",
+      "itemReference": "https://bdocodex.com/us/item/44498/",
+      "asset": "assets/opportunities/items/44498.webp",
+      "sha256": "8E7A7B479E034283F57BE8BF238EB90F6C86FF81FABC6F7533F12F676D7224F3",
+      "bytes": 1536
+    },
+    {
+      "id": 44928,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44928/",
+      "asset": "assets/opportunities/items/44928.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 44929,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44929/",
+      "asset": "assets/opportunities/items/44929.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 44930,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44930/",
+      "asset": "assets/opportunities/items/44930.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 44931,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44931/",
+      "asset": "assets/opportunities/items/44931.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 44932,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44932/",
+      "asset": "assets/opportunities/items/44932.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 44933,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/44933/",
+      "asset": "assets/opportunities/items/44933.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 45183,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00021010.webp",
+      "itemReference": "https://bdocodex.com/us/item/45183/",
+      "asset": "assets/opportunities/items/45183.webp",
+      "sha256": "135FCD062AC6C95E45E2A226968CDA2AE227A605F772405987642CA22B796EFB",
+      "bytes": 1884
+    },
+    {
+      "id": 46000,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00046000.webp",
+      "itemReference": "https://bdocodex.com/us/item/46000/",
+      "asset": "assets/opportunities/items/46000.webp",
+      "sha256": "477C667C114F0870EC8241B967F775E858E115CB61D164399F38878947F78828",
+      "bytes": 2040
+    },
+    {
+      "id": 46895,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00046895.webp",
+      "itemReference": "https://bdocodex.com/us/item/46895/",
+      "asset": "assets/opportunities/items/46895.webp",
+      "sha256": "19D15EA4EA9390E889DCC9CA63B73D01C7CA64BBC32BA2A29101DBAFFA8A5A78",
+      "bytes": 1818
+    },
+    {
+      "id": 46935,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/46935/",
+      "asset": "assets/opportunities/items/46935.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 47695,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017583.webp",
+      "itemReference": "https://bdocodex.com/us/item/47695/",
+      "asset": "assets/opportunities/items/47695.webp",
+      "sha256": "D2E91C955EF4AC2885FFC5F1E46E0A16E24F511CC5069C00F0B0DF5BC8ED0271",
+      "bytes": 1294
+    },
+    {
+      "id": 48213,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/48213/",
+      "asset": "assets/opportunities/items/48213.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 48224,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/48224/",
+      "asset": "assets/opportunities/items/48224.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 48238,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00048238.webp",
+      "itemReference": "https://bdocodex.com/us/item/48238/",
+      "asset": "assets/opportunities/items/48238.webp",
+      "sha256": "FDF30AE0612EE976310CFF90B92D21CC94DD0BBB4385EEA94728C6393F3F4E5E",
+      "bytes": 1648
+    },
+    {
+      "id": 48252,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/48252/",
+      "asset": "assets/opportunities/items/48252.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 48972,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00048972.webp",
+      "itemReference": "https://bdocodex.com/us/item/48972/",
+      "asset": "assets/opportunities/items/48972.webp",
+      "sha256": "8EBEB3888FEC9687CE6A677D5295C9FD0593D724B2D38071E55477386F91CF4B",
+      "bytes": 1988
+    },
+    {
+      "id": 49009,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049009.webp",
+      "itemReference": "https://bdocodex.com/us/item/49009/",
+      "asset": "assets/opportunities/items/49009.webp",
+      "sha256": "C77FE083A647177078205E770E509C521BE859E4955FC2F4918F012D95C04318",
+      "bytes": 996
+    },
+    {
+      "id": 49011,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049011.webp",
+      "itemReference": "https://bdocodex.com/us/item/49011/",
+      "asset": "assets/opportunities/items/49011.webp",
+      "sha256": "BC83B4FF4E445E4DEDAAC2FDCD295B54C0841A326B5C644122C31B54021230A3",
+      "bytes": 1038
+    },
+    {
+      "id": 49742,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049742.webp",
+      "itemReference": "https://bdocodex.com/us/item/49742/",
+      "asset": "assets/opportunities/items/49742.webp",
+      "sha256": "B1BBC21490B1CD1E3A44CC1D0452C42AF9FE8083CDDE2FA1638BD34D53E3DE0B",
+      "bytes": 1536
+    },
+    {
+      "id": 49743,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049743.webp",
+      "itemReference": "https://bdocodex.com/us/item/49743/",
+      "asset": "assets/opportunities/items/49743.webp",
+      "sha256": "46EB7C444042D2AF03D44D44B4DBF687803A38C415884F6D6154D9B9D65CFD16",
+      "bytes": 1752
+    },
+    {
+      "id": 49744,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049744.webp",
+      "itemReference": "https://bdocodex.com/us/item/49744/",
+      "asset": "assets/opportunities/items/49744.webp",
+      "sha256": "016751C6AD7BAD36771EFF1790BE8EE348F7A61D94184ACE16ED2292FBFF8450",
+      "bytes": 1768
+    },
+    {
+      "id": 49745,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00049745.webp",
+      "itemReference": "https://bdocodex.com/us/item/49745/",
+      "asset": "assets/opportunities/items/49745.webp",
+      "sha256": "5FA4C329080FFC235367813882135E3E0DC2FE2BA24DD610F5A25D4B5C2BB6A8",
+      "bytes": 1742
+    },
+    {
+      "id": 50152,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00050142.webp",
+      "itemReference": "https://bdocodex.com/us/item/50152/",
+      "asset": "assets/opportunities/items/50152.webp",
+      "sha256": "DDCC07CC7934E15D2D54D72DA2E5CD7DEEB4A164AC8CF63BFA03FCF602C5E659",
+      "bytes": 1444
+    },
+    {
+      "id": 50195,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00050162.webp",
+      "itemReference": "https://bdocodex.com/us/item/50195/",
+      "asset": "assets/opportunities/items/50195.webp",
+      "sha256": "D303791F8ED3D5C4DA4EA9100FF61D7331EDAFA9360417CEC06CAF4675362B4B",
+      "bytes": 2266
+    },
+    {
+      "id": 51013,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00051013.webp",
+      "itemReference": "https://bdocodex.com/us/item/51013/",
+      "asset": "assets/opportunities/items/51013.webp",
+      "sha256": "5927A38E7B483B15A9486E9BDF07E84E3BDB8C3AD6A82A9EC14A5BAB0357B9B7",
+      "bytes": 1242
+    },
+    {
+      "id": 56226,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00056226.webp",
+      "itemReference": "https://bdocodex.com/us/item/56226/",
+      "asset": "assets/opportunities/items/56226.webp",
+      "sha256": "ABE2E8C9FDDD44FCC7155B293A98AF4FE6B0C17C32581663ED710458EDE6057E",
+      "bytes": 1696
+    },
+    {
+      "id": 56229,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00056229.webp",
+      "itemReference": "https://bdocodex.com/us/item/56229/",
+      "asset": "assets/opportunities/items/56229.webp",
+      "sha256": "1C60B826BFC5D66532287359E05548F84604408F3B3BAC2216E9335511A6044A",
+      "bytes": 1958
+    },
+    {
+      "id": 56281,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/56281/",
+      "asset": "assets/opportunities/items/56281.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 56335,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00065336.webp",
+      "itemReference": "https://bdocodex.com/us/item/56335/",
+      "asset": "assets/opportunities/items/56335.webp",
+      "sha256": "14093EC14A818A779A09D3CB8C42618ABBE48618EBA065BC40D1324E471515F9",
+      "bytes": 1842
+    },
+    {
+      "id": 59329,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00059329.webp",
+      "itemReference": "https://bdocodex.com/us/item/59329/",
+      "asset": "assets/opportunities/items/59329.webp",
+      "sha256": "3D38AB70CC088C973BE140CA62A592C74F967FB6A7241756343D708FC6F9FFEA",
+      "bytes": 1670
+    },
+    {
+      "id": 59882,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59882/",
+      "asset": "assets/opportunities/items/59882.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 59883,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59883/",
+      "asset": "assets/opportunities/items/59883.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 59884,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59884/",
+      "asset": "assets/opportunities/items/59884.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 59885,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59885/",
+      "asset": "assets/opportunities/items/59885.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 59886,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59886/",
+      "asset": "assets/opportunities/items/59886.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 59887,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00044907.webp",
+      "itemReference": "https://bdocodex.com/us/item/59887/",
+      "asset": "assets/opportunities/items/59887.webp",
+      "sha256": "6CDC2D02BDE47FAE983C250FA45E869584DFB9BF91718ECEE7DE27BF9B874825",
+      "bytes": 1224
+    },
+    {
+      "id": 65286,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00016175.webp",
+      "itemReference": "https://bdocodex.com/us/item/65286/",
+      "asset": "assets/opportunities/items/65286.webp",
+      "sha256": "685F4B1FA86F34D6F377940D2EDAA7B60FFF8D425EC174B66D81E76FF993C99D",
+      "bytes": 1230
+    },
+    {
+      "id": 65293,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00779322_7.webp",
+      "itemReference": "https://bdocodex.com/us/item/65293/",
+      "asset": "assets/opportunities/items/65293.webp",
+      "sha256": "40F190D3B56C7BF40600E92C466C4C8432A1C235203358FD65512E60EE20750A",
+      "bytes": 1712
+    },
+    {
+      "id": 65294,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/65294/",
+      "asset": "assets/opportunities/items/65294.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 65318,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00065318.webp",
+      "itemReference": "https://bdocodex.com/us/item/65318/",
+      "asset": "assets/opportunities/items/65318.webp",
+      "sha256": "0C28B2062CF488A63B7C26E2F53EE558EF913EBB95ADDB6E3C364D1B46D092BD",
+      "bytes": 1094
+    },
+    {
+      "id": 65619,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00059313.webp",
+      "itemReference": "https://bdocodex.com/us/item/65619/",
+      "asset": "assets/opportunities/items/65619.webp",
+      "sha256": "075E6898E71BD2D8B6DF07F14AAB5F0F977B568FB1C4874746895DA99E69B03B",
+      "bytes": 1586
+    },
+    {
+      "id": 289020,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000120_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/289020/",
+      "asset": "assets/opportunities/items/289020.webp",
+      "sha256": "104902FA5F0E2139F12B8FEE9AE46EB358FE884EFD6C63A78CDC5F2AEEF442A2",
+      "bytes": 1230
+    },
+    {
+      "id": 289030,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000130_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/289030/",
+      "asset": "assets/opportunities/items/289030.webp",
+      "sha256": "27701097808BB50E4DEAE330122020AFA763037AD37C76C3CAE0C28FB66629BC",
+      "bytes": 1232
+    },
+    {
+      "id": 289050,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000150_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/289050/",
+      "asset": "assets/opportunities/items/289050.webp",
+      "sha256": "F59DB785E2522DE6ADAD84FD2EA06F9E7D7FA653BCB29CF01D1FE270FB444C6F",
+      "bytes": 1232
+    },
+    {
+      "id": 289080,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/15_advice/00000180_11.webp",
+      "itemReference": "https://bdocodex.com/us/item/289080/",
+      "asset": "assets/opportunities/items/289080.webp",
+      "sha256": "F747E10DDD3331DE3929E28FF0BB54AC8A83BFDBA438302E4691A7DC0EBD4EBF",
+      "bytes": 1230
+    },
+    {
+      "id": 320107,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00320107.webp",
+      "itemReference": "https://bdocodex.com/us/item/320107/",
+      "asset": "assets/opportunities/items/320107.webp",
+      "sha256": "08657BA34F8D27E7AD7333B8F33D4F41BC149424FAA3756A8849DF2911E37A72",
+      "bytes": 1424
+    },
+    {
+      "id": 320190,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00320190.webp",
+      "itemReference": "https://bdocodex.com/us/item/320190/",
+      "asset": "assets/opportunities/items/320190.webp",
+      "sha256": "C1303DC23E5283CAD30D7039AAE43904F971F011D0EED49D862B1D8326BECD32",
+      "bytes": 1960
+    },
+    {
+      "id": 610203,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/610203/",
+      "asset": "assets/opportunities/items/610203.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 611078,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00618311.webp",
+      "itemReference": "https://bdocodex.com/us/item/611078/",
+      "asset": "assets/opportunities/items/611078.webp",
+      "sha256": "B6C5F6257DDF46B22E79DFCF63CE0684F99866C4F0DDD1A54E65B69FC4F03CB7",
+      "bytes": 2010
+    },
+    {
+      "id": 612785,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00612785.webp",
+      "itemReference": "https://bdocodex.com/us/item/612785/",
+      "asset": "assets/opportunities/items/612785.webp",
+      "sha256": "8E5D42405DB456B6E559FB7382BDE7DC444922E64DB812A890E5E6772190E847",
+      "bytes": 1932
+    },
+    {
+      "id": 615889,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00615889.webp",
+      "itemReference": "https://bdocodex.com/us/item/615889/",
+      "asset": "assets/opportunities/items/615889.webp",
+      "sha256": "51214E2E83BD20AC8B4E0EA0D4939A1661B8510392EFF99103B0F7586E1271BB",
+      "bytes": 1876
+    },
+    {
+      "id": 616410,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00057505.webp",
+      "itemReference": "https://bdocodex.com/us/item/616410/",
+      "asset": "assets/opportunities/items/616410.webp",
+      "sha256": "9E923CD5A130464C819F208586B84C435C44D145CB0E1756557822209F81637F",
+      "bytes": 1476
+    },
+    {
+      "id": 616920,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00616920.webp",
+      "itemReference": "https://bdocodex.com/us/item/616920/",
+      "asset": "assets/opportunities/items/616920.webp",
+      "sha256": "72E84CD7B22E21793E9C249A0C8DD5F581B7B12A37EA0ECAFFE889A04A332EF6",
+      "bytes": 1950
+    },
+    {
+      "id": 622658,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00021008.webp",
+      "itemReference": "https://bdocodex.com/us/item/622658/",
+      "asset": "assets/opportunities/items/622658.webp",
+      "sha256": "FB8BCA3EE2E8D09B20A39776E574DB22A99C2134B6D8DEDB07218BE2AAD323E3",
+      "bytes": 1952
+    },
+    {
+      "id": 705533,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/15_necklace/00705533.webp",
+      "itemReference": "https://bdocodex.com/us/item/705533/",
+      "asset": "assets/opportunities/items/705533.webp",
+      "sha256": "5E2C44DF5F486A7BC91EF884E6AB0C315C3C957B2893E48239BEA34224B6F0A5",
+      "bytes": 2084
+    },
+    {
+      "id": 705534,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/17_earring/00705534.webp",
+      "itemReference": "https://bdocodex.com/us/item/705534/",
+      "asset": "assets/opportunities/items/705534.webp",
+      "sha256": "932E24F5D32678DC3A41A91304FE012465656F464E1ECA892A0B2CE6FB134934",
+      "bytes": 1792
+    },
+    {
+      "id": 705535,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/16_ring/00705535.webp",
+      "itemReference": "https://bdocodex.com/us/item/705535/",
+      "asset": "assets/opportunities/items/705535.webp",
+      "sha256": "64487C9714E9C103819578008E1D776FDB96093949BABC57731E29689324ED96",
+      "bytes": 1790
+    },
+    {
+      "id": 705536,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/18_belt/00705536.webp",
+      "itemReference": "https://bdocodex.com/us/item/705536/",
+      "asset": "assets/opportunities/items/705536.webp",
+      "sha256": "885010A794FE0072E30801D6EBA9B5B3F250AAF2D750A528A0FC017C86736FFB",
+      "bytes": 1568
+    },
+    {
+      "id": 721002,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00721002.webp",
+      "itemReference": "https://bdocodex.com/us/item/721002/",
+      "asset": "assets/opportunities/items/721002.webp",
+      "sha256": "29F0246BE22860BD07083C1F2958A3746FEB52E730ACDC8B72D9B72AA84E9A48",
+      "bytes": 2290
+    },
+    {
+      "id": 721018,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045711.webp",
+      "itemReference": "https://bdocodex.com/us/item/721018/",
+      "asset": "assets/opportunities/items/721018.webp",
+      "sha256": "6533A048374D8767CEA894F01609BB2617C5665B27F6FC2C4CA96846F6103970",
+      "bytes": 1044
+    },
+    {
+      "id": 721096,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00059873.webp",
+      "itemReference": "https://bdocodex.com/us/item/721096/",
+      "asset": "assets/opportunities/items/721096.webp",
+      "sha256": "9B746A19B1A43675FD0AB5FF43651607607E7700006FD3C5A526EE67285C270F",
+      "bytes": 1650
+    },
+    {
+      "id": 750107,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015934.webp",
+      "itemReference": "https://bdocodex.com/us/item/750107/",
+      "asset": "assets/opportunities/items/750107.webp",
+      "sha256": "24A2C68CA3DA38D10E9FAE3DB3418BEF7FD29F9FC725991F72B338903CC2B085",
+      "bytes": 1680
+    },
+    {
+      "id": 750282,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750282.webp",
+      "itemReference": "https://bdocodex.com/us/item/750282/",
+      "asset": "assets/opportunities/items/750282.webp",
+      "sha256": "0F2854124DDC3DE4ED444D60A72B3A32CA29300D3F2231B0BA407AE9ABC4E265",
+      "bytes": 1472
+    },
+    {
+      "id": 750331,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750331.webp",
+      "itemReference": "https://bdocodex.com/us/item/750331/",
+      "asset": "assets/opportunities/items/750331.webp",
+      "sha256": "8618A53726C6D0323519B0D8C69327564DD092D45D957358F1F06AF541370500",
+      "bytes": 1440
+    },
+    {
+      "id": 750367,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00019998.webp",
+      "itemReference": "https://bdocodex.com/us/item/750367/",
+      "asset": "assets/opportunities/items/750367.webp",
+      "sha256": "78157FD5312F8C1FB1B36C3E0075EB11F3F02FEC34623EC3DA329849E480428D",
+      "bytes": 1214
+    },
+    {
+      "id": 750503,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750503.webp",
+      "itemReference": "https://bdocodex.com/us/item/750503/",
+      "asset": "assets/opportunities/items/750503.webp",
+      "sha256": "04EF11FE1DCB11964C3A4A3C06EAB2DDD0529DE55AA8F638E24ABEB76FD6CE27",
+      "bytes": 1096
+    },
+    {
+      "id": 750504,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750504.webp",
+      "itemReference": "https://bdocodex.com/us/item/750504/",
+      "asset": "assets/opportunities/items/750504.webp",
+      "sha256": "9B3BB89ADC266433B91FA5BE5FB17CFB64987EDFFB5075AD494607367B4417F3",
+      "bytes": 1048
+    },
+    {
+      "id": 750549,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750282.webp",
+      "itemReference": "https://bdocodex.com/us/item/750549/",
+      "asset": "assets/opportunities/items/750549.webp",
+      "sha256": "0F2854124DDC3DE4ED444D60A72B3A32CA29300D3F2231B0BA407AE9ABC4E265",
+      "bytes": 1472
+    },
+    {
+      "id": 750589,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/03_quest_item/00042569.webp",
+      "itemReference": "https://bdocodex.com/us/item/750589/",
+      "asset": "assets/opportunities/items/750589.webp",
+      "sha256": "CBFA29EC9A32E9873A680F9B6EBC5633AACD6339DD4DE44F258E73565BE0BA77",
+      "bytes": 1224
+    },
+    {
+      "id": 750704,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00019948.webp",
+      "itemReference": "https://bdocodex.com/us/item/750704/",
+      "asset": "assets/opportunities/items/750704.webp",
+      "sha256": "B389832112062FE258486B091E5D48631104E202516FFE910ADD7A34FBEB4578",
+      "bytes": 1150
+    },
+    {
+      "id": 750708,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750298.webp",
+      "itemReference": "https://bdocodex.com/us/item/750708/",
+      "asset": "assets/opportunities/items/750708.webp",
+      "sha256": "19E2FD177FF988D17E519ACA14EADF93EAEF3114C4535DD251882ED74C65DFD2",
+      "bytes": 1180
+    },
+    {
+      "id": 752150,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752150.webp",
+      "itemReference": "https://bdocodex.com/us/item/752150/",
+      "asset": "assets/opportunities/items/752150.webp",
+      "sha256": "BCCAECD6A660A35CEF402E4A8F0A6B3466AE2E5D92CF587F6CC145D780797E65",
+      "bytes": 1466
+    },
+    {
+      "id": 752189,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00019948.webp",
+      "itemReference": "https://bdocodex.com/us/item/752189/",
+      "asset": "assets/opportunities/items/752189.webp",
+      "sha256": "B389832112062FE258486B091E5D48631104E202516FFE910ADD7A34FBEB4578",
+      "bytes": 1150
+    },
+    {
+      "id": 752220,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00290007.webp",
+      "itemReference": "https://bdocodex.com/us/item/752220/",
+      "asset": "assets/opportunities/items/752220.webp",
+      "sha256": "1365296BEF6F95DBA63CECBC5FED8D8B3B7486D1E38AAE649A9F23BB9BDE78B7",
+      "bytes": 1026
+    },
+    {
+      "id": 752225,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752225.webp",
+      "itemReference": "https://bdocodex.com/us/item/752225/",
+      "asset": "assets/opportunities/items/752225.webp",
+      "sha256": "E271C62A420EF886B579A143BF58EC57814CE20D08E4FD4816529BCFBEDA1182",
+      "bytes": 1660
+    },
+    {
+      "id": 752364,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752364.webp",
+      "itemReference": "https://bdocodex.com/us/item/752364/",
+      "asset": "assets/opportunities/items/752364.webp",
+      "sha256": "14743525D1BB85309572F02EBF68C521E586F55E7CF68171586D3DAA885EF721",
+      "bytes": 2012
+    },
+    {
+      "id": 752365,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752365.webp",
+      "itemReference": "https://bdocodex.com/us/item/752365/",
+      "asset": "assets/opportunities/items/752365.webp",
+      "sha256": "2CFFB2B7859BECC6E475AFD7AA27B4D39B30EC110CAEACEA1D9EBFE874A525C3",
+      "bytes": 2032
+    },
+    {
+      "id": 752366,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752366.webp",
+      "itemReference": "https://bdocodex.com/us/item/752366/",
+      "asset": "assets/opportunities/items/752366.webp",
+      "sha256": "1E1B3FB93AA2AB72C04496FE9DCE13872A533940F36E4BD1A5E2604556B6B48D",
+      "bytes": 2004
+    },
+    {
+      "id": 752367,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752367.webp",
+      "itemReference": "https://bdocodex.com/us/item/752367/",
+      "asset": "assets/opportunities/items/752367.webp",
+      "sha256": "99B4D74D4C06D185CCD35457E1E35C20860678CA5430E406879FC4975EDD8EFF",
+      "bytes": 1978
+    },
+    {
+      "id": 752368,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752368.webp",
+      "itemReference": "https://bdocodex.com/us/item/752368/",
+      "asset": "assets/opportunities/items/752368.webp",
+      "sha256": "7D0266127654D3C0E43F87B96FD0D8DD37068295F1D5D8C43B087D0C11D69C37",
+      "bytes": 2024
+    },
+    {
+      "id": 752369,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752369.webp",
+      "itemReference": "https://bdocodex.com/us/item/752369/",
+      "asset": "assets/opportunities/items/752369.webp",
+      "sha256": "C511C8AC610D777171BD04B0974B4A938E5A1810DF4127D787FAFED3BBE8DF25",
+      "bytes": 2014
+    },
+    {
+      "id": 752459,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752459.webp",
+      "itemReference": "https://bdocodex.com/us/item/752459/",
+      "asset": "assets/opportunities/items/752459.webp",
+      "sha256": "3D3C89F0489FEF2368D0347A3C90B56D58E03C5D02A0F8F20FEB67B019F2B45E",
+      "bytes": 1994
+    },
+    {
+      "id": 752579,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00045613.webp",
+      "itemReference": "https://bdocodex.com/us/item/752579/",
+      "asset": "assets/opportunities/items/752579.webp",
+      "sha256": "20FB248EEF2D3653190C180BE3BBBE1D5EC61167638D64E2DAD882227804F7B0",
+      "bytes": 1922
+    },
+    {
+      "id": 752643,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752889.webp",
+      "itemReference": "https://bdocodex.com/us/item/752643/",
+      "asset": "assets/opportunities/items/752643.webp",
+      "sha256": "101C66813A3A3820232395DC78057BFDA5C0CEB450E77061078FF07D68D83D0C",
+      "bytes": 2244
+    },
+    {
+      "id": 752682,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752682.webp",
+      "itemReference": "https://bdocodex.com/us/item/752682/",
+      "asset": "assets/opportunities/items/752682.webp",
+      "sha256": "D3F79D46A49686E16099AEF0CDEEF7383B4B3E835F395A84DBC31A35E4C66B39",
+      "bytes": 1470
+    },
+    {
+      "id": 752685,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/0000001_22.webp",
+      "itemReference": "https://bdocodex.com/us/item/752685/",
+      "asset": "assets/opportunities/items/752685.webp",
+      "sha256": "5B582DA8DE8CFB858CE418B7DB9F65CA8074472D725C321E624FBD6053840785",
+      "bytes": 1958
+    },
+    {
+      "id": 757008,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00757008.webp",
+      "itemReference": "https://bdocodex.com/us/item/757008/",
+      "asset": "assets/opportunities/items/757008.webp",
+      "sha256": "30BBB773C64EAE7DA3495AEAB117A35F23505EEBD038A4F846C2F10D1F2FD0B0",
+      "bytes": 2208
+    },
+    {
+      "id": 757031,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/08_potion/00757031.webp",
+      "itemReference": "https://bdocodex.com/us/item/757031/",
+      "asset": "assets/opportunities/items/757031.webp",
+      "sha256": "F661ABCF0E4B73FDD97B6B9EDFC823CDEF90CA67F32F72348972881B06A43D70",
+      "bytes": 1694
+    },
+    {
+      "id": 757183,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00757183.webp",
+      "itemReference": "https://bdocodex.com/us/item/757183/",
+      "asset": "assets/opportunities/items/757183.webp",
+      "sha256": "000F4257FF333EFAB72812C396C72D6BD739BFAEE8660FCD8310378F4417655B",
+      "bytes": 1634
+    },
+    {
+      "id": 757407,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00757407.webp",
+      "itemReference": "https://bdocodex.com/us/item/757407/",
+      "asset": "assets/opportunities/items/757407.webp",
+      "sha256": "EE1306B3AD9B0CA2B26E7EC5DFBE5E28CD19B13BA7D6D80613F3CD4F6C1002B2",
+      "bytes": 2012
+    },
+    {
+      "id": 757409,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00757409.webp",
+      "itemReference": "https://bdocodex.com/us/item/757409/",
+      "asset": "assets/opportunities/items/757409.webp",
+      "sha256": "852483A086EBC60064894E96824957A06614D4CE812038D1D3F51D8690E534A2",
+      "bytes": 2122
+    },
+    {
+      "id": 757434,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00021002.webp",
+      "itemReference": "https://bdocodex.com/us/item/757434/",
+      "asset": "assets/opportunities/items/757434.webp",
+      "sha256": "A11CA540E94BFC5130E50AF617B03B294C197184BCC43C1E20676A406B6B7EF4",
+      "bytes": 1352
+    },
+    {
+      "id": 757553,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00757060.webp",
+      "itemReference": "https://bdocodex.com/us/item/757553/",
+      "asset": "assets/opportunities/items/757553.webp",
+      "sha256": "F5246A32D700D335BE11240BA2784FF68F3289AAC8A35ED11F71AC16D463B2CF",
+      "bytes": 1198
+    },
+    {
+      "id": 760716,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00760716.webp",
+      "itemReference": "https://bdocodex.com/us/item/760716/",
+      "asset": "assets/opportunities/items/760716.webp",
+      "sha256": "FEDAE177A2BE3CB5B2E33110F5D0D263D77D3CD9A9E6BC6089E9923CEA610F68",
+      "bytes": 1798
+    },
+    {
+      "id": 760738,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00760738.webp",
+      "itemReference": "https://bdocodex.com/us/item/760738/",
+      "asset": "assets/opportunities/items/760738.webp",
+      "sha256": "B6FBED0C37A907B5DA159203FB0ADF1DF0A71C2B5004F623C86B457762B37BC3",
+      "bytes": 2162
+    },
+    {
+      "id": 760981,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045103.webp",
+      "itemReference": "https://bdocodex.com/us/item/760981/",
+      "asset": "assets/opportunities/items/760981.webp",
+      "sha256": "CE7929A281F5D63DE8765476280932842D5B94C27210A581FA8F4C8814D5136B",
+      "bytes": 1758
+    },
+    {
+      "id": 760986,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00760985.webp",
+      "itemReference": "https://bdocodex.com/us/item/760986/",
+      "asset": "assets/opportunities/items/760986.webp",
+      "sha256": "E07D6B2CD2DC00F4A78BF752794F5850D87A5541AD619B5114D7DC446D60948D",
+      "bytes": 1324
+    },
+    {
+      "id": 760990,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00290007.webp",
+      "itemReference": "https://bdocodex.com/us/item/760990/",
+      "asset": "assets/opportunities/items/760990.webp",
+      "sha256": "1365296BEF6F95DBA63CECBC5FED8D8B3B7486D1E38AAE649A9F23BB9BDE78B7",
+      "bytes": 1026
+    },
+    {
+      "id": 760991,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00290007.webp",
+      "itemReference": "https://bdocodex.com/us/item/760991/",
+      "asset": "assets/opportunities/items/760991.webp",
+      "sha256": "1365296BEF6F95DBA63CECBC5FED8D8B3B7486D1E38AAE649A9F23BB9BDE78B7",
+      "bytes": 1026
+    },
+    {
+      "id": 761014,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761014.webp",
+      "itemReference": "https://bdocodex.com/us/item/761014/",
+      "asset": "assets/opportunities/items/761014.webp",
+      "sha256": "7374753393DE934DC3008F1001488B17E0677E16E4E3E5D8F3070A877BF0B0FC",
+      "bytes": 1556
+    },
+    {
+      "id": 761066,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761066.webp",
+      "itemReference": "https://bdocodex.com/us/item/761066/",
+      "asset": "assets/opportunities/items/761066.webp",
+      "sha256": "F37899A2598B0B8FF6DE00CC4826B47FEDD17CE1D723E33BAF20C34F3B86AB75",
+      "bytes": 1480
+    },
+    {
+      "id": 761073,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752450.webp",
+      "itemReference": "https://bdocodex.com/us/item/761073/",
+      "asset": "assets/opportunities/items/761073.webp",
+      "sha256": "8DEEA47E95DF15801AFA2FC947DD045F18A6326D54DE326043DB264680346F80",
+      "bytes": 1674
+    },
+    {
+      "id": 761074,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752488.webp",
+      "itemReference": "https://bdocodex.com/us/item/761074/",
+      "asset": "assets/opportunities/items/761074.webp",
+      "sha256": "4DB75981742176183F8A581E28CE596A56422C863F77E17553C0FB70EF922B1C",
+      "bytes": 2060
+    },
+    {
+      "id": 761098,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761098.webp",
+      "itemReference": "https://bdocodex.com/us/item/761098/",
+      "asset": "assets/opportunities/items/761098.webp",
+      "sha256": "1A58E6835F98A1ABE0AD41EC9467F80B9056E2A08117EA3984C7A8D2DD74353F",
+      "bytes": 1824
+    },
+    {
+      "id": 761099,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761099.webp",
+      "itemReference": "https://bdocodex.com/us/item/761099/",
+      "asset": "assets/opportunities/items/761099.webp",
+      "sha256": "B50CBE7034F3CAFC46142FF05B632621E3AC39DAFED902C67DF3FD8ED25AAD90",
+      "bytes": 1794
+    },
+    {
+      "id": 761100,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761100.webp",
+      "itemReference": "https://bdocodex.com/us/item/761100/",
+      "asset": "assets/opportunities/items/761100.webp",
+      "sha256": "09C59FBA9445450001C1227A00A54E3EE9AC4A5663993FD2AAF936C8024DF92C",
+      "bytes": 1832
+    },
+    {
+      "id": 761102,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761102.webp",
+      "itemReference": "https://bdocodex.com/us/item/761102/",
+      "asset": "assets/opportunities/items/761102.webp",
+      "sha256": "92E4FB1E5C7D43BCAA90B121D680AFF32264BDF9F95616B030E23298C39AB772",
+      "bytes": 1758
+    },
+    {
+      "id": 761103,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761103.webp",
+      "itemReference": "https://bdocodex.com/us/item/761103/",
+      "asset": "assets/opportunities/items/761103.webp",
+      "sha256": "C3622F5D815EEB4DE6E2ADF3F8212E8AA43450520F3683A085E8D7D7B12EFDC1",
+      "bytes": 1872
+    },
+    {
+      "id": 761104,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761104.webp",
+      "itemReference": "https://bdocodex.com/us/item/761104/",
+      "asset": "assets/opportunities/items/761104.webp",
+      "sha256": "4297336488F71AB0E23D15E9A5F8D8388B693FFF203CE9E419984DB01B650ECB",
+      "bytes": 1830
+    },
+    {
+      "id": 761105,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761105.webp",
+      "itemReference": "https://bdocodex.com/us/item/761105/",
+      "asset": "assets/opportunities/items/761105.webp",
+      "sha256": "D3F0EFA9C652FD5C94B582644F17E81910C946987C98E8DBDAB3DFC4557E5823",
+      "bytes": 1842
+    },
+    {
+      "id": 761115,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761115/",
+      "asset": "assets/opportunities/items/761115.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761116,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761116/",
+      "asset": "assets/opportunities/items/761116.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761117,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761117/",
+      "asset": "assets/opportunities/items/761117.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761118,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761118/",
+      "asset": "assets/opportunities/items/761118.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761119,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761119/",
+      "asset": "assets/opportunities/items/761119.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761120,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761120/",
+      "asset": "assets/opportunities/items/761120.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761121,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761121/",
+      "asset": "assets/opportunities/items/761121.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761122,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761122/",
+      "asset": "assets/opportunities/items/761122.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761123,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761123/",
+      "asset": "assets/opportunities/items/761123.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761124,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761124/",
+      "asset": "assets/opportunities/items/761124.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761125,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761125/",
+      "asset": "assets/opportunities/items/761125.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761126,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761126/",
+      "asset": "assets/opportunities/items/761126.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761127,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761127/",
+      "asset": "assets/opportunities/items/761127.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761128,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761128/",
+      "asset": "assets/opportunities/items/761128.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761129,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761129/",
+      "asset": "assets/opportunities/items/761129.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761130,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761130/",
+      "asset": "assets/opportunities/items/761130.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761131,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761131/",
+      "asset": "assets/opportunities/items/761131.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761132,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761132/",
+      "asset": "assets/opportunities/items/761132.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761133,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761133/",
+      "asset": "assets/opportunities/items/761133.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761134,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761134/",
+      "asset": "assets/opportunities/items/761134.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761135,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761135/",
+      "asset": "assets/opportunities/items/761135.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761136,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761136/",
+      "asset": "assets/opportunities/items/761136.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761137,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/761137/",
+      "asset": "assets/opportunities/items/761137.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 761282,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00601201.webp",
+      "itemReference": "https://bdocodex.com/us/item/761282/",
+      "asset": "assets/opportunities/items/761282.webp",
+      "sha256": "51EEC1B07C527031EDE7E97B7ECD1FF209ACD9C43F8137F630330EEDF287A396",
+      "bytes": 1034
+    },
+    {
+      "id": 761283,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017081.webp",
+      "itemReference": "https://bdocodex.com/us/item/761283/",
+      "asset": "assets/opportunities/items/761283.webp",
+      "sha256": "A5485002A573C2B2AE2AD98A2770FBF8B3D17C8C0393A82A97B2479124B29016",
+      "bytes": 2058
+    },
+    {
+      "id": 761351,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/000761351.webp",
+      "itemReference": "https://bdocodex.com/us/item/761351/",
+      "asset": "assets/opportunities/items/761351.webp",
+      "sha256": "15F074646DBFA4044AF0E4C8C9D9AC3004100983A14380728D1A7A16E143B150",
+      "bytes": 1630
+    },
+    {
+      "id": 761707,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761707.webp",
+      "itemReference": "https://bdocodex.com/us/item/761707/",
+      "asset": "assets/opportunities/items/761707.webp",
+      "sha256": "C6E5FC4DA0DECD7FB1CB162F6669504ED226552AFAE96DC908631355F2C85EB9",
+      "bytes": 1738
+    },
+    {
+      "id": 761708,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00761708.webp",
+      "itemReference": "https://bdocodex.com/us/item/761708/",
+      "asset": "assets/opportunities/items/761708.webp",
+      "sha256": "A8E0491E0EB4205E5143A8F269ACDD2B9634CDADC0BB75E2539A6C9CD46E1619",
+      "bytes": 2018
+    },
+    {
+      "id": 761908,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016408.webp",
+      "itemReference": "https://bdocodex.com/us/item/761908/",
+      "asset": "assets/opportunities/items/761908.webp",
+      "sha256": "59E058C28F69E7055AEC7CC9081F30D5EF907FF7FC06BF499D8EDF6FD7BC19F1",
+      "bytes": 1306
+    },
+    {
+      "id": 761976,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/761976.webp",
+      "itemReference": "https://bdocodex.com/us/item/761976/",
+      "asset": "assets/opportunities/items/761976.webp",
+      "sha256": "7683FF6BF74EB24C7D311E6B864730F61604F8AE8E43594A6CB0F6B6248E0F98",
+      "bytes": 1848
+    },
+    {
+      "id": 766107,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00766107.webp",
+      "itemReference": "https://bdocodex.com/us/item/766107/",
+      "asset": "assets/opportunities/items/766107.webp",
+      "sha256": "69415C4A8442036651CD82368588000B4E94C77751B03D600D76F5D1783F361B",
+      "bytes": 1708
+    },
+    {
+      "id": 767024,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00021011.webp",
+      "itemReference": "https://bdocodex.com/us/item/767024/",
+      "asset": "assets/opportunities/items/767024.webp",
+      "sha256": "9F32BF5C676C1F4C3C4C90FC3221687A36DF34DF907BD81930DEDF9984FBF061",
+      "bytes": 1980
+    },
+    {
+      "id": 767116,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149512.webp",
+      "itemReference": "https://bdocodex.com/us/item/767116/",
+      "asset": "assets/opportunities/items/767116.webp",
+      "sha256": "BC89EAFB744293C78151730A4D06E1E697B277B4D0DD06E29A9E979B3C7F733B",
+      "bytes": 1410
+    },
+    {
+      "id": 767117,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149513.webp",
+      "itemReference": "https://bdocodex.com/us/item/767117/",
+      "asset": "assets/opportunities/items/767117.webp",
+      "sha256": "573F7739F0DC55D6AB21E780DB1FFF784A4F9DB3B1C4CC19D755BFB5CA96D947",
+      "bytes": 1272
+    },
+    {
+      "id": 767118,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149514.webp",
+      "itemReference": "https://bdocodex.com/us/item/767118/",
+      "asset": "assets/opportunities/items/767118.webp",
+      "sha256": "5677BE1ABC7B70A98AD786ACD6FE065DD2B03E8401916D74EAD6E54DCB2CC01A",
+      "bytes": 1432
+    },
+    {
+      "id": 767119,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149515.webp",
+      "itemReference": "https://bdocodex.com/us/item/767119/",
+      "asset": "assets/opportunities/items/767119.webp",
+      "sha256": "416B9BCBD0D506B3959C1BE5280E2CE6625D86BAD479788B6731B7CB701DC31C",
+      "bytes": 1396
+    },
+    {
+      "id": 767120,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149516.webp",
+      "itemReference": "https://bdocodex.com/us/item/767120/",
+      "asset": "assets/opportunities/items/767120.webp",
+      "sha256": "7D5E6BB504DCFDF4715F9E23FC0E634EB34A32245A4489FC02A8F2B6D75DDB4D",
+      "bytes": 1378
+    },
+    {
+      "id": 767122,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149518.webp",
+      "itemReference": "https://bdocodex.com/us/item/767122/",
+      "asset": "assets/opportunities/items/767122.webp",
+      "sha256": "78E060307015901F9BCDAB6B0749550EAFFFD1D35089496301939ABAF55BCAAE",
+      "bytes": 1324
+    },
+    {
+      "id": 767123,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/000149519.webp",
+      "itemReference": "https://bdocodex.com/us/item/767123/",
+      "asset": "assets/opportunities/items/767123.webp",
+      "sha256": "BAD37E73CE3A3D08920176A3259580D20F1CB2660CFEF444A6AFB318EE1841B0",
+      "bytes": 1354
+    },
+    {
+      "id": 767172,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015934.webp",
+      "itemReference": "https://bdocodex.com/us/item/767172/",
+      "asset": "assets/opportunities/items/767172.webp",
+      "sha256": "24A2C68CA3DA38D10E9FAE3DB3418BEF7FD29F9FC725991F72B338903CC2B085",
+      "bytes": 1680
+    },
+    {
+      "id": 767243,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860110.webp",
+      "itemReference": "https://bdocodex.com/us/item/767243/",
+      "asset": "assets/opportunities/items/767243.webp",
+      "sha256": "36861E88F6DE1059E735F681DD147B82D4F8CACB80F3E9688EE14DF007D33E5B",
+      "bytes": 2074
+    },
+    {
+      "id": 767291,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00767291.webp",
+      "itemReference": "https://bdocodex.com/us/item/767291/",
+      "asset": "assets/opportunities/items/767291.webp",
+      "sha256": "102F9C89FE2D65595B81E31043C0414766B2D99D115D50EDEC862CD21DC09AF9",
+      "bytes": 2086
+    },
+    {
+      "id": 767703,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00767703.webp",
+      "itemReference": "https://bdocodex.com/us/item/767703/",
+      "asset": "assets/opportunities/items/767703.webp",
+      "sha256": "04565E5D341459CE4D0BA9CFD21E54C224F5EC41EC77B61C65064D29169E2510",
+      "bytes": 1758
+    },
+    {
+      "id": 767899,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/767899/",
+      "asset": "assets/opportunities/items/767899.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 767969,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00767900_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/767969/",
+      "asset": "assets/opportunities/items/767969.webp",
+      "sha256": "F1098CDE90650689631C5C8837B34872B110AC7C961B9A48240E2638DA5BD379",
+      "bytes": 1804
+    },
+    {
+      "id": 767971,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00767902_1.webp",
+      "itemReference": "https://bdocodex.com/us/item/767971/",
+      "asset": "assets/opportunities/items/767971.webp",
+      "sha256": "4B7A6C6BFD586D1421A1869EEE2B10F17D0463403B85273A9FA07874F77FBE4A",
+      "bytes": 1878
+    },
+    {
+      "id": 768064,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00768064.webp",
+      "itemReference": "https://bdocodex.com/us/item/768064/",
+      "asset": "assets/opportunities/items/768064.webp",
+      "sha256": "E4C8506663DA3021B0AA9875FB476A5D1D3143AE39753DBDA06E13E0F3D102E4",
+      "bytes": 1384
+    },
+    {
+      "id": 768520,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00750471.webp",
+      "itemReference": "https://bdocodex.com/us/item/768520/",
+      "asset": "assets/opportunities/items/768520.webp",
+      "sha256": "7780181BE199387EF463B9ED5CA30B6033C80A5AA91C834B950446C2D6A237D4",
+      "bytes": 1586
+    },
+    {
+      "id": 768897,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/09_petitem/00054501.webp",
+      "itemReference": "https://bdocodex.com/us/item/768897/",
+      "asset": "assets/opportunities/items/768897.webp",
+      "sha256": "6164225A7F50F3A98E7D5BD345C84286A170681D5F6F60A4940C787EA112DD7C",
+      "bytes": 1242
+    },
+    {
+      "id": 768923,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00008452.webp",
+      "itemReference": "https://bdocodex.com/us/item/768923/",
+      "asset": "assets/opportunities/items/768923.webp",
+      "sha256": "1F9826C9358E6A52A2BFCBE5C497FE144773A4312F707E5C6F8AC1F3F235D8E9",
+      "bytes": 1172
+    },
+    {
+      "id": 790596,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00790596.webp",
+      "itemReference": "https://bdocodex.com/us/item/790596/",
+      "asset": "assets/opportunities/items/790596.webp",
+      "sha256": "DA63CAA94B61F7ED57637C5969EA0D4C9AE48666F91682D2503A4D79FDF0EFFC",
+      "bytes": 1612
+    },
+    {
+      "id": 790597,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/04_dropitem/00790595.webp",
+      "itemReference": "https://bdocodex.com/us/item/790597/",
+      "asset": "assets/opportunities/items/790597.webp",
+      "sha256": "C9558B090B0A72715EE5BDEE60A881185CBC1B9707A4B29120407747515289D6",
+      "bytes": 1664
+    },
+    {
+      "id": 790694,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00790694.webp",
+      "itemReference": "https://bdocodex.com/us/item/790694/",
+      "asset": "assets/opportunities/items/790694.webp",
+      "sha256": "5BB78E7EBDCD235756B13E10A7D0902F35F518B93DD28844C9C9909D1F30F5D4",
+      "bytes": 1794
+    },
+    {
+      "id": 790695,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00767090.webp",
+      "itemReference": "https://bdocodex.com/us/item/790695/",
+      "asset": "assets/opportunities/items/790695.webp",
+      "sha256": "B92872A2B4B6690563E8EFAF42D46E657FAEE7D186A56FB1833D739C2C696499",
+      "bytes": 1726
+    },
+    {
+      "id": 790778,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/761974.webp",
+      "itemReference": "https://bdocodex.com/us/item/790778/",
+      "asset": "assets/opportunities/items/790778.webp",
+      "sha256": "F2C814AA00848F244240262788B1EA2A937A86384BBF7AA67F9F70DD51841FF1",
+      "bytes": 2122
+    },
+    {
+      "id": 790891,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/790891/",
+      "asset": "assets/opportunities/items/790891.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 820970,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820970.webp",
+      "itemReference": "https://bdocodex.com/us/item/820970/",
+      "asset": "assets/opportunities/items/820970.webp",
+      "sha256": "C21A99159DD13859D3CDBBB57DA98957494F173E0BD0AE22F145FD0DA1AE4C21",
+      "bytes": 2064
+    },
+    {
+      "id": 820971,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820971.webp",
+      "itemReference": "https://bdocodex.com/us/item/820971/",
+      "asset": "assets/opportunities/items/820971.webp",
+      "sha256": "8A173009169D3B356801C9C650E909DC2CC339A5C1B49889029E89803F70285C",
+      "bytes": 1738
+    },
+    {
+      "id": 820979,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820979.webp",
+      "itemReference": "https://bdocodex.com/us/item/820979/",
+      "asset": "assets/opportunities/items/820979.webp",
+      "sha256": "20CA387F59749A9E22198E6D2BB2C2F84A0021440BBCA5B75FF8C1B7CCEAEC4B",
+      "bytes": 1434
+    },
+    {
+      "id": 820980,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820980.webp",
+      "itemReference": "https://bdocodex.com/us/item/820980/",
+      "asset": "assets/opportunities/items/820980.webp",
+      "sha256": "BEF26FF2FA2225D07A73533A4B6E3E19A375B393143901F183F219F2995452D2",
+      "bytes": 1520
+    },
+    {
+      "id": 820981,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820981.webp",
+      "itemReference": "https://bdocodex.com/us/item/820981/",
+      "asset": "assets/opportunities/items/820981.webp",
+      "sha256": "A92774C661CF9503BA88B53CB9D0EFA40E8B9A7F8458656E527CE7BE9A7295BF",
+      "bytes": 1536
+    },
+    {
+      "id": 820982,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820982.webp",
+      "itemReference": "https://bdocodex.com/us/item/820982/",
+      "asset": "assets/opportunities/items/820982.webp",
+      "sha256": "20564AF6F6AA28D50CF6615D78278DA1040A3AB56F9EBD480D6C1F74454D48F4",
+      "bytes": 1562
+    },
+    {
+      "id": 820983,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00820983.webp",
+      "itemReference": "https://bdocodex.com/us/item/820983/",
+      "asset": "assets/opportunities/items/820983.webp",
+      "sha256": "9C83FF3A610D31FEAFF52F95620F0D51FAC2F019213650FF93104AE611D577CC",
+      "bytes": 1554
+    },
+    {
+      "id": 821259,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00821271.webp",
+      "itemReference": "https://bdocodex.com/us/item/821259/",
+      "asset": "assets/opportunities/items/821259.webp",
+      "sha256": "5383D7FD0CFA380CADC23F3FD3DC4375DB51328A15C9EECF9CA71B2590BAAC13",
+      "bytes": 1772
+    },
+    {
+      "id": 821422,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00821422.webp",
+      "itemReference": "https://bdocodex.com/us/item/821422/",
+      "asset": "assets/opportunities/items/821422.webp",
+      "sha256": "8FA8E0C4ED0723D02F33B3AB078B4F2A6C1F2622B1B5C9C04A83FC31C306A396",
+      "bytes": 2074
+    },
+    {
+      "id": 821423,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00821423.webp",
+      "itemReference": "https://bdocodex.com/us/item/821423/",
+      "asset": "assets/opportunities/items/821423.webp",
+      "sha256": "2E6B92383E22D0DAD5E3B4C38C0B22B16F16D1ABE7A50FAE4487848B21DD9192",
+      "bytes": 2090
+    },
+    {
+      "id": 821460,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00821460.webp",
+      "itemReference": "https://bdocodex.com/us/item/821460/",
+      "asset": "assets/opportunities/items/821460.webp",
+      "sha256": "B60C6D0A2BEB72E51C12FD252208455F4EB7D1608093AF1D1CDCAB088A3944CD",
+      "bytes": 1864
+    },
+    {
+      "id": 821471,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00821471.webp",
+      "itemReference": "https://bdocodex.com/us/item/821471/",
+      "asset": "assets/opportunities/items/821471.webp",
+      "sha256": "B5CBF9A6B9202F8FAE95B0D7A5F5599EA8289385AB1BD9665CAE81CCF446A701",
+      "bytes": 1774
+    },
+    {
+      "id": 830050,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/830050/",
+      "asset": "assets/opportunities/items/830050.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 830126,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/830126/",
+      "asset": "assets/opportunities/items/830126.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 830127,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00017694.webp",
+      "itemReference": "https://bdocodex.com/us/item/830127/",
+      "asset": "assets/opportunities/items/830127.webp",
+      "sha256": "9C216C4901D9B60EC21C856A6D83A1BCEFB4102AB85DC3DBFB241C4D12351589",
+      "bytes": 1160
+    },
+    {
+      "id": 830200,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/830200/",
+      "asset": "assets/opportunities/items/830200.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 830301,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00830301.webp",
+      "itemReference": "https://bdocodex.com/us/item/830301/",
+      "asset": "assets/opportunities/items/830301.webp",
+      "sha256": "D2364F1521EB3F75556ADBAF0CD3B734CF53F4497E3BB94EBB8F3FFFCCC6DBAB",
+      "bytes": 934
+    },
+    {
+      "id": 860035,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752856.webp",
+      "itemReference": "https://bdocodex.com/us/item/860035/",
+      "asset": "assets/opportunities/items/860035.webp",
+      "sha256": "9C4C75285B60F96EC66FD39EC482EF27B909F9C9E110967CE10DDE7F3791337F",
+      "bytes": 2016
+    },
+    {
+      "id": 860040,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860040.webp",
+      "itemReference": "https://bdocodex.com/us/item/860040/",
+      "asset": "assets/opportunities/items/860040.webp",
+      "sha256": "756B9FF6612CAA530075F3931D4370265FD0DA5EC9B343F4B2B232C8B8875D6B",
+      "bytes": 1950
+    },
+    {
+      "id": 860114,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860114.webp",
+      "itemReference": "https://bdocodex.com/us/item/860114/",
+      "asset": "assets/opportunities/items/860114.webp",
+      "sha256": "4225F1857FD4D9C11D69363FEB2E17099F12FEEFE85D54322D3273CAAD54C7B2",
+      "bytes": 1748
+    },
+    {
+      "id": 860139,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752851.webp",
+      "itemReference": "https://bdocodex.com/us/item/860139/",
+      "asset": "assets/opportunities/items/860139.webp",
+      "sha256": "39AEE0FEEFE136889323EA68561406093F4E46B03F9246CF53EB204B389FB286",
+      "bytes": 1920
+    },
+    {
+      "id": 860144,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752851.webp",
+      "itemReference": "https://bdocodex.com/us/item/860144/",
+      "asset": "assets/opportunities/items/860144.webp",
+      "sha256": "39AEE0FEEFE136889323EA68561406093F4E46B03F9246CF53EB204B389FB286",
+      "bytes": 1920
+    },
+    {
+      "id": 860149,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752851.webp",
+      "itemReference": "https://bdocodex.com/us/item/860149/",
+      "asset": "assets/opportunities/items/860149.webp",
+      "sha256": "39AEE0FEEFE136889323EA68561406093F4E46B03F9246CF53EB204B389FB286",
+      "bytes": 1920
+    },
+    {
+      "id": 860178,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752721.webp",
+      "itemReference": "https://bdocodex.com/us/item/860178/",
+      "asset": "assets/opportunities/items/860178.webp",
+      "sha256": "C7B666F2DCC430999F4226D58208C83BA5415D268E7503928C486C0973E80610",
+      "bytes": 1368
+    },
+    {
+      "id": 860182,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860182/",
+      "asset": "assets/opportunities/items/860182.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 860183,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860183/",
+      "asset": "assets/opportunities/items/860183.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 860184,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860184/",
+      "asset": "assets/opportunities/items/860184.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 860185,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860185/",
+      "asset": "assets/opportunities/items/860185.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 860195,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860195/",
+      "asset": "assets/opportunities/items/860195.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 860207,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860207.webp",
+      "itemReference": "https://bdocodex.com/us/item/860207/",
+      "asset": "assets/opportunities/items/860207.webp",
+      "sha256": "D34ED528D468977556E6CB23BBDA727D78C1784E9495E95A05C1E092BBBBED71",
+      "bytes": 1400
+    },
+    {
+      "id": 860216,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860216.webp",
+      "itemReference": "https://bdocodex.com/us/item/860216/",
+      "asset": "assets/opportunities/items/860216.webp",
+      "sha256": "2A3A87A4517C5E6147C882F526758F17ED6EF135440AFA0BF16E1E7548042B48",
+      "bytes": 1696
+    },
+    {
+      "id": 860218,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860218.webp",
+      "itemReference": "https://bdocodex.com/us/item/860218/",
+      "asset": "assets/opportunities/items/860218.webp",
+      "sha256": "ECC8A5E5DF581E26468523AB7714947639E8F01B2040FFB59AC1EEF4E15BCEA6",
+      "bytes": 1616
+    },
+    {
+      "id": 860279,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860276.webp",
+      "itemReference": "https://bdocodex.com/us/item/860279/",
+      "asset": "assets/opportunities/items/860279.webp",
+      "sha256": "5B63BB39CC252BED18266223B436C57DA6603125C2D456B209F2750B797D279B",
+      "bytes": 1850
+    },
+    {
+      "id": 860318,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752856.webp",
+      "itemReference": "https://bdocodex.com/us/item/860318/",
+      "asset": "assets/opportunities/items/860318.webp",
+      "sha256": "9C4C75285B60F96EC66FD39EC482EF27B909F9C9E110967CE10DDE7F3791337F",
+      "bytes": 2016
+    },
+    {
+      "id": 860329,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860329.webp",
+      "itemReference": "https://bdocodex.com/us/item/860329/",
+      "asset": "assets/opportunities/items/860329.webp",
+      "sha256": "1F2ADE2747663411948150E2AAE5D44DBFAA6A19942FC285CC3126979B726199",
+      "bytes": 1764
+    },
+    {
+      "id": 860330,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860330.webp",
+      "itemReference": "https://bdocodex.com/us/item/860330/",
+      "asset": "assets/opportunities/items/860330.webp",
+      "sha256": "3B3886C9B88EBEA381DF2136167AEDCDE9BC22B7570185069B5045DF8C9A1EC7",
+      "bytes": 1758
+    },
+    {
+      "id": 860333,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860333.webp",
+      "itemReference": "https://bdocodex.com/us/item/860333/",
+      "asset": "assets/opportunities/items/860333.webp",
+      "sha256": "5F2F10E7ABDCD76CE69FE92696AF374D6139548A31073CFC63ED4BA6F62AD0EE",
+      "bytes": 2064
+    },
+    {
+      "id": 860335,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752856.webp",
+      "itemReference": "https://bdocodex.com/us/item/860335/",
+      "asset": "assets/opportunities/items/860335.webp",
+      "sha256": "9C4C75285B60F96EC66FD39EC482EF27B909F9C9E110967CE10DDE7F3791337F",
+      "bytes": 2016
+    },
+    {
+      "id": 860339,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00609468.webp",
+      "itemReference": "https://bdocodex.com/us/item/860339/",
+      "asset": "assets/opportunities/items/860339.webp",
+      "sha256": "70DD4666BA7CB86FF377D473EEFB44F8EAFF47B4F0F3225F6CA4FC220532CFA1",
+      "bytes": 1744
+    },
+    {
+      "id": 860344,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00756240.webp",
+      "itemReference": "https://bdocodex.com/us/item/860344/",
+      "asset": "assets/opportunities/items/860344.webp",
+      "sha256": "BD34A7BC464616844B3CFB59777FDA48BBC7854CFC348EDC9BD51BA7833C8A5A",
+      "bytes": 1970
+    },
+    {
+      "id": 860469,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00860467.webp",
+      "itemReference": "https://bdocodex.com/us/item/860469/",
+      "asset": "assets/opportunities/items/860469.webp",
+      "sha256": "C1BBBF6A8F3BA0685C7869661882AE3A69F116562246F3DBEE84625901A84715",
+      "bytes": 1940
+    },
+    {
+      "id": 860471,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/860471/",
+      "asset": "assets/opportunities/items/860471.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 890061,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890061.webp",
+      "itemReference": "https://bdocodex.com/us/item/890061/",
+      "asset": "assets/opportunities/items/890061.webp",
+      "sha256": "D54576E1FC95DFDCC62459AF776FB1F8EFD1525F9823CAD09880763D48FDABE4",
+      "bytes": 1950
+    },
+    {
+      "id": 890062,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890062.webp",
+      "itemReference": "https://bdocodex.com/us/item/890062/",
+      "asset": "assets/opportunities/items/890062.webp",
+      "sha256": "86C8F69249A2EFAF393304FDCCC950AAEF630F7542653C29B9A51CC09837C502",
+      "bytes": 1874
+    },
+    {
+      "id": 890063,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890063.webp",
+      "itemReference": "https://bdocodex.com/us/item/890063/",
+      "asset": "assets/opportunities/items/890063.webp",
+      "sha256": "2344CEE4A35869665E388360A2B3E505BA0DC7AE041E0ADC13CD487BE4DB5538",
+      "bytes": 1906
+    },
+    {
+      "id": 890064,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890064.webp",
+      "itemReference": "https://bdocodex.com/us/item/890064/",
+      "asset": "assets/opportunities/items/890064.webp",
+      "sha256": "4329CB33821A4DA9C812EC1E663C2D9646FA45E6FBBD7F7521AA6CA214F47DC9",
+      "bytes": 1912
+    },
+    {
+      "id": 890065,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890065.webp",
+      "itemReference": "https://bdocodex.com/us/item/890065/",
+      "asset": "assets/opportunities/items/890065.webp",
+      "sha256": "78DE3210766725C2FC55DE86761628D313C93F774C3F5140E55CF0EC9DB2C6F8",
+      "bytes": 1874
+    },
+    {
+      "id": 890066,
+      "source": "https://bdocodex.com/items/new_icon/06_pc_equipitem/00_common/00_etc/00890066.webp",
+      "itemReference": "https://bdocodex.com/us/item/890066/",
+      "asset": "assets/opportunities/items/890066.webp",
+      "sha256": "49A04BCAAFF0BE476F4BC40647AD7516E5CCD12FEA375167F4887DB4476C8954",
+      "bytes": 1948
+    },
+    {
+      "id": 890076,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00890076.webp",
+      "itemReference": "https://bdocodex.com/us/item/890076/",
+      "asset": "assets/opportunities/items/890076.webp",
+      "sha256": "AC01AA93EFA46F5BD278F32756B23A9D482DE99679107BE1BD21FE3EE0B42DA7",
+      "bytes": 1788
+    },
+    {
+      "id": 890077,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00768085.webp",
+      "itemReference": "https://bdocodex.com/us/item/890077/",
+      "asset": "assets/opportunities/items/890077.webp",
+      "sha256": "D04B26091AA6E2A45D6D0DD1AB9205789C416ED65E0B3077296E81922EBA0B53",
+      "bytes": 2142
+    },
+    {
+      "id": 890078,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752328.webp",
+      "itemReference": "https://bdocodex.com/us/item/890078/",
+      "asset": "assets/opportunities/items/890078.webp",
+      "sha256": "DA1FDDD5DD022CFEE5D4C835EC6EB5BEBA104E3D71712AC4D7C3944099436AAC",
+      "bytes": 1852
+    },
+    {
+      "id": 890085,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00890085.webp",
+      "itemReference": "https://bdocodex.com/us/item/890085/",
+      "asset": "assets/opportunities/items/890085.webp",
+      "sha256": "AE0A8DE1E7C28B3B3CBE917BF7F3B42AF14F20B582DD6946D52E775B3837C83E",
+      "bytes": 2014
+    },
+    {
+      "id": 890524,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890524/",
+      "asset": "assets/opportunities/items/890524.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890525,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890525/",
+      "asset": "assets/opportunities/items/890525.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890526,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890526/",
+      "asset": "assets/opportunities/items/890526.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890527,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890527/",
+      "asset": "assets/opportunities/items/890527.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890528,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890528/",
+      "asset": "assets/opportunities/items/890528.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890529,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890529/",
+      "asset": "assets/opportunities/items/890529.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890530,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890530/",
+      "asset": "assets/opportunities/items/890530.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890531,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890531/",
+      "asset": "assets/opportunities/items/890531.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890532,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890532/",
+      "asset": "assets/opportunities/items/890532.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890533,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890533/",
+      "asset": "assets/opportunities/items/890533.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890534,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890534/",
+      "asset": "assets/opportunities/items/890534.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890535,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890535/",
+      "asset": "assets/opportunities/items/890535.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890536,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890536/",
+      "asset": "assets/opportunities/items/890536.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890537,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015983.webp",
+      "itemReference": "https://bdocodex.com/us/item/890537/",
+      "asset": "assets/opportunities/items/890537.webp",
+      "sha256": "E324F264277118867585550EC52BB2C79A2561D869182C13EFB912EFEE17EAFA",
+      "bytes": 1290
+    },
+    {
+      "id": 890538,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890538/",
+      "asset": "assets/opportunities/items/890538.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890539,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890539/",
+      "asset": "assets/opportunities/items/890539.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890540,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890540/",
+      "asset": "assets/opportunities/items/890540.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890541,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890541/",
+      "asset": "assets/opportunities/items/890541.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890542,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890542/",
+      "asset": "assets/opportunities/items/890542.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890543,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890543/",
+      "asset": "assets/opportunities/items/890543.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890544,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890544/",
+      "asset": "assets/opportunities/items/890544.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890545,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890545/",
+      "asset": "assets/opportunities/items/890545.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890546,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890546/",
+      "asset": "assets/opportunities/items/890546.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890547,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890547/",
+      "asset": "assets/opportunities/items/890547.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890548,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890548/",
+      "asset": "assets/opportunities/items/890548.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890549,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890549/",
+      "asset": "assets/opportunities/items/890549.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890550,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890550/",
+      "asset": "assets/opportunities/items/890550.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890551,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00015981.webp",
+      "itemReference": "https://bdocodex.com/us/item/890551/",
+      "asset": "assets/opportunities/items/890551.webp",
+      "sha256": "D1AAC6A19CE1A72C7190D1497B66ADE68A5A22119397FD60F1A0789CA1FF8E1B",
+      "bytes": 1314
+    },
+    {
+      "id": 890552,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00016384.webp",
+      "itemReference": "https://bdocodex.com/us/item/890552/",
+      "asset": "assets/opportunities/items/890552.webp",
+      "sha256": "77B8B379A5559C2AB2CA842AAFD2B6F8BEF81ACAA76D95EEE9EE66532A5A5E84",
+      "bytes": 906
+    },
+    {
+      "id": 950101,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00950101.webp",
+      "itemReference": "https://bdocodex.com/us/item/950101/",
+      "asset": "assets/opportunities/items/950101.webp",
+      "sha256": "7C5ADD31BE495BF01F8E768212986B3BA8B182BC75E4FD6A2625499EA0551AC6",
+      "bytes": 2270
+    },
+    {
+      "id": 965001,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00055850.webp",
+      "itemReference": "https://bdocodex.com/us/item/965001/",
+      "asset": "assets/opportunities/items/965001.webp",
+      "sha256": "81DB91765367A8CB5FE2D4D9A1F3C3975710A0D0543FEAAEF645C0974117F6F8",
+      "bytes": 1338
+    },
+    {
+      "id": 1000138,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00045145.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000138/",
+      "asset": "assets/opportunities/items/1000138.webp",
+      "sha256": "6A103756391FF28B86BF58190F985D3FF1F62554AC899B849F107D4F1DA3D408",
+      "bytes": 1856
+    },
+    {
+      "id": 1000243,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000505.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000243/",
+      "asset": "assets/opportunities/items/1000243.webp",
+      "sha256": "55F6612F49FEDE56348788415E1B0E1C80A60AE94739994A4178294395016BA4",
+      "bytes": 1716
+    },
+    {
+      "id": 1000245,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/07_productmaterial/00055850.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000245/",
+      "asset": "assets/opportunities/items/1000245.webp",
+      "sha256": "81DB91765367A8CB5FE2D4D9A1F3C3975710A0D0543FEAAEF645C0974117F6F8",
+      "bytes": 1338
+    },
+    {
+      "id": 1000246,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000246/",
+      "asset": "assets/opportunities/items/1000246.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000249,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00756239.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000249/",
+      "asset": "assets/opportunities/items/1000249.webp",
+      "sha256": "441C1DCBB2DF726C94250C78B4FE58D6504794636675B5F20DD8F6921FB6529E",
+      "bytes": 1714
+    },
+    {
+      "id": 1000339,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000339.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000339/",
+      "asset": "assets/opportunities/items/1000339.webp",
+      "sha256": "EAD9215F44640066F9885C708407B9D19DAF3FE28614968D6A9CB922045FF7A2",
+      "bytes": 1946
+    },
+    {
+      "id": 1000537,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000537/",
+      "asset": "assets/opportunities/items/1000537.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000538,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000538/",
+      "asset": "assets/opportunities/items/1000538.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000539,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000539/",
+      "asset": "assets/opportunities/items/1000539.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000540,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000540/",
+      "asset": "assets/opportunities/items/1000540.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000541,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000541/",
+      "asset": "assets/opportunities/items/1000541.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000542,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000542/",
+      "asset": "assets/opportunities/items/1000542.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000543,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000543/",
+      "asset": "assets/opportunities/items/1000543.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000544,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00054701.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000544/",
+      "asset": "assets/opportunities/items/1000544.webp",
+      "sha256": "5751A2030323D7AA1266920515942B0CD0BC14E71BD91D8BB9CA546A4A3017CC",
+      "bytes": 904
+    },
+    {
+      "id": 1000584,
+      "source": "https://bdocodex.com/items/new_icon/09_cash/00619863.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000584/",
+      "asset": "assets/opportunities/items/1000584.webp",
+      "sha256": "878F87E296EC1BA2448ADBEA5F0FE981F6A0344F6A89F5800C1CAEA5479A21E3",
+      "bytes": 1848
+    },
+    {
+      "id": 1000645,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/00752067.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000645/",
+      "asset": "assets/opportunities/items/1000645.webp",
+      "sha256": "01925DC23E784416238997CBF10CC3F9C4F020D8C87F730C78673065F4C02FF7",
+      "bytes": 1756
+    },
+    {
+      "id": 1000692,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000137.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000692/",
+      "asset": "assets/opportunities/items/1000692.webp",
+      "sha256": "77A29EAEB3ADC9B33C64245D45B520F3E8A51FACC08E9058CFFDE42FB63DEDF3",
+      "bytes": 1570
+    },
+    {
+      "id": 1000708,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000708.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000708/",
+      "asset": "assets/opportunities/items/1000708.webp",
+      "sha256": "59EF16480BCCEBDEAC4575E5524C8C5C0BC054879DBF0C0942CEB946A8E928BC",
+      "bytes": 2074
+    },
+    {
+      "id": 1000710,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000710.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000710/",
+      "asset": "assets/opportunities/items/1000710.webp",
+      "sha256": "59D19E098F79CD84260BBEAA3762392D50094CC47AABF42F4561D50031DEAE6F",
+      "bytes": 1896
+    },
+    {
+      "id": 1000737,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000737.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000737/",
+      "asset": "assets/opportunities/items/1000737.webp",
+      "sha256": "28EE70D54CBAACE892862016282A574FA11E4C5E17086F09D4EC8C2F040353B5",
+      "bytes": 1698
+    },
+    {
+      "id": 1000746,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000746.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000746/",
+      "asset": "assets/opportunities/items/1000746.webp",
+      "sha256": "37AECBF5ACE9525676E64CE6859E1C205D6DF7B9E6EBA8068537A43BA320813E",
+      "bytes": 1722
+    },
+    {
+      "id": 1000808,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000808.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000808/",
+      "asset": "assets/opportunities/items/1000808.webp",
+      "sha256": "9AD36B60A58E86CF268C9A0BD55AC436609EB3DC56FCB59D81A9CDADF8D0AFBC",
+      "bytes": 1816
+    },
+    {
+      "id": 1000845,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000845.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000845/",
+      "asset": "assets/opportunities/items/1000845.webp",
+      "sha256": "DDCBA1B800038D073F451CE746EB53E4CEC79EE7A00F4E3553E9ED3BF9A539D8",
+      "bytes": 1904
+    },
+    {
+      "id": 1000848,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000848.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000848/",
+      "asset": "assets/opportunities/items/1000848.webp",
+      "sha256": "6A48E321CE5737307FE291419ED79F6EE862AD98E8644D69402D8B020FCF402F",
+      "bytes": 1956
+    },
+    {
+      "id": 1000849,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000849.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000849/",
+      "asset": "assets/opportunities/items/1000849.webp",
+      "sha256": "DB8F75E1CCED3BE73DFCCAA84B7CDA1E281DC7383D16732E06BB05B5B9EA6C22",
+      "bytes": 2142
+    },
+    {
+      "id": 1000850,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000849.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000850/",
+      "asset": "assets/opportunities/items/1000850.webp",
+      "sha256": "DB8F75E1CCED3BE73DFCCAA84B7CDA1E281DC7383D16732E06BB05B5B9EA6C22",
+      "bytes": 2142
+    },
+    {
+      "id": 1000877,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000877.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000877/",
+      "asset": "assets/opportunities/items/1000877.webp",
+      "sha256": "71726D88AC0D03F264084B9150D414751C365C86D223BAD40A257A4B091E9AA5",
+      "bytes": 1808
+    },
+    {
+      "id": 1000883,
+      "source": "https://bdocodex.com/items/new_icon/03_etc/01000883.webp",
+      "itemReference": "https://bdocodex.com/us/item/1000883/",
+      "asset": "assets/opportunities/items/1000883.webp",
+      "sha256": "59537C823AF6550CD8D5534DAAB47A142D94243A1AF454C97ED3F04F45A602F0",
+      "bytes": 1692
     }
   ]
 }

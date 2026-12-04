@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../app/state/planner_application_controller.dart';
 import '../../visual/components/app_tooltip.dart';
 import '../../visual/visual.dart';
 import 'availability_game_icon.dart';
+import 'npc_vendor_hint.dart';
+
 export 'npc_vendor_hint.dart';
 
 /// A secondary source beside an item name, using the same NPC artwork.
@@ -90,4 +93,16 @@ class ItemNameWithNpc extends StatelessWidget {
             NpcSourceMarker(key: markerKey, vendorHint: vendorHint),
           ],
         );
+}
+
+/// Use the same vendor identity and marker wherever an item name is displayed.
+Widget itemNameWithVendor(
+  ModeFeatureController controller,
+  String name,
+  Widget label,
+) {
+  final hint = npcVendorHint(controller, name);
+  return hint == null
+      ? label
+      : ItemNameWithNpc(npc: true, vendorHint: hint, child: label);
 }

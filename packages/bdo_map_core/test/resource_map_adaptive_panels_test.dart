@@ -122,7 +122,7 @@ void main() {
           expect(label, findsOneWidget);
           expect(
             _effectiveFontSize(tester, label),
-            16,
+            ResourceMapPanelMetrics.optionLabel,
             reason:
                 '${output.name} must match the approved submenu label size.',
           );
@@ -183,7 +183,10 @@ void main() {
           of: finalAction,
           matching: find.byType(Text),
         );
-        expect(_effectiveFontSize(tester, labels.first), 16);
+        expect(
+          _effectiveFontSize(tester, labels.first),
+          ResourceMapPanelMetrics.optionLabel,
+        );
         _expectNoOverflowOrScrollbars(tester);
       },
     );

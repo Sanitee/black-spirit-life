@@ -89,6 +89,7 @@ class AvailabilityGameIcon extends StatelessWidget {
               asset,
               width: dimensions.width * scale,
               height: dimensions.height * scale,
+              fit: BoxFit.fill,
               filterQuality: FilterQuality.medium,
               excludeFromSemantics: true,
               gaplessPlayback: true,

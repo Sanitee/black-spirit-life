@@ -1,7 +1,10 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+
+import 'resource_map_chrome_theme.dart';
 
 typedef DraggableDialogSurfaceBuilder =
     Widget Function(BuildContext context, Alignment alignment);
@@ -206,8 +209,7 @@ class DraggableDialogDragHandle extends StatelessWidget {
 
 /// An [AlertDialog] whose title acts as a drag handle.
 ///
-/// This intentionally forwards the standard dialog slots and spacing instead
-/// of restyling them, keeping every map dialog visually unchanged.
+/// Map dialogs frost the terrain behind them while preserving contrast for reading.
 class DraggableAlertDialog extends StatelessWidget {
   const DraggableAlertDialog({
     required this.identity,
@@ -274,7 +276,8 @@ class DraggableAlertDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DraggableDialogSurface(
+    final chrome = ResourceMapChromeTheme.maybeOf(context);
+    final dialog = DraggableDialogSurface(
       identity: identity,
       estimatedSize: estimatedSize,
       builder: (context, alignment) => AlertDialog(
@@ -299,16 +302,30 @@ class DraggableAlertDialog extends StatelessWidget {
         actionsOverflowDirection: actionsOverflowDirection,
         actionsOverflowButtonSpacing: actionsOverflowButtonSpacing,
         buttonPadding: buttonPadding,
-        backgroundColor: backgroundColor,
-        elevation: elevation,
+        backgroundColor: chrome == null
+            ? backgroundColor
+            : chrome.chromeBase.withValues(alpha: .82),
+        elevation: chrome == null ? elevation : 0,
         shadowColor: shadowColor,
         surfaceTintColor: surfaceTintColor,
         semanticLabel: semanticLabel,
         insetPadding: insetPadding,
         clipBehavior: clipBehavior,
-        shape: shape,
+        shape: chrome == null
+            ? shape
+            : RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(chrome.surfaceRadius),
+                side: BorderSide(color: chrome.warmOutline),
+              ),
         alignment: alignment,
         scrollable: scrollable,
+      ),
+    );
+    if (chrome == null) return dialog;
+    return ClipRect(
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 4, sigmaY: 4),
+        child: dialog,
       ),
     );
   }

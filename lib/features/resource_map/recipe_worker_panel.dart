@@ -49,6 +49,10 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
   bool _pickerOpen = false, _investedOpen = false;
   bool _recipesExpanded = false;
   String _recipeQuery = '';
+  final _recipeSearchText = TextEditingController();
+  late final _itemSearchText = TextEditingController(
+    text: widget.controller.itemQuery,
+  );
   String? _editingRecipe;
   final _collapsedGroups = <String>{};
   final _scrolls = <String, ScrollController>{};
@@ -77,6 +81,8 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
   void dispose() {
     _debounce?.cancel();
     _budget.dispose();
+    _recipeSearchText.dispose();
+    _itemSearchText.dispose();
     for (final controller in _scrolls.values) {
       controller.dispose();
     }
@@ -170,12 +176,19 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
                   ),
                 ],
                 if (!widget.checklist && page == RecipeWorkerPage.items) ...[
-                  TextFormField(
+                  TextField(
                     key: const ValueKey('recipe-workers-item-search'),
-                    initialValue: c.itemQuery,
-                    decoration: const InputDecoration(
+                    controller: _itemSearchText,
+                    decoration: InputDecoration(
                       hintText: 'Search items',
-                      prefixIcon: Icon(Icons.search),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: MapSearchClear(
+                        controller: _itemSearchText,
+                        onClear: () {
+                          _itemSearchText.clear();
+                          setState(() => c.itemQuery = '');
+                        },
+                      ),
                     ),
                     onChanged: (v) => setState(() => c.itemQuery = v),
                   ),
@@ -754,6 +767,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
       _pickerOpen = !_pickerOpen || _editingRecipe != replacing;
       _editingRecipe = replacing;
       _recipeQuery = '';
+      _recipeSearchText.clear();
     });
     if (_pickerOpen) _revealRecipeControls(picker: true);
   }
@@ -913,13 +927,26 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
             key: _recipeSearchAnchor,
             child: TextField(
               key: const ValueKey('recipe-workers-recipe-search'),
+              controller: _recipeSearchText,
               decoration: InputDecoration(
                 hintText: 'Find a recipe',
                 prefixIcon: const Icon(Icons.search),
-                suffixIcon: QuietIconButton(
-                  tooltip: 'Close recipe choices',
-                  onPressed: () => setState(() => _pickerOpen = false),
-                  icon: const Icon(Icons.close),
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MapSearchClear(
+                      controller: _recipeSearchText,
+                      onClear: () {
+                        _recipeSearchText.clear();
+                        setState(() => _recipeQuery = '');
+                      },
+                    ),
+                    QuietIconButton(
+                      tooltip: 'Close recipe choices',
+                      onPressed: () => setState(() => _pickerOpen = false),
+                      icon: const Icon(Icons.expand_less),
+                    ),
+                  ],
                 ),
               ),
               onChanged: (v) => setState(() => _recipeQuery = v),

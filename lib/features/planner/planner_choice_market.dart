@@ -137,6 +137,7 @@ class _PlannerChoiceMarketState extends State<PlannerChoiceMarket> {
   StreamSubscription<SharedMarketReceipt>? _subscription;
   Timer? _publication, _expiry;
   String _identity = '';
+  List<Object?>? _configurationInputs;
   @override
   void initState() {
     super.initState();
@@ -149,9 +150,9 @@ class _PlannerChoiceMarketState extends State<PlannerChoiceMarket> {
             ? target.controller.owner.modes.values
             : [target.controller]) {
       if (listen) {
-        controller.state.addListener(_stateChanged);
+        controller.contentState.addListener(_stateChanged);
       } else {
-        controller.state.removeListener(_stateChanged);
+        controller.contentState.removeListener(_stateChanged);
       }
     }
   }
@@ -181,6 +182,24 @@ class _PlannerChoiceMarketState extends State<PlannerChoiceMarket> {
 
   void _configure() {
     final repository = PlannerChoiceMarketScope.of(context);
+    final inputs = <Object?>[
+      repository,
+      widget.controller,
+      widget.controller.owner.catalog,
+      widget.preferNpcSources,
+      widget.resolveAcrossModes,
+      for (final mode in widget.controller.owner.modes.values)
+        (mode.recipes, mode.state.value),
+      ...widget.names,
+    ];
+    final previous = _configurationInputs;
+    if (previous != null &&
+        previous.length == inputs.length &&
+        Iterable<int>.generate(
+          inputs.length,
+        ).every((index) => previous[index] == inputs[index])) {
+      return;
+    }
     final region = widget.controller.state.value.market.region.toLowerCase();
     final keys = <String, SharedMarketKey>{};
     for (final name in widget.names) {
@@ -198,6 +217,7 @@ class _PlannerChoiceMarketState extends State<PlannerChoiceMarket> {
       keys[name] = SharedMarketKey(region: region, itemId: id);
     }
     final identity = keys.entries.map((e) => '${e.key}:${e.value}').join('|');
+    _configurationInputs = inputs;
     if (identical(repository, _repository) && identity == _identity) return;
     _request?.cancel();
     _subscription?.cancel();

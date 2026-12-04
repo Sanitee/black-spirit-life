@@ -185,7 +185,7 @@ final class ApplicationBootstrapService {
     if (location is PersonalDataLocationService) {
       await location.sharedProfileGuard?.markInitialized(activeDirectory);
     }
-    final startupState = _withEditorToolsDisabled(stateLoad.state);
+    final startupState = _startupView(stateLoad.state);
     final controller = PlannerApplicationController(
       catalog: catalog,
       initialState: startupState,
@@ -311,13 +311,28 @@ final class ApplicationBootstrapService {
     startupNotices: _personalDataStartupNotices(personalDataLocation),
     controller: PlannerApplicationController(
       catalog: catalog,
-      initialState: _withEditorToolsDisabled(stateLoad.state),
+      initialState: _startupView(stateLoad.state),
       saveState: repository.save,
     ),
   );
 
-  PlannerState _withEditorToolsDisabled(PlannerState state) =>
-      state.showDeleteTools ? state.copyWith(showDeleteTools: false) : state;
+  PlannerState _startupView(PlannerState state) {
+    // Slider changes are shared during play. Every launch starts at the map default.
+    final map = state.extensions['resourceMap'];
+    if (map is! Map || !map.containsKey('uiOpacity')) {
+      return state.showDeleteTools
+          ? state.copyWith(showDeleteTools: false)
+          : state;
+    }
+    final preferences = Map.of(map)..remove('uiOpacity');
+    final extensions = Map.of(state.extensions);
+    if (preferences.isEmpty) {
+      extensions.remove('resourceMap');
+    } else {
+      extensions['resourceMap'] = preferences;
+    }
+    return state.copyWith(showDeleteTools: false, extensions: extensions);
+  }
 
   Future<_MaterializedMigration> _materializeMigratedIcons({
     required PlannerStateMigrationPreview preview,

@@ -56,8 +56,8 @@ class RecipeSwitchGroup extends StatelessWidget {
       borderRadius: BorderRadius.circular(7),
     ),
     child: Padding(
-      padding: const EdgeInsets.all(3),
-      child: Wrap(spacing: 3, runSpacing: 3, children: children),
+      padding: const EdgeInsets.all(2),
+      child: Wrap(spacing: 2, runSpacing: 3, children: children),
     ),
   );
 }
@@ -91,9 +91,9 @@ class RecipeSwitchChoice extends StatelessWidget {
       child: TextButton(
         onPressed: onPressed,
         style: ButtonStyle(
-          minimumSize: const WidgetStatePropertyAll(Size(44, 37)),
+          minimumSize: const WidgetStatePropertyAll(Size(38, 30)),
           padding: const WidgetStatePropertyAll(
-            EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            EdgeInsets.symmetric(horizontal: 9, vertical: 5),
           ),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           visualDensity: VisualDensity.standard,

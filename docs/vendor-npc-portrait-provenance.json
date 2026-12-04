@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "status": "publicNoncommercialFanContent",
-  "reviewedAt": "2026-08-16",
+  "reviewedAt": "2026-11-15",
   "owner": "Pearl Abyss Corp.",
   "usage": "Pearl Abyss NPC game artwork used by the free, noncommercial, unofficial Black Spirit Life fan project under the published Fan Content Guidelines.",
   "sourceBoundary": "BDO Codex supplied the reviewed mirror paths only; the application bundles pinned local copies and never hotlinks these files at runtime.",
@@ -58,6 +58,26 @@
       "npcNames": [
         "David Finto"
       ]
+    },
+    {
+      "assetName": "ic_00027.webp",
+      "sourceUrl": "https://bdocodex.com/items/ui_artwork/ic_00027.webp",
+      "mediaType": "image/webp",
+      "bytes": 41494,
+      "sha256": "ceb83132c652a2927067b3efa807ee8fc72e48d447fee9438d968e23cb452c2c",
+      "sourceVendorIds": [
+        "npc:47763:26"
+      ],
+      "npcNames": [
+        "Emma Bartali"
+      ],
+      "identitySources": [
+        "https://bdocodex.com/us/npc/40025/",
+        "https://bdocodex.com/us/npc/47763/26/",
+        "https://bdocodex.com/us/npc/37061/1/"
+      ],
+      "reviewedAt": "2026-11-15",
+      "note": "Same named character: use her original Bartali Farm portrait because the newer vendor entry points to an empty image. Original image bytes, no edits."
     },
     {
       "assetName": "ic_00034.webp",
@@ -2348,12 +2368,9 @@
       "mediaType": "image/png",
       "bytes": 1891,
       "sha256": "17e787bf26c33e45813d82c103aaf42ddf48315a893a1b4be72d12ed26423c2a",
-      "sourceVendorIds": [
-        "npc:47763:26"
-      ],
-      "npcNames": [
-        "Emma Bartali"
-      ]
+      "sourceVendorIds": [],
+      "npcNames": [],
+      "note": "Preserved empty source image; not used for any mapped NPC."
     },
     {
       "assetName": "ic_015551.webp",
@@ -3859,7 +3876,7 @@
     },
     {
       "sourceVendorId": "npc:47763:26",
-      "assetName": "ic_015550.webp"
+      "assetName": "ic_00027.webp"
     },
     {
       "sourceVendorId": "npc:47764:27",

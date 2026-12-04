@@ -4,9 +4,19 @@ import 'market_request_pause.dart';
 
 export 'market_request_pause.dart';
 
-/// Default shared/on-entry freshness. Opportunities reuses receipts for thirty
-/// minutes while staying in that tab. Neither policy is a periodic timer.
-const sharedMarketFreshness = Duration(minutes: 5);
+/// Regional quotes and listings can be shared for one hour from observation.
+const sharedMarketFreshness = Duration(hours: 1);
+
+String marketReadingTooltip(String action, DateTime? reading) {
+  if (reading == null) return action;
+  return '$action\nLast checked ${formatMarketReadingTime(reading)}';
+}
+
+String formatMarketReadingTime(DateTime reading) {
+  final local = reading.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(local.day)}.${two(local.month)}.${local.year} · ${two(local.hour)}:${two(local.minute)}';
+}
 
 /// Names belong to callers. Network identity never depends on a display name.
 final class SharedMarketKey {
@@ -43,7 +53,15 @@ final class SharedMarketKey {
   String toString() => '$region/$itemId/$subId';
 }
 
-enum SharedMarketPart { quote, orderBook }
+enum SharedMarketPart { quote, orderBook, priceHistory }
+
+/// Daily Central Market prices, oldest first. Zero-price days are unknown.
+final class MarketPriceHistory {
+  MarketPriceHistory(this.fetchedAt, Iterable<int?> prices)
+    : prices = List.unmodifiable(prices);
+  final DateTime fetchedAt;
+  final List<int?> prices;
+}
 
 final class SharedMarketPartKey {
   const SharedMarketPartKey(this.key, this.part);
@@ -75,14 +93,17 @@ final class SharedMarketBatch {
   SharedMarketBatch({
     required Map<SharedMarketKey, OpportunityMarketItem> items,
     required Map<SharedMarketPartKey, String> failures,
+    Map<SharedMarketKey, MarketPriceHistory> histories = const {},
     this.rateLimited = false,
     Set<SharedMarketPartKey> retryableFailures = const {},
     Map<String, MarketRequestPause> pauses = const {},
   }) : items = Map.unmodifiable(items),
+       histories = Map.unmodifiable(histories),
        failures = Map.unmodifiable(failures),
        retryableFailures = Set.unmodifiable(retryableFailures),
        pauses = Map.unmodifiable(pauses);
   final Map<SharedMarketKey, OpportunityMarketItem> items;
+  final Map<SharedMarketKey, MarketPriceHistory> histories;
   final Map<SharedMarketPartKey, String> failures;
   final bool rateLimited;
   final Set<SharedMarketPartKey> retryableFailures;

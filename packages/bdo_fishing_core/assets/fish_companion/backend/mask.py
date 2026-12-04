@@ -33,12 +33,12 @@ class ZoneMaskError(RuntimeError):
 
 
 def extract_zone_lookup(payload: bytes) -> bytes:
-    """Return the current FSZLKP01 field from a public lineage artifact.
+    """Return the current RGB lookup from a public lineage artifact.
 
     FishyStuff's current endpoint wraps the exact lookup field in an
     FSLINE01 envelope. Older cached fields are already bare FSZLKP01 bytes.
-    The wrapper lengths and published lineage-field digest are verified before
-    any bytes are accepted.
+    The wrapped field stores one-based lineage IDs, not zone RGB values. Project
+    those IDs through currentRgb and verify the published RGB-field digest.
     """
 
     if payload.startswith(MAGIC):
@@ -66,7 +66,46 @@ def extract_zone_lookup(payload: bytes) -> bytes:
     expected = manifest.get("lineageFieldSha256")
     if not isinstance(expected, str) or hashlib.sha256(lookup).hexdigest() != expected:
         raise ZoneMaskError("Zone lineage field failed integrity verification")
-    return lookup
+    lineages = manifest.get("lineages")
+    if not isinstance(lineages, list) or not lineages:
+        raise ZoneMaskError("Zone lineage palette is unavailable")
+    palette = []
+    for lineage in lineages:
+        rgb = lineage.get("currentRgb") if isinstance(lineage, dict) else None
+        if type(rgb) is not int or not 0 <= rgb <= 0xFFFFFF:
+            raise ZoneMaskError("Zone lineage palette contains an invalid RGB")
+        palette.append(rgb)
+    field = ZoneMask.from_bytes(lookup)
+    if manifest.get("width") != field.width or manifest.get("height") != field.height:
+        raise ZoneMaskError("Zone lineage dimensions do not match its field")
+    offsets = array.array("I", [0])
+    ends = array.array("H")
+    colors = array.array("I")
+    for y in range(field.height):
+        previous = None
+        for span in range(field._row_offsets[y], field._row_offsets[y + 1]):
+            identifier = field._rgb_values[span]
+            if not 1 <= identifier <= len(palette):
+                raise ZoneMaskError("Zone lineage field references an unknown lineage")
+            rgb = palette[identifier - 1]
+            if rgb == previous:
+                ends[-1] = field._x_ends[span]
+            else:
+                ends.append(field._x_ends[span])
+                colors.append(rgb)
+                previous = rgb
+        offsets.append(len(colors))
+    if sys.byteorder != "little":
+        for values in (offsets, ends, colors):
+            values.byteswap()
+    projected = (
+        HEADER.pack(MAGIC, field.width, field.height, field.height + 1, 0, len(colors))
+        + offsets.tobytes() + ends.tobytes() + colors.tobytes()
+    )
+    expected_rgb = manifest.get("sourceRgbFieldSha256")
+    if not isinstance(expected_rgb, str) or hashlib.sha256(projected).hexdigest() != expected_rgb:
+        raise ZoneMaskError("Projected zone RGB field failed integrity verification")
+    return projected
 
 
 def rgb_u32_to_key(value: int) -> str:
@@ -102,13 +141,22 @@ class ZoneMask:
             payload = path.read_bytes()
         except OSError as exc:
             raise ZoneMaskError("Zone lookup artifact is unavailable") from exc
+        self._load(payload)
 
+    @classmethod
+    def from_bytes(cls, payload: bytes) -> ZoneMask:
+        result = cls.__new__(cls)
+        result.path = None
+        result._load(payload)
+        return result
+
+    def _load(self, payload: bytes) -> None:
         if len(payload) < HEADER.size:
             raise ZoneMaskError("Zone lookup artifact is truncated")
         magic, width, height, row_offset_count, reserved, span_count = HEADER.unpack_from(payload)
         if magic != MAGIC:
             raise ZoneMaskError("Zone lookup artifact has an unknown format")
-        if reserved != 0 or row_offset_count != height + 1:
+        if reserved != 0 or row_offset_count != height + 1 or not width or not height:
             raise ZoneMaskError("Zone lookup artifact has an invalid header")
 
         offsets_start = HEADER.size
@@ -130,8 +178,24 @@ class ZoneMask:
         for y in range(self.height):
             first = self._row_offsets[y]
             last = self._row_offsets[y + 1]
-            if first >= last or self._x_ends[last - 1] != self.width:
+            if first >= last or last > span_count or self._x_ends[last - 1] != self.width:
                 raise ZoneMaskError("Zone lookup contains an incomplete row")
+            previous = 0
+            for span in range(first, last):
+                end = self._x_ends[span]
+                if not previous < end <= self.width:
+                    raise ZoneMaskError("Zone lookup contains an invalid span")
+                previous = end
+
+    def contains_unresolved_lineage_ids(self, known_rgb: Iterable[int]) -> bool:
+        """Detect the dense ID palette cached by the earlier envelope reader.
+
+        Catalog RGBs can themselves be small integers. Only reject a dense
+        one-based palette when it is not a palette of known zone identities.
+        """
+        values = set(self._rgb_values)
+        return (len(values) > 1 and max(values) == len(values) and min(values) == 1
+                and not values.issubset(set(known_rgb)))
 
     @staticmethod
     def _read_array(typecode: str, payload: bytes) -> array.array:
@@ -155,6 +219,45 @@ class ZoneMask:
 
     def lookup(self, x: int, y: int) -> str:
         return rgb_u32_to_key(self.lookup_u32(x, y))
+
+    def rgba_tile(
+        self, left: int, top: int, size: int, step: int,
+        *, highlight_rgb: int | None = None,
+        highlight_rgba: tuple[int, int, int, int] = (48, 255, 96, 255),
+        transparent_rgb: Iterable[int] = (),
+    ) -> bytearray:
+        """Sample the exact mask into a tile, filling runs rather than individual pixels."""
+        if left < 0 or top < 0 or size < 1 or step < 1:
+            raise ValueError("Invalid zone tile geometry")
+        rgba = bytearray(size * size * 4)
+        width = min(size, max(0, (self.width - left + step - 1) // step))
+        height = min(size, max(0, (self.height - top + step - 1) // step))
+        transparent = set(transparent_rgb)
+        palette: dict[int, bytes] = {}
+        for y in range(height):
+            source_y = top + y * step
+            first, last = self._row_offsets[source_y:source_y + 2]
+            span = bisect.bisect_right(self._x_ends, left, first, last)
+            x = 0
+            while span < last and x < width:
+                end = min(width, (self._x_ends[span] - left + step - 1) // step)
+                rgb = int(self._rgb_values[span])
+                if end > x:
+                    pixel = palette.get(rgb)
+                    if pixel is None:
+                        if highlight_rgb is not None:
+                            pixel = bytes(highlight_rgba) if rgb == highlight_rgb else b""
+                        elif rgb in transparent:
+                            pixel = b""
+                        else:
+                            pixel = bytes(((rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255, 255))
+                        palette[rgb] = pixel
+                    if pixel:
+                        start = (y * size + x) * 4
+                        rgba[start:start + (end - x) * 4] = pixel * (end - x)
+                    x = end
+                span += 1
+        return rgba
 
     def bounds(self, rgb_values: Iterable[int]) -> dict[int, dict[str, int]]:
         """Return exclusive pixel bounds for each requested exact zone RGB.

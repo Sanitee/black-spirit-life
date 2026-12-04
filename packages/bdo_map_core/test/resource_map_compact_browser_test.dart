@@ -844,7 +844,7 @@ void _expectReadableOriginalRow(
   final label = find.descendant(of: row, matching: find.text(name));
   expect(label, findsOneWidget);
   final text = tester.widget<Text>(label);
-  expect(text.style?.fontSize, 16);
+  expect(text.style?.fontSize, ResourceMapPanelMetrics.optionLabel);
   expect(text.style?.fontWeight, FontWeight.w700);
   expect(text.maxLines, isNull);
   expect(text.overflow, isNot(TextOverflow.ellipsis));

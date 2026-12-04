@@ -56,21 +56,27 @@ List<RecipeBookIngredientChoice> _referenceChoices(
     }
   }
   if (includeAlternatives) return result;
-  return [
-    for (final ingredient in formula.ingredients)
-      result
-              .where(
-                (row) =>
-                    identical(row.ingredient, ingredient) &&
-                    row.name.toLowerCase() ==
-                        book
-                            .referenceIngredientName(formula, ingredient)
-                            ?.toLowerCase(),
-              )
-              .firstOrNull ??
-          result.firstWhere((row) => identical(row.ingredient, ingredient)),
-  ];
+  return _selectedReferenceChoices(book, formula, result);
 }
+
+List<RecipeBookIngredientChoice> _selectedReferenceChoices(
+  RecipeBookController book,
+  RecipeBookFormula formula,
+  List<RecipeBookIngredientChoice> alternatives,
+) => [
+  for (final ingredient in formula.ingredients)
+    alternatives
+            .where(
+              (row) =>
+                  identical(row.ingredient, ingredient) &&
+                  row.name.toLowerCase() ==
+                      book
+                          .referenceIngredientName(formula, ingredient)
+                          ?.toLowerCase(),
+            )
+            .firstOrNull ??
+        alternatives.firstWhere((row) => identical(row.ingredient, ingredient)),
+];
 
 double _referenceTableWidth(
   BuildContext context,
@@ -79,14 +85,17 @@ double _referenceTableWidth(
   CraftMode mode, {
   OpportunityMarketItem? Function(String)? marketFor,
   DateTime? now,
+  List<RecipeBookIngredientChoice>? rows,
+  List<RecipeBookIngredientChoice>? alternatives,
 }) {
-  final rows = _referenceChoices(book, formula, mode);
-  final alternatives = _referenceChoices(
+  alternatives ??= _referenceChoices(
     book,
     formula,
     mode,
     includeAlternatives: true,
   );
+  rows ??= _selectedReferenceChoices(book, formula, alternatives);
+  final choices = alternatives;
   return RecipeIngredientTable.contentWidth(
     context,
     rows: rows,
@@ -96,12 +105,12 @@ double _referenceTableWidth(
     switchWidth: (row) => RecipeIngredientChoiceButton.widthFor(
       context,
       book,
-      alternatives
+      choices
           .where((other) => identical(other.ingredient, row.ingredient))
           .toList(),
     ),
     hasSwitch: (row) =>
-        alternatives
+        choices
             .where((other) => identical(other.ingredient, row.ingredient))
             .length >
         1,
@@ -127,15 +136,18 @@ class _ReferenceIngredientsTable extends StatelessWidget {
   Widget build(BuildContext context) => ListenableBuilder(
     listenable: book,
     builder: (context, _) {
-      final rows = _referenceChoices(book, formula, mode);
+      final alternatives = _referenceChoices(
+        book,
+        formula,
+        mode,
+        includeAlternatives: true,
+      );
+      final rows = _selectedReferenceChoices(book, formula, alternatives);
       if (rows.isEmpty) return const SizedBox.shrink();
       List<RecipeBookIngredientChoice> choices(Ingredient ingredient) =>
-          _referenceChoices(
-            book,
-            formula,
-            mode,
-            includeAlternatives: true,
-          ).where((row) => identical(row.ingredient, ingredient)).toList();
+          alternatives
+              .where((row) => identical(row.ingredient, ingredient))
+              .toList();
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: RecipeIngredientTable(
@@ -148,6 +160,8 @@ class _ReferenceIngredientsTable extends StatelessWidget {
             mode,
             marketFor: marketFor,
             now: now,
+            rows: rows,
+            alternatives: alternatives,
           ),
           parent: formula.outputName,
           rows: rows,

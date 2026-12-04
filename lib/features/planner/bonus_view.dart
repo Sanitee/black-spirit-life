@@ -4,6 +4,7 @@ import '../../app/state/planner_application_controller.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/state/state_copy.dart';
 import '../../visual/visual.dart';
+import 'planner_command_geometry.dart';
 import 'planner_contracts.dart';
 import 'planner_keys.dart';
 import 'planner_shared.dart';
@@ -193,6 +194,7 @@ class _BonusCommandBand extends StatelessWidget {
         : PlannerTargetChooser(
             controller: controller,
             semanticLabel: 'Bonus recipe target',
+            recentScope: 'bonus',
             actionKey: BonusActionKeys.b01,
             controlHeight: denseLayout
                 ? null
@@ -283,14 +285,15 @@ class _BonusCommandBand extends StatelessWidget {
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final enlargedText = textScale > 1.25;
-          const targetWidth = 490.0;
+          final fieldWidth = plannerTargetFieldWidth(context, target);
+          final targetWidth = (fieldWidth + 70).clamp(490.0, double.infinity);
           const recipesWidth = 122.0;
           const amountColumnWidth = 86.0;
           const amountFieldWidth = 78.0;
           const rebuildWidth = 68.0;
           const finalWidth = 206.0;
           const spacing = 13.0;
-          const referenceWidth =
+          final referenceWidth =
               targetWidth +
               recipesWidth +
               amountColumnWidth +
@@ -334,7 +337,13 @@ class _BonusCommandBand extends StatelessWidget {
               ],
             );
           }
-          if (constraints.maxWidth < 760) {
+          final denseTargetWidth = fieldWidth + 70 + 122;
+          const denseRightWidth = 8 + 4 + 86 + 12 + 48 + 12 + 176;
+          if (constraints.maxWidth < 760 ||
+              (denseLayout &&
+                  constraints.maxWidth <
+                      denseTargetWidth + 24 + denseRightWidth) ||
+              (!denseLayout && constraints.maxWidth < referenceWidth)) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -376,11 +385,18 @@ class _BonusCommandBand extends StatelessWidget {
             );
           }
           if (denseLayout) {
+            final available = constraints.maxWidth - 24;
+            final normal = available * .48;
+            final width =
+                (normal > denseTargetWidth ? normal : denseTargetWidth).clamp(
+                  0.0,
+                  available - denseRightWidth,
+                );
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                Expanded(
-                  flex: 96,
+                SizedBox(
+                  width: width,
                   child: Column(
                     key: const ValueKey<String>('bonus-command-target'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -410,9 +426,8 @@ class _BonusCommandBand extends StatelessWidget {
                 ),
                 const SizedBox(width: 24),
                 Expanded(
-                  flex: 104,
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 20, right: 4),
+                    padding: const EdgeInsets.only(left: 8, right: 4),
                     child: Column(
                       key: const ValueKey<String>('bonus-command-amount'),
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -547,7 +562,13 @@ class _BonusCommandBand extends StatelessWidget {
         child: LayoutBuilder(
           builder: (context, constraints) => Align(
             child: SizedBox(
-              width: constraints.maxWidth.clamp(0, 390).toDouble(),
+              width: constraints.maxWidth.clamp(
+                0.0,
+                plannerTargetFieldWidth(
+                  context,
+                  target,
+                ).clamp(390.0, double.infinity),
+              ),
               height: _referenceControlHeight(context),
               child: targetField,
             ),

@@ -16,6 +16,25 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test(
+    'a visible recipe loads its missing cost without checking other cards',
+    () async {
+      final f = await _Fixture.create(warm: false);
+      addTearDown(f.dispose);
+      f.controller.setWorkspaceActive(true);
+      f.interest(Object(), 'First');
+      await f.settle();
+      expect(f.transport.quotes, unorderedEquals(['9101', '9201']));
+      expect(f.transport.books, ['9101']);
+      expect(
+        f.controller.visibleQuotes
+            .firstWhere((q) => q.recipeName == 'First')
+            .listingProfit,
+        isNotNull,
+      );
+    },
+  );
+
+  test(
     'registration is build-safe, idempotent and output-only in Profit sort',
     () async {
       final f = await _Fixture.create();
@@ -70,7 +89,7 @@ void main() {
       f.controller.setWorkspaceActive(false);
       expect(f.controller.detailStatus.requested, isFalse);
       f.transport.requests.clear();
-      f.now = f.now.add(const Duration(minutes: 6));
+      f.now = f.now.add(const Duration(minutes: 61));
       f.controller.setWorkspaceActive(true);
       f.controller.ensureMarketCurrent();
       await f.settle();
@@ -182,36 +201,33 @@ void main() {
     },
   );
 
-  test(
-    'tab entry before first cards carries five minutes only to that initial batch',
-    () async {
-      final f = await _Fixture.create();
-      addTearDown(f.dispose);
-      await f.seedBooks(['9101', '9102']);
-      final original = f.now;
-      f.now = f.now.add(const Duration(minutes: 6));
-      f.transport.requests.clear();
-      f.controller.setWorkspaceActive(true);
-      f.controller.ensureMarketCurrent();
-      await f.settle();
-      expect(f.transport.requests, isEmpty);
-      final owner = Object();
-      f.interest(owner, 'First');
-      await f.settle();
-      expect(f.transport.quotes, ['9101']);
-      expect(f.transport.books, ['9101']);
-      expect(f.controller.market.items['9101']!.bookFetchedAt, f.now);
-      f.transport.requests.clear();
-      f.interest(owner, 'Second');
-      await f.settle();
-      expect(f.transport.requests, isEmpty);
-      expect(f.controller.market.items['9102']!.bookFetchedAt, original);
-      expect(f.controller.market.items['9102']!.quoteFetchedAt, original);
-    },
-  );
+  test('tab entry and subsequent cards use the same hourly readings', () async {
+    final f = await _Fixture.create();
+    addTearDown(f.dispose);
+    await f.seedBooks(['9101', '9102']);
+    final original = f.now;
+    f.now = f.now.add(const Duration(minutes: 6));
+    f.transport.requests.clear();
+    f.controller.setWorkspaceActive(true);
+    f.controller.ensureMarketCurrent();
+    await f.settle();
+    expect(f.transport.requests, isEmpty);
+    final owner = Object();
+    f.interest(owner, 'First');
+    await f.settle();
+    expect(f.transport.quotes, isEmpty);
+    expect(f.transport.books, isEmpty);
+    expect(f.controller.market.items['9101']!.bookFetchedAt, original);
+    f.transport.requests.clear();
+    f.interest(owner, 'Second');
+    await f.settle();
+    expect(f.transport.requests, isEmpty);
+    expect(f.controller.market.items['9102']!.bookFetchedAt, original);
+    expect(f.controller.market.items['9102']!.quoteFetchedAt, original);
+  });
 
   test(
-    'ordinary later card use keeps thirty-minute inclusive receipt boundary',
+    'ordinary later card use keeps one-hour inclusive receipt boundary',
     () async {
       final f = await _Fixture.create();
       addTearDown(f.dispose);
@@ -219,7 +235,7 @@ void main() {
       final original = f.now;
       final owner = Object();
       f.controller.setWorkspaceActive(true);
-      f.now = original.add(const Duration(minutes: 30));
+      f.now = original.add(const Duration(hours: 1));
       f.transport.requests.clear();
       f.interest(owner, 'First');
       await f.settle();
@@ -388,6 +404,7 @@ final class _Fixture {
 
   static Future<_Fixture> create({
     Duration minimumRefreshAge = Duration.zero,
+    bool warm = true,
   }) async {
     final f = _Fixture(await ApplicationTestHarness.create());
     f.transport = _Transport(() => f.now);
@@ -420,9 +437,11 @@ final class _Fixture {
     };
     f.controller.recalculate();
     await f.controller.calculationSettled;
-    await f.controller.refresh();
-    await f.settle();
-    f.transport.requests.clear();
+    if (warm) {
+      await f.controller.refresh();
+      await f.settle();
+      f.transport.requests.clear();
+    }
     return f;
   }
 

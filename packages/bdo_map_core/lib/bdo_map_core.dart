@@ -1,5 +1,7 @@
 library;
 
+export 'package:bdo_ui_symbols/bdo_ui_symbols.dart' show BdoLocationPinIcon;
+
 export 'src/checklist/gather_checklist.dart';
 export 'src/checklist/gather_checklist_demand.dart';
 export 'src/data/resource_map_loader.dart';
@@ -49,3 +51,6 @@ export 'src/widgets/resource_map_silver_presentation.dart';
 export 'src/widgets/resource_map_pill.dart';
 export 'src/widgets/royal_workshop_manager.dart';
 export 'src/widgets/setup_screenshot_import_dialog.dart';
+export 'src/widgets/search_clear.dart';
+export 'src/widgets/resource_map_field_desk.dart' show ResourceMapFieldDesk;
+export 'src/widgets/resource_map_glass_pane.dart' show ResourceMapGlassPane;

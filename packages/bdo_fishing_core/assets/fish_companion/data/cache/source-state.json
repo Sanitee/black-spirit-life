@@ -4,9 +4,9 @@
   "fetchedAt": "2026-09-02T10:19:56Z",
   "message": null,
   "evidenceStatus": "cached",
-  "evidenceRevision": "events-af7748bf44a04454",
-  "evidencePointCount": 9131,
-  "evidenceClusterCount": 9131,
+  "evidenceRevision": "events-7d4d6abc41b41297",
+  "evidencePointCount": 10089,
+  "evidenceClusterCount": 10089,
   "refreshInProgress": true,
   "artifacts": {
     "zones.json": {

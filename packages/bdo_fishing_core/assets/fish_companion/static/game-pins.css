@@ -1,0 +1,47 @@
+.location-pin-icon { fill:none!important;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round; }
+.drawer-game-pin { display:grid;place-items:center;flex:none;width:28px;height:28px;padding:5px;border:1px solid var(--line-strong);border-radius:6px;background:var(--glass-control);color:var(--muted);box-shadow:var(--glass-highlight); }
+.drawer-game-pin:hover,.drawer-game-pin[aria-expanded=true] {color:var(--text);border-color:var(--gold);}
+.drawer-game-pin svg {width:16px;height:16px;}
+.game-pin-slots { display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px;margin-top:10px; }
+.game-pin-slots[hidden] {display:none;}
+.game-pin-slots>button {min-width:0;min-height:27px;padding:4px 7px;border:1px solid var(--line-strong);border-radius:5px;background:var(--glass-control);color:var(--text);font-family:inherit;font-size:12px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.game-pin-slots>.game-pin-undo,.game-pin-slots>.game-pin-account {grid-column:1/-1;background:transparent;border-color:transparent;color:var(--muted);font-size:11px;}
+.game-pin-slots>button[aria-pressed=true] {border-color:var(--gold);background:var(--glass-selected);}
+.game-pin-popup::before {content:"";position:absolute;top:-4px;left:var(--gp-arrow,24px);width:6px;height:6px;transform:rotate(45deg);border-top:1px solid color-mix(in srgb,var(--muted) 55%,var(--surface));border-left:1px solid color-mix(in srgb,var(--muted) 55%,var(--surface));background:color-mix(in srgb,var(--surface-2) 94%,var(--text) 6%);}
+.game-pin-popup[data-side=above]::before {top:auto;bottom:-4px;transform:rotate(225deg);background:var(--surface);}
+.game-pin-popup[data-scroll=false] {overflow:visible;}
+.game-pin-popup[data-scroll=true]::before {display:none;}
+.game-pin-popup {position:absolute;z-index:80;width:244px;max-width:calc(100% - 16px);max-height:calc(100% - 16px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid color-mix(in srgb,var(--muted) 55%,var(--surface));border-radius:9px;background:linear-gradient(155deg,color-mix(in srgb,var(--surface-2) 94%,var(--text) 6%),var(--surface));box-shadow:0 6px 18px #0007,inset 0 1px #fff1;color:var(--text);animation:gp-appear .14s cubic-bezier(.2,.8,.2,1);}
+.game-pin-popup>header {display:flex;align-items:center;gap:7px;padding:10px 10px 0 12px;}
+.game-pin-popup .gp-symbol {display:flex;align-items:center;flex:none;color:var(--gold-soft);}
+.game-pin-popup .gp-symbol svg {width:14px;height:14px;}
+.game-pin-popup h3 {flex:1;min-width:0;margin:0;font:600 16px/1.35 Georgia,serif;color:var(--text);}
+.game-pin-popup .gp-close {display:grid;place-items:center;flex:none;width:24px;height:24px;padding:5px;border:0;border-radius:4px;background:transparent;color:var(--muted);}
+.game-pin-popup .gp-close svg {width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;}
+.game-pin-popup .gp-help {display:grid;place-items:center;flex:none;width:22px;height:22px;padding:0;border:1px solid var(--line-strong);border-radius:50%;background:transparent;color:var(--muted);font:600 14px/1 Georgia,serif;}
+.game-pin-popup .gp-help:hover,.game-pin-popup .gp-help[aria-expanded=true] {color:var(--gold-soft);border-color:var(--gold-soft);background:var(--glass-control);}
+.game-pin-popup .gp-body {padding:10px 12px 12px;}
+.game-pin-popup .gp-body[hidden] {display:none;}
+.game-pin-popup .gp-actions {display:flex;justify-content:center;align-items:center;gap:8px;margin-top:10px;}
+.game-pin-popup .gp-body>.gp-actions:first-child {margin-top:0;}
+.game-pin-popup .gp-actions>button {min-width:78px;min-height:29px;padding:5px 12px;border-radius:5px;font-size:12px;font-weight:600;line-height:1.4;text-align:center;}
+.game-pin-popup .gp-cancel {border:1px solid transparent;background:transparent;color:var(--muted);}
+.game-pin-popup .gp-cancel:hover,.game-pin-popup .gp-close:hover {background:color-mix(in srgb,var(--text) 6%,transparent);color:var(--text);}
+.game-pin-popup .gp-primary {border:1px solid color-mix(in srgb,var(--muted) 80%,var(--surface));background:var(--glass-selected);box-shadow:var(--glass-highlight);color:var(--text);}
+.game-pin-popup button:disabled {opacity:.45;}
+.game-pin-popup .gp-name {display:flex;align-items:center;gap:7px;padding:1px 8px;border:1px solid var(--line-strong);border-radius:5px;background:color-mix(in srgb,var(--bg) 75%,var(--surface));box-shadow:inset 0 1px 3px #0003;}
+.game-pin-popup .gp-name input {flex:1;min-width:0;min-height:29px;width:100%;padding:5px 0;border:0;border-radius:0;background:transparent;color:var(--text);font-size:13px;}
+.game-pin-popup .gp-name small {font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;}
+.game-pin-popup .gp-note {margin-top:9px;text-align:center;font-size:11px;line-height:1.5;color:var(--muted);}
+.game-pin-popup .gp-help-body .gp-steps {margin-top:6px;}
+.game-pin-popup .gp-message {margin:0;font-size:12px;line-height:1.5;color:var(--muted);}
+.game-pin-popup .gp-steps {margin:0;padding-left:18px;font-size:12px;line-height:1.6;color:var(--muted);}
+.game-pin-popup .gp-steps li+li {margin-top:3px;}
+.game-pin-popup .gp-account-list {display:grid;gap:6px;max-height:200px;overflow:auto;}
+.game-pin-popup .gp-account-list button {min-width:0;padding:9px;border:1px solid var(--line-strong);border-radius:5px;background:var(--glass-control);color:var(--text);font-size:12px;text-align:left;}
+.game-pin-popup .gp-account-list strong,.game-pin-popup .gp-account-list small {display:block;overflow-wrap:anywhere;line-height:1.5;}
+.game-pin-popup .gp-account-list strong {font-size:12px;font-weight:600;}
+.game-pin-popup .gp-account-list small {margin-top:3px;font-size:11px;color:var(--muted);}
+@keyframes gp-appear {from{opacity:.6;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(pointer:coarse) {.drawer-game-pin{width:44px;height:44px}.game-pin-slots>button,.game-pin-popup .gp-actions>button,.game-pin-popup .gp-close{min-height:44px}.game-pin-popup .gp-close{width:44px}.game-pin-popup .gp-help{width:36px;height:36px}.game-pin-popup .gp-name input{font-size:16px;min-height:40px}}
+@media(prefers-reduced-motion:reduce){.game-pin-popup{animation:none}}

@@ -22,6 +22,7 @@ class GatheringCompanionFeature extends StatefulWidget {
     this.dataDirectory,
     this.prepareDataDirectory,
     this.durabilityController,
+    this.marketRegion = 'eu',
     this.sharedMarketLoader,
     this.sharedMarketUpdates,
     this.marketFreshFor = const Duration(minutes: 2),
@@ -33,6 +34,7 @@ class GatheringCompanionFeature extends StatefulWidget {
   final Directory? dataDirectory;
   final Future<void> Function(Directory directory)? prepareDataDirectory;
   final GatheringDurabilityController? durabilityController;
+  final String marketRegion;
   final GatheringSharedMarketLoader? sharedMarketLoader;
   final Stream<GatheringMarketReceipt>? sharedMarketUpdates;
   final Duration marketFreshFor;
@@ -191,6 +193,7 @@ class _GatheringCompanionFeatureState extends State<GatheringCompanionFeature> {
               store: store,
               glassOpacityPercent: _glassOpacityPercent,
               onGlassOpacityChanged: _previewGlassOpacity,
+              marketRegion: widget.marketRegion,
               sharedMarketLoader: widget.sharedMarketLoader,
               sharedMarketUpdates: widget.sharedMarketUpdates,
               marketFreshFor: widget.marketFreshFor,

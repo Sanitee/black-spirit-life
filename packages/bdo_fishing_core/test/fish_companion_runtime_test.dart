@@ -430,25 +430,47 @@ void main() {
 
     expect(find.byKey(const Key('fish-companion-starting')), findsOneWidget);
     expect(
-      find.byKey(const Key('fish-companion-loading-game-icon')),
+      find.byKey(const Key('fish-companion-loading-app-icon')),
       findsOneWidget,
     );
     final loadingSemantics = tester.widget<Semantics>(
       find.byKey(const Key('fish-companion-loading-semantics')),
     );
     expect(loadingSemantics.excludeSemantics, isTrue);
-    expect(find.text('Preparing Fish Map'), findsOneWidget);
-    expect(find.text('Loading the current fishing tables…'), findsOneWidget);
+    expect(find.text('Opening Fish Map…'), findsNothing);
+    expect(loadingSemantics.properties.label, 'Opening Fish Map…');
     final loadingIcon = tester.widget<Image>(
-      find.byKey(const Key('fish-companion-loading-game-icon')),
+      find.byKey(const Key('fish-companion-loading-app-icon')),
     );
     expect(
       (loadingIcon.image as AssetImage).assetName,
-      'assets/fish_companion/data/cache/icons-4x/00008479.webp',
+      'assets/fish_companion/static/black-spirit-life.png',
     );
+    expect(startCount, 0);
+    await runtimeHost.freezeAndFlushForApplicationExit();
+    await tester.pump();
+    expect(find.text('Closing Fish Map…'), findsNothing);
+    expect(find.bySemanticsLabel('Closing Fish Map…'), findsOneWidget);
+    expect(find.byKey(const Key('fish-companion-starting')), findsNothing);
     expect(startCount, 0);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('retired page stops checking readiness', () async {
+    var reads = 0;
+    await expectLater(
+      waitForFishCompanionPageTerminalStatus(
+        (_) async {
+          reads++;
+          return 'starting';
+        },
+        pollInterval: Duration.zero,
+        isCurrent: () => reads == 0,
+      ),
+      throwsA(isA<FishCompanionStartupCanceled>()),
+    );
+    expect(reads, 1);
   });
 
   testWidgets(
@@ -1659,6 +1681,11 @@ class _Fixture {
       'static/index.html': 'accepted-index',
       'static/app.js': 'accepted-app-script',
       'static/app.css': 'accepted-app-style',
+      'static/fishing-grades.png': 'accepted-fish-grade-icons',
+      'static/game-pins.js': 'accepted-game-pins',
+      'static/game-pins.css': 'accepted-game-pins-css',
+      'static/game-pin-points.json': '{}',
+      'static/sale-spots.json': '[]',
       'data/cache/derived-index.v1.json': 'derived-index',
       'data/cache/fish.json': 'fish',
       'data/cache/meta.json': 'meta',
@@ -1682,6 +1709,11 @@ class _Fixture {
       'static/index.html',
       'static/app.js',
       'static/app.css',
+      'static/fishing-grades.png',
+      'static/game-pins.js',
+      'static/game-pins.css',
+      'static/game-pin-points.json',
+      'static/sale-spots.json',
       'runtime/fish_companion_service.exe',
     ]);
     final snapshot = await _integrityRecords(packagedRoot, const <String>[

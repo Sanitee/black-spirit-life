@@ -53,8 +53,20 @@ List<String> _referenceFormulaNames(
   RecipeBookController book,
   RecipeBookFormula formula,
   CraftMode mode,
-) => _referenceChoices(
-  book,
-  formula,
-  formula.mode ?? mode,
-).map((row) => row.name).toSet().toList();
+) {
+  // The default is always the ingredient's base row. Resolving inventory,
+  // vendor and alternative badges is unnecessary just to register its name.
+  if (formula.ingredients.every(
+    (ingredient) => book.referenceIngredientName(formula, ingredient) == null,
+  )) {
+    return formula.ingredients
+        .map((ingredient) => ingredient.name)
+        .toSet()
+        .toList();
+  }
+  return _referenceChoices(
+    book,
+    formula,
+    formula.mode ?? mode,
+  ).map((row) => row.name).toSet().toList();
+}

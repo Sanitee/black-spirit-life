@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import '../models/catalog_models.dart';
 import '../models/craft_mode.dart';
 import '../state/planner_state.dart';
+import 'mastery_yields.dart';
 import 'planner_models.dart';
 
 /// How directly the calculator can support its output-load estimate.
@@ -335,7 +336,10 @@ final class AfkWeightCalculator {
       0,
       requestedAttempts,
     );
-    final massBatchSize = mode == CraftMode.processing && step.batchSize > 1
+    final massBatchSize =
+        mode == CraftMode.processing &&
+            supportsMasteryMassProcessing(recipe) &&
+            step.batchSize > 1
         ? step.batchSize
         : 1;
     return AfkWeightSessionPlan._(
@@ -565,7 +569,10 @@ final class AfkWeightCalculator {
     }
     final resolvedOutputWeight = outputWeight!;
 
-    final massBatchSize = mode == CraftMode.processing && step.batchSize > 1
+    final massBatchSize =
+        mode == CraftMode.processing &&
+            supportsMasteryMassProcessing(recipe) &&
+            step.batchSize > 1
         ? step.batchSize
         : 1;
     final startRateLt = ingredientQuantities.entries.fold<double>(
@@ -652,9 +659,7 @@ final class AfkWeightCalculator {
       queuedAttempts: queuedAttempts,
       queueFits: queuedAttempts <= safeAttempts,
       safeAttempts: safeAttempts,
-      safeMassBatches: mode == CraftMode.processing && step.batchSize > 1
-          ? safeAttempts ~/ step.batchSize
-          : 0,
+      safeMassBatches: massBatchSize > 1 ? safeAttempts ~/ massBatchSize : 0,
       availablePayloadLt: availablePayloadLt,
       currentCarriedWeightLt: currentCarriedWeightLt,
       stopWeightLt: stopWeightLt,

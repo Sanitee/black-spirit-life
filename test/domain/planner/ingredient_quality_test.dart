@@ -77,9 +77,9 @@ void main() {
     expect(_byGrade(alternatives, 'special').ratio, 8);
   });
 
-  test('ordinary mushrooms get fallbacks while special forms do not', () {
+  test('only recorded mushroom families get quality fallbacks', () {
     final alternatives = ingredientQualityAlternatives(
-      rules: PlannerRules(),
+      rules: PlannerRules(qualityIngredients: const {'Button Mushroom'}),
       ingredientName: 'Button Mushroom',
     );
     expect(alternatives.map((alternative) => alternative.name), <String>[
@@ -93,6 +93,10 @@ void main() {
       'Special Button Mushroom',
       'Big Button Mushroom',
       'Button Mushroom Hypha',
+      'Rainbow Button Mushroom',
+      'Rainbow Button Mushroom Sandwich',
+      'Volcanic Umbrella Mushroom',
+      'Button Mushroom',
     ]) {
       expect(
         ingredientQualityAlternatives(
@@ -202,7 +206,7 @@ void main() {
     );
     expect(
       ingredientQualityProfile(
-        rules: rules,
+        rules: PlannerRules(qualityIngredients: const {'Button Mushroom'}),
         parentIsProcessing: false,
         ingredientName: 'Button Mushroom',
       ).grades,

@@ -8,6 +8,8 @@ environment:
   flutter: ">=3.44.0"
 
 dependencies:
+  bdo_ui_symbols:
+    path: ../bdo_ui_symbols
   bdo_number_input:
     path: ../bdo_number_input
   bdo_number_format:

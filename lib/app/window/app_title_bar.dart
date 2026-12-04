@@ -23,11 +23,15 @@ class AppTitleTab {
     required this.selected,
     required this.onPressed,
     this.icon,
+    this.artwork,
     this.artworkAssetPath,
     this.inactiveArtworkAssetPath,
     this.artworkScale = 1,
   }) : assert(
-         (icon == null) != (artworkAssetPath == null),
+         (icon == null ? 0 : 1) +
+                 (artwork == null ? 0 : 1) +
+                 (artworkAssetPath == null ? 0 : 1) ==
+             1,
          'Provide exactly one tab icon or artwork asset.',
        ),
        assert(
@@ -38,6 +42,7 @@ class AppTitleTab {
 
   final Key tabKey;
   final IconData? icon;
+  final Widget? artwork;
   final String? artworkAssetPath;
   final String? inactiveArtworkAssetPath;
   final double artworkScale;
@@ -83,7 +88,7 @@ class AppTitleTabStrip extends StatelessWidget {
     final spec = ThemeSpecScope.maybeOf(context) ?? StandardSpec.theme;
     final visual = AppTitleBarVisualScope.maybeOf(context);
     final textScaler = MediaQuery.textScalerOf(context);
-    final labelStyle = _tabLabelStyle(spec, selected: true, visual: visual);
+    final labelStyle = _tabLabelStyle(spec, visual: visual);
     final animationDuration = MediaQuery.disableAnimationsOf(context)
         ? Duration.zero
         : spec.motion.interactionDuration;
@@ -428,7 +433,6 @@ class _AppTitleTabButtonState extends State<_AppTitleTabButton> {
                                     softWrap: false,
                                     style: _tabLabelStyle(
                                       spec,
-                                      selected: selected,
                                       visual: visual,
                                     ).copyWith(color: foreground),
                                   ),
@@ -463,6 +467,13 @@ class _TitleTabArtwork extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (tab.artwork != null) {
+      return SizedBox.square(
+        key: AppTitleTabStrip.artworkKey(tab.label),
+        dimension: AppTitleTabStrip.artworkSize,
+        child: Center(child: tab.artwork),
+      );
+    }
     final primaryAssetPath = tab.artworkAssetPath;
     final assetPath = tab.selected
         ? primaryAssetPath
@@ -497,24 +508,16 @@ class _TitleTabArtwork extends StatelessWidget {
   }
 }
 
-TextStyle _tabLabelStyle(
-  ThemeSpec spec, {
-  required bool selected,
-  AppTitleBarVisual? visual,
-}) => TextStyle(
-  color: spec.palette.text,
-  fontFamily:
-      visual?.fontFamily ??
-      (spec.family == RetainedVisualFamily.sakuraNightGarden
-          ? 'Georgia'
-          : 'Segoe UI'),
-  fontSize: 13,
-  fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
-  letterSpacing:
-      visual == null && spec.family == RetainedVisualFamily.sakuraNightGarden
-      ? .1
-      : .2,
-);
+TextStyle _tabLabelStyle(ThemeSpec spec, {AppTitleBarVisual? visual}) =>
+    TextStyle(
+      color: spec.palette.text,
+      fontSize: 13,
+      letterSpacing:
+          visual == null &&
+              spec.family == RetainedVisualFamily.sakuraNightGarden
+          ? .1
+          : .2,
+    ).smallCapsHeading;
 
 BorderRadius _tabRadius(ThemeSpec spec, {AppTitleBarVisual? visual}) {
   final radius =

@@ -73,7 +73,7 @@ void main() {
     expect(
       html,
       contains(
-        '<div class="boot-mark"><img src="/fishystuff.png" alt=""></div>',
+        '<div class="boot-mark"><img src="/black-spirit-life.png" width="96" height="96" alt=""></div>',
       ),
     );
     expect(
@@ -133,6 +133,7 @@ void main() {
       final program =
           '''
 const state = { fishById: new Map() };
+${script.substring(script.indexOf('function captureKeepFrom(session)'), script.indexOf('function keepFromLabel(keep)'))}
 ${script.substring(helperStart, helperEnd)}
 const legacy = {
   source: "legacy-v017",
@@ -235,6 +236,7 @@ const statsGradeKey = () => "yellow";
 const STATS_GRADE_DEFINITIONS = [{ key: "yellow", label: "Yellow fish" }];
 const resourceLabel = value => value;
 ${script.substring(script.indexOf('function fishValueSummary(items)'), script.indexOf('function fishValueDescription(value)'))}
+${script.substring(script.indexOf('function captureKeepFrom(session)'), script.indexOf('function keepFromLabel(keep)'))}
 ${script.substring(helperStart, helperEnd)}
 const spot = buildPersonalStats()[0];
 process.stdout.write(JSON.stringify({
@@ -353,6 +355,7 @@ process.stdout.write(JSON.stringify({
       final program =
           '''
 const number = value => String(value);
+${script.substring(script.indexOf('function captureKeepFrom(session)'), script.indexOf('function keepFromLabel(keep)'))}
 ${script.substring(helperStart, helperEnd)}
 const profiles = [
   { id: " exact-id-1 ", name: "Night AFK", method: "rod", mastery: 2200 },
@@ -432,6 +435,7 @@ const els = {
 };
 const newProfileId = () => "unexpected-new-id";
 ${script.substring(script.indexOf('function wholeAmount('), script.indexOf('const LIFE_SKILL_RANK_OFFSETS'))}
+${script.substring(script.indexOf('function captureKeepFrom(session)'), script.indexOf('function keepFromLabel(keep)'))}
 ${script.substring(helperStart, helperEnd)}
 process.stdout.write(JSON.stringify(profileFormValues()));
 ''';
@@ -546,6 +550,11 @@ process.stdout.write(JSON.stringify(profileFormValues()));
         'static/index.html',
         'static/app.js',
         'static/app.css',
+        'static/fishing-grades.png',
+        'static/game-pins.js',
+        'static/game-pins.css',
+        'static/game-pin-points.json',
+        'static/sale-spots.json',
         'runtime/fish_companion_service.exe',
       });
       expect(snapshot.map((record) => record['path']).toSet(), <String>{

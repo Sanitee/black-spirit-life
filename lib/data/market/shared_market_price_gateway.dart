@@ -160,7 +160,7 @@ MarketPriceRow sharedMarketPriceRow(
   OpportunityMarketItem item, {
   required String name,
   DateTime? now,
-  Duration maxAge = const Duration(minutes: 5),
+  Duration maxAge = sharedMarketFreshness,
 }) {
   final hasBook = item.bookIsFresh(now ?? DateTime.now().toUtc(), maxAge);
   final stock =

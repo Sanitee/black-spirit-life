@@ -7,12 +7,12 @@
   <title>BDO Fish Map</title>
   <link rel="icon" href="/fishystuff.png">
   <link rel="stylesheet" href="/app.css?v=codex-depth-instruments-2">
+  <link rel="stylesheet" href="/game-pins.css?v=1">
 </head>
 <body>
-  <div id="boot" class="boot" role="status" aria-live="polite">
-    <div class="boot-mark"><img src="/fishystuff.png" alt=""></div>
-    <strong>Opening Fish Map</strong>
-    <span id="bootText">Loading the current fishing tables…</span>
+  <div id="boot" class="boot" role="status" aria-label="Opening Fish Map" aria-live="polite">
+    <div class="boot-mark"><img src="/black-spirit-life.png" width="96" height="96" alt=""></div>
+    <span id="bootText"></span>
   </div>
 
   <div id="app" class="app is-hidden">
@@ -27,7 +27,7 @@
       </div>
 
       <nav class="primary-nav" aria-label="Main navigation">
-        <button class="nav-button is-active" data-page="map">
+        <button class="nav-button is-active" data-page="map" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 9 4l6 2.5L20 4v13.5L15 20l-6-2.5L4 20V6.5Zm5-.3v9.1l6 2.5V8.7L9 6.2Z"/></svg>
           <span>Map</span>
         </button>
@@ -43,6 +43,10 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 19h14v2H3V5h2v14Zm3-2H6v-6h2v6Zm5 0h-2V7h2v10Zm5 0h-2V3h2v14Z"/></svg>
           <span>Statistics</span>
         </button>
+        <button type="button" class="nav-button" data-page="calendar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 2h2v3h6V2h2v3h3a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h3V2ZM4 11v9h16v-9H4Zm3 3h2v2H7v-2Zm4 0h2v2h-2v-2Zm4 0h2v2h-2v-2Z"/></svg>
+          <span>Calendar</span>
+        </button>
       </nav>
 
       <div class="header-actions">
@@ -57,7 +61,18 @@
     <main class="app-main">
       <section id="page-map" class="page page-map is-active" aria-label="Fishing map">
         <aside id="mapTools" class="map-tools glass-panel" aria-label="Find a fishing spot">
-          <h1 class="map-finder-title">Find a spot</h1>
+          <header class="atlas-map-heading"><h1>Fish Map</h1><span aria-hidden="true"></span></header>
+          <div class="map-finder-heading">
+            <h1 class="map-finder-title">Find a spot</h1>
+          <div class="method-switch" data-method-switch="map" aria-label="Fishing method">
+            <button class="method-button is-active" data-method="rod" type="button" title="Fishing" aria-label="Fishing" aria-pressed="true">
+              <img src="/icon/16141.webp" alt="">
+            </button>
+            <button class="method-button" data-method="harpoon" type="button" title="Harpooning" aria-label="Harpooning" aria-pressed="false">
+              <img src="/icon/16154.webp" alt="">
+            </button>
+          </div>
+          </div>
           <div class="map-fish-search">
             <label class="search-field">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m20 18.6-4.4-4.4a7 7 0 1 0-1.4 1.4l4.4 4.4 1.4-1.4ZM5 10a5 5 0 1 1 10 0 5 5 0 0 1-10 0Z"/></svg>
@@ -65,27 +80,31 @@
             </label>
             <div id="mapFishSuggestions" class="map-fish-suggestions" role="listbox" aria-label="Fish" hidden></div>
           </div>
-          <div class="method-switch" data-method-switch="map" aria-label="Fishing method">
-            <button class="method-button is-active" data-method="rod" title="Fishing">
-              <img src="/icon/16141.webp" alt=""><span>Fishing</span>
-            </button>
-            <button class="method-button" data-method="harpoon" title="Harpooning">
-              <img src="/icon/16154.webp" alt=""><span>Harpooning</span>
-            </button>
-          </div>
 
+
+          <div class="map-tool-footer">
           <details class="atlas-filter-details">
-          <summary>Refine waters</summary>
+          <summary aria-controls="mapFiltersPanel">Filter <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 6 6-6 6"/></svg></summary>
+          <div id="mapFiltersPanel" class="map-filters-panel" role="region" aria-label="Map filters" hidden>
+            <div class="map-filters-heading"><strong>Filter</strong><button type="button" data-map-filter-close aria-label="Close filters"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg></button></div>
+          <div class="map-grade-filter" role="group" aria-label="Fish grade">
+            <div class="map-grade-heading"><span>Fish grade</span><button type="button" data-map-grade-clear aria-pressed="true" aria-label="Show all fish grades">All</button></div>
+            <div class="map-grade-buttons">
+              <button type="button" data-map-grade="grade-general" aria-label="Green fish" aria-pressed="false" title="Green fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-high-quality" aria-label="Blue fish" aria-pressed="false" title="Blue fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-rare" aria-label="Yellow fish" aria-pressed="false" title="Yellow fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-prize" aria-label="Red fish" aria-pressed="false" title="Red fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+            </div>
+          </div>
           <div class="filter-grid">
-            <label><span class="filter-label-row"><span>Sort by</span><small id="mapRankExperimental" class="experimental-pill" hidden>Experimental</small></span><select id="mapRank"><option value="red" title="Number of different red fish listed">Number of red fish</option><option value="value" title="Highest listed base fish value, not expected profit">Highest fish value</option><option value="consistent" title="Experimental modeled 25th percentile across 100 source-profile catches">Consistent money</option><option value="name">Name</option></select></label>
+            <label><span class="filter-label-row"><span>Sort by</span><small id="mapRankExperimental" class="experimental-pill" hidden>Experimental</small></span><select id="mapRank"><optgroup label="Fish"><option value="fish-name">Fish name</option><option value="fish-value">Fish value</option></optgroup><optgroup label="Compare areas"><option value="red" title="Number of different red fish listed">Number of red fish</option><option value="value" title="Highest listed base fish value, not expected profit">Highest fish value</option><option value="consistent" title="Experimental modeled 25th percentile across 100 source-profile catches">Consistent money</option><option value="name">Area name</option></optgroup></select></label>
             <label><span>Water type</span><select id="mapDepth"><option value="all">Any</option><option value="inland">Inland</option><option value="coast">Coastal</option><option value="open-sea">Open sea</option><option value="depth-1">Depth 1</option><option value="depth-2">Depth 2</option><option value="depth-3">Depth 3</option><option value="depth-4">Depth 4</option><option value="depth-5">Depth 5</option></select></label>
           </div>
           <p id="mapMoneyExplainer" class="map-money-explainer" title="Modeled from source-supplied loot weights and the source-selected calculator profile. Trade bonuses, resources and catch speed are excluded." hidden>100 catches · source profile · data may be incomplete</p>
 
           <label class="check-row" title="Source omissions are possible; this does not prove relics cannot drop."><input id="mapNoRelic" type="checkbox"><span class="check-box"></span><span>No relics listed</span></label>
+          </div>
           </details>
-
-          <div class="map-tool-footer">
             <span id="mapResultCount" class="result-count">Loading fishing spots…</span>
             <button id="mapResetFilters" class="quiet-button" type="button">Reset filters</button>
           </div>
@@ -117,7 +136,7 @@
           <div class="map-toolbar">
             <div class="map-region-controls glass-panel">
               <button id="regionToggle" class="quiet-button" type="button" aria-pressed="false" aria-controls="regionOpacityControl" aria-label="Show FishyStuff zone-assignment colours">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3V5Zm7-.5v12.8l4 2V6.5l-4-2Zm6 2v12.8l3-1.5V5l-3 1.5ZM5 6.2v12.6l3-1.5V4.7L5 6.2Z"/></svg>
+                <svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
                 Fishing regions
               </button>
               <label id="regionOpacityControl" class="region-opacity-control" for="regionOpacity" hidden><span>Opacity</span><input id="regionOpacity" type="range" min="0" max="100" step="1" value="35"><output id="regionOpacityValue" for="regionOpacity">35%</output></label>
@@ -126,7 +145,7 @@
           </div>
 
           <div id="captureMapPrompt" class="capture-map-prompt glass-panel is-hidden" role="status">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>
+            <svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
             <span id="captureMapPromptText">Choose the exact fishing point</span>
             <button id="cancelCaptureMap" type="button">Cancel</button>
           </div>
@@ -189,7 +208,7 @@
                   <div id="haulLocationSuggestions" class="location-suggestions is-hidden" role="listbox" aria-label="Fishing location suggestions"></div>
                 </div>
                 <button id="haulMapButton" type="button" class="location-choose-map" title="Choose the exact fishing point on the map">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>Choose on map</span>
+                  <svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Choose on map</span>
                 </button>
               </div>
               <div id="haulLocationMessage" class="location-resolution is-hidden" aria-live="polite"></div>
@@ -232,7 +251,7 @@
             </div>
 
             <div class="form-row time-choice-row">
-              <label class="form-field"><span>Keep from</span><select id="haulKeep"><option value="all">All fish</option><option value="green">Green grade</option><option value="blue">Blue grade</option><option value="yellow">Yellow grade</option><option value="red">Red grade</option></select></label>
+              <div class="form-field discard-field"><span class="haul-discard-label">Discard</span><div class="discard-grade-buttons" role="group" aria-label="Discard fish"><button type="button" data-discard-keep="all" data-discard-grade="none" aria-label="Keep all fish" title="Keep all fish" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6m0-6-6 6"/></svg></button><button type="button" data-discard-keep="green" data-discard-grade="white" aria-label="Discard white fish" title="Discard white fish" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="blue" data-discard-grade="green" aria-label="Discard green and below" title="Discard green and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="yellow" data-discard-grade="blue" aria-label="Discard blue and below" title="Discard blue and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="red" data-discard-grade="yellow" aria-label="Discard yellow and below" title="Discard yellow and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button></div><small class="haul-discard-summary" role="status" aria-live="polite">Keep all fish</small><select id="haulKeep" hidden aria-hidden="true" tabindex="-1"><option value="">Not recorded</option><option value="all">All fish</option><option value="green">Green grade</option><option value="blue">Blue grade</option><option value="yellow">Yellow grade</option><option value="red">Red grade</option></select></div>
               <div class="form-field"><span>Time fished <em>optional</em></span>
                 <input id="haulTimeMode" type="hidden" value="duration">
                 <div class="time-mode-switch" role="group" aria-label="How to enter time fished">
@@ -248,20 +267,103 @@
             </div>
 
             <div id="haulRangePanel" class="time-entry-panel range-entry-panel is-hidden">
-              <label class="time-range-row"><span>Start</span><input id="haulStartDate" type="date" aria-label="Fishing start date"><input id="haulStartTime" type="hidden"><button id="haulStartTimeButton" class="time-clock-button" type="button" aria-label="Choose fishing start time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1-7.1 2.9A9.9 9.9 0 0 1 12 2Zm0 2a8 8 0 1 0 5.7 2.3A8 8 0 0 0 12 4Zm1 2v5.6l3.7 2.1-1 1.7-4.7-2.8V6h2Z"/></svg><strong id="haulStartTimeLabel">--:--</strong></button></label>
-              <label class="time-range-row"><span>End</span><input id="haulEndDate" type="date" aria-label="Fishing end date"><input id="haulEndTime" type="hidden"><button id="haulEndTimeButton" class="time-clock-button" type="button" aria-label="Choose fishing end time"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 1-7.1 2.9A9.9 9.9 0 0 1 12 2Zm0 2a8 8 0 1 0 5.7 2.3A8 8 0 0 0 12 4Zm1 2v5.6l3.7 2.1-1 1.7-4.7-2.8V6h2Z"/></svg><strong id="haulEndTimeLabel">--:--</strong></button></label>
+              <div class="capture-workbench"><div class="capture-endpoints">
+<div class="time-range-row"><input id="haulStartDate" type="date" hidden aria-hidden="true" tabindex="-1"><input id="haulStartTime" type="hidden"><button id="haulStartTimeButton" class="capture-stamp-button" type="button" aria-expanded="false" aria-controls="timePicker"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 4 13 8-13 8Z"/></svg>Start</b><strong id="haulStartTimeLabel">Choose date</strong><small data-stamp-date></small></button></div>
+<div class="time-range-row"><input id="haulEndDate" type="date" hidden aria-hidden="true" tabindex="-1"><input id="haulEndTime" type="hidden"><button id="haulEndTimeButton" class="capture-stamp-button" type="button" aria-expanded="false" aria-controls="timePicker"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>End</b><strong id="haulEndTimeLabel">Choose date</strong><small data-stamp-date></small></button></div>
+              </div>
+    <div id="timePickerBackdrop" class="capture-inline-editor is-hidden" aria-hidden="true">
+      <section id="timePicker" class="time-picker surface" role="group" aria-labelledby="timePickerTitle">
+        <header class="capture-step-bar">
+          <strong id="timePickerTitle">Start</strong>
+          <button type="button" data-capture-back>Date</button>
+          <button type="button" data-capture-time>Time</button>
+          <button id="timePickerClose" type="button" hidden aria-label="Close time picker">Close</button>
+        </header>
+        <div class="capture-picker-steps">
+          <section class="capture-picker-calendar fishing-date-calendar" data-capture-panel="date" aria-label="Choose a date">
+            <div class="capture-picker-month fishing-date-month"><button type="button" data-capture-month="-1" aria-label="Previous month">‹</button><strong></strong><button type="button" data-capture-month="1" aria-label="Next month">›</button></div>
+            <div class="capture-picker-weekdays fishing-date-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+            <div class="capture-picker-days fishing-date-days" role="group" aria-label="Choose a day"></div>
+            <button type="button" class="capture-picker-today" data-capture-today>Today</button>
+          </section>
+          <section class="capture-picker-clock fishing-clock" data-capture-panel="time" hidden>
+        <div class="time-picker-readout fishing-clock-modes" aria-label="Selected time">
+          <button id="timePickerHour" data-unit="Hours" type="button" class="is-active" aria-pressed="true">00</button><span hidden>:</span><button id="timePickerMinute" data-unit="Minutes" type="button" aria-pressed="false">00</button>
+        </div>
+        <div id="timePickerDial" class="time-picker-dial fishing-clock-dial" tabindex="0" aria-label="24 hour clock face">
+          <div class="time-picker-hand fishing-clock-hand"><i></i></div>
+          <div id="timePickerNumbers" class="time-picker-numbers"></div>
+          <span class="time-picker-center fishing-clock-pin"></span>
+        </div>
+            <div class="fishing-clock-extra" data-capture-periods role="group" aria-label="Time of day"><button type="button" data-capture-period="0">AM</button><button type="button" data-capture-period="12">PM</button></div>
+            <div class="fishing-clock-extra" data-capture-precision hidden><button type="button" data-capture-adjust="-1" aria-label="Subtract one minute">−</button><input type="number" min="0" max="59" step="1" inputmode="numeric" data-capture-minute aria-label="Exact minutes"><button type="button" data-capture-adjust="1" aria-label="Add one minute">+</button></div>
+          </section>
+        </div>
+        <p class="capture-picker-error" role="alert" hidden></p>
+        <footer class="time-picker-actions"><span data-staged-stamp></span><button id="timePickerCancel" type="button">Cancel</button><button id="timePickerNow" type="button" aria-label="Use the current local date and time" hidden>Now</button><button id="timePickerDone" type="button">Done</button></footer>
+      </section>
+    </div>
+              </div>
               <div class="time-away-row">
-                <span>Subtract time away</span>
+                <span>Time away</span>
                 <div class="time-away-inputs">
                   <label><input id="haulExcludedHours" type="number" min="0" max="167" placeholder="0" inputmode="numeric" aria-label="Hours to subtract"><small>hours</small></label>
                   <label><input id="haulExcludedMinutes" type="number" min="0" max="59" placeholder="0" inputmode="numeric" aria-label="Minutes to subtract"><small>min</small></label>
                 </div>
               </div>
-              <div class="time-entry-total range-total"><span>Net fishing time</span><strong id="haulRangeCalculated">&mdash;</strong></div>
+              <div class="time-entry-total range-total"><span>Fishing time</span><strong id="haulRangeCalculated">&mdash;</strong></div>
             </div>
           </form>
 
           <div class="capture-workflow">
+
+  <section id="fishingSessionCard" class="surface scan-card session-card" aria-label="Fishing session">
+    <header class="record-header"><div class="record-heading"><span class="record-emblem"><img src="/icon/16162.webp" alt=""></span><strong>Fishing session</strong><span id="recordDate" class="inline-session-date"></span></div><span id="recordStatus" class="record-status">Fishing</span></header>
+    <p id="recordEmpty">Start a session to track your fishing time, or leave it blank.</p>
+<div id="bsl-polished-session" class="is-collapsed" data-app="inline" aria-label="Fishing session times" hidden>
+  <section class="dt-window" aria-label="Choose session date and time">
+    <div class="ds-event-row"><div class="ds-events" role="group" aria-label="Session times"></div><button class="ds-add" type="button"><span aria-hidden="true">+</span> Break</button></div>
+    <div class="ds-timeline" role="img" aria-label="Fishing session and breaks"><div class="ds-track"></div></div>
+    <div class="ds-context"><strong class="ds-editing">Started</strong><div class="ds-endpoints" role="group" aria-label="Break endpoints" hidden><button type="button" class="cursor-interaction" data-endpoint="start" aria-pressed="true">From <span></span></button><button type="button" class="cursor-interaction" data-endpoint="end" aria-pressed="false">To <span></span></button></div><button class="ds-remove" type="button" aria-label="Remove selected break" hidden>×</button><span class="ds-selected-date"></span></div>
+    <div class="dt-mobile-tabs"><button type="button" data-pane="date" aria-pressed="true" class="cursor-interaction">Date</button><button type="button" data-pane="time" aria-pressed="false" class="cursor-interaction">Time</button></div>
+    <div class="dt-panels">
+      <section class="dt-calendar fishing-date-calendar" aria-label="Choose a date">
+        <div class="dt-monthbar fishing-date-month"><button type="button" class="dt-prev dt-arrow" aria-label="Previous month">‹</button><strong class="dt-month"></strong><button type="button" class="dt-next dt-arrow" aria-label="Next month">›</button></div>
+        <div class="dt-weekdays fishing-date-weekdays" aria-hidden="true"><span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span></div>
+        <div class="dt-days fishing-date-days" role="group" aria-label="Dates"></div>
+        <div class="dt-calendar-foot"><span class="dt-day-caption"></span><button type="button" class="dt-today">Today</button></div>
+      </section>
+      <section class="dt-clock fishing-clock" aria-label="Choose a time">
+        <div class="dt-clock-top"><span>Time</span><span>24h</span></div>
+        <div class="dt-stage"><button type="button" class="cursor-interaction" data-stage="hour" aria-pressed="true">Hours</button><button type="button" class="cursor-interaction" data-stage="minute" aria-pressed="false">Minutes</button></div>
+        <div class="dt-readout fishing-clock-modes"><label><span>Hours</span><input class="dt-hours" type="text" inputmode="numeric" maxlength="2" value="" aria-label="Hours"></label><span aria-hidden="true" class="dt-colon">:</span><label><span>Minutes</span><input class="dt-minutes" type="text" inputmode="numeric" maxlength="2" value="" aria-label="Minutes"></label></div>
+        <div class="di-watch"><div class="dt-dial fishing-clock-dial" role="group" aria-label="Choose an hour"><div class="dt-ticks" aria-hidden="true"></div><div class="dt-hand fishing-clock-hand" aria-hidden="true"></div><span class="dt-pivot fishing-clock-pin" aria-hidden="true"></span><div class="dt-numbers"></div></div></div>
+        <div class="fishing-clock-extra" data-session-periods role="group" aria-label="Time of day"><button type="button" data-session-period="0">AM</button><button type="button" data-session-period="12">PM</button></div>
+        <div class="dt-adjust fishing-clock-extra"><button type="button" class="cursor-interaction" data-adjust="-1" aria-label="Decrease selected time">−</button><span class="dt-adjust-unit">1 hour</span><button type="button" class="cursor-interaction" data-adjust="1" aria-label="Increase selected time">+</button></div>
+      </section>
+    </div>
+    <p class="dt-error" role="alert" hidden></p>
+    <footer class="dt-footer"><div class="ds-totals" aria-live="polite"><div><span>Fishing</span><strong class="ds-fishing-total">—</strong></div><div><span>Breaks</span><strong class="ds-break-total">—</strong></div></div><div class="dt-actions"><button type="button" class="ds-discard">Discard session</button><button type="button" class="dt-cancel">Cancel</button><button type="button" class="dt-done">Save changes <span aria-hidden="true">✓</span></button></div></footer>
+  </section>
+</div>
+    <footer class="record-footer">
+      <div class="record-clear-panel" id="recordClearPanel" hidden>
+        <span id="recordClearMessage">Clear session times? You can still save your catch.</span>
+        <button type="button" class="quiet-button" id="recordClearTimes">Clear times</button>
+        <button type="button" class="quiet-button" id="recordKeepTimes">Cancel</button>
+      </div>
+      <div class="record-actions">
+        <span id="recordSaveHint" hidden>Save with your haul</span>
+        <button type="button" class="primary-button" id="recordStart">Start session</button>
+        <button type="button" class="quiet-button record-cancel" id="recordCancel" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 6 8 8M14 6l-8 8"/></svg><span>Cancel session</span></button>
+        <button type="button" class="quiet-button record-unknown" id="recordUnknown" hidden>Time unknown</button>
+        <button type="button" class="primary-button" id="recordPause"><span class="control-pause" aria-hidden="true"></span><span>Pause</span></button>
+        <button type="button" class="quiet-button" id="recordStop"><span class="control-stop" aria-hidden="true"></span><span>Stop</span></button>
+      </div>
+    </footer>
+  </section>
+
+
           <div class="surface scan-card">
             <div class="section-title" title="Use overlapping screenshots when the tank scrolls"><span>2</span><div><strong>Scan the Fish Tank</strong></div></div>
             <label id="dropZone" class="drop-zone">
@@ -344,7 +446,7 @@
                 <button id="statsLocationClear" type="button" class="stats-location-clear is-hidden" aria-label="Clear location filter">&times;</button>
                 <div id="statsLocationSuggestions" class="location-suggestions stats-location-suggestions is-hidden" role="listbox"></div>
               </div>
-              <button id="statsLocationMap" type="button" class="location-choose-map stats-location-map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg><span>Mark on map</span></button>
+              <button id="statsLocationMap" type="button" class="location-choose-map stats-location-map"><svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Mark on map</span></button>
             </div>
             <div id="statsLocationMessage" class="stats-location-message is-hidden"></div>
           </div>
@@ -371,6 +473,42 @@
             <div class="empty-state compact"><div class="empty-chart"><i></i><i></i><i></i></div><strong>Choose a fishing spot</strong><p>Its full fish distribution will appear here.</p></div>
           </aside>
         </div>
+        </div>
+      </section>
+      <section id="page-calendar" class="page content-page" aria-label="Fishing sales calendar">
+        <div class="calendar-content">
+          <div class="content-heading calendar-heading"><h1>Fishing calendar</h1></div>
+          <div class="calendar-layout">
+            <section class="surface calendar-month" aria-labelledby="calendarMonthTitle">
+              <header class="calendar-month-header">
+                <div class="calendar-view-switch" role="group" aria-label="Calendar view">
+                  <button type="button" data-calendar-view="month" aria-pressed="true">Month</button>
+                  <button type="button" data-calendar-view="week" aria-pressed="false">Week</button>
+                </div>
+                <div class="calendar-month-nav" role="group" aria-label="Change month">
+                  <button type="button" class="calendar-step" data-calendar-step="-1" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7 1.4-1.4L10.8 12l5.6-5.6L15 5Z"/></svg></button>
+                  <h2 id="calendarMonthTitle" aria-live="polite"></h2>
+                  <button type="button" class="calendar-step" data-calendar-step="1" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7-1.4-1.4 5.6-5.6-5.6-5.6L9 5Z"/></svg></button>
+                </div>
+                <button type="button" class="quiet-button calendar-today" data-calendar-today>Today</button>
+              </header>
+              <div id="calendarTotals" class="calendar-totals" aria-label="Monthly sales totals"></div>
+              <div class="calendar-board">
+                <div class="calendar-weekdays" aria-hidden="true"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span><span>Sun</span></div>
+                <div class="calendar-month-weeks">
+                  <div class="calendar-week-selectors" role="group" aria-label="Choose a week"></div>
+                  <div id="calendarDays" class="calendar-days" role="group" aria-label="Days of the month"></div>
+                </div>
+              </div>
+            </section>
+            <aside class="surface calendar-detail" aria-labelledby="calendarDayTitle">
+              <header class="calendar-detail-header">
+                <h2 id="calendarDayTitle" class="calendar-date-tile" aria-live="polite"></h2>
+                <div class="calendar-day-total" aria-label="Total recorded sales for selected day" hidden></div>
+              </header>
+              <div id="calendarDaySales" class="calendar-day-sales"></div>
+            </aside>
+          </div>
         </div>
       </section>
     </main>
@@ -440,59 +578,36 @@
     </div>
 
     <div id="saleBackdrop" class="sale-backdrop is-hidden" aria-hidden="true">
-      <section id="saleModal" class="sale-modal surface" role="dialog" aria-modal="true" aria-labelledby="saleTitle">
-        <header class="sale-modal-header">
-          <div><p class="eyebrow">Selling decision</p><h2 id="saleTitle">Where should I sell?</h2></div>
+      <section id="saleModal" class="sale-modal sale-sheet surface" role="dialog" aria-modal="true" aria-labelledby="saleTitle">
+        <header class="sale-modal-header window-head">
+          <h2 id="saleTitle">Selling</h2>
           <button id="saleClose" type="button" aria-label="Close sale planner"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.7 5.3 5.3 5.3 5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3-5.3-5.3 1.4-1.4Z"/></svg></button>
         </header>
-        <div class="sale-overview">
-          <div><span>Caught at</span><strong id="saleOrigin">Fishing location</strong></div>
-          <div><span>Base fish value</span><strong id="saleTankValue" data-value="0">0 silver</strong></div>
-          <div><span>Bargain bonus</span><strong id="saleBargain">0%</strong></div>
+        <div class="sale-modal-body body">
+          <section id="saleTraders" class="trade-choices" aria-label="Compare traders"></section>
+          <section id="saleOffers" class="fish-cards" aria-label="Choose a trader for each fish"></section>
+          <div class="bottom-pair">
+            <section id="saleClock" class="surface time-block" aria-label="Sale date and time"></section>
+            <section id="saleChosenSummary" class="surface breakdown" aria-label="Sale breakdown"></section>
+          </div>
         </div>
-        <div class="sale-modal-body">
-          <section class="sale-comparison">
-            <div class="sale-section-heading"><h3>Compare selling destinations</h3><span>Enter each fish's current quotation at each destination</span></div>
-            <p class="table-accuracy-note">Trade-manager estimates, before freshness and assuming a successful bargain. Distance is approximate; check the offer in game. Imperial delivery is not included.</p>
-            <div id="saleOffers" class="sale-offers"></div>
-          </section>
-          <aside class="sale-record-panel">
-            <div class="sale-section-heading"><h3>Record actual sale</h3><span>optional</span></div>
-            <label><span>Sold at</span><input id="saleSoldAt" type="datetime-local"></label>
-            <label><span>Final silver received</span><span class="sale-silver-input"><input id="saleFinalAmount" type="text" min="1" max="100000000000000" step="1" inputmode="numeric" placeholder="Amount shown in game"><b>silver</b></span></label>
-            <div id="saleChosenSummary" class="sale-chosen-summary"></div>
-          </aside>
-        </div>
-        <footer class="sale-modal-actions">
+        <footer class="sale-foot">
+          <div class="actual-entry">
+            <label class="receipt-field"><span>Silver received</span><input id="saleFinalAmount" type="text" inputmode="numeric" placeholder="Amount shown in game"></label>
+            <button id="saleSave" type="button" class="action gold-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M6 3h12v18H6zM9 7h6m-6 4h6m-6 4h3"/></svg>Record actual sale</button>
+          </div>
+          <button id="saleEstimate" type="button" class="action estimate-button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8m-8 5h1m3 0h1m3 0h1m-9 4h1m3 0h1m3 0h1"/></svg>Record estimated sale</button>
           <button id="saleDelete" type="button" class="profile-delete-button is-hidden">Remove recorded sale</button>
-          <span></span>
-          <button id="saleCancel" type="button" class="quiet-button">Cancel</button>
-          <button id="saleSave" type="button" class="primary-button">Record actual sale</button>
         </footer>
       </section>
     </div>
 
-    <div id="timePickerBackdrop" class="time-picker-backdrop is-hidden" aria-hidden="true">
-      <section id="timePicker" class="time-picker surface" role="dialog" aria-modal="true" aria-labelledby="timePickerTitle">
-        <header class="time-picker-header">
-          <div><span>Time fished</span><strong id="timePickerTitle">Start time</strong></div>
-          <button id="timePickerClose" type="button" aria-label="Close time picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.7 5.3 5.3 5.3 5.3-5.3 1.4 1.4-5.3 5.3 5.3 5.3-1.4 1.4-5.3-5.3-5.3 5.3-1.4-1.4 5.3-5.3 1.4-1.4Z"/></svg></button>
-        </header>
-        <div class="time-picker-readout" aria-label="Selected time">
-          <button id="timePickerHour" type="button" class="is-active" aria-pressed="true">00</button><span>:</span><button id="timePickerMinute" type="button" aria-pressed="false">00</button>
-        </div>
-        <div id="timePickerDial" class="time-picker-dial" tabindex="0" aria-label="24 hour clock face">
-          <div class="time-picker-hand"><i></i></div>
-          <div id="timePickerNumbers" class="time-picker-numbers"></div>
-          <span class="time-picker-center"></span>
-        </div>
-        <footer class="time-picker-actions"><button id="timePickerCancel" type="button">Cancel</button><button id="timePickerNow" type="button" aria-label="Use the current local date and time" hidden>Now</button><button id="timePickerDone" type="button">Done</button></footer>
-      </section>
-    </div>
+
 
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </div>
 
   <script src="/app.js?v=1.0.54"></script>
+  <script src="/game-pins.js?v=1"></script>
 </body>
 </html>

@@ -140,13 +140,27 @@ class _JoinedCopperPainter extends CustomPainter {
 }
 
 class _JoinedItemReferenceState extends State<_JoinedItemReference> {
-  final _scroll = ScrollController(keepScrollOffset: false);
-  final _offsets = <bool, double>{false: 0, true: 0};
+  final _scrolls = {
+    false: ScrollController(keepScrollOffset: false),
+    true: ScrollController(keepScrollOffset: false),
+  };
   bool _used = false;
+  bool _visitedUsed = false;
+  final _pages = <bool, Widget>{};
+  final _marketNames = <bool, List<String>>{};
+  final _widths = <bool, ({List<Object?> inputs, double value})>{};
+  RecipeBookItemInfo? _originalInfo, _readableInfo;
   ItemReferenceCard get card => widget.card;
   ThemeSpec get spec => card.spec;
   RecipeBookController get book => card.controller;
-  RecipeBookItemInfo get info => withReadableRecipeBookSections(card.info);
+  RecipeBookItemInfo get info {
+    if (!identical(_originalInfo, card.info)) {
+      _originalInfo = card.info;
+      _readableInfo = withReadableRecipeBookSections(card.info);
+    }
+    return _readableInfo!;
+  }
+
   TextStyle get body => ItemDetailStyle.body(spec);
   TextStyle get meta => ItemDetailStyle.meta(spec);
   // Sakura uses the approved dark copper finish; other themes keep their palette.
@@ -221,30 +235,40 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
 
   @override
   void dispose() {
-    _scroll.dispose();
+    for (final scroll in _scrolls.values) {
+      scroll.dispose();
+    }
     super.dispose();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pages.clear();
+    _marketNames.clear();
+    _widths.clear();
   }
 
   @override
   void didUpdateWidget(_JoinedItemReference oldWidget) {
     super.didUpdateWidget(oldWidget);
+    _pages.clear();
+    _marketNames.clear();
+    _widths.clear();
     if (oldWidget.card.name != card.name || oldWidget.card.mode != card.mode) {
       _used = false;
-      _offsets.updateAll((_, _) => 0);
-      if (_scroll.hasClients) _scroll.jumpTo(0);
+      _visitedUsed = false;
+      for (final scroll in _scrolls.values) {
+        if (scroll.hasClients) scroll.jumpTo(0);
+      }
     }
   }
 
   void _select(bool used) {
     if (_used == used) return;
-    if (_scroll.hasClients) _offsets[_used] = _scroll.offset;
-    setState(() => _used = used);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) {
-        _scroll.jumpTo(
-          _offsets[used]!.clamp(0.0, _scroll.position.maxScrollExtent),
-        );
-      }
+    setState(() {
+      _used = used;
+      _visitedUsed = _visitedUsed || used;
     });
   }
 
@@ -265,6 +289,13 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
   @override
   Widget build(BuildContext context) {
     final details = info;
+    final fitExchangeList =
+        visualItemSourceFor(
+          details.title,
+          details.acquisitionNotes,
+          archived: details.isTemporarilyArchived,
+        ) ==
+        VisualItemSource.mysticBeasts;
     final hasUsed = details.craftUses.isNotEmpty || details.uses.isNotEmpty;
     final formulas = _distinctReferenceFormulas(details.acquisitionFormulas);
     final activeFormulas = _used
@@ -278,37 +309,38 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
     final single = activeFormulas.length == 1 ? activeFormulas.single : null;
     final footer =
         card.interactive && single != null && book.canActivateFormula(single);
-    final shownFormulas = [
-      if (!_used || !card.interactive) ...formulas,
-      if (_used || !card.interactive)
-        for (final use in details.craftUses)
-          ..._matchingReferenceFormulas(use, card.name.trim().toLowerCase()),
-    ];
+    final shownNames = _marketNames.putIfAbsent(
+      _visitedUsed || !card.interactive,
+      () {
+        final shownFormulas = [
+          ...formulas,
+          if (_visitedUsed || !card.interactive)
+            for (final use in details.craftUses)
+              ..._matchingReferenceFormulas(
+                use,
+                card.name.trim().toLowerCase(),
+              ),
+        ];
+        return {
+          for (final formula in shownFormulas)
+            ..._referenceFormulaNames(book, formula, formula.mode ?? card.mode),
+        }.toList();
+      },
+    );
     return PlannerChoiceMarket(
       controller: book.modeController.owner.modes[card.mode]!,
       resolveAcrossModes: true,
-      names: {
-        for (final formula in shownFormulas)
-          ..._referenceFormulaNames(book, formula, formula.mode ?? card.mode),
-      }.toList(),
+      names: shownNames,
       builder: (context, marketFor, now) => Container(
-        width: math.min(
-          card.maxWidth,
-          itemReferenceCardWidth(
-            context,
-            controller: book,
-            info: details,
-            mode: card.mode,
-            usedFor: _used,
-            includeAllSections: !card.interactive,
-            marketFor: marketFor,
-            now: now,
-          ),
-        ),
+        width: _fittedWidth(context, details, shownNames, marketFor, now),
         // Keep the introduction and one complete recipe in view. The reading
         // viewport below measures their actual height, capped to the screen.
         constraints: BoxConstraints(
-          maxHeight: itemReferenceCardHeight(context),
+          // Parent layout constraints already bound this card to its overlay.
+          // Do not read the overlay's previous frame size when resizing a list.
+          maxHeight: fitExchangeList
+              ? math.max(0, MediaQuery.sizeOf(context).height - 32)
+              : itemReferenceCardHeight(context),
         ),
         child: _ItemReferenceCopyScope(
           onCopyItemName: card.onCopyItemName,
@@ -345,55 +377,30 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _header(details, hasUsed && card.interactive),
+                          if (card.interactive && shownNames.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 4,
+                                ),
+                                child: ModeMarketRegionSelector(
+                                  book.modeController.owner.modes[card.mode]!,
+                                ),
+                              ),
+                            ),
                           Flexible(
                             child: DecoratedBox(
                               decoration: BoxDecoration(gradient: bodyGradient),
                               child: ScrollConfiguration(
                                 behavior:
                                     const _RecipeBookItemInfoScrollBehavior(),
-                                child: _ReferenceReadingViewport(
-                                  child: SingleChildScrollView(
-                                    key: const ValueKey(
-                                      'attached-reference-scroll',
-                                    ),
-                                    controller: _scroll,
-                                    primary: false,
-                                    physics: const ClampingScrollPhysics(),
-                                    child: _ReferenceSelection(
-                                      enabled: card.onClose != null,
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.stretch,
-                                        children: !card.interactive
-                                            ? [
-                                                ..._recipeContent(
-                                                  details,
-                                                  formulas,
-                                                  false,
-                                                ),
-                                                if (hasUsed) ...[
-                                                  _inset(
-                                                    _InfoSectionHeading(
-                                                      title: 'Used for',
-                                                      spec: spec,
-                                                    ),
-                                                  ),
-                                                  ..._usedContent(
-                                                    details,
-                                                    false,
-                                                  ),
-                                                ],
-                                              ]
-                                            : _used && hasUsed
-                                            ? _usedContent(details, footer)
-                                            : _recipeContent(
-                                                details,
-                                                formulas,
-                                                footer,
-                                              ),
-                                      ),
-                                    ),
-                                  ),
+                                child: _readingTabs(
+                                  details,
+                                  formulas,
+                                  hasUsed,
+                                  fitExchangeList,
                                 ),
                               ),
                             ),
@@ -409,6 +416,126 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
           ),
         ),
       ),
+    );
+  }
+
+  double _fittedWidth(
+    BuildContext context,
+    RecipeBookItemInfo details,
+    List<String> names,
+    OpportunityMarketItem? Function(String) marketFor,
+    DateTime now,
+  ) {
+    final inputs = <Object?>[
+      card.maxWidth,
+      MediaQuery.sizeOf(context),
+      MediaQuery.textScalerOf(context),
+      Directionality.of(context),
+      DefaultTextStyle.of(context).style,
+      for (final mode in book.modeController.owner.modes.values)
+        mode.state.value,
+      for (final name in names)
+        (
+          name,
+          marketFor(name)?.stockFor(now, sharedMarketFreshness),
+          marketFor(name)?.bookIsFresh(now, sharedMarketFreshness) == true
+              ? marketFor(name)?.preorderCount
+              : null,
+        ),
+    ];
+    final previous = _widths[_used];
+    if (previous != null &&
+        previous.inputs.length == inputs.length &&
+        Iterable<int>.generate(
+          inputs.length,
+        ).every((index) => previous.inputs[index] == inputs[index])) {
+      return previous.value;
+    }
+    final value = math.min(
+      card.maxWidth,
+      itemReferenceCardWidth(
+        context,
+        controller: book,
+        info: details,
+        mode: card.mode,
+        usedFor: _used,
+        includeAllSections: !card.interactive,
+        marketFor: marketFor,
+        now: now,
+      ),
+    );
+    _widths[_used] = (inputs: inputs, value: value);
+    return value;
+  }
+
+  Widget _readingTabs(
+    RecipeBookItemInfo details,
+    List<RecipeBookFormula> formulas,
+    bool hasUsed,
+    bool fitExchangeList,
+  ) {
+    Widget page(bool used) {
+      final activeFormulas = used
+          ? details.craftUses.length == 1
+                ? _matchingReferenceFormulas(
+                    details.craftUses.single,
+                    card.name.trim().toLowerCase(),
+                  )
+                : const <RecipeBookFormula>[]
+          : formulas;
+      final pageFooter =
+          card.interactive &&
+          activeFormulas.length == 1 &&
+          book.canActivateFormula(activeFormulas.single);
+      if (used && details.craftUses.length >= 24) {
+        return _lazyUsedContent(details, pageFooter);
+      }
+      return _ReferenceReadingViewport(
+        fitExchangeList: !used && fitExchangeList,
+        child: SingleChildScrollView(
+          key: const ValueKey('attached-reference-scroll'),
+          controller: _scrolls[used],
+          primary: false,
+          physics: const ClampingScrollPhysics(),
+          child: _ReferenceReadingContent(
+            child: _ReferenceSelection(
+              enabled: card.onClose != null,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: !card.interactive
+                    ? [
+                        ..._recipeContent(details, formulas, false),
+                        if (hasUsed) ...[
+                          _inset(
+                            _InfoSectionHeading(title: 'Used for', spec: spec),
+                          ),
+                          ..._usedContent(details, false),
+                        ],
+                      ]
+                    : used
+                    ? _usedContent(details, pageFooter)
+                    : _recipeContent(details, formulas, pageFooter),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (!card.interactive || !hasUsed) return page(false);
+    Widget retained(bool used) => Offstage(
+      offstage: _used != used,
+      child: TickerMode(
+        enabled: _used == used,
+        child: ExcludeFocus(
+          excluding: _used != used,
+          child: _pages.putIfAbsent(used, () => page(used)),
+        ),
+      ),
+    );
+    return Stack(
+      alignment: Alignment.topLeft,
+      children: [retained(false), if (_visitedUsed) retained(true)],
     );
   }
 
@@ -452,10 +579,14 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 child: AnchoredPopoverDragRegion(
                   key: card.headerDragKey,
-                  child: _ReferenceItemName(
-                    name: card.name,
-                    label: details.title,
-                    style: ItemDetailStyle.title(spec),
+                  child: itemNameWithVendor(
+                    book.modeController,
+                    card.name,
+                    _ReferenceItemName(
+                      name: card.name,
+                      label: details.title,
+                      style: ItemDetailStyle.title(spec),
+                    ),
                   ),
                 ),
               ),
@@ -519,10 +650,14 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                _ReferenceItemName(
-                                  name: card.name,
-                                  label: details.title,
-                                  style: ItemDetailStyle.title(spec),
+                                itemNameWithVendor(
+                                  book.modeController,
+                                  card.name,
+                                  _ReferenceItemName(
+                                    name: card.name,
+                                    label: details.title,
+                                    style: ItemDetailStyle.title(spec),
+                                  ),
                                 ),
                                 const SizedBox(height: 6),
                                 Text(details.kind, style: meta),
@@ -699,67 +834,36 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
   List<Widget> _usedContent(RecipeBookItemInfo details, bool footer) {
     final source = card.name.trim().toLowerCase();
     return [
+      _usedIntroduction(details),
+      for (final use in details.craftUses) _usedEntry(use, source, footer),
+    ];
+  }
+
+  Widget _usedIntroduction(RecipeBookItemInfo details) =>
       _ReferenceReadingSection(
         recipe: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             for (final value in details.uses)
-              _inset(_InfoBullet(value: value, style: body)),
+              _inset(
+                _InfoBullet(
+                  value: value,
+                  style: body,
+                  leadingFor: (line) =>
+                      _sourceArtwork(context, book, card.mode, line),
+                ),
+              ),
           ],
         ),
-      ),
-      for (final use in details.craftUses)
-        Column(
+      );
+
+  Widget _usedEntry(RecipeBookCraftUse use, String source, bool footer) =>
+      RepaintBoundary(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _ReferenceReadingSection(
-              recipe: false,
-              heading: true,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _inset(
-                    Row(
-                      children: [
-                        _art(use.output, 38),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _ReferenceItemName(
-                            name: use.output,
-                            style: ItemDetailStyle.recipe(spec),
-                          ),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
-                  ),
-                  if (book.itemInfoFor(use.output, mode: card.mode)
-                      case final output?) ...[
-                    if (recipeBookUseDescription(output).trim().isNotEmpty &&
-                        !(output.effects.isNotEmpty &&
-                            recipeBookUseDescription(output).trim() ==
-                                'A temporary draught buff.'))
-                      _inset(
-                        Text(recipeBookUseDescription(output), style: meta),
-                        padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
-                      ),
-                    if (output.effects.isNotEmpty)
-                      _inset(
-                        _InfoSection(
-                          title: output.effectsTitle,
-                          values: output.effects,
-                          style: body,
-                          leadingSpacing: 0,
-                        ),
-                        padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
-                      ),
-                    if (output.example?.trim().isNotEmpty ?? false)
-                      _inset(Text('Example: ${output.example}', style: meta)),
-                  ],
-                ],
-              ),
-            ),
+            _usedHeading(use),
             for (final formula in _matchingReferenceFormulas(use, source))
               _ReferenceReadingSection(
                 recipe: true,
@@ -767,7 +871,119 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
               ),
           ],
         ),
-    ];
+      );
+
+  Widget _usedHeading(RecipeBookCraftUse use) => _ReferenceReadingSection(
+    recipe: false,
+    heading: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _inset(
+          Row(
+            children: [
+              _art(use.output, 38),
+              const SizedBox(width: 12),
+              Expanded(
+                child: itemNameWithVendor(
+                  book.modeController,
+                  use.output,
+                  _ReferenceItemName(
+                    name: use.output,
+                    style: ItemDetailStyle.recipe(spec),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+        ),
+        if (book.itemInfoFor(use.output, mode: card.mode)
+            case final output?) ...[
+          if (recipeBookUseDescription(output).trim().isNotEmpty &&
+              !(output.effects.isNotEmpty &&
+                  recipeBookUseDescription(output).trim() ==
+                      'A temporary draught buff.'))
+            _inset(
+              Text(recipeBookUseDescription(output), style: meta),
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+            ),
+          if (output.effects.isNotEmpty)
+            _inset(
+              _InfoSection(
+                title: output.effectsTitle,
+                values: output.effects,
+                style: body,
+                leadingSpacing: 0,
+              ),
+              padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+            ),
+          if (output.example?.trim().isNotEmpty ?? false)
+            _inset(Text('Example: ${output.example}', style: meta)),
+        ],
+      ],
+    ),
+  );
+
+  Widget _lazyUsedContent(RecipeBookItemInfo details, bool footer) {
+    final source = card.name.trim().toLowerCase();
+    // Each ingredient is one fixed artwork/quantity/badge row. Formula height
+    // otherwise varies only with the output/method/route header and action.
+    // Measure one actual instance of every distinct layout, not 100+ outputs.
+    final shapes = <Object>{};
+    final representatives = <RecipeBookFormula>[];
+    for (final use in details.craftUses) {
+      for (final formula in _matchingReferenceFormulas(use, source)) {
+        final shape = (
+          formula.ingredients.length,
+          _formulaOutputLabel(formula),
+          formula.method,
+          formula.routeLabel,
+          formula.batchMultiplier,
+          !footer && book.canActivateFormula(formula),
+        );
+        if (shapes.add(shape)) representatives.add(formula);
+      }
+    }
+    return _ReferenceLazyReadingViewport(
+      measurement: _ReferenceReadingViewport(
+        child: SingleChildScrollView(
+          primary: false,
+          physics: const NeverScrollableScrollPhysics(),
+          child: _ReferenceReadingContent(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _usedIntroduction(details),
+                _usedHeading(details.craftUses.first),
+                for (final formula in representatives)
+                  _ReferenceReadingSection(
+                    recipe: true,
+                    child: _formula(formula, showAction: !footer),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+      child: _ReferenceSelection(
+        enabled: card.onClose != null,
+        child: ListView.builder(
+          key: const ValueKey('attached-reference-scroll'),
+          controller: _scrolls[true],
+          primary: false,
+          padding: EdgeInsets.zero,
+          physics: const ClampingScrollPhysics(),
+          scrollCacheExtent: const ScrollCacheExtent.pixels(200),
+          addAutomaticKeepAlives: false,
+          addRepaintBoundaries: false,
+          itemCount: details.craftUses.length + 1,
+          itemBuilder: (context, index) => index == 0
+              ? _usedIntroduction(details)
+              : _usedEntry(details.craftUses[index - 1], source, footer),
+        ),
+      ),
+    );
   }
 
   Widget _formula(RecipeBookFormula formula, {bool showAction = true}) =>

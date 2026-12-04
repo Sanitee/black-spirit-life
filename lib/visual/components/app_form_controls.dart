@@ -8,6 +8,7 @@ import '../sakura_night_garden/sakura_spec.dart';
 import '../standard/standard_spec.dart';
 import 'app_button.dart';
 import 'app_number_fade.dart';
+import 'app_search_clear.dart';
 import 'app_vector_glyph.dart';
 
 enum AppTextFieldEmphasis { normal, subdued }
@@ -863,21 +864,36 @@ class _AppSearchSelectState<T extends Object>
               contentPadding: widget.anchorMaxLines > 1
                   ? const EdgeInsetsDirectional.fromSTEB(12, 4, 8, 4)
                   : null,
-              suffixIcon: IgnorePointer(
-                child: SizedBox(
-                  width: 40,
-                  child: Center(
-                    child: AnimatedRotation(
-                      turns: _expanded ? .5 : 0,
-                      duration: spec.motion.interactionDuration,
-                      child: AppVectorGlyph(
-                        'chevron-down',
-                        size: 15,
-                        color: spec.palette.textMuted,
+              suffixIcon: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSearchClear(
+                    controller: widget.controller,
+                    enabled: _enabled,
+                    onClear: () {
+                      widget.controller.clear();
+                      _focusNode.requestFocus();
+                      _queryChanged('');
+                      _open();
+                    },
+                  ),
+                  IgnorePointer(
+                    child: SizedBox(
+                      width: 32,
+                      child: Center(
+                        child: AnimatedRotation(
+                          turns: _expanded ? .5 : 0,
+                          duration: spec.motion.interactionDuration,
+                          child: AppVectorGlyph(
+                            'chevron-down',
+                            size: 15,
+                            color: spec.palette.textMuted,
+                          ),
+                        ),
                       ),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
           ),

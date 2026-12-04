@@ -20,20 +20,23 @@ void main() {
 
   group('accepted Stable worker-node dataset', () {
     test(
-      'pins November CP data with the reviewed wild-cattle wording correction',
+      'pins the reviewed gathering additions and preserves November worker data',
       () {
-        // Source-popup followup changes display text only. Graph, product IDs,
-        // marker identities and coordinates retain the accepted dataset.
-        expect(bundledBytes, hasLength(7498248));
+        // Gathering coverage expands. Worker graph, vendors and existing points
+        // retain the accepted dataset; see gathering-location review records.
+        expect(bundledBytes, hasLength(11099399));
         expect(
           sha256.convert(bundledBytes).toString(),
-          '6f75659db6a141b8ad46168a3afb7b7402d32cf4aa98a65507c9826cad44602a',
+          '0b075020a44c0a7ce83e85d42017d3dff279095581cf4735f616263746e72b5a',
           reason:
               'A data refresh must update the source review, accepted counts, '
               'and this checksum deliberately.',
         );
         expect(dataset.manifest.schemaVersion, 1);
-        expect(dataset.manifest.datasetVersion, '2026.11.03-reviewed-map-v12');
+        expect(
+          dataset.manifest.datasetVersion,
+          '2026.11.14-reviewed-gathering-locations',
+        );
 
         final currentSnapshot = dataset.manifest.provenance.singleWhere(
           (record) =>
@@ -118,7 +121,7 @@ void main() {
       expect(productionNodes, hasLength(442));
       expect(explorationNodes, hasLength(608));
       expect(resourceNodes, hasLength(366));
-      expect(dataset.resources, hasLength(358));
+      expect(dataset.resources, hasLength(449));
       expect(outputResourceIds, hasLength(285));
 
       expect(

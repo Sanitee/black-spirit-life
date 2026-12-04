@@ -7,6 +7,8 @@ import 'planner_keys.dart';
 import 'planner_map_menu_presentation.dart';
 
 enum _PlannerMapQuickAction {
+  recipeCalculator,
+  plannerTarget,
   npcVendors,
   manualGathering,
   addToGatherChecklist,
@@ -25,13 +27,17 @@ class PlannerMapQuickLookupRegion extends StatefulWidget {
     required this.externalActions,
     required this.child,
     this.resolveGatherDemand,
+    this.plannerTarget,
+    this.openRecipeCalculator,
     super.key,
   });
 
   final String materialName;
   final String stableId;
-  final PlannerExternalActions externalActions;
+  final PlannerExternalActions? externalActions;
+  final VoidCallback? openRecipeCalculator;
   final Widget child;
+  final PlannerTargetRequest? plannerTarget;
   final PlannerGatherDemand? Function()? resolveGatherDemand;
 
   @override
@@ -44,10 +50,12 @@ class _PlannerMapQuickLookupRegionState
   @override
   Widget build(BuildContext context) {
     final actions = widget.externalActions;
-    if (actions.resolveMapLookup == null ||
-        (actions.openMapLookup == null &&
-            actions.addToGatherChecklist == null &&
-            actions.addToPlannedNetwork == null)) {
+    if (widget.openRecipeCalculator == null &&
+        (actions?.openPlannerTarget == null || widget.plannerTarget == null) &&
+        (actions?.resolveMapLookup == null ||
+            (actions?.openMapLookup == null &&
+                actions?.addToGatherChecklist == null &&
+                actions?.addToPlannedNetwork == null))) {
       return widget.child;
     }
     return MouseRegion(
@@ -66,21 +74,33 @@ class _PlannerMapQuickLookupRegionState
   }
 
   Future<void> _showMenu({required Offset globalPosition}) async {
-    final resolver = widget.externalActions.resolveMapLookup;
-    final opener = widget.externalActions.openMapLookup;
-    if (resolver == null) return;
-
-    final availability = await resolver(widget.materialName);
-    if (!mounted || !availability.hasAnySource) return;
+    final resolver = widget.externalActions?.resolveMapLookup;
+    final opener = widget.externalActions?.openMapLookup;
+    final canSetTarget =
+        widget.plannerTarget != null &&
+        widget.externalActions?.openPlannerTarget != null;
+    var availability = PlannerMapLookupAvailability(
+      materialName: widget.materialName,
+    );
+    if (resolver != null) {
+      try {
+        availability = await resolver(widget.materialName);
+      } on Object {
+        if (!canSetTarget && widget.openRecipeCalculator == null) return;
+      }
+    }
+    if (!mounted) return;
     final canOpenNpcVendors = availability.hasNpcVendors && opener != null;
     final canOpenManual = availability.hasManualGathering && opener != null;
     final canAddToChecklist =
         (availability.hasManualGathering || availability.hasWorkerNodes) &&
-        widget.externalActions.addToGatherChecklist != null;
+        widget.externalActions?.addToGatherChecklist != null;
     final canAddToPlannedNetwork =
         availability.hasWorkerNodes &&
-        widget.externalActions.addToPlannedNetwork != null;
-    if (!canOpenNpcVendors &&
+        widget.externalActions?.addToPlannedNetwork != null;
+    if (widget.openRecipeCalculator == null &&
+        !canSetTarget &&
+        !canOpenNpcVendors &&
         !canOpenManual &&
         !canAddToChecklist &&
         !canAddToPlannedNetwork) {
@@ -114,6 +134,8 @@ class _PlannerMapQuickLookupRegionState
       context: context,
       viewportSize: overlay.size,
       actionLabels: <String>[
+        if (widget.openRecipeCalculator != null) 'Recipe calculator',
+        if (canSetTarget) 'Set planner target',
         if (canOpenNpcVendors) 'Show NPC vendors',
         if (canOpenManual) manualActionLabel,
         if (canAddToChecklist) 'Add to to-do list',
@@ -142,6 +164,35 @@ class _PlannerMapQuickLookupRegionState
         side: BorderSide(color: spec.palette.trim.withAlpha(132)),
       ),
       items: <PopupMenuEntry<_PlannerMapQuickAction>>[
+        if (widget.openRecipeCalculator != null)
+          PopupMenuItem(
+            value: _PlannerMapQuickAction.recipeCalculator,
+            child: Row(
+              children: [
+                const Icon(Icons.calculate_outlined, size: 22),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text('Recipe calculator', style: spec.typography.body),
+                ),
+              ],
+            ),
+          ),
+        if (canSetTarget)
+          PopupMenuItem<_PlannerMapQuickAction>(
+            value: _PlannerMapQuickAction.plannerTarget,
+            child: Row(
+              children: [
+                const Icon(Icons.playlist_add_check, size: 22),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: Text(
+                    'Set planner target',
+                    style: spec.typography.body,
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (canOpenNpcVendors)
           PopupMenuItem<_PlannerMapQuickAction>(
             key: PlannerActionKeys.mapLookupAction(
@@ -208,8 +259,19 @@ class _PlannerMapQuickLookupRegionState
       ],
     );
     if (selected == null || !mounted) return;
+    if (selected == _PlannerMapQuickAction.recipeCalculator) {
+      widget.openRecipeCalculator?.call();
+      return;
+    }
+    if (selected == _PlannerMapQuickAction.plannerTarget) {
+      final target = widget.plannerTarget;
+      if (target != null) {
+        widget.externalActions?.openPlannerTarget?.call(target);
+      }
+      return;
+    }
     if (selected == _PlannerMapQuickAction.addToGatherChecklist) {
-      widget.externalActions.addToGatherChecklist?.call(
+      widget.externalActions?.addToGatherChecklist?.call(
         PlannerGatherChecklistRequest(
           availability: availability,
           demand: widget.resolveGatherDemand?.call(),
@@ -218,7 +280,7 @@ class _PlannerMapQuickLookupRegionState
       return;
     }
     if (selected == _PlannerMapQuickAction.addToPlannedNetwork) {
-      widget.externalActions.addToPlannedNetwork?.call(availability);
+      widget.externalActions?.addToPlannedNetwork?.call(availability);
       return;
     }
     final source = selected == _PlannerMapQuickAction.npcVendors

@@ -15,12 +15,12 @@ void main() {
     return sha256.convert(utf8.encode(values.join('\n'))).toString();
   }
 
-  test('all 185 accepted DOM identities survive the presentation rewrite', () {
+  test('accepted DOM identities include the session, Selling and Calendar controls', () {
     final ids = RegExp(r'\bid="([^"]+)"');
-    expect(ids.allMatches(html), hasLength(185));
+    expect(ids.allMatches(html), hasLength(205));
     expect(
       contractHash(ids, (match) => match.group(1)!),
-      '7255957b731843f0ad96ee970c531eab2f079affddf95b38b2dd62f0745e680d',
+      '80e62e2f76d8686198781ce457a09ea52fb6f795781a574f7d708d04536f20ad',
     );
   });
 
@@ -28,10 +28,10 @@ void main() {
     final actions = RegExp(
       r'\b(data-(?:go|page|method|method-switch|equipment|style|time-mode|journal-mode|stats-style|profile-method))="([^"]+)"',
     );
-    expect(actions.allMatches(html), hasLength(31));
+    expect(actions.allMatches(html), hasLength(32));
     expect(
       contractHash(actions, (match) => '${match.group(1)}=${match.group(2)}'),
-      '7263007a963d4016bab1ce1068ebf116e8ab3f7a98c652372f8e5f318fbb58bd',
+      '485e4fe76142aa74c245109a61dbb2c15e5381477a466761a0ceb508b411f5b2',
     );
   });
 

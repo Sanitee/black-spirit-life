@@ -89,7 +89,7 @@ void main() {
       ).acquisitionNotes,
       [
         'Workers · Grain nodes',
-        'Seeds · Gather dried thickets or bushes by hand or with a hoe (chance)',
+        'Seeds · Gather dried thickets or bushes by hand or with a hoe (chance) · near Behr Riverhead',
         'Central Market · When in stock',
       ],
     );
@@ -123,7 +123,7 @@ void main() {
       itemId: '4801',
     );
     expect(powder.acquisitionNotes, [
-      'Mine rocks with a pickaxe (rare)',
+      "Mine Iron deposits near Oze's House with a pickaxe (rare extra).",
       'Workers · Mining nodes',
       'Exchange · 10 Mysterious Catalyst → 200 Powder of Darkness with Dalishain',
       'Central Market · When in stock',
@@ -133,7 +133,7 @@ void main() {
       itemId: '5002',
     );
     expect(sap.acquisitionNotes, [
-      'Collect from Maple Tree (Fluid Collector)',
+      'Collect from Maple Tree (Fluid Collector) · near Byeolli Forest',
       'Workers · Timber nodes',
       'Central Market · When in stock',
     ]);
@@ -153,7 +153,7 @@ void main() {
     expect(compact.acquisitionNotes, [
       'Garden · Grow Wheat',
       'Workers · Grain nodes',
-      'Seeds · Gather dried thickets or bushes by hand or with a hoe (chance)',
+      'Seeds · Gather dried thickets or bushes by hand or with a hoe (chance) · near Behr Riverhead',
       'Central Market · When in stock',
     ]);
     final custom = withPlainItemInformation(

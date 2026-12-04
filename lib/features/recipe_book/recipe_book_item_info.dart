@@ -2,6 +2,7 @@ import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/acquisition_notes.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import '../../domain/opportunities/exchange_models.dart';
 import '../../domain/state/user_source_notes.dart';
 import 'recipe_book_exact_buff_info.dart';
 import 'recipe_book_exact_crystal_info.dart';
@@ -97,6 +98,30 @@ final class RecipeBookFormula {
   );
 }
 
+/// Exact items and terms for a reviewed acquisition note. The note also serves
+/// text-only references and keeps a route's limits attached to that route.
+final class ReferenceExchange {
+  const ReferenceExchange({
+    required this.currency,
+    required this.cost,
+    required this.reward,
+    required this.quantity,
+    required this.details,
+    this.container,
+  });
+
+  final ExchangeItem currency;
+  final int cost;
+  final ExchangeItem reward;
+  final int quantity;
+  final String details;
+  final ExchangeItem? container;
+
+  String get note =>
+      'Exchange · $cost ${currency.name} → $quantity ${reward.name}'
+      "${container == null ? '' : ' (from ${container!.name})'} · $details";
+}
+
 final class RecipeBookItemInfo {
   const RecipeBookItemInfo({
     required this.title,
@@ -109,6 +134,7 @@ final class RecipeBookItemInfo {
     this.acquisitionFormulas = const <RecipeBookFormula>[],
     List<String> howToObtain = const <String>[],
     List<String>? acquisitionNotes,
+    this.exchangesByNote = const {},
     this.example,
     this.notes = const <String>[],
     this.isTemporarilyArchived = false,
@@ -123,6 +149,7 @@ final class RecipeBookItemInfo {
   final List<RecipeBookCraftUse> craftUses;
   final List<RecipeBookFormula> acquisitionFormulas;
   final List<String> acquisitionNotes;
+  final Map<String, ReferenceExchange> exchangesByNote;
   final String? example;
   final List<String> notes;
   final bool isTemporarilyArchived;
@@ -157,6 +184,7 @@ final class RecipeBookItemInfo {
     List<RecipeBookCraftUse>? craftUses,
     List<RecipeBookFormula>? acquisitionFormulas,
     List<String>? acquisitionNotes,
+    Map<String, ReferenceExchange>? exchangesByNote,
     String? example,
     List<String>? notes,
     bool? isTemporarilyArchived,
@@ -170,6 +198,7 @@ final class RecipeBookItemInfo {
     craftUses: craftUses ?? this.craftUses,
     acquisitionFormulas: acquisitionFormulas ?? this.acquisitionFormulas,
     acquisitionNotes: acquisitionNotes ?? this.acquisitionNotes,
+    exchangesByNote: exchangesByNote ?? this.exchangesByNote,
     example: example ?? this.example,
     notes: notes ?? this.notes,
     isTemporarilyArchived: isTemporarilyArchived ?? this.isTemporarilyArchived,

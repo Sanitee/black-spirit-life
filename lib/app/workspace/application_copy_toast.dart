@@ -1,76 +1,232 @@
+import 'dart:async';
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
 
-import '../../visual/illuminated_ledger/ledger_ornament_painters.dart';
 import '../../visual/visual.dart';
 import '../window/app_title_bar_visual.dart';
 
-/// Stable hooks for the app-owned copy confirmation surface.
 abstract final class ApplicationCopyToastKeys {
   static const overlay = ValueKey<String>('application-copy-toast');
   static const surface = ValueKey<String>('application-copy-toast-surface');
-  static const ledgerSeal = ValueKey<String>(
-    'application-copy-toast-ledger-seal',
-  );
 }
 
-/// The compact copy confirmation used by the retained Avalonia interface.
-///
-/// Placement is intentionally owned by this full-window overlay: Standard
-/// places the pill twelve pixels below the title strip, while Illuminated
-/// Ledger centers it inside that strip. The overlay never participates in hit
-/// testing, so a transient confirmation cannot steal title-bar or workspace
-/// input.
-class ApplicationCopyToastOverlay extends StatelessWidget {
+class ApplicationCopyToastOverlay extends StatefulWidget {
   const ApplicationCopyToastOverlay({
     required this.message,
     required this.spec,
     required this.standardSettings,
+    required this.onDismissed,
+    this.region,
     this.workspaceVisual,
     super.key,
   });
 
   final String message;
+  final String? region;
   final ThemeSpec spec;
   final StandardVisualSettings standardSettings;
   final AppTitleBarVisual? workspaceVisual;
+  final VoidCallback onDismissed;
+
+  @override
+  State<ApplicationCopyToastOverlay> createState() => _RibbonState();
+}
+
+class _RibbonState extends State<ApplicationCopyToastOverlay>
+    with SingleTickerProviderStateMixin {
+  static const drop = Duration(milliseconds: 440);
+  static const draw = Duration(milliseconds: 400);
+  static const retreat = Duration(milliseconds: 600);
+  late final motion = AnimationController(
+    vsync: this,
+    duration: drop + draw,
+    reverseDuration: retreat,
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  Timer? timer;
+  bool? reduced;
+  bool leaving = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final lessMotion =
+        MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.accessibleNavigationOf(context);
+    if (reduced == lessMotion) return;
+    reduced = lessMotion;
+    if (leaving) return;
+    timer?.cancel();
+    final hold = Duration(milliseconds: widget.region == null ? 1850 : 2200);
+    if (lessMotion) {
+      motion.value = 1;
+    } else {
+      motion.forward(from: 0);
+    }
+    timer = Timer(lessMotion ? hold : drop + draw + hold, () async {
+      leaving = true;
+      if (!reduced!) {
+        try {
+          await motion.reverse(from: 1).orCancel;
+        } on TickerCanceled {
+          return;
+        }
+      }
+      if (mounted) widget.onDismissed();
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    motion.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final ledger =
-        workspaceVisual == null &&
-        spec.family == RetainedVisualFamily.illuminatedLedger;
-    final surface = _CopyToastSurface(
-      message: message,
-      spec: spec,
-      standardSettings: standardSettings,
-      workspaceVisual: workspaceVisual,
+    final spec = widget.spec;
+    final sakura = spec.family == RetainedVisualFamily.sakuraNightGarden;
+    final palette = spec.palette;
+    final paper = sakura ? const Color(0xfff5e8dc) : palette.text;
+    final accent = sakura
+        ? const Color(0xffe0adae)
+        : widget.workspaceVisual?.tabAccent ??
+              (spec.family == RetainedVisualFamily.standard
+                  ? StandardSpec.accentBrush(
+                      widget.standardSettings.accentHue,
+                      alpha: 1,
+                      neon: widget.standardSettings.neon,
+                    )
+                  : palette.trimBright);
+    final region = widget.region;
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(width: 22),
+        Flexible(
+          child: Text(
+            widget.message,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: paper,
+              fontFamily: 'Georgia',
+              fontWeight: FontWeight.w600,
+              fontSize: 14,
+            ),
+          ),
+        ),
+        if (region != null) ...[
+          const SizedBox(width: 8),
+          SizedBox(
+            width: 1,
+            height: 13,
+            child: ColoredBox(color: accent.withAlpha(145)),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            region,
+            style: TextStyle(
+              color: paper,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ],
     );
-
     return IgnorePointer(
       child: Semantics(
         key: ApplicationCopyToastKeys.overlay,
         container: true,
         liveRegion: true,
-        label: message,
+        label: region == null ? widget.message : '${widget.message} · $region',
         child: ExcludeSemantics(
           child: Stack(
-            fit: StackFit.expand,
-            children: <Widget>[
-              if (ledger)
-                Align(
+            children: [
+              Positioned(
+                top: spec.geometry.titleStripHeight,
+                left: 8,
+                right: 8,
+                child: Align(
                   alignment: Alignment.topCenter,
-                  child: SizedBox(
-                    height: spec.geometry.titleStripHeight,
-                    child: Center(child: surface),
+                  child: ClipRect(
+                    child: AnimatedBuilder(
+                      animation: motion,
+                      child: label,
+                      builder: (_, text) {
+                        final elapsed =
+                            motion.value * (drop + draw).inMilliseconds;
+                        final entry = const Cubic(.18, .73, .23, 1).transform(
+                          (elapsed / drop.inMilliseconds).clamp(0, 1),
+                        );
+                        final exit = leaving
+                            ? const Cubic(
+                                .4,
+                                0,
+                                .7,
+                                1,
+                              ).transform(1 - motion.value)
+                            : 0.0;
+                        final offset = exit < .5
+                            ? lerpDouble(0, .42, exit * 2)!
+                            : lerpDouble(.42, 1, (exit - .5) * 2)!;
+                        final opacity = exit < .5
+                            ? lerpDouble(1, .8, exit * 2)!
+                            : lerpDouble(.8, 0, (exit - .5) * 2)!;
+                        final stroke = leaving
+                            ? 1.0
+                            : Curves.easeInOut.transform(
+                                ((elapsed - drop.inMilliseconds) /
+                                        draw.inMilliseconds)
+                                    .clamp(0, 1),
+                              );
+                        return FractionalTranslation(
+                          translation: Offset(
+                            0,
+                            leaving ? -offset : (entry - 1) * 1.05,
+                          ),
+                          child: Opacity(
+                            opacity: opacity,
+                            child: CustomPaint(
+                              key: ApplicationCopyToastKeys.surface,
+                              painter: _RibbonSurface(
+                                sakura: sakura,
+                                base: palette.surfaceRaised,
+                                trim: accent,
+                              ),
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 430,
+                                  minHeight: 34,
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 24,
+                                    vertical: 8,
+                                  ),
+                                  child: Stack(
+                                    alignment: Alignment.centerLeft,
+                                    children: [
+                                      text!,
+                                      CustomPaint(
+                                        size: const Size.square(14),
+                                        painter: _DrawCheck(stroke, accent),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                )
-              else
-                Positioned(
-                  top: spec.geometry.titleStripHeight + 12,
-                  left: 0,
-                  right: 0,
-                  child: Center(child: surface),
                 ),
+              ),
             ],
           ),
         ),
@@ -79,224 +235,84 @@ class ApplicationCopyToastOverlay extends StatelessWidget {
   }
 }
 
-class _CopyToastSurface extends StatelessWidget {
-  const _CopyToastSurface({
-    required this.message,
-    required this.spec,
-    required this.standardSettings,
-    this.workspaceVisual,
+class _RibbonSurface extends CustomPainter {
+  const _RibbonSurface({
+    required this.sakura,
+    required this.base,
+    required this.trim,
   });
-
-  final String message;
-  final ThemeSpec spec;
-  final StandardVisualSettings standardSettings;
-  final AppTitleBarVisual? workspaceVisual;
+  final bool sakura;
+  final Color base, trim;
 
   @override
-  Widget build(BuildContext context) {
-    if (workspaceVisual case final visual?) {
-      return Container(
-        key: ApplicationCopyToastKeys.surface,
-        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-        decoration: BoxDecoration(
-          gradient: spec.materials.surfaceRaised,
-          borderRadius: BorderRadius.circular(visual.tabRadius),
-          border: Border.all(color: spec.palette.trimBright),
-          boxShadow: spec.materials.highShadow,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AppVectorGlyph('check', size: 14, color: spec.palette.success),
-            const SizedBox(width: 7),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
-              child: Text(
-                message,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: spec.palette.text,
-                  fontFamily: visual.fontFamily,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ],
-        ),
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    void layer(Rect r, List<Color> colors) {
+      final path = Path()
+        ..moveTo(r.left, r.top)
+        ..lineTo(r.right, r.top)
+        ..lineTo(r.right - 8, 7)
+        ..lineTo(r.right - 12, r.bottom - 4)
+        ..lineTo(r.right - 18, r.bottom)
+        ..lineTo(r.left + 18, r.bottom)
+        ..lineTo(r.left + 12, r.bottom - 4)
+        ..lineTo(r.left + 8, 7)
+        ..close();
+      canvas.drawPath(
+        path,
+        Paint()
+          ..shader = LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: colors,
+          ).createShader(r),
       );
     }
-    final ledger = spec.family == RetainedVisualFamily.illuminatedLedger;
-    final sakura = spec.family == RetainedVisualFamily.sakuraNightGarden;
-    final effectiveHue = spec.family == RetainedVisualFamily.standard
-        ? standardSettings.rainbow
-              ? (standardSettings.accentHue +
-                        DateTime.now().toUtc().millisecondsSinceEpoch /
-                            1000 *
-                            24)
-                    .remainder(360)
-              : standardSettings.accentHue
-        : null;
-    final decoration = switch (spec.family) {
-      RetainedVisualFamily.illuminatedLedger => BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: <Color>[Color(0xFF174D7E), Color(0xFF0A2744)],
-        ),
-        borderRadius: BorderRadius.circular(2),
-        border: Border.all(color: const Color(0xFFD2B15A), width: 1.5),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x69352516),
-            blurRadius: 9,
-            offset: Offset(0, 3),
-          ),
-        ],
-      ),
-      RetainedVisualFamily.sakuraNightGarden => BoxDecoration(
-        gradient: SakuraNightGardenSpec.raisedSurfaceGradient,
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(
-          color: SakuraNightGardenSpec.rosewood.withAlpha(224),
-        ),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x85000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      RetainedVisualFamily.standard => BoxDecoration(
-        gradient: StandardSpec.accentGlass(
-          effectiveHue!,
-          topAlpha: 156,
-          bottomAlpha: 58,
-          neon: standardSettings.neon,
-        ),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: StandardSpec.accentBrush(
-            effectiveHue,
-            alpha: .72,
-            neon: standardSettings.neon,
-          ),
-        ),
-        boxShadow: const <BoxShadow>[
-          BoxShadow(
-            color: Color(0x66000000),
-            blurRadius: 24,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-    };
 
-    final content = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: <Widget>[
-        if (ledger)
-          const SizedBox.square(
-            key: ApplicationCopyToastKeys.ledgerSeal,
-            dimension: 24,
-            child: CustomPaint(
-              painter: LedgerWaxSealPainter(
-                enabled: true,
-                hovered: false,
-                pressed: false,
-                focused: false,
-              ),
-              child: Center(
-                child: AppVectorGlyph(
-                  'check',
-                  size: 10.08,
-                  color: Color(0xFFFFF1BD),
-                  tightBounds: true,
-                ),
-              ),
-            ),
-          )
-        else if (sakura)
-          Container(
-            width: 22,
-            height: 22,
-            decoration: BoxDecoration(
-              gradient: SakuraNightGardenSpec.mossGradient,
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(
-                color: SakuraNightGardenSpec.copperHighlight.withAlpha(172),
-              ),
-            ),
-            child: const Center(
-              child: AppVectorGlyph(
-                'check',
-                size: 11,
-                color: SakuraNightGardenSpec.warmIvory,
-                tightBounds: true,
-              ),
-            ),
-          )
-        else
-          const AppVectorGlyph('check', size: 14, color: Color(0xFFEFFFF0)),
-        const SizedBox(width: 7),
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 340),
-          child: Text(
-            message,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: switch (spec.family) {
-                RetainedVisualFamily.illuminatedLedger => const Color(
-                  0xFFF7EAC7,
-                ),
-                RetainedVisualFamily.sakuraNightGarden =>
-                  SakuraNightGardenSpec.warmIvory,
-                RetainedVisualFamily.standard => const Color(0xFFFFF7D8),
-              },
-              fontFamily: ledger ? 'Georgia' : 'Segoe UI',
-              fontSize: 13,
-              fontWeight: sakura ? FontWeight.w600 : FontWeight.w700,
-            ),
-          ),
-        ),
-      ],
+    layer(
+      rect,
+      sakura
+          ? const [Color(0xff684953), Color(0xff896171), Color(0xffb78889)]
+          : [Color.lerp(base, trim, .4)!, trim],
     );
-
-    final surface = Container(
-      key: ApplicationCopyToastKeys.surface,
-      padding: switch (spec.family) {
-        RetainedVisualFamily.illuminatedLedger => const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 6,
-        ),
-        RetainedVisualFamily.sakuraNightGarden => const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 7,
-        ),
-        RetainedVisualFamily.standard => const EdgeInsets.symmetric(
-          horizontal: 13,
-          vertical: 8,
-        ),
-      },
-      decoration: decoration,
-      child: content,
-    );
-    if (!sakura) return surface;
-    return CustomPaint(
-      foregroundPainter: const SakuraSurfaceToolingPainter(
-        statusRail: false,
-        cornerTooling: true,
-      ),
-      child: CustomPaint(
-        foregroundPainter: const SakuraPlumMaterialPainter(
-          radius: 5,
-          strength: .45,
-        ),
-        child: surface,
-      ),
+    layer(
+      Rect.fromLTRB(1.35, 0, size.width - 1.35, size.height - 1.25),
+      sakura
+          ? const [Color(0xff2d2226), Color(0xff452f36), Color(0xff422f35)]
+          : [base, Color.lerp(base, trim, .12)!],
     );
   }
+
+  @override
+  bool shouldRepaint(_RibbonSurface old) =>
+      old.sakura != sakura || old.base != base || old.trim != trim;
+}
+
+class _DrawCheck extends CustomPainter {
+  const _DrawCheck(this.progress, this.color);
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress == 0) return;
+    final path = Path()
+      ..moveTo(2.2, 7.3)
+      ..lineTo(5.5, 10.6)
+      ..lineTo(12, 3.8);
+    final line = path.computeMetrics().first;
+    canvas.drawPath(
+      line.extractPath(0, line.length * progress),
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.65
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_DrawCheck old) =>
+      old.progress != progress || old.color != color;
 }

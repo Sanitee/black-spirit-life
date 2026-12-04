@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../app/state/planner_application_controller.dart';
 import '../../visual/visual.dart';
+import 'planner_command_geometry.dart';
 import 'planner_contracts.dart';
 import 'planner_keys.dart';
+import 'planner_light_controls.dart';
 import 'planner_quantity_layout.dart';
 import 'planner_shared.dart';
 
@@ -22,7 +24,7 @@ class PlannerView extends StatelessWidget {
     final denseLayout = context.visualTheme.usesDenseSplitLayout;
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
-        controller.state,
+        controller.contentState,
         controller.plan,
         controller.expandedSteps,
       ]),
@@ -41,7 +43,13 @@ class PlannerView extends StatelessWidget {
                   controller: controller,
                   externalActions: externalActions,
                 ),
-                SizedBox(height: denseLayout ? 44 : 33),
+                SizedBox(
+                  height: MediaQuery.textScalerOf(context).scale(11) > 15
+                      ? MediaQuery.textScalerOf(context).scale(11) * 2.5 + 10
+                      : denseLayout
+                      ? 44
+                      : 33,
+                ),
                 Expanded(
                   child: PlannerPlanColumns(
                     actionKey: PlannerActionKeys.p21,
@@ -84,6 +92,7 @@ class _PlannerCommandBand extends StatelessWidget {
     final targetChooser = PlannerTargetChooser(
       controller: controller,
       semanticLabel: 'Choose recipe',
+      recentScope: 'main',
       actionKey: PlannerActionKeys.p01,
       controlHeight: denseLayout ? null : plannerStandardCommandControlHeight,
       target: PlannerCommandTarget(
@@ -150,24 +159,6 @@ class _PlannerCommandBand extends StatelessWidget {
       },
       child: const AppVectorGlyph('calc', size: 23),
     );
-    final fullTarget = PlannerToggle(
-      actionKey: PlannerActionKeys.p05,
-      value: state.ignoreTargetInventory,
-      label: 'Full target amount',
-      onChanged: controller.setFullTargetAmount,
-    );
-    final ignoreOwned = PlannerToggle(
-      actionKey: PlannerActionKeys.p06,
-      value: state.ignoreIngredientInventory,
-      label: 'Ignore owned ingredients',
-      onChanged: controller.setIgnoreOwnedIngredients,
-    );
-    final toggles = Wrap(
-      spacing: 8,
-      runSpacing: 7,
-      alignment: WrapAlignment.end,
-      children: <Widget>[fullTarget, ignoreOwned],
-    );
 
     return FocusTraversalGroup(
       policy: WidgetOrderTraversalPolicy(),
@@ -181,16 +172,39 @@ class _PlannerCommandBand extends StatelessWidget {
         semanticLabel: 'Planner commands',
         child: LayoutBuilder(
           builder: (context, constraints) {
+            final targetWidth = plannerTargetFieldWidth(context, state.target);
+            final standardTargetWidth = targetWidth < 390 ? 390.0 : targetWidth;
+            final extraTargetWidth = standardTargetWidth - 390;
+            final pairWidth = PlannerLightControls.pairWidth(context);
+            final buttonSize = PlannerLightControls.buttonSize(context);
+            final denseHeight = buttonSize + 18 > 72 ? buttonSize + 18 : 72.0;
+            final toggles = PlannerLightControls(
+              fullAmount: state.ignoreTargetInventory,
+              useInventory: !state.ignoreIngredientInventory,
+              onFullAmountChanged: controller.setFullTargetAmount,
+              onUseInventoryChanged: (value) =>
+                  controller.setIgnoreOwnedIngredients(!value),
+              feedbackWidth: constraints.maxWidth < 360
+                  ? constraints.maxWidth
+                  : 360,
+            );
+            final rightMinimum = 190 + pairWidth;
             if (denseLayout &&
                 constraints.maxWidth >= 820 &&
+                constraints.maxWidth >= targetWidth + 186 + 24 + rightMinimum &&
                 textScale <= 1.25) {
+              final available = constraints.maxWidth - 24;
+              final preferred = targetWidth + 186;
+              final normal = available * .48;
+              final recipeWidth = (preferred > normal ? preferred : normal)
+                  .clamp(0.0, available - rightMinimum);
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  Expanded(
-                    flex: 96,
+                  SizedBox(
+                    width: recipeWidth,
                     child: SizedBox(
-                      height: 72,
+                      height: denseHeight,
                       child: LayoutBuilder(
                         builder: (context, leftConstraints) => Stack(
                           children: <Widget>[
@@ -234,11 +248,10 @@ class _PlannerCommandBand extends StatelessWidget {
                   ),
                   const SizedBox(width: 24),
                   Expanded(
-                    flex: 104,
                     child: Padding(
-                      padding: const EdgeInsets.only(left: 20),
+                      padding: const EdgeInsets.only(left: 8),
                       child: SizedBox(
-                        height: 72,
+                        height: denseHeight,
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: <Widget>[
@@ -275,20 +288,7 @@ class _PlannerCommandBand extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            Positioned(
-                              left: 178,
-                              right: 4,
-                              top: 4,
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: <Widget>[
-                                  fullTarget,
-                                  const SizedBox(height: 8),
-                                  ignoreOwned,
-                                ],
-                              ),
-                            ),
+                            Positioned(right: 0, top: 18, child: toggles),
                           ],
                         ),
                       ),
@@ -298,13 +298,13 @@ class _PlannerCommandBand extends StatelessWidget {
               );
             }
             if (!denseLayout &&
-                constraints.maxWidth >= 1110 &&
+                constraints.maxWidth >= 786 + extraTargetWidth + pairWidth &&
                 textScale <= 1.25) {
               return SizedBox(
                 // Labels and the compact controls consume the whole band. The
                 // fields also pass this height into InputDecorator, preventing
                 // an unpainted lower strip from reading as a drop shadow.
-                height: 70,
+                height: buttonSize + 21 > 70 ? buttonSize + 21 : 70,
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: <Widget>[
@@ -313,8 +313,8 @@ class _PlannerCommandBand extends StatelessWidget {
                       top: 1,
                       child: _CommandLabel('Recipe'),
                     ),
-                    const Positioned(
-                      left: 608,
+                    Positioned(
+                      left: 608 + extraTargetWidth,
                       top: 1,
                       child: _CommandLabel('Amount'),
                     ),
@@ -335,53 +335,38 @@ class _PlannerCommandBand extends StatelessWidget {
                     Positioned(
                       left: 70,
                       top: 23,
-                      width: 390,
+                      width: standardTargetWidth,
                       height: plannerStandardCommandControlHeight,
                       child: targetField,
                     ),
                     Positioned(
-                      left: 472,
+                      left: 472 + extraTargetWidth,
                       top: 23,
                       width: 102,
                       height: plannerStandardCommandControlHeight,
                       child: recipes,
                     ),
                     Positioned(
-                      left: 608,
+                      left: 608 + extraTargetWidth,
                       top: 23,
                       width: 86,
                       height: plannerStandardCommandControlHeight,
                       child: amount,
                     ),
                     Positioned(
-                      left: 706,
+                      left: 706 + extraTargetWidth,
                       top: 23,
                       width: 48,
                       height: plannerStandardCommandControlHeight,
                       child: rebuild,
                     ),
-                    Positioned(
-                      left: 786,
-                      right: 0,
-                      top: 0,
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: <Widget>[
-                            fullTarget,
-                            const SizedBox(height: 6),
-                            ignoreOwned,
-                          ],
-                        ),
-                      ),
-                    ),
+                    Positioned(right: 0, top: 21, child: toggles),
                   ],
                 ),
               );
             }
-            if (constraints.maxWidth >= 1100 && textScale <= 1.5) {
+            if (constraints.maxWidth >= 1100 + extraTargetWidth &&
+                textScale <= 1.5) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: <Widget>[
@@ -392,7 +377,7 @@ class _PlannerCommandBand extends StatelessWidget {
                   ),
                   const SizedBox(width: 10),
                   SizedBox(
-                    width: 390,
+                    width: standardTargetWidth,
                     child: _LabeledControl(label: 'Recipe', child: targetField),
                   ),
                   const SizedBox(width: 12),
@@ -402,9 +387,11 @@ class _PlannerCommandBand extends StatelessWidget {
                   const SizedBox(width: 10),
                   SizedBox(width: 48, height: 48, child: rebuild),
                   const SizedBox(width: 12),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 252),
-                    child: toggles,
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: toggles,
+                    ),
                   ),
                 ],
               );
@@ -431,15 +418,36 @@ class _PlannerCommandBand extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                Row(
-                  children: <Widget>[
-                    _LabeledControl(label: 'Amount', child: amount),
-                    const SizedBox(width: 7),
-                    rebuild,
-                    const SizedBox(width: 9),
-                    Expanded(child: toggles),
-                  ],
-                ),
+                if (constraints.maxWidth >=
+                    pairWidth +
+                        (denseLayout ? 78 : 86) *
+                            (textScale > 1.25 ? textScale : 1) +
+                        90)
+                  Row(
+                    children: <Widget>[
+                      _LabeledControl(label: 'Amount', child: amount),
+                      const SizedBox(width: 7),
+                      rebuild,
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: toggles,
+                        ),
+                      ),
+                    ],
+                  )
+                else ...[
+                  Row(
+                    children: [
+                      _LabeledControl(label: 'Amount', child: amount),
+                      const SizedBox(width: 7),
+                      rebuild,
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerRight, child: toggles),
+                ],
               ],
             );
           },

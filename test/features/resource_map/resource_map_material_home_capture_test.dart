@@ -191,7 +191,7 @@ void main() {
               final title = find.text('Resource Map');
               expect(title.hitTestable(), findsOneWidget);
               expect(tester.widget<Text>(title).data, 'Resource Map');
-              expect(tester.widget<Text>(title).style?.fontSize, 17);
+              expect(tester.widget<Text>(title).style?.fontSize, 30);
               final titleParagraph = tester.renderObject<RenderParagraph>(
                 find.descendant(of: title, matching: find.byType(RichText)),
               );
@@ -199,7 +199,7 @@ void main() {
               expect(titleParagraph.didExceedMaxLines, isFalse);
               expect(titleParagraph.overflow, isNot(TextOverflow.ellipsis));
               if (scale == 1) {
-                expect(tester.getSize(title).height, lessThanOrEqualTo(32));
+                expect(tester.getSize(title).height, lessThanOrEqualTo(80));
               }
               for (final action in _homeActions.entries) {
                 final finder = find.byKey(ValueKey(action.key));
@@ -218,7 +218,19 @@ void main() {
                     .hitTestable(),
                 findsOneWidget,
               );
-              expect(find.byType(BackdropFilter), findsNothing);
+              expect(
+                tester
+                    .widget<BackdropFilter>(
+                      find.descendant(
+                        of: find.byKey(
+                          const ValueKey('resource-map-field-desk'),
+                        ),
+                        matching: find.byType(BackdropFilter),
+                      ),
+                    )
+                    .enabled,
+                step.opacity > 0 && step.opacity < 1,
+              );
               expect(tester.widget<Slider>(_opacitySlider).value, step.opacity);
               final bounds = _homeBounds(tester);
               _expectStableHomeBounds(bounds, initialBounds);
@@ -410,9 +422,9 @@ List<Map<String, Object>> _materialProbes(
     for (final entry in _homeActions.entries)
       (() {
         final rect = tester.getRect(find.byKey(ValueKey(entry.key)));
-        // Both patches are below the artwork/text and above the bottom rim.
-        final bayPoint = Offset(rect.left + 21, rect.bottom - 6);
-        final bodyPoint = Offset(rect.right - 22, rect.bottom - 6);
+        // Compare the circular emblem to the bare pane on the same row.
+        final bayPoint = Offset(rect.left + 18, rect.center.dy);
+        final bodyPoint = Offset(rect.right - 22, rect.center.dy);
         final bay = sample(bayPoint), body = sample(bodyPoint);
         final distance = math.sqrt(
           List.generate(

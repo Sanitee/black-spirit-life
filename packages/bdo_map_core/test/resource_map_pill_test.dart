@@ -86,12 +86,24 @@ void main() {
       tester,
     ) async {
       await _open(tester, opacity: .6, selected: selected, layered: true);
-      final factor = selected ? .66 : .48;
+      final factor = selected ? .34 : .15;
       final strength = _strength(.6);
       final gradient = _fill(tester).gradient! as LinearGradient;
       expect(gradient.colors.first.a, closeTo(.96 * strength * factor, .00001));
       expect(gradient.colors.last.a, closeTo(.98 * strength * factor, .00001));
-      _expectShadows(tester, strength, layered: true);
+      expect(
+        find.descendant(
+          of: find.byKey(_first),
+          matching: find.byWidgetPredicate(
+            (w) =>
+                w is DecoratedBox &&
+                w.decoration is BoxDecoration &&
+                ((w.decoration as BoxDecoration).boxShadow?.isNotEmpty ??
+                    false),
+          ),
+        ),
+        findsNothing,
+      );
       expect(find.byType(BackdropFilter), findsNothing);
       expect(find.byType(Opacity), findsNothing);
       final asset = tester.widget<Image>(
@@ -266,13 +278,7 @@ void main() {
     if (diagnosticEarlierResourcePillPaint) return;
     final focus = FocusNode();
     addTearDown(focus.dispose);
-    await _open(
-      tester,
-      opacity: .6,
-      layered: true,
-      copper: true,
-      firstFocus: focus,
-    );
+    await _open(tester, opacity: .6, copper: true, firstFocus: focus);
     final idle = _fill(tester);
     final bounds = tester.getRect(find.byKey(_first));
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
@@ -345,7 +351,7 @@ void main() {
   testWidgets(
     'raised silhouette and contact compress without layout movement',
     (tester) async {
-      await _open(tester, opacity: .7, layered: true);
+      await _open(tester, opacity: .7);
       final bounds = tester.getRect(find.byKey(_first));
       expect(
         _fill(tester).borderRadius,
@@ -382,7 +388,7 @@ void main() {
     debugDisableShadows = false;
     try {
       for (final opacity in [.25, .7, 1.0]) {
-        await _open(tester, opacity: opacity, layered: true);
+        await _open(tester, opacity: opacity);
         final shadow = _shadowDecoration(tester);
         final pixels = await tester.runAsync(() async {
           final recorder = ui.PictureRecorder();

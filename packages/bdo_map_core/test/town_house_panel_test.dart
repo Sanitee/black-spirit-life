@@ -47,7 +47,7 @@ void main() {
       final panel = find.byKey(
         const ValueKey('resource-map-town-housing-1101'),
       );
-      expect(tester.getSize(panel).height, closeTo(205, 1));
+      expect(tester.getSize(panel).height, closeTo(209, 1));
       for (final type in [1, 2, 3]) {
         final goal = find.byKey(ValueKey('house-goal-$type'));
         expect(tester.getSize(goal).height, 40);
@@ -63,7 +63,10 @@ void main() {
             _ => 'Stable',
           }),
         );
-        expect(DefaultTextStyle.of(tester.element(label)).style.fontSize, 14);
+        expect(
+          DefaultTextStyle.of(tester.element(label)).style.fontSize,
+          TownHousePanelMetrics.primary,
+        );
         for (final step in ['minus', 'plus']) {
           expect(
             tester
@@ -93,7 +96,7 @@ void main() {
       expect(find.text('Armor Workshop · Lv. 1'), findsOneWidget);
       expect(find.text('Connection'), findsOneWidget);
       expect(find.text('2 CP'), findsOneWidget);
-      expect(find.byType(BackdropFilter), findsNothing);
+      expect(find.byType(BackdropFilter), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
     for (final scale in [1.0, 2.0]) {
@@ -103,7 +106,7 @@ void main() {
           await tester.pumpWidget(_app(altinova, chrome: chrome, scale: scale));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
-          expect(find.byType(BackdropFilter), findsNothing);
+          expect(find.byType(BackdropFilter), findsOneWidget);
           expect(find.byType(HouseUseIcon), findsWidgets);
           expect(find.text('Invest in'), findsNothing);
           expect(find.textContaining('Max. house'), findsNothing);
@@ -132,10 +135,10 @@ void main() {
     }
   }
   test('housing and resource menus share compact readable density', () {
-    expect(TownHousePanelMetrics.primary, 14);
+    expect(TownHousePanelMetrics.primary, 15);
     expect(TownHousePanelMetrics.artwork, 28);
     expect(TownHousePanelMetrics.rowHeight, 40);
-    expect(ResourceMapPanelMetrics.primary, 14);
+    expect(ResourceMapPanelMetrics.primary, 15);
     expect(ResourceMapPanelMetrics.artwork, 30);
     expect(ResourceMapPanelMetrics.rowHeight, 40);
   });

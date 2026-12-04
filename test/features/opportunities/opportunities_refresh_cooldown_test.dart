@@ -119,7 +119,7 @@ void main() {
   );
 
   test(
-    'Planner reuses Opportunities receipts through five minutes and refreshes only requested expired items',
+    'Planner reuses Opportunities receipts through one hour and refreshes only requested expired items',
     () async {
       final fixture = await _Fixture.create();
       addTearDown(fixture.dispose);
@@ -132,7 +132,7 @@ void main() {
         for (final id in ids) MarketPriceRequest(name: 'Item $id', id: id),
       ];
       final before = fixture.transport.calls;
-      fixture.now = at.add(const Duration(minutes: 4, seconds: 59));
+      fixture.now = at.add(const Duration(minutes: 59, seconds: 59));
       final young = await gateway.fetch(requests);
       expect(fixture.transport.calls, before);
       expect(young.items.every((row) => row.ok && row.fetchedAt == at), isTrue);
@@ -169,7 +169,7 @@ void main() {
     },
   );
 
-  test('quote and preorder reuse keep independent five-minute ages', () async {
+  test('quote and preorder reuse keep independent hourly ages', () async {
     final fixture = await _Fixture.create();
     addTearDown(fixture.dispose);
     await fixture.controller.refresh();

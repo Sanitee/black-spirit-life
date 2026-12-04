@@ -880,7 +880,12 @@ void main() {
       expect(fitted, findsOneWidget, reason: label);
       final fittedWidget = tester.widget<FittedBox>(fitted);
       expect(fittedWidget.fit, BoxFit.scaleDown);
-      expect(fittedWidget.alignment, Alignment.centerLeft);
+      expect(
+        fittedWidget.alignment,
+        spec.family == RetainedVisualFamily.sakuraNightGarden
+            ? Alignment.center
+            : Alignment.centerLeft,
+      );
 
       final titleBox = tester.renderObject<RenderBox>(title);
       final fittedBox = tester.renderObject<RenderBox>(fitted);

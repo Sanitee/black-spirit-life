@@ -1,4 +1,5 @@
 "use strict";
+let fishingActivity;
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
@@ -15,6 +16,10 @@ const state = {
   mapFishNames: [],
   mapFishSuggestions: [],
   mapFishSuggestionIndex: -1,
+  mapFishGroups: [],
+  mapFishItemId: null,
+  mapFishQueryKey: "",
+  mapGrades: new Set(),
   method: { map: "rod", capture: "rod", stats: "rod" },
   captureEquipment: { rod: "Balenos Rod", harpoon: "Thin Harpoon" },
   fishingProfiles: [],
@@ -25,7 +30,7 @@ const state = {
   captureProfileId: "",
   captureAutoFishingReductionPercent: 0,
   captureTimeMode: "duration",
-  timePicker: { target: "", stage: "hour", hour: 0, minute: 0, pendingDate: null, pointerId: null, frame: 0, pendingPoint: null },
+  timePicker: { target: "", stage: "hour", hour: 0, minute: 0, pendingDate: null },
   editingSessionId: "",
   editingProfileDetached: false,
   captureLocation: null,
@@ -33,17 +38,20 @@ const state = {
   captureSuggestions: [],
   captureSuggestionIndex: -1,
   pendingMapLocation: null,
-  locationResolveRequestId: 0,
+  mapPointRequestId: 0,
   files: [],
   review: null,
   sessions: [],
   journalFilters: { mode: "catches", from: "", to: "", status: "all" },
+  calendarDay: null,
+  calendarView: "month",
   salePlanner: { sessionId: "", offers: [], selected: 0 },
+  saleOriginReference: [],
+  saleChannelSettings: null,
   statsSelected: null,
   statsLocation: null,
   statsSuggestions: [],
   statsSuggestionIndex: -1,
-  statsLocationResolveRequestId: 0,
   selectedZone: null,
   selectedPoint: null,
   filteredZones: [],
@@ -95,8 +103,6 @@ const WORLD_UNITS_PER_DISTANCE_PERCENT = 14705;
 
 const els = {};
 let toastTimer = 0;
-let locationResolveTimer = 0;
-let statsLocationResolveTimer = 0;
 let mapRenderFrame = 0;
 let mapPanFrame = 0;
 let mapWheelFrame = 0;
@@ -189,7 +195,7 @@ function cacheElements() {
     "haulTimeMode", "haulDurationPanel", "haulRangePanel", "haulHours", "haulMinutes", "haulDurationCalculated", "haulStartDate", "haulStartTime", "haulStartTimeButton", "haulStartTimeLabel", "haulEndDate", "haulEndTime", "haulEndTimeButton", "haulEndTimeLabel", "haulExcludedHours", "haulExcludedMinutes", "haulRangeCalculated", "timePickerBackdrop", "timePicker", "timePickerTitle", "timePickerClose", "timePickerHour", "timePickerMinute", "timePickerDial", "timePickerNumbers", "timePickerCancel", "timePickerNow", "timePickerDone", "rodGear", "harpoonGear", "tankFiles", "dropZone", "fileList", "scanButton",
     "reviewEmpty", "reviewContent", "reviewCount", "reviewValue", "reviewCoverage", "reviewConfidence", "recognizedFish", "manualFish",
     "manualAddButton", "haulSaleField", "haulSoldAmount", "saveHaulButton", "saveHaulLabel", "journalSummary", "journalList", "journalDateFrom", "journalDateTo", "journalStatusField", "journalStatus", "journalClearFilters", "statsProfile", "statsStyle", "statsEquipment", "statsEquipmentLabel", "statsEquipmentOptions", "statsMastery",
-    "statsLocation", "statsLocationCombobox", "statsLocationClear", "statsLocationSuggestions", "statsLocationMap", "statsLocationMessage", "statsResource", "statsList", "statsDetail", "saleBackdrop", "saleModal", "saleTitle", "saleClose", "saleOrigin", "saleTankValue", "saleBargain", "saleOffers", "saleSoldAt", "saleFinalAmount", "saleChosenSummary", "saleDelete", "saleCancel", "saleSave", "toast", "fishOptions"
+    "statsLocation", "statsLocationCombobox", "statsLocationClear", "statsLocationSuggestions", "statsLocationMap", "statsLocationMessage", "statsResource", "statsList", "statsDetail", "page-calendar", "calendarMonthTitle", "calendarTotals", "calendarDays", "calendarDayTitle", "calendarDaySales", "saleBackdrop", "saleModal", "saleClose", "saleTraders", "saleOffers", "saleClock", "saleFinalAmount", "saleChosenSummary", "saleDelete", "saleSave", "saleEstimate", "toast", "fishOptions"
   ].forEach(id => { els[id] = document.getElementById(id); });
   bindGroupedAmountInputs();
 }
@@ -289,7 +295,31 @@ function restoreUiOpacity() {
   return applyUiOpacity(saved, false);
 }
 
+// Fade only the free space between the last result and the opacity control.
+function bindMapDockFade() {
+  const panel = document.getElementById("mapTools");
+  const footer = panel?.querySelector(".ui-opacity-control");
+  const resultList = document.getElementById("mapResults");
+  const controls = panel?.querySelector(".map-tool-footer");
+  if (!footer || !resultList || !controls || typeof ResizeObserver === "undefined") return;
+  const update = () => {
+    const top = panel.getBoundingClientRect().top;
+    const start = Math.max(resultList.getBoundingClientRect().bottom, controls.getBoundingClientRect().bottom) - top;
+    const end = footer.getBoundingClientRect().top - top;
+    const gap = end - start;
+    if (gap > 70) {
+      const transition = Math.min(84, gap * .46);
+      panel.style.setProperty("--dock-mask", `linear-gradient(to bottom, black ${start}px, transparent ${start + transition}px, transparent ${end - transition}px, black ${end}px)`);
+    } else {
+      panel.style.removeProperty("--dock-mask");
+    }
+  };
+  const observer = new ResizeObserver(update);
+  [panel, footer, controls, resultList].forEach(element => observer.observe(element));
+}
+
 function bindUiOpacity() {
+  bindMapDockFade();
   if (!els.uiOpacity) return;
   els.uiOpacity.addEventListener("input", event => applyUiOpacity(event.target.value, false));
   els.uiOpacity.addEventListener("change", event => applyUiOpacity(event.target.value, true));
@@ -300,6 +330,7 @@ async function request(url, options = {}) {
   const headers = new Headers(options.headers || {});
   headers.set(API_TOKEN_HEADER, API_TOKEN);
   const response = await fetch(url, { ...options, headers });
+  if (response.status === 204) return null;
   const contentType = response.headers.get("content-type") || "";
   const payload = contentType.includes("application/json") ? await response.json() : await response.text();
   if (!response.ok) {
@@ -321,10 +352,16 @@ function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>'"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" })[char]);
 }
 
+const numberFormats = new Map();
 function number(value, maximumFractionDigits = 0) {
   const n = Number(value);
   if (!Number.isFinite(n)) return "—";
-  return new Intl.NumberFormat("de-DE", { maximumFractionDigits }).format(n);
+  let formatter = numberFormats.get(maximumFractionDigits);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat("de-DE", { maximumFractionDigits });
+    numberFormats.set(maximumFractionDigits, formatter);
+  }
+  return formatter.format(n);
 }
 
 
@@ -525,7 +562,44 @@ function markCaptureSetupCustom() {
   }
 }
 
+function captureKeepFrom(session) {
+  const value = session.keepFrom ?? session.keep_from;
+  return ["all","green","blue","yellow","red"].includes(value) ? value : "unknown";
+}
+
+function keepFromLabel(keep) {
+  return ({all:"Keep all fish",green:"Green and up",blue:"Blue and up",yellow:"Yellow and up",red:"Red only"})[keep] || "Discard not recorded";
+}
+
+function syncDiscardControls() {
+  if (!els.haulKeep) return;
+  for (const button of $$("[data-discard-keep]")) button.setAttribute("aria-pressed",String(button.dataset.discardKeep === els.haulKeep.value));
+  const summary = document.querySelector(".haul-discard-summary");
+  if (summary) summary.textContent = keepFromLabel(els.haulKeep.value);
+}
+
+function bindDiscardControls() {
+  const buttons = $$("[data-discard-keep]");
+  const choose = button => {
+    els.haulKeep.value = button.dataset.discardKeep;
+    els.haulKeep.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+  for (const button of buttons) {
+    button.addEventListener("click",()=>choose(button));
+    button.addEventListener("keydown",event=>{
+      if (!["ArrowLeft","ArrowRight","Home","End"].includes(event.key)) return;
+      event.preventDefault();
+      const index = event.key === "Home" ? 0 : event.key === "End" ? buttons.length-1
+        : (buttons.indexOf(button)+(event.key === "ArrowRight" ? 1 : -1)+buttons.length)%buttons.length;
+      choose(buttons[index]);buttons[index].focus();
+    });
+  }
+  els.haulKeep.addEventListener("change",syncDiscardControls);
+  syncDiscardControls();
+}
+
 function updateFishingMetrics() {
+  syncDiscardControls();
   const rod = state.method.capture === "rod";
   const afk = els.haulStyle.value === "afk";
   els.fishingMetrics.classList.toggle("is-hidden", !rod);
@@ -1159,15 +1233,13 @@ function normalizeBootstrap(raw) {
   state.map.width = Number(map.width || map.image_size_x || 11560);
   state.map.height = Number(map.height || map.image_size_y || 10540);
   state.map.tileSize = Number(map.tileSize || map.tile_size_px || 512);
-  const worldTransform = map.worldTransform || map.world_transform || null;
-  state.map.worldTransform = worldTransform && [worldTransform.left, worldTransform.top, worldTransform.sectorPerPixel, worldTransform.positionFactor].every(value => Number.isFinite(Number(value)))
-    ? {
-        left: Number(worldTransform.left),
-        top: Number(worldTransform.top),
-        sectorPerPixel: Number(worldTransform.sectorPerPixel),
-        positionFactor: Number(worldTransform.positionFactor),
-      }
-    : null;
+  const transform = map.worldTransform || map.world_transform || {};
+  const left = finiteNumberOrNull(transform.left);
+  const top = finiteNumberOrNull(transform.top);
+  const sectorPerPixel = finiteNumberOrNull(transform.sectorPerPixel);
+  const positionFactor = finiteNumberOrNull(transform.positionFactor);
+  state.map.worldTransform = left != null && top != null && sectorPerPixel > 0 && positionFactor > 0
+    ? { left, top, sectorPerPixel, positionFactor } : null;
 
   const zones = Array.isArray(raw.zones) ? raw.zones : [];
   state.zones = zones.map(zone => {
@@ -1271,12 +1343,21 @@ function populateOptions() {
 }
 
 function navigate(page) {
+  if (page !== "capture" && state.timePicker.target) closeTimePicker(false, false);
+  window.BslGamePins?.close();
+  dismissSalePicker();
+  closeMapFilters();
   if (page !== "map" && state.pendingMapLocation) {
     state.pendingMapLocation = null;
     els.captureMapPrompt.classList.add("is-hidden");
   }
   $$(".page").forEach(node => node.classList.toggle("is-active", node.id === `page-${page}`));
-  $$(".nav-button").forEach(node => node.classList.toggle("is-active", node.dataset.page === page));
+  $$(".nav-button").forEach(node => {
+    const active = node.dataset.page === page;
+    node.classList.toggle("is-active", active);
+    if (active) node.setAttribute("aria-current","page");
+    else node.removeAttribute("aria-current");
+  });
   updateDesktopScaling();
   if (page === "map") {
     window.requestAnimationFrame(() => {
@@ -1286,6 +1367,10 @@ function navigate(page) {
   }
   if (page === "journal") loadJournal().catch(error => showToast(error.message, true));
   if (page === "stats") Promise.all([loadSessions(), loadFishingProfiles()]).then(() => { refreshProfileOptions(); refreshEquipmentOptions(); renderStats(); }).catch(error => showToast(error.message, true));
+  if (page === "calendar") {
+    renderSalesCalendar();
+    loadSessions().then(renderSalesCalendar).catch(error => showToast(error.message, true));
+  }
 }
 
 function setCaptureStyle(style) {
@@ -1323,18 +1408,140 @@ function localDateTimeParts(value) {
   };
 }
 
+// Shared Fishing date cells, dial positions and short hand movement.
+const fishingDateTimeUi = {
+  days(month) {
+    const [year,number] = month.split("-").map(Number);
+    const first = new Date(Date.UTC(year,number-1,1)), offset = (first.getUTCDay()+6)%7;
+    return Array.from({length:42},(_,index)=>{
+      const date = new Date(Date.UTC(year,number-1,index-offset+1));
+      return {key:date.toISOString().slice(0,10),day:date.getUTCDate(),outside:date.getUTCMonth()!==number-1};
+    });
+  },
+  ticks(stage) {
+    return Array.from({length:12},(_,index)=>({value:stage === "hour" ? index : index*5,
+      label:stage === "hour" ? String(index || 12) : String(index*5).padStart(2,"0"),
+      x:50+Math.sin(index*Math.PI/6)*37,y:50-Math.cos(index*Math.PI/6)*37}));
+  },
+  angle(previous,choice,stage) {
+    const next = choice*(stage === "hour" ? 30 : 6);
+    return previous == null ? next : previous+((next-previous+180)%360+360)%360-180;
+  },
+  animate(numbers) {
+    if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) numbers.animate(
+      [{opacity:.25,transform:"scale(.97)"},{opacity:1,transform:"none"}],
+      {duration:280,easing:"cubic-bezier(.22,.65,.25,1)"});
+  },
+};
+
+function bindFishingDial(host, options) {
+  let drag = null;
+  let frame = 0;
+  let point = null;
+
+  function follow(event) {
+    const {dial, stage} = drag;
+    const rect = dial.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dx = event.clientX - rect.left - rect.width / 2;
+    const dy = event.clientY - rect.top - rect.height / 2;
+    // The pivot has no direction. Keep the current mark until the pointer moves away.
+    if (dx * dx + dy * dy <= 1) return;
+    const steps = stage === "hour" ? 12 : 60;
+    const position = (Math.atan2(dx, -dy) * steps / (2 * Math.PI) + steps) % steps;
+    const value = Math.round(position) % steps;
+    if (stage === "minute") {
+      if (drag.heldMinute != null) {
+        // Hold slightly past halfway so a small reversal between two ticks
+        // doesn't flick the hand back. Measure across 59/00 the same way.
+        const distance = Math.abs(position - drag.heldMinute);
+        if (Math.min(distance, steps - distance) < 0.65) return;
+      }
+      drag.heldMinute = value;
+    }
+    if (options.value(stage) !== value) options.select(stage, value);
+  }
+
+  function cancel() {
+    if (frame) window.cancelAnimationFrame(frame);
+    frame = 0;
+    point = null;
+    if (!drag) return;
+    const {dial, id} = drag;
+    drag = null;
+    dial.classList.remove("is-dragging", "dial-snapping", "minute-drag");
+    if (dial.hasPointerCapture(id)) dial.releasePointerCapture(id);
+  }
+
+  host.addEventListener("pointerdown", event => {
+    const dial = event.target.closest(".fishing-clock-dial");
+    if (!dial || event.button !== 0 || !event.isPrimary || drag) return;
+    const stage = options.stage();
+    if (!stage) return;
+    event.preventDefault();
+    dial.focus({preventScroll:true});
+    drag = {dial, id:event.pointerId, stage, heldMinute:null};
+    dial.setPointerCapture(event.pointerId);
+    dial.classList.add("is-dragging");
+    if (stage === "minute") dial.classList.add("minute-drag");
+    follow(event);
+  }, true);
+  host.addEventListener("pointermove", event => {
+    if (drag?.id !== event.pointerId) return;
+    point = event;
+    if (!frame) frame = window.requestAnimationFrame(() => {
+      frame = 0;
+      if (!drag || options.stage() !== drag.stage) return cancel();
+      // Latch immediately on press, then ease only the movement between ticks.
+      drag.dial.classList.add("dial-snapping");
+      follow(point);
+    });
+  });
+  host.addEventListener("pointerup", event => {
+    if (drag?.id !== event.pointerId) return;
+    const stage = drag.stage;
+    const active = options.stage() === stage;
+    if (active) follow(event);
+    cancel();
+    if (active && stage === "hour") options.advance();
+  });
+  for (const type of ["pointercancel", "lostpointercapture"]) {
+    host.addEventListener(type, event => { if (drag?.id === event.pointerId) cancel(); });
+  }
+  // Pointer release handles physical clicks. Leave keyboard clicks on the numbers intact.
+  host.addEventListener("click", event => {
+    if (event.detail && event.target.closest(".fishing-clock-dial")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  window.addEventListener("blur", cancel);
+  return cancel;
+}
+
+let cancelCaptureDial;
+let cancelSaleDial;
+
+const captureStampDate = new Intl.DateTimeFormat("en-GB",{day:"numeric",month:"short",year:"numeric"});
+
 function setCaptureClockValue(target, value = "") {
   const normalized = /^([01]\d|2[0-3]):[0-5]\d$/.test(String(value)) ? String(value) : "";
   const input = target === "end" ? els.haulEndTime : els.haulStartTime;
   const label = target === "end" ? els.haulEndTimeLabel : els.haulStartTimeLabel;
   const button = target === "end" ? els.haulEndTimeButton : els.haulStartTimeButton;
   input.value = normalized;
-  label.textContent = normalized || "--:--";
-  button.classList.toggle("has-value", Boolean(normalized));
+  const date = target === "end" ? els.haulEndDate.value : els.haulStartDate.value;
+  const stamp = localDateTime(date,normalized);
+  label.textContent = stamp ? normalized : "Choose date";
+  button.querySelector("[data-stamp-date]").textContent = stamp ? captureStampDate.format(stamp) : "";
+  button.setAttribute("aria-expanded", String(state.timePicker.target === target));
+  button.setAttribute("aria-label",`${target === "end" ? "End" : "Start"}, ${stamp ? captureStampDate.format(stamp)+" "+normalized : "choose date and time"}`);
+  button.classList.toggle("has-value", Boolean(stamp));
 }
 
 function setCaptureTimeMode(mode) {
   const normalized = mode === "range" ? "range" : "duration";
+  if (normalized !== "range" && state.timePicker.target) closeTimePicker(false, false);
   state.captureTimeMode = normalized;
   els.haulTimeMode.value = normalized;
   $$('[data-time-mode]').forEach(button => {
@@ -1372,10 +1579,14 @@ function localDateTime(dateValue, timeValue) {
     0,
     0,
   );
-  return Number.isNaN(value.getTime()) ? null : value;
+  return Number.isNaN(value.getTime()) || value.getFullYear() !== Number(dateMatch[1])
+    || value.getMonth() !== Number(dateMatch[2])-1 || value.getDate() !== Number(dateMatch[3])
+    || value.getHours() !== Number(timeMatch[1]) || value.getMinutes() !== Number(timeMatch[2]) ? null : value;
 }
 
 function captureTimeDetails() {
+  const recorded = fishingActivity?.capture();
+  if (recorded) return recorded;
   if (state.captureTimeMode !== "range") {
     const rawHours = String(els.haulHours.value || "").trim();
     const rawMinutes = String(els.haulMinutes.value || "").trim();
@@ -1396,18 +1607,18 @@ function captureTimeDetails() {
   const hasAny = values.some(Boolean) || Boolean(rawExcludedHours || rawExcludedMinutes);
   if (!hasAny) return { durationMinutes: null, excludedMinutes: 0, startedAt: null, endedAt: null };
   if (!values.every(Boolean)) {
-    const missingControl = !els.haulStartDate.value ? els.haulStartDate
+    const missingControl = !els.haulStartDate.value ? els.haulStartTimeButton
       : !els.haulStartTime.value ? els.haulStartTimeButton
-      : !els.haulEndDate.value ? els.haulEndDate
+      : !els.haulEndDate.value ? els.haulEndTimeButton
       : els.haulEndTimeButton;
     return { incomplete: true, error: "Choose both the start and end date and time.", focus: missingControl };
   }
   const started = localDateTime(els.haulStartDate.value, els.haulStartTime.value);
   const ended = localDateTime(els.haulEndDate.value, els.haulEndTime.value);
-  if (!started || !ended) return { error: "Choose valid start and end times.", focus: els.haulStartDate };
+  if (!started || !ended) return { error: "Choose valid start and end times.", focus: els.haulStartTimeButton };
   const grossMinutes = Math.round((ended.getTime() - started.getTime()) / 60000);
-  if (grossMinutes <= 0) return { error: "The end time must be later than the start time.", focus: els.haulEndDate };
-  if (grossMinutes > MAX_SESSION_MINUTES) return { error: "A fishing session can be at most 7 days.", focus: els.haulEndDate };
+  if (grossMinutes <= 0) return { error: "The end time must be later than the start time.", focus: els.haulEndTimeButton };
+  if (grossMinutes > MAX_SESSION_MINUTES) return { error: "A fishing session can be at most 7 days.", focus: els.haulEndTimeButton };
   const excludedHours = Number(rawExcludedHours || 0);
   const excludedMinutePart = Number(rawExcludedMinutes || 0);
   if (!Number.isInteger(excludedHours) || !Number.isInteger(excludedMinutePart) || excludedHours < 0 || excludedMinutePart < 0 || excludedMinutePart > 59) {
@@ -1428,6 +1639,8 @@ function captureTimeDetails() {
 }
 
 function updateCaptureTimeDisplays() {
+  setCaptureClockValue("start",els.haulStartTime.value);
+  setCaptureClockValue("end",els.haulEndTime.value);
   const directHours = Math.max(0, Number(els.haulHours.value || 0));
   const directMinutes = Math.max(0, Number(els.haulMinutes.value || 0));
   const directTotal = Number.isFinite(directHours + directMinutes) ? directHours * 60 + directMinutes : 0;
@@ -1441,27 +1654,22 @@ function updateCaptureTimeDisplays() {
 function renderTimePickerFace() {
   const picker = state.timePicker;
   const isHour = picker.stage === "hour";
-  const entries = [];
-  if (isHour) {
-    for (let value = 1; value <= 12; value += 1) entries.push({ value, label: String(value), radius: 105, inner: false });
-    for (let value = 13; value <= 23; value += 1) entries.push({ value, label: String(value), radius: 65, inner: true });
-    entries.push({ value: 0, label: "00", radius: 65, inner: true });
-  } else {
-    for (let value = 0; value < 60; value += 5) entries.push({ value, label: padTimePart(value), radius: 105, inner: false });
-  }
-  const center = 134;
-  els.timePickerNumbers.innerHTML = entries.map(entry => {
-    const clockStep = isHour ? entry.value % 12 : entry.value / 5;
-    const angle = clockStep * 30 * Math.PI / 180;
-    const left = center + Math.sin(angle) * entry.radius;
-    const top = center - Math.cos(angle) * entry.radius;
-    return `<span class="time-picker-number ${entry.inner ? "is-inner" : ""}" data-clock-value="${entry.value}" style="left:${left.toFixed(2)}px;top:${top.toFixed(2)}px">${entry.label}</span>`;
-  }).join("");
+  els.timePickerNumbers.innerHTML = fishingDateTimeUi.ticks(picker.stage).map(entry =>
+    `<button type="button" class="time-picker-number fishing-clock-number" data-clock-value="${entry.value}" style="left:${entry.x}%;top:${entry.y}%">${entry.label}</button>`).join("");
   els.timePickerDial.dataset.stage = picker.stage;
+  els.timePickerDial.setAttribute("aria-label",isHour ? "Choose an hour" : "Choose a minute");
   updateTimePickerVisual();
 }
 
+function updateStagedStamp() {
+  const picker = state.timePicker;
+  const date = new Date(picker.pendingDate+"T12:00:00");
+  $("[data-staged-stamp]",els.timePicker).textContent =
+    captureStampDate.format(date) + " · " + padTimePart(picker.hour) + ":" + padTimePart(picker.minute);
+}
+
 function updateTimePickerVisual() {
+  updateStagedStamp();
   const picker = state.timePicker;
   els.timePickerHour.textContent = padTimePart(picker.hour);
   els.timePickerMinute.textContent = padTimePart(picker.minute);
@@ -1469,20 +1677,87 @@ function updateTimePickerVisual() {
   els.timePickerMinute.classList.toggle("is-active", picker.stage === "minute");
   els.timePickerHour.setAttribute("aria-pressed", String(picker.stage === "hour"));
   els.timePickerMinute.setAttribute("aria-pressed", String(picker.stage === "minute"));
-  const selectedValue = picker.stage === "hour" ? picker.hour : Math.round(picker.minute / 5) * 5 % 60;
+  const selectedValue = picker.stage === "hour" ? picker.hour % 12 : picker.minute;
   $$('[data-clock-value]', els.timePickerNumbers).forEach(label => label.classList.toggle("is-selected", Number(label.dataset.clockValue) === selectedValue));
-  const angle = picker.stage === "hour" ? (picker.hour % 12) * 30 : picker.minute * 6;
-  const innerHour = picker.stage === "hour" && (picker.hour === 0 || picker.hour >= 13);
-  els.timePickerDial.style.setProperty("--clock-angle", `${angle}deg`);
-  els.timePickerDial.style.setProperty("--clock-hand", `${innerHour ? 65 : 105}px`);
+  const period = $('[data-capture-periods]',els.timePicker), precision = $('[data-capture-precision]',els.timePicker);
+  period.hidden = picker.stage !== "hour";precision.hidden = picker.stage !== "minute";
+  for (const button of $$('[data-capture-period]',period)) button.setAttribute("aria-pressed",String(Number(button.dataset.capturePeriod)===Math.floor(picker.hour/12)*12));
+  const minuteInput = $('[data-capture-minute]',precision);
+  if (document.activeElement !== minuteInput) minuteInput.value = padTimePart(picker.minute);
+  picker.handDegrees = fishingDateTimeUi.angle(picker.handDegrees,selectedValue,picker.stage);
+  els.timePickerDial.style.setProperty("--angle",`${picker.handDegrees}deg`);
+}
+
+function renderCaptureCalendar() {
+  const picker = state.timePicker;
+  const month = new Date(picker.month+"-01T12:00:00");
+  const panel = $('[data-capture-panel="date"]',els.timePicker);
+  $(".capture-picker-month strong",panel).textContent = calendarMonthLabel.format(month);
+  $(".capture-picker-days",panel).innerHTML = fishingDateTimeUi.days(picker.month).map(({key,day,outside})=>
+    `<button type="button" data-capture-day="${key}" tabindex="${key === picker.calendarFocus ? 0 : -1}" aria-pressed="${key === picker.pendingDate}" aria-label="${calendarDayLabel.format(new Date(key+"T12:00:00"))}"${outside ? ' class="outside"' : ""}>${day}</button>`).join("");
+}
+
+function capturePickerStep(step) {
+  const picker = state.timePicker;
+  cancelCaptureDial?.();
+  picker.step = step;
+  for (const [selector,active] of [["[data-capture-back]",step === "date"],["[data-capture-time]",step === "time"]]) {
+    $(selector,els.timePicker).setAttribute("aria-pressed",String(active));
+  }
+  updateStagedStamp();
+  for (const panel of $$('[data-capture-panel]',els.timePicker)) panel.hidden = panel.dataset.capturePanel !== step;
+  els.timePickerDone.hidden = step === "date";
+  els.timePickerTitle.textContent = picker.target === "end" ? "End" : "Start";
+  $('.capture-picker-error',els.timePicker).hidden = true;
+  if (step === "date") {
+    picker.calendarFocus = picker.pendingDate;
+    picker.month = picker.pendingDate.slice(0,7);
+    renderCaptureCalendar();
+  } else {
+    selectTimePickerStage("hour");
+  }
+  const panel = $(`[data-capture-panel="${step}"]`,els.timePicker);
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) panel.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'translateY(0)'}],{duration:170,easing:'cubic-bezier(.2,.7,.25,1)'});
+  window.requestAnimationFrame(()=>{
+    if (!picker.target || picker.step !== step) return;
+    if (step === "date") $('[data-capture-day][tabindex="0"]',panel)?.focus({preventScroll:true});
+    else els.timePickerDial.focus({preventScroll:true});
+  });
+}
+
+function chooseCaptureDay(key) {
+  state.timePicker.pendingDate = key;
+  capturePickerStep("time");
+}
+
+function captureCalendarKey(event) {
+  const button = event.target.closest('[data-capture-day]');
+  if (!button) return;
+  const shifts = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
+  let date = new Date(button.dataset.captureDay+"T12:00:00");
+  if (Object.hasOwn(shifts,event.key)) date = calendarDate(date,shifts[event.key]);
+  else if (event.key === "Home") date = calendarWeekRange(date).start;
+  else if (event.key === "End") date = calendarWeekRange(date).end;
+  else return;
+  event.preventDefault();
+  const picker = state.timePicker;
+  picker.calendarFocus = localDateTimeParts(date).date;
+  picker.month = picker.calendarFocus.slice(0,7);
+  renderCaptureCalendar();
+  $('[data-capture-day][tabindex="0"]',els.timePicker)?.focus();
 }
 
 function selectTimePickerStage(stage) {
-  state.timePicker.stage = stage === "minute" ? "minute" : "hour";
+  const next = stage === "minute" ? "minute" : "hour", changed = state.timePicker.stage !== next;
+  cancelCaptureDial?.();
+  state.timePicker.stage = next;
   renderTimePickerFace();
+  if (changed) fishingDateTimeUi.animate(els.timePickerNumbers);
 }
 
 function openTimePicker(target) {
+  if (state.timePicker.target === target) { closeTimePicker(false); return; }
+  cancelCaptureDial?.();
   const input = target === "end" ? els.haulEndTime : els.haulStartTime;
   const existing = /^(\d{2}):(\d{2})$/.exec(input.value);
   const now = new Date();
@@ -1490,16 +1765,14 @@ function openTimePicker(target) {
   state.timePicker.hour = existing ? Number(existing[1]) : now.getHours();
   state.timePicker.minute = existing ? Number(existing[2]) : now.getMinutes();
   // Stage the end-date fallback too, so opening/cancelling never edits the form.
-  state.timePicker.pendingDate = target === "end" ? els.haulEndDate.value || els.haulStartDate.value || null : null;
-  state.timePicker.pointerId = null;
-  state.timePicker.pendingPoint = null;
-  els.timePickerTitle.textContent = state.timePicker.target === "end" ? "End time" : "Start time";
+  state.timePicker.pendingDate = (target === "end" ? els.haulEndDate.value || els.haulStartDate.value : els.haulStartDate.value) || localDateTimeParts(now).date;
+  state.timePicker.handDegrees = null;
+  updateCaptureTimeDisplays();
   els.timePicker.classList.toggle("is-end-time", state.timePicker.target === "end");
   els.timePickerNow.hidden = state.timePicker.target !== "end";
   els.timePickerBackdrop.classList.remove("is-hidden");
   els.timePickerBackdrop.setAttribute("aria-hidden", "false");
-  selectTimePickerStage("hour");
-  window.requestAnimationFrame(() => els.timePickerDial.focus());
+  capturePickerStep("date");
 }
 
 function setTimePickerNow() {
@@ -1509,82 +1782,37 @@ function setTimePickerNow() {
   picker.pendingDate = localDateTimeParts(now).date;
   picker.hour = now.getHours();
   picker.minute = now.getMinutes();
-  if (picker.frame) window.cancelAnimationFrame(picker.frame);
-  picker.frame = 0;
-  picker.pendingPoint = null;
-  if (picker.pointerId != null) {
-    try { els.timePickerDial.releasePointerCapture(picker.pointerId); } catch {}
-  }
-  picker.pointerId = null;
-  els.timePickerDial.classList.remove("is-dragging");
+  capturePickerStep("time");
   selectTimePickerStage("minute");
   els.timePickerDial.focus();
 }
 
-function closeTimePicker(commit = false) {
+function closeTimePicker(commit = false, restoreFocus = true) {
   if (!state.timePicker.target) return;
   const target = state.timePicker.target;
   const restoreButton = target === "end" ? els.haulEndTimeButton : els.haulStartTimeButton;
   if (commit) {
-    if (target === "end" && state.timePicker.pendingDate) els.haulEndDate.value = state.timePicker.pendingDate;
+    const picker = state.timePicker;
+    const time = `${padTimePart(picker.hour)}:${padTimePart(picker.minute)}`;
+    if (picker.step !== "time" || !localDateTime(picker.pendingDate,time)) {
+      const error = $('.capture-picker-error',els.timePicker);
+      error.textContent = "Choose a valid local time.";error.hidden = false;return;
+    }
+    (target === "end" ? els.haulEndDate : els.haulStartDate).value = picker.pendingDate;
     setCaptureClockValue(target, `${padTimePart(state.timePicker.hour)}:${padTimePart(state.timePicker.minute)}`);
   }
-  if (state.timePicker.frame) window.cancelAnimationFrame(state.timePicker.frame);
-  state.timePicker.frame = 0;
-  state.timePicker.pendingPoint = null;
-  state.timePicker.pointerId = null;
+  cancelCaptureDial?.();
   state.timePicker.pendingDate = null;
   state.timePicker.target = "";
   els.timePickerDial.classList.remove("is-dragging");
   els.timePickerBackdrop.classList.add("is-hidden");
   els.timePickerBackdrop.setAttribute("aria-hidden", "true");
   updateCaptureTimeDisplays();
-  restoreButton.focus();
-}
-
-function applyTimePickerPoint(point) {
-  if (!state.timePicker.target || !point) return;
-  const rect = els.timePickerDial.getBoundingClientRect();
-  const dx = point.x - (rect.left + rect.width / 2);
-  const dy = point.y - (rect.top + rect.height / 2);
-  const distance = Math.hypot(dx, dy);
-  const angle = (Math.atan2(dx, -dy) + Math.PI * 2) % (Math.PI * 2);
-  if (state.timePicker.stage === "hour") {
-    const clockIndex = Math.round(angle / (Math.PI * 2) * 12) % 12;
-    const inner = distance < rect.width * .32;
-    state.timePicker.hour = inner ? (clockIndex === 0 ? 0 : clockIndex + 12) : (clockIndex === 0 ? 12 : clockIndex);
-  } else {
-    state.timePicker.minute = Math.round(angle / (Math.PI * 2) * 60) % 60;
-  }
-  updateTimePickerVisual();
-}
-
-function scheduleTimePickerPoint(event) {
-  state.timePicker.pendingPoint = { x: event.clientX, y: event.clientY };
-  if (state.timePicker.frame) return;
-  state.timePicker.frame = window.requestAnimationFrame(() => {
-    state.timePicker.frame = 0;
-    const point = state.timePicker.pendingPoint;
-    state.timePicker.pendingPoint = null;
-    applyTimePickerPoint(point);
-  });
-}
-
-function finishTimePickerPointer(event) {
-  if (state.timePicker.pointerId !== event.pointerId) return;
-  if (state.timePicker.frame) window.cancelAnimationFrame(state.timePicker.frame);
-  state.timePicker.frame = 0;
-  applyTimePickerPoint({ x: event.clientX, y: event.clientY });
-  state.timePicker.pendingPoint = null;
-  state.timePicker.pointerId = null;
-  els.timePickerDial.classList.remove("is-dragging");
-  try { els.timePickerDial.releasePointerCapture(event.pointerId); } catch {}
-  if (state.timePicker.stage === "hour") window.setTimeout(() => {
-    if (state.timePicker.target && state.timePicker.stage === "hour") selectTimePickerStage("minute");
-  }, 90);
+  if (restoreFocus) restoreButton.focus({preventScroll:true});
 }
 
 function updateHaulEditPresentation() {
+  fishingActivity?.render();
   const editing = Boolean(state.editingSessionId);
   els.haulPageTitle.textContent = editing ? "Edit haul" : "Add a haul";
   els.haulPageDescription.textContent = editing
@@ -1658,8 +1886,10 @@ async function editSession(id) {
   const equipment = session.equipment || (method === "harpoon" ? "Thin Harpoon" : "Balenos Rod");
   const profileId = String(session.profileId || session.profile_id || session.setupId || session.setup_id || "");
   state.editingSessionId = String(session.id);
+  fishingActivity?.editHaul(session.activity || null);
   const recordedSale = sessionSale(session);
-  const recordedAmount = recordedSale?.finalAmount != null ? String(recordedSale.finalAmount) : "";
+  const recordedAmount = recordedSale?.finalAmount != null && recordedSale.details?.kind !== "estimated"
+    ? String(recordedSale.finalAmount) : "";
   els.haulSoldAmount.value = recordedAmount === "" ? "" : number(recordedAmount);
   els.haulSoldAmount.dataset.original = recordedAmount;
   state.editingProfileDetached = false;
@@ -1675,7 +1905,7 @@ async function editSession(id) {
     ? (Number.isFinite(savedReduction) ? savedReduction : Number.isFinite(savedDelay) ? Math.max(0, Math.min(66.67, (1 - savedDelay / 180) * 100)) : 0)
     : 0;
   els.haulResourceLevel.value = method === "rod" ? String(session.resourceLevel || session.resource_level || "") : "";
-  els.haulKeep.value = session.keepFrom || session.keep_from || "all";
+  els.haulKeep.value = session.keepFrom ?? session.keep_from ?? "";
   const duration = Math.max(0, Number(session.durationMinutes ?? session.duration_minutes) || 0);
   const excluded = Math.max(0, Number(session.excludedMinutes ?? session.excluded_minutes) || 0);
   const startedAt = session.startedAt || session.started_at || "";
@@ -1792,13 +2022,57 @@ function bindJournal() {
     renderJournal();
   });
   els.saleClose.addEventListener("click", closeSalePlanner);
-  els.saleCancel.addEventListener("click", closeSalePlanner);
-  els.saleBackdrop.addEventListener("pointerdown", event => { if (event.target === els.saleBackdrop) closeSalePlanner(); });
-  els.saleFinalAmount.addEventListener("input", renderSaleChosenSummary);
-  els.saleSave.addEventListener("click", saveRecordedSale);
+  els.saleBackdrop.addEventListener("pointerdown", event => {
+    if (event.target === els.saleBackdrop) closeSalePlanner();
+    else if (openSalePicker && !openSalePicker.panel.contains(event.target)
+      && !openSalePicker.button.contains(event.target)) dismissSalePicker();
+  });
+  els.saleModal.addEventListener("scroll", positionSalePicker);
+  window.addEventListener("resize", positionSalePicker);
+  els.saleTraders.addEventListener("change", event => {
+    if (event.target.matches("[data-sale-origin]")) changeSaleOrigin(event.target.value);
+    else if (event.target.closest(".sale-channel-controls")) changeSaleChannelField(event.target);
+    else changeSaleTrader(event);
+  });
+  els.saleTraders.addEventListener("click", event => {
+    const picker = event.target.closest("[data-sale-picker]");
+    if (picker) showSalePicker(picker);
+    const channel = event.target.closest("[data-sale-channel]");
+    if (channel) selectSaleMarket(Number(channel.dataset.saleChannel), true);
+    if (event.target.closest("[data-pin-sale-channel]")) toggleSaleChannelPin();
+    const plan = event.target.closest("[data-sale-plan]");
+    if (plan && !state.salePlanner.saving) {
+      state.salePlanner.planMode = plan.dataset.salePlan;
+      state.salePlanner.planMarket = saleMarketKey(saleMarket(state.salePlanner.market));
+      updateSaleDecisionTotals();
+    }
+    if (event.target.closest("[data-sale-all-offers]") && !state.salePlanner.saving) {
+      state.salePlanner.showAllOffers = !state.salePlanner.showAllOffers;
+      updateSaleDecisionTotals();
+    }
+  });
+  els.saleTraders.addEventListener("keydown", handleSalePickerKey);
+  els.saleOffers.addEventListener("input", editSaleQuote);
+  els.saleOffers.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.target.matches("[data-quote]")) event.target.blur();
+  });
+  els.saleOffers.addEventListener("focusout", event => {
+    recordSaleQuoteObservation(event);
+    formatSaleQuoteField(event);
+  });
+  els.saleOffers.addEventListener("click", chooseSaleTrader);
+  els.saleClock.addEventListener("click", onSaleClockClick);
+  els.saleClock.addEventListener("change", onSaleClockChange);
+  bindSaleClockPointer();
+  els.saleSave.addEventListener("click", () => saveRecordedSale("actual"));
+  els.saleEstimate.addEventListener("click", () => saveRecordedSale("estimated"));
   els.saleDelete.addEventListener("click", deleteRecordedSale);
   document.addEventListener("keydown", event => {
-    if (event.key === "Escape" && !els.saleBackdrop.classList.contains("is-hidden")) closeSalePlanner();
+    if (event.key !== "Escape" || els.saleBackdrop.classList.contains("is-hidden")) return;
+    if (openSalePicker) {
+      event.preventDefault();
+      dismissSalePicker(true);
+    } else closeSalePlanner();
   });
 }
 
@@ -1834,7 +2108,10 @@ function bindMethodSwitches() {
     $$('[data-method]', switcher).forEach(button => button.addEventListener("click", () => {
       const method = button.dataset.method;
       state.method[scope] = method;
-      $$('[data-method]', switcher).forEach(other => other.classList.toggle("is-active", other === button));
+      $$('[data-method]', switcher).forEach(other => {
+        other.classList.toggle("is-active", other === button);
+        if (scope === "map") other.setAttribute("aria-pressed", String(other === button));
+      });
       if (scope === "map") {
         applyMapFilters();
         if (state.selectedZone) loadSpotDetails(state.selectedZone.rgb);
@@ -2138,12 +2415,12 @@ function commitMapOverlayTiles(collection, coverage, level, wanted, required) {
   pruneMapTiles(collection, retained);
 }
 
-function mapTileIntersectsViewport(x, y, tileWorld) {
+function mapTileIntersectsViewport(x, y, tileWorld, width, height) {
   const left = state.map.offsetX + x * tileWorld * state.map.scale;
   const top = state.map.offsetY + y * tileWorld * state.map.scale;
   const size = tileWorld * state.map.scale;
-  return left < els.mapViewport.clientWidth && left + size > 0
-    && top < els.mapViewport.clientHeight && top + size > 0;
+  return left < width && left + size > 0
+    && top < height && top + size > 0;
 }
 
 function scheduleMapTilesRender() {
@@ -2222,19 +2499,19 @@ function zoneIntersectsTile(zone, x, y, tileWorld) {
 
 function renderTiles(force = false) {
   if (!state.map.initialized) return;
+  const {clientWidth: viewportWidth, clientHeight: viewportHeight} = els.mapViewport;
   const regionLayer = state.data?.fishingRegionLayer || {};
   const highlightConfig = regionLayer.highlight || {};
-  const highlightedZone = state.selectedZone;
-  const highlightedRgb = highlightedZone && highlightedZone.zoneRole !== "out-of-bounds" ? Number(highlightedZone.rgb) : null;
-  const highlightedColor = highlightedZone ? tableHighlightColor(highlightedZone) : "30ff60";
+  const highlightedZones = mapHighlightZones();
   const regionsEnabled = Boolean(state.regionVisible && regionLayer.tileUrlTemplate);
-  const highlightEnabled = Boolean(!state.selectedPoint && Number.isFinite(highlightedRgb) && highlightConfig.tileUrlTemplate);
+  const highlightEnabled = Boolean(highlightedZones.length && highlightConfig.tileUrlTemplate);
+  const highlightOpacity = state.mapFishItemId != null ? .52 : Math.min(finiteNumberOrNull(highlightConfig.defaultOpacity) ?? .38, .38);
   const geometry = [state.map.width, state.map.height, state.map.tileSize];
   const regionCoverage = prepareMapOverlayTiles(state.map.regionTiles, regionsEnabled
     ? JSON.stringify([regionLayer.revision, regionLayer.displayRevision, regionLayer.tileUrlTemplate, geometry]) : null);
   const highlightCoverage = prepareMapOverlayTiles(state.map.highlightTiles, highlightEnabled
-    ? JSON.stringify([regionLayer.revision, highlightConfig.tileUrlTemplate, highlightedRgb, highlightedColor, highlightConfig.defaultOpacity, geometry]) : null);
-  if (els.mapViewport.clientWidth <= 0 || els.mapViewport.clientHeight <= 0) return;
+    ? JSON.stringify([regionLayer.revision, highlightConfig.tileUrlTemplate, highlightedZones.map(zone => [zone.rgb, tableHighlightColor(zone)]), highlightOpacity, geometry]) : null);
+  if (viewportWidth <= 0 || viewportHeight <= 0) return;
   renderOverviewTiles();
   const level = tileLevelForScale(state.map.scale);
   const overview = overviewLevel();
@@ -2244,8 +2521,8 @@ function renderTiles(force = false) {
   const margin = tileWorld * (level === 0 ? .18 : level === 1 ? .42 : .72);
   const left = Math.max(0, -state.map.offsetX / state.map.scale - margin);
   const top = Math.max(0, -state.map.offsetY / state.map.scale - margin);
-  const right = Math.min(state.map.width, (els.mapViewport.clientWidth - state.map.offsetX) / state.map.scale + margin);
-  const bottom = Math.min(state.map.height, (els.mapViewport.clientHeight - state.map.offsetY) / state.map.scale + margin);
+  const right = Math.min(state.map.width, (viewportWidth - state.map.offsetX) / state.map.scale + margin);
+  const bottom = Math.min(state.map.height, (viewportHeight - state.map.offsetY) / state.map.scale + margin);
   const minX = Math.max(0, Math.floor(left / tileWorld));
   const minY = Math.max(0, Math.floor(top / tileWorld));
   const maxX = Math.min(Math.ceil(state.map.width / tileWorld) - 1, Math.floor(right / tileWorld));
@@ -2307,7 +2584,7 @@ function renderTiles(force = false) {
     for (const { x, y } of coordinates) {
       const key = `${regionLayer.displayRevision || regionLayer.revision || "unversioned"}/${level}/${x}_${y}`;
       wantedRegions.add(key);
-      if (mapTileIntersectsViewport(x, y, tileWorld)) requiredRegions.add(key);
+      if (mapTileIntersectsViewport(x, y, tileWorld, viewportWidth, viewportHeight)) requiredRegions.add(key);
       ensureMapTile(
         state.map.regionTiles,
         key,
@@ -2327,12 +2604,15 @@ function renderTiles(force = false) {
     }
   }
   if (highlightEnabled) {
+    for (const highlightedZone of highlightedZones) {
+    const highlightedRgb = Number(highlightedZone.rgb);
+    const highlightedColor = tableHighlightColor(highlightedZone);
     for (const { x, y } of coordinates) {
       if (!zoneIntersectsTile(highlightedZone, x, y, tileWorld)) continue;
       const key = `${level}/${x}_${y}`;
       const highlightKey = `${regionLayer.revision || "unversioned"}/${highlightedRgb}/${highlightedColor}/${key}`;
       wantedHighlights.add(highlightKey);
-      if (mapTileIntersectsViewport(x, y, tileWorld)) requiredHighlights.add(highlightKey);
+      if (mapTileIntersectsViewport(x, y, tileWorld, viewportWidth, viewportHeight)) requiredHighlights.add(highlightKey);
       ensureMapTile(
         state.map.highlightTiles,
         highlightKey,
@@ -2342,13 +2622,14 @@ function renderTiles(force = false) {
         x,
         y,
         tileWorld,
-        Math.min(finiteNumberOrNull(highlightConfig.defaultOpacity) ?? .38, .38),
+        highlightOpacity,
         "low",
         ready => { if (ready) scheduleMapTilesRender(); },
         true,
       );
       const image = state.map.highlightTiles.get(highlightKey);
       if (image) image.dataset.overlayLevel = String(level);
+    }
     }
   }
   commitMapOverlayTiles(state.map.regionTiles, regionCoverage, level, wantedRegions, requiredRegions);
@@ -2458,8 +2739,6 @@ function bindMap() {
       state.map.offsetY += nextFrame.centerY - previousFrame.centerY;
       state.map.minScale = Math.max(.01, Math.min(nextFrame.width / state.map.width, nextFrame.height / state.map.height) * .95);
       clampMap(nextFrame); applyMapTransform(); renderTiles(true);
-      renderSpotPoints(state.filteredZones);
-      renderSettlementMarkers();
     }
   };
   const scheduleResize = () => { if (!resizeFrame) resizeFrame = window.requestAnimationFrame(resizeMap); };
@@ -2473,6 +2752,11 @@ function bindMap() {
 }
 
 function selectZone(zone, point = undefined) {
+  const fish = selectedMapFish();
+  if (fish && zone && !fish.areas.some(area => area.rgb === zone.rgb)) {
+    state.mapFishItemId = null;
+    updateOpenMapFishCard();
+  }
   state.hoveredZone = null;
   state.selectedZone = zone || null;
   state.selectedPoint = zone
@@ -2491,6 +2775,7 @@ function renderEmptySpotDrawer() {
 }
 
 function closeSpotDrawer() {
+  window.BslGamePins?.close();
   setSpotDrawerOpen(false);
   state.spotRequestId += 1;
   state.selectedZone = null;
@@ -2502,67 +2787,121 @@ function closeSpotDrawer() {
   renderTiles(true);
 }
 
+async function resolveFishingMapPoint(x, y) {
+  const result = await request(`/api/zone-at?x=${x}&y=${y}`);
+  const exact = state.zoneByRgb.get(normalizeRgb(result.rgb ?? result.zone?.rgb));
+  if (exact && inferZoneRole(exact) === "named-table") return result;
+  const tolerance = Math.min(12, Math.max(4, 12 / state.map.scale));
+  const nearby = state.zones.filter(zone => usableFishingZone(zone)
+    && inferZoneRole(zone) === "named-table" && zone.center
+    && Math.hypot(zone.center.x - x, zone.center.y - y) <= tolerance)
+    .sort((a,b) => Math.hypot(a.center.x - x, a.center.y - y) - Math.hypot(b.center.x - x, b.center.y - y));
+  for (const candidate of nearby) {
+    const point = {x:Math.floor(candidate.center.x), y:Math.floor(candidate.center.y)};
+    const resolved = await request(`/api/zone-at?x=${point.x}&y=${point.y}`);
+    if (normalizeRgb(resolved.rgb ?? resolved.zone?.rgb) === candidate.rgb) {
+      return {...resolved, coordinate:point, nearby:true};
+    }
+  }
+  return result;
+}
+
+
 async function inspectMapPoint(clientX, clientY) {
   const rect = els.mapViewport.getBoundingClientRect();
   const x = Math.floor((clientX - rect.left - state.map.offsetX) / state.map.scale);
   const y = Math.floor((clientY - rect.top - state.map.offsetY) / state.map.scale);
   if (x < 0 || y < 0 || x >= state.map.width || y >= state.map.height) return;
-  const choosingLocation = Boolean(state.pendingMapLocation);
+  const pending = state.pendingMapLocation;
+  const requestId = ++state.mapPointRequestId;
   showPin(x, y);
-  if (!choosingLocation) {
+  if (!pending) {
     setSpotDrawerOpen(true);
     els.spotDrawer.innerHTML = `<div class="loot-loading"><span class="spinner"></span><span>Resolving exact fishing table…</span></div>`;
   }
   try {
-    const result = await request(`/api/zone-at?x=${x}&y=${y}`);
+    const result = await resolveFishingMapPoint(x, y);
+    if (requestId !== state.mapPointRequestId || pending !== state.pendingMapLocation
+      || !document.getElementById("page-map").classList.contains("is-active")) return;
     const rgb = normalizeRgb(result.rgb ?? result.zone?.rgb ?? result.zoneRgb);
     const knownZone = state.zoneByRgb.get(rgb) || result.zone || null;
     const zone = knownZone || { rgb, name: result.name || rgbToText(rgb), center: { x, y }, active: true, dataKnown: false };
-    if (state.pendingMapLocation) {
-      if (!Number.isFinite(rgb) || !knownZone?.name || knownZone.zoneRole === "out-of-bounds") {
+    if (pending) {
+      if (!usableFishingZone(knownZone)) {
         showToast("Choose a point inside a mapped fishing table.", true);
         return;
       }
-      const pending = state.pendingMapLocation;
-      state.pendingMapLocation = null;
-      els.captureMapPrompt.classList.add("is-hidden");
-      const hasNode = Boolean(pending.node);
-      const inferredLocationName = String(result.location?.name || "").trim();
-      const inputValue = hasNode ? pending.inputValue : (inferredLocationName || zone.name);
-      const locationName = hasNode ? pending.locationName : (inferredLocationName || zone.name);
-      const selectedLocation = {
-        type: hasNode ? "node" : "map",
-        inputKey: hasNode ? pending.inputKey : captureInputKey(inputValue),
-        inputValue,
-        locationName,
-        node: pending.node || null,
-        zone: { ...zone, rgb, depth: zone.depth || depthKey(zone) },
-        point: { x, y },
-        requiresExactClick: false,
-        anchor: pending.anchor,
-        inferredLocation: hasNode ? null : (result.location || null),
-        source: "map-click",
-      };
-      if (pending.scope === "stats") {
-        els.statsLocation.value = inputValue;
-        state.statsLocation = selectedLocation;
-        renderStatsLocationSelection();
-        showToast(`${locationName} selected`);
-        navigate("stats");
+      const marker = pending.node?.pixel;
+      if (knownZone.zoneRole === "broad-default" && marker
+        && Math.abs(x - marker.x) <= 1 && Math.abs(y - marker.y) <= 1) {
+        showToast("Click the water beside the landmark.", true);
         return;
       }
-      els.haulSpot.value = inputValue;
-      commitCaptureLocation(selectedLocation);
-      showToast(`${locationName} selected`);
-      navigate("capture");
+      acceptFishingLocation(zone, result.coordinate || {x,y}, result.location, pending);
+      if (result.nearby) showToast(`Selected nearby ${zone.name}.`);
       return;
     }
-    selectZone(zone, { x, y });
+
+    selectZone(zone, { ...(result.coordinate || {x,y}), location: result.location, exactFishingPoint: usableFishingZone(knownZone) });
     await loadSpotDetails(rgb);
   } catch (error) {
-    if (state.pendingMapLocation) showToast(error.message, true);
+    if (requestId !== state.mapPointRequestId || pending !== state.pendingMapLocation
+      || !document.getElementById("page-map").classList.contains("is-active")) return;
+    if (pending) showToast(error.message, true);
     else renderDrawerError(error.message);
   }
+}
+
+function acceptFishingLocation(zone, point, inferredLocation, pending = null) {
+  if (pending) {
+    state.pendingMapLocation = null;
+    els.captureMapPrompt.classList.add("is-hidden");
+  }
+  const namedSpot = inferZoneRole(zone) === "named-table";
+  const node = namedSpot ? null : pending?.node || null;
+  const name = namedSpot ? zone.name : pending?.locationName || inferredLocation?.name || zone.name;
+  const inputValue = namedSpot ? name : pending?.inputValue || name;
+  const location = {
+    type: node ? "node" : (point ? "map" : "zone"),
+    inputKey: captureInputKey(inputValue),
+    inputValue,
+    locationName: name,
+    node,
+    zone: { ...zone, depth: zone.depth || depthKey(zone) },
+    point,
+    requiresExactClick: false,
+    anchor: pending?.anchor,
+    inferredLocation: node ? null : inferredLocation,
+    source: point ? "map-click" : "fishing-region",
+  };
+  if (pending?.scope === "stats") {
+    commitStatsLocation(location);
+    navigate("stats");
+  } else {
+    els.haulSpot.value = inputValue;
+    commitCaptureLocation(location);
+    navigate("capture");
+  }
+  showToast(`${name} selected`);
+}
+
+function mapLocationAction(zone) {
+  if (!state.pendingMapLocation) return "";
+  const point = state.selectedPoint;
+  if (!usableFishingZone(zone) || (point ? !point.exactFishingPoint : zone.zoneRole !== "named-table")) return "";
+  const label = state.pendingMapLocation?.scope === "stats" ? "Use for statistics" : "Use for haul";
+  return `<button type="button" class="location-map-action drawer-use-location">${locationSuggestionIcon()}${label}</button>`;
+}
+
+function bindMapLocationAction(zone) {
+  $(".drawer-use-location", els.spotDrawer)?.addEventListener("click", () => {
+    if (state.selectedZone?.rgb !== zone?.rgb) return;
+    const selected = state.selectedPoint;
+    const point = selected ? { x: selected.x, y: selected.y } : null;
+    const pending = state.pendingMapLocation;
+    // A table chosen from the map list has no exact point or landmark association.
+    acceptFishingLocation(zone, point, selected?.location, pending && { scope: pending.scope });
+  });
 }
 
 function showPin(x, y, approximate = false) {
@@ -2574,11 +2913,23 @@ function showPin(x, y, approximate = false) {
   els.mapPin.classList.remove("is-hidden");
 }
 
-function focusZone(zone) {
+function focusZone(zone, {fitBounds = false} = {}) {
   const focusPoint = zone?.center;
   if (!focusPoint) { showToast("This table has no mapped area yet.", true); return; }
+  if (fitBounds) {
+    // Fit once in the final drawer layout instead of requesting an intermediate zoom.
+    els.spotDrawer.classList.remove("is-closed");
+    renderMapVisibleFrame();
+  }
   const frame = measureMapVisibleFrame();
-  const targetScale = Math.max(state.map.scale, .50);
+  const bounds = fitBounds && zone.bounds;
+  if (bounds) {
+    // Preserve the old final detail level without fetching its intermediate zoom.
+    state.map.tileLevel = tileLevelForScale(Math.min(Math.max(state.map.scale, .50), state.map.maxScale));
+  }
+  const targetScale = bounds
+    ? Math.min(2, Math.max(.25, Math.min(frame.width / (bounds.right-bounds.left+240), frame.height / (bounds.bottom-bounds.top+240))))
+    : Math.max(state.map.scale, .50);
   state.map.scale = Math.min(targetScale, state.map.maxScale);
   state.map.offsetX = frame.centerX - focusPoint.x * state.map.scale;
   state.map.offsetY = frame.centerY - focusPoint.y * state.map.scale;
@@ -2602,24 +2953,32 @@ function focusEvidenceCluster(zone, point) {
 }
 
 async function loadSpotDetails(rgb) {
+  const keepGamePins = window.BslGamePins?.hasOpenControlsFor(rgb);
+  if (!keepGamePins) window.BslGamePins?.close();
   const requestId = ++state.spotRequestId;
   const zone = state.zoneByRgb.get(Number(rgb)) || state.selectedZone || { rgb: Number(rgb), name: rgbToText(rgb) };
   if (state.selectedZone?.rgb !== zone.rgb) selectZone(zone);
   setSpotDrawerOpen(true);
-  els.spotDrawer.innerHTML = `<div class="loot-loading"><span class="spinner"></span><span>Loading ${escapeHtml(zone.name)}…</span></div>`;
+  if (!keepGamePins) {
+    els.spotDrawer.innerHTML = `<div class="loot-loading"><span class="spinner"></span><span>Loading ${escapeHtml(zone.name)}…</span></div>${mapLocationAction(zone)}`;
+    bindMapLocationAction(zone);
+  }
   try {
     const detail = await request(`/api/zone/${Number(rgb)}?method=${encodeURIComponent(state.method.map)}`);
     if (requestId !== state.spotRequestId) return;
     renderSpotDrawer(zone, detail);
   } catch (error) {
     if (requestId !== state.spotRequestId) return;
+    if (keepGamePins) { showToast("Could not refresh this fishing table.", true); return; }
     renderDrawerError(error.message, zone);
   }
 }
 
 function renderDrawerError(message, zone = state.selectedZone) {
-  els.spotDrawer.innerHTML = `<button type="button" class="drawer-close" aria-label="Close fishing table" style="position:absolute;right:14px;top:14px;z-index:3">×</button><div class="drawer-empty"><div class="empty-pin"><span></span></div><strong>${escapeHtml(zone?.name || "Fishing table unavailable")}</strong><p>${escapeHtml(message || "No verified loot table is available for this point.")}</p></div>`;
+  window.BslGamePins?.close();
+  els.spotDrawer.innerHTML = `<button type="button" class="drawer-close" aria-label="Close fishing table" style="position:absolute;right:14px;top:14px;z-index:3">×</button><div class="drawer-empty"><div class="empty-pin"><span></span></div><strong>${escapeHtml(zone?.name || "Fishing table unavailable")}</strong><p>${escapeHtml(message || "No verified loot table is available for this point.")}</p>${mapLocationAction(zone)}</div>`;
   $(".drawer-close", els.spotDrawer).addEventListener("click", closeSpotDrawer);
+  bindMapLocationAction(zone);
 }
 
 function knownRate(row) {
@@ -2646,18 +3005,25 @@ function renderSpotDrawer(zone, detail) {
     return assignedToTable && (!methods.length || methods.includes(method));
   });
   const uniqueRows = deduplicateTableRows(rows);
+  if (detail.profileLabel?.startsWith("calculator-")) {
+    for (const row of uniqueRows) {
+      row.catchEstimate = defaultCatchEstimate(row, detail.groups || [], method);
+    }
+  }
   const gradeSections = groupTableRowsByGrade(uniqueRows);
   const selectedEvidence = state.selectedPoint?.sourceKind === "ranking" ? state.selectedPoint : null;
   const observedRows = Array.isArray(selectedEvidence?.observedFish) ? selectedEvidence.observedFish : [];
 
   const title = detail.zoneName || zone.name;
+  window.BslGamePins?.beforeRender(zone);
   els.spotDrawer.innerHTML = `
     <div class="drawer-header">
       <div class="drawer-title-row">
         <h2>${escapeHtml(title)}</h2>
-        <div class="drawer-method" title="${methodLabel}"><img src="/icon/${methodIcon}.webp" alt="${methodLabel}"></div>
+        ${window.BslGamePins?.header(zone) || ""}
         <button type="button" class="drawer-close" aria-label="Close fishing table">×</button>
       </div>
+      ${mapLocationAction(zone)}
     </div>
     <div class="loot-content">
       ${observedRows.length ? `<details class="evidence-section drawer-leaderboard-details">
@@ -2677,6 +3043,8 @@ function renderSpotDrawer(zone, detail) {
   els.spotDrawer.scrollTop = 0;
   const closeButton = $(".drawer-close", els.spotDrawer);
   if (closeButton) closeButton.addEventListener("click", closeSpotDrawer);
+  window.BslGamePins?.bindDrawer(zone);
+  bindMapLocationAction(zone);
 }
 
 function gradeClass(label) {
@@ -2784,6 +3152,22 @@ function renderTableLootSection(section) {
   </section>`;
 }
 
+function defaultCatchEstimate(row, groups, method) {
+  if (row.isFish !== true || row.sourceEntries?.length !== 1) return null;
+  const [entry] = row.sourceEntries;
+  if (entry.state !== "known" || entry.condition || !row.catchMethods?.includes(method)) return null;
+  const matches = groups.filter(group => group.label === entry.pool && group.catchMethods?.includes(method));
+  if (matches.length !== 1) return null;
+  const [group] = matches;
+  if (group.normalizedDropRateState !== "known" || group.conditionText || group.conditionOptions?.length) return null;
+  const percent = text => typeof text === "string" && /^\d+(?:\.\d+)?%$/.test(text) ? Number.parseFloat(text) : NaN;
+  const poolRate = percent(group.normalizedDropRateText);
+  const fishRate = percent(entry.rate);
+  if (!(poolRate > 0 && poolRate <= 100 && fishRate > 0 && fishRate <= 100)) return null;
+  const chance = poolRate * fishRate / 100;
+  return chance < 0.01 ? "<0.01%" : `${Number(chance.toFixed(2))}%`;
+}
+
 function renderTableRowRate(row) {
   const entries = row.sourceEntries || [{
     pool: String(row.groupLabel || row.group || "Unknown"),
@@ -2798,7 +3182,7 @@ function renderTableRowRate(row) {
   return `<details class="loot-rate-details${single && entries[0].rate ? " has-rate" : ""}">
     <summary class="${single && entries[0].rate ? "item-rate" : "pool-count"}" aria-label="${escapeHtml(`${itemName}: ${label}. Source percentages`)}">${escapeHtml(label)}</summary>
     <div class="loot-rate-options">${entries.map(entry => `<div class="loot-rate-option"><strong>${escapeHtml(entry.pool)}</strong><span>${escapeHtml(entry.rate || "Unknown")}</span>${entry.condition ? `<small>${escapeHtml(entry.condition)}</small>` : entry.state === "conditional" ? `<small>Source condition is not specified.</small>` : ""}</div>`).join("")}
-      <small>Within each source pool, not per-cast odds.</small>
+      ${row.catchEstimate ? `<div class="loot-rate-option"><strong>Per catch</strong><span>≈ ${escapeHtml(row.catchEstimate)}</span></div><small>Default fishing setup.</small>` : "<small>Within each source pool, not per-cast odds.</small>"}
     </div>
   </details>`;
 }
@@ -3143,7 +3527,7 @@ function renderSettlementMarkers() {
 
 function renderSpotPoints(zones = state.filteredZones) {
   if (!els.spotPointLayer) return;
-  if (state.selectedZone || els.mapRank?.value !== "evidence") {
+  if (state.pendingMapLocation || state.selectedZone || state.mapFishItemId != null || els.mapRank?.value !== "evidence") {
     els.spotPointLayer.replaceChildren();
     return;
   }
@@ -3179,6 +3563,172 @@ function renderSpotPoints(zones = state.filteredZones) {
   });
 }
 
+function mapFishSearchMatches(value, query) {
+  const text = String(value || "").toLowerCase();
+  const compact = normalizeSearchText(query);
+  return !query || text.includes(String(query).toLowerCase()) || Boolean(compact && normalizeSearchText(text).includes(compact));
+}
+
+function groupMapFish(zones, catalog, method, query = "", includeUnmapped = false) {
+  const known = new Map(catalog.map(fish => [Number(fish.itemId), fish]));
+  const groups = new Map();
+  const exact = catalog.find(fish => normalizeSearchText(fish.name) === normalizeSearchText(query) || String(fish.itemId) === query);
+  const include = (fish, row = fish) => {
+    const itemId = Number(fish.itemId ?? row.itemId ?? row.id);
+    if (!groups.has(itemId)) groups.set(itemId, { itemId, name: fish.name || row.name || row.label,
+      grade: fish.grade || row.grade, price: finiteNumberOrNull(fish.price ?? row.priceRaw ?? row.price), areas: [] });
+    return groups.get(itemId);
+  };
+  for (const zone of zones) {
+    if (!zone.active || inferZoneRole(zone) === "out-of-bounds") continue;
+    const placeMatch = !exact && mapFishSearchMatches(zone.name, query);
+    for (const row of zoneItemsForMethod(zone, method)) {
+      const itemId = Number(row.itemId ?? row.id), fish = known.get(itemId);
+      if (!Number.isFinite(itemId) || itemId <= 0 || row.isFish === false || fish?.isFish === false || (!fish && row.isFish !== true)) continue;
+      if (exact ? itemId !== Number(exact.itemId) : query && !placeMatch && !mapFishSearchMatches(fish?.name || row.name || row.label, query)) continue;
+      const group = include(fish || row, row);
+      if (!group.areas.some(area => Number(area.rgb) === Number(zone.rgb))) group.areas.push(zone);
+    }
+  }
+  for (const fish of catalog) {
+    if (fish.isFish === false || !(fish.methods || []).includes(method)) continue;
+    if ((includeUnmapped && (!query || mapFishSearchMatches(fish.name, query))) || Number(fish.itemId) === Number(exact?.itemId)) include(fish);
+  }
+  // An exact unsupported-method search still explains the missing assignment.
+  if (exact) include(exact);
+  return [...groups.values()];
+}
+
+function mapFishGradeMatches(row, grades = state.mapGrades) {
+  if (row.isFish === false) return false;
+  const fish = state.fishById.get(Number(row.itemId ?? row.id)) || row;
+  return fish.isFish !== false && (!grades.size || grades.has(itemGradeClass(fish.grade || row.grade)));
+}
+
+function syncMapGradeButtons() {
+  for (const button of $$("[data-map-grade]", els["page-map"])) {
+    button.setAttribute("aria-pressed", String(state.mapGrades.has(button.dataset.mapGrade)));
+  }
+  $("[data-map-grade-clear]", els["page-map"]).setAttribute("aria-pressed", String(!state.mapGrades.size));
+}
+
+function mapAreaHasLocation(zone) {
+  return Boolean(zone?.center && Number.isFinite(zone.center.x) && Number.isFinite(zone.center.y));
+}
+
+function selectedMapFish() {
+  return state.mapFishGroups.find(fish => fish.itemId === state.mapFishItemId) || null;
+}
+
+function mapHighlightZones() {
+  if (state.selectedPoint) return [];
+  if (state.selectedZone && state.selectedZone.zoneRole !== "out-of-bounds") return [state.selectedZone];
+  return (selectedMapFish()?.areas || []).filter(mapAreaHasLocation).slice().sort((a,b) => a.rgb - b.rgb);
+}
+
+function mapFishDetails(fish) {
+  const locations = fish.areas.slice().sort((a,b) => a.name.localeCompare(b.name));
+  const mapped = fish.areas.some(mapAreaHasLocation);
+  const conflict = state.fishById.get(fish.itemId)?.sourceConflictNotes || [];
+  const arrow = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 15 15 5M6 5h9v9"/></svg>`;
+  return `<div class="map-fish-details" id="fish-locations-${fish.itemId}">
+        ${fish.areas.length ? `<button type="button" class="map-fish-all" data-fish-all="${fish.itemId}" ${mapped ? "" : "disabled"}>${locationSuggestionIcon()}<span>Show all locations</span>${arrow}</button>
+          <div class="map-fish-locations" data-fish-locations="${fish.itemId}" role="group" aria-label="Locations for ${escapeHtml(fish.name)}">${locations.map(zone => `<button type="button" class="map-fish-area${state.selectedZone?.rgb === zone.rgb ? " is-current" : ""}" data-fish-area="${zone.rgb}" ${mapAreaHasLocation(zone) ? "" : "disabled"} aria-pressed="${state.selectedZone?.rgb === zone.rgb}">${locationSuggestionIcon()}<span><strong>${escapeHtml(zone.name)}</strong>${!mapAreaHasLocation(zone) ? `<small>Map unavailable</small>` : inferZoneRole(zone) !== "named-table" ? `<small>${escapeHtml(zoneRoleLabel(zone))}</small>` : ""}</span>${arrow}</button>`).join("")}</div>`
+          : `<p class="map-fish-unavailable">No verified ${state.method.map === "harpoon" ? "harpooning" : "fishing"} location matches the current filters.</p>`}
+        ${conflict.length ? `<details class="map-fish-source-note"><summary>Source information</summary><p>${escapeHtml(conflict.map(note => typeof note === "string" ? note : note.message || note.note || "Source disagreement; check audit report.").join(" "))}</p></details>` : ""}
+      </div>`;
+}
+
+function mapFishCard(fish) {
+  const open = fish.itemId === state.mapFishItemId;
+  const note = fish.areas.length ? `${fish.areas.length} ${fish.areas.length === 1 ? "location" : "locations"}` : "Locations unavailable";
+  const chevron = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4"/></svg>`;
+  return `<article class="map-fish-card${open ? " is-open" : ""}" data-fish-card="${fish.itemId}">
+      <button type="button" class="map-fish-head" data-map-fish="${fish.itemId}" aria-expanded="${open}" aria-controls="fish-locations-${fish.itemId}">
+        <span class="result-fish-icon grade-frame ${itemGradeClass(fish.grade)}"><img src="/icon/${fish.itemId}.webp" alt="" loading="lazy" decoding="async"></span>
+        <span class="map-fish-name"><strong>${escapeHtml(fish.name)}</strong><small>${note}</small></span><span class="map-fish-chevron">${chevron}</span>
+      </button>
+      ${open ? mapFishDetails(fish) : ""}
+    </article>`;
+}
+
+// Filters and refreshed source data rebuild the list. Changing the selected
+// fish only changes the details below its existing button.
+function updateOpenMapFishCard() {
+  if (!els.mapResults?.classList.contains("is-fish-list")) return;
+  const previous = $(".map-fish-card.is-open", els.mapResults);
+  const fish = selectedMapFish();
+  if (previous && Number(previous.dataset.fishCard) !== fish?.itemId) {
+    previous.classList.remove("is-open");
+    $(".map-fish-head", previous).setAttribute("aria-expanded", "false");
+    $(".map-fish-details", previous)?.remove();
+  }
+  if (!fish) return;
+  const card = $(`[data-fish-card="${fish.itemId}"]`, els.mapResults);
+  if (!card || card.classList.contains("is-open")) return;
+  card.classList.add("is-open");
+  $(".map-fish-head", card).setAttribute("aria-expanded", "true");
+  card.insertAdjacentHTML("beforeend", mapFishDetails(fish));
+}
+
+function renderMapFishCards() {
+  if (!els.mapResults?.classList.contains("is-fish-list")) return;
+  const active = document.activeElement;
+  const focusKey = els.mapResults.contains(active) ? [active.dataset.mapFish, active.dataset.fishArea, active.dataset.fishAll] : null;
+  const listOffset = els.mapResults.scrollTop;
+  const offsets = new Map($$("[data-fish-locations]", els.mapResults).map(list => [Number(list.dataset.fishLocations), list.scrollTop]));
+  els.mapResults.innerHTML = state.mapFishGroups.map(mapFishCard).join("") || `<div class="map-search-empty"><strong>No matching fish</strong><small>Try another search or reset filters.</small></div>`;
+  for (const list of $$("[data-fish-locations]", els.mapResults)) list.scrollTop = offsets.get(Number(list.dataset.fishLocations)) || 0;
+  els.mapResults.scrollTop = listOffset;
+  if (focusKey) {
+    const [fish, area, all] = focusKey;
+    const selector = fish ? `[data-map-fish="${Number(fish)}"]` : area ? `[data-fish-area="${Number(area)}"]` : all ? `[data-fish-all="${Number(all)}"]` : null;
+    if (selector) $(selector, els.mapResults)?.focus({preventScroll: true});
+  }
+}
+
+function showMapFishLocations({fit = true} = {}) {
+  const fish = selectedMapFish();
+  if (!fish) return;
+  state.mapPointRequestId += 1;
+  closeSpotDrawer();
+  const mapped = fish.areas.filter(mapAreaHasLocation);
+  if (fit && mapped.length) {
+    // Fit the actual source areas, including disconnected parts of one table.
+    const boxes = mapped.map(zone => zone.bounds || {left:zone.center.x, right:zone.center.x, top:zone.center.y, bottom:zone.center.y});
+    const left = Math.min(...boxes.map(box => box.left)) - 80, right = Math.max(...boxes.map(box => box.right)) + 80;
+    const top = Math.min(...boxes.map(box => box.top)) - 80, bottom = Math.max(...boxes.map(box => box.bottom)) + 80;
+    const frame = measureMapVisibleFrame();
+    state.map.scale = Math.min(state.map.maxScale, Math.max(state.map.minScale, Math.min(frame.width / (right-left), frame.height / (bottom-top))));
+    state.map.offsetX = frame.centerX - (left+right) / 2 * state.map.scale;
+    state.map.offsetY = frame.centerY - (top+bottom) / 2 * state.map.scale;
+    clampMap(); applyMapTransform();
+  }
+  updateOpenMapFishCard();
+  renderTiles(true);
+}
+
+function chooseMapFish(itemId) {
+  if (state.mapFishItemId === itemId) {
+    state.mapFishItemId = null;
+    state.mapPointRequestId += 1;
+    closeSpotDrawer();
+    updateOpenMapFishCard();
+    return;
+  }
+  state.mapFishItemId = itemId;
+  showMapFishLocations();
+}
+
+function focusMapFishArea(rgb) {
+  const fish = selectedMapFish();
+  const zone = fish?.areas.find(area => area.rgb === rgb);
+  if (!mapAreaHasLocation(zone)) return;
+  state.mapPointRequestId += 1;
+  focusZone(zone, {fitBounds: true});
+  updateMapResultSelection();
+}
+
 function applyMapFilters() {
   const query = els.mapSearch.value.trim().toLowerCase();
   const compactQuery = normalizeSearchText(query);
@@ -3196,6 +3746,7 @@ function applyMapFilters() {
   zones = zones.filter(zone => zoneMatchesMethod(zone, method));
   if (depth !== "all") zones = zones.filter(zone => zone.depth === depth);
   if (noRelic) zones = zones.filter(zone => zone.dataKnown && methodMetric(zone, "hasRelic", method) === false);
+  if (state.mapGrades.size) zones = zones.filter(zone => zoneItemsForMethod(zone, method).some(row => mapFishGradeMatches(row)));
   if (query) {
     zones = zones.filter(zone => {
       const methodItems = zoneItemsForMethod(zone, method);
@@ -3214,6 +3765,30 @@ function applyMapFilters() {
   if (moneyRanking) zones.sort((a,b) => compareExperimentalMoney(a, b, method) || a.name.localeCompare(b.name));
   if (rank === "name") zones.sort((a,b) => a.name.localeCompare(b.name));
   state.filteredZones = zones;
+  const fishView = rank === "fish-name" || rank === "fish-value";
+  els.mapResults.classList.toggle("is-fish-list", Boolean(fishView));
+  if (fishView) {
+    const previousId = state.mapFishItemId;
+    const queryKey = `${method}:${normalizeSearchText(query)}:${[...state.mapGrades].sort().join(",")}`;
+    const expandSearch = canonicalFish && state.mapFishQueryKey !== queryKey;
+    state.mapFishQueryKey = queryKey;
+    state.mapFishGroups = groupMapFish(zones, state.fish, method, query, depth === "all" && !noRelic).filter(fish => mapFishGradeMatches(fish));
+    state.mapFishGroups.sort((a,b) => (rank === "fish-value" ? (b.price ?? -1) - (a.price ?? -1) : 0) || a.name.localeCompare(b.name));
+    if (expandSearch && state.mapFishGroups.some(fish => fish.itemId === Number(canonicalFish.itemId))) state.mapFishItemId = Number(canonicalFish.itemId);
+    else if (!state.mapFishGroups.some(fish => fish.itemId === state.mapFishItemId)) state.mapFishItemId = null;
+    const selected = selectedMapFish();
+    if (state.selectedZone && (previousId != null || selected) && !selected?.areas.some(area => area.rgb === state.selectedZone.rgb)) closeSpotDrawer();
+    if (previousId !== state.mapFishItemId) state.mapPointRequestId += 1;
+    els.mapResultCount.textContent = `${state.mapFishGroups.length} fish`;
+    els.mapResults.classList.toggle("has-results", true);
+    renderMapFishCards();
+    if (expandSearch && selected) showMapFishLocations();
+    else renderTiles(true);
+    return;
+  }
+  state.mapFishGroups = [];
+  state.mapFishItemId = null;
+  state.mapFishQueryKey = "";
   const tableRanking = moneyRanking || (["red", "value"].includes(rank) && !canonicalFish);
   const tableEntries = tableRanking ? zones.filter(zone => zone.tableRecommendationEligible !== false && zone.zoneRole === "named-table" && zone.dataKnown) : zones;
   els.mapResultCount.textContent = `${tableEntries.length} areas`;
@@ -3263,10 +3838,16 @@ function applyMapFilters() {
   });
   updateMapResultSelection();
   renderSpotPoints(zones);
+  renderTiles(true);
 }
 
 function updateMapResultSelection() {
   if (!els.mapResults) return;
+  for (const button of $$("[data-fish-area]", els.mapResults)) {
+    const active = Number(button.dataset.fishArea) === state.selectedZone?.rgb;
+    button.classList.toggle("is-current", active);
+    button.setAttribute("aria-pressed", String(active));
+  }
   $$(".map-result", els.mapResults).forEach(button => {
     const rgb = Number(button.dataset.rgb);
     const point = button.dataset.clusterIndex == null ? null : state.zoneByRgb.get(rgb)?.evidenceClusters?.[Number(button.dataset.clusterIndex)];
@@ -3296,16 +3877,21 @@ function sizeMapFishSuggestions() {
   const field = els.mapSearch.closest(".map-fish-search");
   const bounds = field.getBoundingClientRect();
   const scale = bounds.height / field.offsetHeight || 1;
-  const bottom = Math.min(window.innerHeight, els.mapTools.getBoundingClientRect().bottom);
-  // CSS zoom changes physical space, not vh. Keep the list within its pane.
-  const available = (bottom - bounds.bottom) / scale - 12;
-  els.mapFishSuggestions.style.maxHeight = `${Math.max(40, Math.min(280, available))}px`;
+  const pane = els.mapTools.getBoundingClientRect();
+  const below = (Math.min(window.innerHeight, pane.bottom) - bounds.bottom) / scale;
+  const above = (bounds.top - Math.max(0, pane.top)) / scale;
+  const openAbove = below < 100 && above > below;
+  const list = els.mapFishSuggestions;
+  list.style.top = openAbove ? "auto" : "";
+  list.style.bottom = openAbove ? "calc(100% + 6px)" : "";
+  list.style.maxHeight = `${Math.max(0, Math.min(280, (openAbove ? above : below) - 10))}px`;
 }
 
 function renderMapFishSuggestions() {
   const query = normalizeSearchText(els.mapSearch.value);
   const seen = new Set();
   state.mapFishSuggestions = query ? state.mapFishNames.filter(item => {
+    if (!mapFishGradeMatches(item)) return false;
     const name = normalizeSearchText(item.name);
     if (seen.has(name) || (!name.includes(query) && !String(item.itemId).includes(query))) return false;
     seen.add(name);
@@ -3342,6 +3928,7 @@ function selectMapFishSuggestion(index) {
   const item = state.mapFishSuggestions[index];
   if (!item) return;
   els.mapSearch.value = item.name;
+  state.mapFishQueryKey = "";
   closeMapFishSuggestions();
   applyMapFilters();
 }
@@ -3389,15 +3976,158 @@ function bindMapFishSearch() {
   });
 }
 
+let mapFilterDetails = null;
+let mapFilterPanel = null;
+let mapFilterObserver = null;
+let mapFilterFrame = 0;
+
+function positionMapFilters() {
+  if (!mapFilterDetails?.open || mapFilterPanel.hidden) return;
+  const page = els["page-map"], summary = $("summary", mapFilterDetails);
+  const bounds = page.getBoundingClientRect(), trigger = summary.getBoundingClientRect();
+  const aside = els.mapTools.getBoundingClientRect();
+  const scaleX = bounds.width / page.offsetWidth, scaleY = bounds.height / page.offsetHeight;
+  if (!page.classList.contains("is-active") || !scaleX || !scaleY || trigger.bottom <= aside.top || trigger.top >= aside.bottom) {
+    closeMapFilters(); return;
+  }
+  mapFilterPanel.style.width = Math.max(0, Math.min(260, page.clientWidth - 16)) + "px";
+  mapFilterPanel.style.maxHeight = Math.max(0, page.clientHeight - 16) + "px";
+  const size = mapFilterPanel.getBoundingClientRect(), gap = 8 * scaleX;
+  const right = aside.right + gap, left = aside.left - gap - size.width;
+  const preferred = right + size.width <= bounds.right - gap ? right
+    : left >= bounds.left + gap ? left : trigger.left;
+  const x = Math.max(bounds.left + gap, Math.min(preferred, bounds.right - gap - size.width));
+  const y = Math.max(bounds.top + 8 * scaleY, Math.min(trigger.top, bounds.bottom - 8 * scaleY - size.height));
+  mapFilterPanel.style.left = ((x - bounds.left) / scaleX - page.clientLeft + page.scrollLeft) + "px";
+  mapFilterPanel.style.top = ((y - bounds.top) / scaleY - page.clientTop + page.scrollTop) + "px";
+}
+
+function scheduleMapFiltersPosition() {
+  if (!mapFilterDetails?.open || mapFilterFrame) return;
+  mapFilterFrame = window.requestAnimationFrame(() => {
+    mapFilterFrame = 0;
+    positionMapFilters();
+    if (openSalePicker?.host === els["page-map"]) positionSalePicker();
+  });
+}
+
+function syncMapFiltersOpen() {
+  if (!mapFilterDetails) return;
+  const opening = mapFilterDetails.open && els["page-map"].classList.contains("is-active");
+  const wasHidden = mapFilterPanel.hidden;
+  mapFilterPanel.hidden = !opening;
+  const summary = $("summary", mapFilterDetails);
+  summary.setAttribute("aria-expanded", String(opening));
+  if (opening) {
+    closeMapFishSuggestions();
+    positionMapFilters();
+    mapFilterObserver?.observe(els.mapTools);
+    mapFilterObserver?.observe(els["page-map"]);
+    mapFilterObserver?.observe(mapFilterPanel);
+    if (wasHidden && document.activeElement === summary) $("button", mapFilterPanel).focus({preventScroll:true});
+  } else {
+    mapFilterObserver?.disconnect();
+    if (mapFilterFrame) window.cancelAnimationFrame(mapFilterFrame);
+    mapFilterFrame = 0;
+    if (openSalePicker && mapFilterPanel.contains(openSalePicker.button)) dismissSalePicker();
+  }
+}
+
+function closeMapFilters(restoreFocus = false) {
+  if (!mapFilterDetails) return;
+  mapFilterDetails.open = false;
+  syncMapFiltersOpen();
+  if (restoreFocus) $("summary", mapFilterDetails).focus({preventScroll:true});
+}
+
 function bindMapFilters() {
+  mapFilterDetails = $(".atlas-filter-details", els.mapTools);
+  mapFilterPanel = $("#mapFiltersPanel", mapFilterDetails);
+  // Keep the original controls and listeners; only their popup host changes.
+  els["page-map"].appendChild(mapFilterPanel);
+  if (typeof ResizeObserver === "function") mapFilterObserver = new ResizeObserver(scheduleMapFiltersPosition);
+  mapFilterDetails.addEventListener("toggle", syncMapFiltersOpen);
+  $("[data-map-filter-close]", mapFilterPanel).addEventListener("click", () => closeMapFilters(true));
+  window.addEventListener("resize", scheduleMapFiltersPosition);
+  syncMapFiltersOpen();
+  for (const [select, label] of [[els.mapRank, "Sort by"], [els.mapDepth, "Water type"]]) {
+    const template = document.createElement("template");
+    template.innerHTML = salePicker("", label, "");
+    const wrapper = template.content.firstElementChild;
+    wrapper.classList.add("map-filter-picker");
+    select.before(wrapper);
+    $("select", wrapper).replaceWith(select);
+    select.hidden = true;
+    select.tabIndex = -1;
+    select.setAttribute("aria-hidden", "true");
+    const button = $("[data-sale-picker]", wrapper);
+    button.dataset.mapPicker = select.id;
+    syncSalePickerLabel(button, select);
+    button.addEventListener("click", () => showSalePicker(button));
+    button.addEventListener("keydown", handleSalePickerKey);
+    select.addEventListener("change", () => syncSalePickerLabel(button, select));
+  }
+  $(".map-grade-filter", els["page-map"]).addEventListener("click", event => {
+    const button = event.target.closest("[data-map-grade]");
+    if (button) {
+      const grade = button.dataset.mapGrade;
+      if (state.mapGrades.has(grade)) state.mapGrades.delete(grade);
+      else state.mapGrades.add(grade);
+    } else if (event.target.closest("[data-map-grade-clear]")) state.mapGrades.clear();
+    else return;
+    syncMapGradeButtons();
+    closeMapFishSuggestions();
+    if (state.selectedZone && !zoneItemsForMethod(state.selectedZone, state.method.map).some(row => mapFishGradeMatches(row))) closeSpotDrawer();
+    applyMapFilters();
+  });
+  const mapPage = els["page-map"];
+  mapPage.addEventListener("scroll", event => {
+    if (openSalePicker?.host === mapPage && !openSalePicker.panel.contains(event.target)) positionSalePicker();
+  }, true);
+  mapPage.addEventListener("scroll", scheduleMapFiltersPosition, true);
+  document.addEventListener("focusin", event => {
+    if (mapFilterDetails.open && !mapFilterDetails.contains(event.target) && !mapFilterPanel.contains(event.target)
+        && !openSalePicker?.panel.contains(event.target)) closeMapFilters();
+  });
+  document.addEventListener("pointerdown", event => {
+    const picker = openSalePicker;
+    const inPicker = picker?.host === mapPage && picker.panel.contains(event.target);
+    if (picker?.host === mapPage && !inPicker && !picker.button.contains(event.target)) dismissSalePicker();
+    if (mapFilterDetails.open && !mapFilterDetails.contains(event.target) && !mapFilterPanel.contains(event.target) && !inPicker) closeMapFilters();
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    if (openSalePicker?.host === mapPage) {
+      event.preventDefault();
+      dismissSalePicker(true);
+    } else if (mapFilterDetails.open) {
+      event.preventDefault();
+      closeMapFilters(true);
+    }
+  });
   bindMapFishSearch();
+  els.mapResults.addEventListener("click", event => {
+    const fish = event.target.closest("[data-map-fish]");
+    const area = event.target.closest("[data-fish-area]");
+    const all = event.target.closest("[data-fish-all]");
+    if (fish) chooseMapFish(Number(fish.dataset.mapFish));
+    else if (area && !area.disabled) focusMapFishArea(Number(area.dataset.fishArea));
+    else if (all && !all.disabled) showMapFishLocations();
+  });
   [els.mapSearch, els.mapRank, els.mapDepth, els.mapNoRelic].forEach(control => control.addEventListener(control.tagName === "INPUT" && control.type !== "checkbox" ? "input" : "change", applyMapFilters));
   els.mapResetFilters.addEventListener("click", () => {
     els.mapSearch.value = "";
     closeMapFishSuggestions();
-    els.mapRank.value = "red";
+    els.mapRank.value = "fish-name";
+    state.mapFishItemId = null;
+    state.mapPointRequestId += 1;
+    closeSpotDrawer();
     els.mapDepth.value = "all";
     els.mapNoRelic.checked = false;
+    state.mapGrades.clear();
+    syncMapGradeButtons();
+    for (const button of $$("[data-map-picker]", els["page-map"])) syncSalePickerLabel(button, $("select", button.parentElement));
+    dismissSalePicker();
     applyMapFilters();
   });
   els.regionOpacity.addEventListener("input", event => updateRegionOpacity(event.target.value));
@@ -3432,6 +4162,7 @@ function renderRegions() {
 }
 
 function bindCapture() {
+  bindDiscardControls();
   els.cancelHaulEdit.addEventListener("click", cancelHaulEditing);
   els.haulProfileSelect.addEventListener("change", () => selectCaptureProfile(els.haulProfileSelect.value));
   els.haulSpot.addEventListener("input", onCaptureLocationInput);
@@ -3467,41 +4198,70 @@ function bindCapture() {
   els.haulEndDate.addEventListener("input", updateCaptureTimeDisplays);
   els.haulStartTimeButton.addEventListener("click", () => openTimePicker("start"));
   els.haulEndTimeButton.addEventListener("click", () => openTimePicker("end"));
+  els.timePicker.addEventListener("click",event=>{
+    const day = event.target.closest('[data-capture-day]');
+    const month = event.target.closest('[data-capture-month]');
+    const period = event.target.closest('[data-capture-period]'), adjust = event.target.closest('[data-capture-adjust]');
+    if (period) {state.timePicker.hour = state.timePicker.hour%12+Number(period.dataset.capturePeriod);updateTimePickerVisual();}
+    else if (adjust) {state.timePicker.minute = (state.timePicker.minute+Number(adjust.dataset.captureAdjust)+60)%60;updateTimePickerVisual();}
+    else if (day) chooseCaptureDay(day.dataset.captureDay);
+    else if (month) {
+      const picker = state.timePicker, date = new Date(picker.month+"-01T12:00:00");
+      date.setMonth(date.getMonth()+Number(month.dataset.captureMonth));
+      picker.month = localDateTimeParts(date).date.slice(0,7);
+      picker.calendarFocus = picker.month+"-01";renderCaptureCalendar();
+    } else if (event.target.closest('[data-capture-today]')) chooseCaptureDay(localDateTimeParts(new Date()).date);
+    else if (event.target.closest('[data-capture-back]')) capturePickerStep("date");
+    else if (event.target.closest('[data-capture-time]')) capturePickerStep("time");
+  });
+  els.timePickerDial.addEventListener("click", event => {
+    const tick = event.target.closest("[data-clock-value]");
+    if (!tick || event.detail) return;
+    const picker = state.timePicker;
+    const value = Number(tick.dataset.clockValue);
+    if (picker.stage === "hour") {
+      picker.hour = Math.floor(picker.hour / 12) * 12 + value;
+      selectTimePickerStage("minute");
+      els.timePickerDial.focus({preventScroll:true});
+    } else {
+      picker.minute = value;
+      updateTimePickerVisual();
+    }
+  });
+  els.timePicker.addEventListener("keydown",captureCalendarKey);
+  els.timePicker.addEventListener("change",event=>{
+    if (!event.target.matches('[data-capture-minute]')) return;
+    if (/^\d{1,2}$/.test(event.target.value) && Number(event.target.value)<60) state.timePicker.minute = Number(event.target.value);
+    event.target.value = padTimePart(state.timePicker.minute);updateTimePickerVisual();
+  });
   els.timePickerClose.addEventListener("click", () => closeTimePicker(false));
   els.timePickerCancel.addEventListener("click", () => closeTimePicker(false));
   els.timePickerDone.addEventListener("click", () => closeTimePicker(true));
   els.timePickerNow.addEventListener("click", setTimePickerNow);
   els.timePickerHour.addEventListener("click", () => selectTimePickerStage("hour"));
   els.timePickerMinute.addEventListener("click", () => selectTimePickerStage("minute"));
-  els.timePickerBackdrop.addEventListener("pointerdown", event => {
-    if (event.target === els.timePickerBackdrop) closeTimePicker(false);
+  document.addEventListener("pointerdown", event => {
+    if (state.timePicker.target && !event.target.closest(".capture-workbench")) closeTimePicker(false, false);
+  }, true);
+  els.haulRangePanel.addEventListener("keydown", event => {
+    if (event.key === "Escape" && state.timePicker.target) {
+      event.preventDefault();
+      event.stopPropagation();
+      closeTimePicker(false);
+    }
   });
-  els.timePickerBackdrop.addEventListener("keydown", event => {
-    if (event.key === "Escape") { event.preventDefault(); closeTimePicker(false); }
-  });
-  els.timePickerDial.addEventListener("pointerdown", event => {
-    if (event.button !== 0 || !state.timePicker.target) return;
-    event.preventDefault();
-    state.timePicker.pointerId = event.pointerId;
-    els.timePickerDial.classList.add("is-dragging");
-    try { els.timePickerDial.setPointerCapture(event.pointerId); } catch {}
-    applyTimePickerPoint({ x: event.clientX, y: event.clientY });
-  });
-  els.timePickerDial.addEventListener("pointermove", event => {
-    if (state.timePicker.pointerId !== event.pointerId) return;
-    event.preventDefault();
-    scheduleTimePickerPoint(event);
-  });
-  els.timePickerDial.addEventListener("pointerup", finishTimePickerPointer);
-  els.timePickerDial.addEventListener("pointercancel", event => {
-    if (state.timePicker.pointerId !== event.pointerId) return;
-    state.timePicker.pointerId = null;
-    state.timePicker.pendingPoint = null;
-    if (state.timePicker.frame) window.cancelAnimationFrame(state.timePicker.frame);
-    state.timePicker.frame = 0;
-    els.timePickerDial.classList.remove("is-dragging");
+  cancelCaptureDial = bindFishingDial(els.timePickerDial, {
+    stage: () => state.timePicker.target && state.timePicker.step === "time" && state.timePicker.stage,
+    value: stage => stage === "hour" ? state.timePicker.hour % 12 : state.timePicker.minute,
+    select(stage, value) {
+      if (stage === "hour") state.timePicker.hour = Math.floor(state.timePicker.hour/12)*12 + value;
+      else state.timePicker.minute = value;
+      updateTimePickerVisual();
+    },
+    advance: () => selectTimePickerStage("minute"),
   });
   els.timePickerDial.addEventListener("keydown", event => {
+    if (event.target !== els.timePickerDial && ["Enter"," "].includes(event.key)) return;
     const direction = event.key === "ArrowUp" || event.key === "ArrowRight" ? 1 : event.key === "ArrowDown" || event.key === "ArrowLeft" ? -1 : 0;
     if (direction) {
       event.preventDefault();
@@ -3645,14 +4405,9 @@ async function resolveCatchIdentities(payload) {
 
 async function scanScreenshots() {
   if (!state.files.length) return;
-  let captureLocation = resolveCaptureLocation();
-  if (captureLocation?.type === "node" && !captureLocation.zone && captureLocation.source !== "map-click") captureLocation = await resolveNodeLocation();
-  if (captureLocation?.type === "node" && !captureLocation.zone) {
-    renderCaptureLocationResolution();
-    showToast("Choose the node's exact fishing point on the Map before scanning.", true);
-    els.haulSpot.focus();
-    return;
-  }
+  // The screenshot can be scanned before its exact fishing table is known.
+  // Ambiguous fish stay in review until the player confirms their identities.
+
   const original = els.scanButton.innerHTML;
   els.scanButton.disabled = true;
   els.scanButton.innerHTML = `<span class="spinner" style="width:18px;height:18px;border-width:2px"></span>Recognizing locally…`;
@@ -3792,34 +4547,32 @@ function locationSuggestionScore(label, meta, query) {
 function captureLocationSuggestionGroups(query = "") {
   const nodes = state.nodes.map(node => {
     const label = node.duplicateName ? (node.displayName || node.name) : node.name;
-    const meta = `${node.kind || "Node"} · Map node`;
+    const meta = nodeFishingZone(node) ? "Landmark · Fishing table found" : "Landmark · Choose on map";
     return { type: "node", label, meta, value: node, score: locationSuggestionScore(label, meta, query) };
   }).filter(item => item.score != null).sort((a,b) => a.score - b.score || a.label.localeCompare(b.label));
-  const zones = state.zones.filter(zone => zone.active && zone.name && zone.zoneRole !== "out-of-bounds").map(zone => {
+  const zones = state.zones.filter(usableFishingZone).map(zone => {
     const meta = `Fishing spot · ${depthLabel(zone.depth)}`;
     return { type: "zone", label: zone.name, meta, value: zone, score: locationSuggestionScore(zone.name, meta, query) };
   }).filter(item => item.score != null).sort((a,b) => a.score - b.score || a.label.localeCompare(b.label));
   return { nodes, zones };
 }
 
-function locationSuggestionIcon(type) {
-  return type === "node"
-    ? `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a7 7 0 0 1 7 7c0 5.2-7 13-7 13S5 14.2 5 9a7 7 0 0 1 7-7Zm0 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></svg>`
-    : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-3 6 3 6-3v17l-6 3-6-3-6 3V5Zm7-.5v12.8l4 2V6.5l-4-2Zm6 2v12.8l3-1.5V5l-3 1.5ZM5 6.2v12.6l3-1.5V4.7L5 6.2Z"/></svg>`;
+function locationSuggestionIcon() {
+  return `<svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>`;
 }
 
 function renderCaptureLocationSuggestions(query = els.haulSpot.value, forceOpen = false) {
   const groups = captureLocationSuggestionGroups(query);
-  state.captureSuggestions = [...groups.nodes, ...groups.zones];
+  state.captureSuggestions = [...groups.zones, ...groups.nodes];
   state.captureSuggestionIndex = -1;
   const sections = [];
   let index = 0;
-  for (const [heading, items] of [["Nodes", groups.nodes], ["Fishing spots", groups.zones]]) {
+  for (const [heading, items] of [["Fishing spots", groups.zones], ["Map landmarks", groups.nodes]]) {
     if (!items.length) continue;
     sections.push(`<div class="location-suggestion-group">${heading}</div>`);
     sections.push(items.map(item => {
       const optionIndex = index++;
-      return `<button id="haul-location-option-${optionIndex}" type="button" class="location-suggestion" role="option" aria-selected="false" data-suggestion-index="${optionIndex}" data-type="${item.type}"><span class="location-suggestion-icon">${locationSuggestionIcon(item.type)}</span><span class="location-suggestion-copy"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.meta)}</small></span></button>`;
+      return `<button id="haul-location-option-${optionIndex}" type="button" class="location-suggestion" role="option" aria-selected="false" data-suggestion-index="${optionIndex}" data-type="${item.type}"><span class="location-suggestion-icon">${locationSuggestionIcon()}</span><span class="location-suggestion-copy"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.meta)}</small></span></button>`;
     }).join(""));
   }
   els.haulLocationSuggestions.innerHTML = sections.join("");
@@ -3828,10 +4581,8 @@ function renderCaptureLocationSuggestions(query = els.haulSpot.value, forceOpen 
   els.haulSpot.setAttribute("aria-expanded", String(shouldOpen));
   els.haulSpot.removeAttribute("aria-activedescendant");
   $$(".location-suggestion", els.haulLocationSuggestions).forEach(option => {
-    option.addEventListener("pointerdown", event => {
-      event.preventDefault();
-      selectCaptureLocationSuggestion(Number(option.dataset.suggestionIndex));
-    });
+    option.addEventListener("mousedown", event => event.preventDefault());
+    option.addEventListener("click", () => selectCaptureLocationSuggestion(Number(option.dataset.suggestionIndex)));
     option.addEventListener("pointerenter", () => setActiveCaptureLocationSuggestion(Number(option.dataset.suggestionIndex)));
   });
 }
@@ -3861,7 +4612,7 @@ function setActiveCaptureLocationSuggestion(index) {
 
 function commitCaptureLocation(location) {
   state.captureLocation = location || null;
-  if (location && !location.resolving) state.captureLastValidLocation = location;
+  if (location) state.captureLastValidLocation = location;
   renderCaptureLocationResolution();
   return state.captureLocation;
 }
@@ -3876,10 +4627,8 @@ function selectCaptureLocationSuggestion(index) {
     commitCaptureLocation({ type: "zone", inputKey: captureInputKey(suggestion.label), inputValue: suggestion.label, locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" });
     return;
   }
-  const node = suggestion.value;
-  state.captureLocation = { type: "node", inputKey: captureInputKey(suggestion.label), inputValue: suggestion.label, locationName: node.name, node, zone: null, requiresExactClick: false, resolving: true, source: "node-resolver" };
-  renderCaptureLocationResolution();
-  resolveNodeLocation(suggestion.label);
+  const location = commitCaptureLocation(nodeLocation(suggestion.label, suggestion.value));
+  if (!location.zone) chooseCapturePointOnMap(location);
 }
 
 function onCaptureLocationKeydown(event) {
@@ -3928,150 +4677,83 @@ function restoreLastValidCaptureLocation() {
   renderCaptureLocationResolution();
 }
 
+function usableFishingZone(zone) {
+  return Boolean(zone?.name && Number.isFinite(zone.rgb) && zone.active !== false
+    && !["out-of-bounds", "unknown"].includes(inferZoneRole(zone)));
+}
+
 function findNodeByInput(name) {
-  const normalized = String(name || "").trim().toLowerCase();
-  return state.nodes.find(node => node.displayName.toLowerCase() === normalized || node.name.toLowerCase() === normalized) || null;
+  const key = captureInputKey(name);
+  const labels = state.nodes.filter(node => captureInputKey(node.displayName) === key);
+  if (labels.length === 1) return labels[0];
+  const matches = state.nodes.filter(node => captureInputKey(node.name) === key);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function directZoneByInput(name) {
-  const normalized = String(name || "").trim().toLowerCase();
-  return state.zones.find(candidate => candidate.name.toLowerCase() === normalized) || null;
-}
-
-function zoneFromLocationData(rawRgb, rawName) {
-  if (rawRgb == null || rawRgb === "") return null;
-  const rgb = normalizeRgb(rawRgb);
-  if (!Number.isFinite(rgb)) return null;
-  const matchedZone = state.zoneByRgb.get(rgb) || null;
-  const zoneName = String(rawName || matchedZone?.name || "").trim();
-  if (!zoneName) return null;
-  return {
-    ...(matchedZone || {}),
-    rgb,
-    name: zoneName,
-    depth: matchedZone?.depth || depthKey({ name: zoneName }),
-  };
+  const key = captureInputKey(name);
+  const matches = state.zones.filter(zone => usableFishingZone(zone) && captureInputKey(zone.name) === key);
+  return matches.length === 1 ? matches[0] : null;
 }
 
 function captureInputKey(value = els.haulSpot?.value) {
   return String(value || "").trim().toLowerCase();
 }
 
-function resolveCaptureLocation(name = els.haulSpot?.value) {
-  const inputKey = captureInputKey(name);
-  if (!inputKey) return null;
-  if (state.captureLocation?.inputKey === inputKey) return state.captureLocation;
-  const zone = directZoneByInput(name);
-  if (zone) return { type: "zone", inputKey, inputValue: String(name || "").trim(), locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" };
-  const node = findNodeByInput(name);
-  return node ? { type: "node", inputKey, inputValue: String(name || "").trim(), locationName: node.name, node, zone: null, requiresExactClick: false, resolving: true } : null;
+// The same bootstrap already contains the service's exact lookup for each
+// landmark. A generic terrain table is a map anchor, not a named fishing spot.
+function nodeFishingZone(node) {
+  if (node.requiresExactClick || node.ambiguous || node.zoneBoundaryAmbiguous) return null;
+  const zone = state.zoneByRgb.get(node.zoneRgb);
+  return usableFishingZone(zone) && zone.zoneRole === "named-table" ? zone : null;
 }
 
-function resolutionAnchor(result, fallbackNode) {
-  const candidates = [result?.location, ...(Array.isArray(result?.matches) ? result.matches : []), fallbackNode].filter(Boolean);
-  const points = candidates.map(item => ({
-    x: Number(item.x ?? item.pixel?.x),
-    y: Number(item.y ?? item.pixel?.y),
-  })).filter(point => Number.isFinite(point.x) && Number.isFinite(point.y));
-  if (!points.length) return null;
+function nodeLocation(name, node) {
+  const zone = nodeFishingZone(node);
   return {
-    x: points.reduce((sum, point) => sum + point.x, 0) / points.length,
-    y: points.reduce((sum, point) => sum + point.y, 0) / points.length,
+    type: "node",
+    inputKey: captureInputKey(name),
+    inputValue: String(name).trim(),
+    locationName: node.name,
+    node,
+    zone,
+    requiresExactClick: !zone,
+    anchor: Number.isFinite(node.x) && Number.isFinite(node.y) ? { x: node.x, y: node.y } : null,
+    source: zone ? "node-resolver" : "exact-click-required",
   };
 }
 
-async function resolveNodeLocation(name = els.haulSpot.value) {
-  const inputValue = String(name || "").trim();
-  const inputKey = captureInputKey(inputValue);
-  const node = findNodeByInput(inputValue);
-  if (!node) return resolveCaptureLocation(inputValue);
-  if (state.captureLocation?.inputKey === inputKey && (state.captureLocation.source === "map-click" || state.captureLocation.zone)) return state.captureLocation;
-  const requestId = ++state.locationResolveRequestId;
-  try {
-    const result = await request(`/api/location-resolve?q=${encodeURIComponent(inputValue)}`);
-    if (requestId !== state.locationResolveRequestId || captureInputKey() !== inputKey) return null;
-    const location = result.location || (Array.isArray(result.matches) && result.matches.length === 1 ? result.matches[0] : null) || node;
-    const aggregation = result.aggregation || {};
-    const ambiguousZones = result.ambiguousZones || aggregation.ambiguousZones || result.candidateZones || aggregation.candidateZones || [];
-    const requiresExactClick = result.requiresExactClick === true
-      || aggregation.requiresExactClick === true
-      || location.requiresExactClick === true
-      || location.zoneBoundaryAmbiguous === true
-      || result.ambiguous === true
-      || aggregation.ambiguous === true
-      || location.ambiguous === true
-      || ambiguousZones.length > 1
-      || (result.status && result.status !== "resolved");
-    const zone = requiresExactClick ? null : zoneFromLocationData(
-      aggregation.zoneRgb ?? location.zoneRgb,
-      aggregation.zoneName ?? location.zoneName,
-    );
-    commitCaptureLocation({
-      type: "node",
-      inputKey,
-      inputValue,
-      locationName: String(aggregation.displayLocationName || location.name || node.name || inputValue),
-      node: { ...node, ...location },
-      zone,
-      requiresExactClick: requiresExactClick || !zone,
-      anchor: resolutionAnchor(result, node),
-      candidateZones: ambiguousZones,
-      source: zone ? "node-resolver" : "exact-click-required",
-    });
-  } catch {
-    if (requestId !== state.locationResolveRequestId || captureInputKey() !== inputKey) return null;
-    commitCaptureLocation({
-      type: "node",
-      inputKey,
-      inputValue,
-      locationName: node.name,
-      node,
-      zone: null,
-      requiresExactClick: true,
-      anchor: resolutionAnchor(null, node),
-      source: "exact-click-required",
-    });
-  }
-  return state.captureLocation;
+function locationFromName(name) {
+  const inputKey = captureInputKey(name);
+  if (!inputKey) return null;
+  const zone = directZoneByInput(name);
+  if (zone) return { type: "zone", inputKey, inputValue: String(name).trim(), locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" };
+  const node = findNodeByInput(name);
+  return node ? nodeLocation(name, node) : null;
+}
+
+function resolveCaptureLocation(name = els.haulSpot?.value) {
+  const inputKey = captureInputKey(name);
+  return state.captureLocation?.inputKey === inputKey ? state.captureLocation : locationFromName(name);
 }
 
 function onCaptureLocationInput() {
-  window.clearTimeout(locationResolveTimer);
-  state.locationResolveRequestId += 1;
   const inputValue = els.haulSpot.value;
-  const inputKey = captureInputKey(inputValue);
-  if (!inputKey) {
-    state.captureLocation = null;
-    state.captureLastValidLocation = null;
-    renderCaptureLocationResolution();
-    renderCaptureLocationSuggestions(inputValue, true);
-    return;
-  }
-  if (state.captureLocation?.inputKey !== inputKey) state.captureLocation = null;
-  const zone = directZoneByInput(inputValue);
-  const node = findNodeByInput(inputValue);
-  if (zone) commitCaptureLocation({ type: "zone", inputKey, inputValue, locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" });
-  else if (node) {
-    state.captureLocation = { type: "node", inputKey, inputValue, locationName: node.name, node, zone: null, requiresExactClick: false, resolving: true, source: "node-resolver" };
-  }
-  renderCaptureLocationResolution();
+  if (!captureInputKey(inputValue)) state.captureLastValidLocation = null;
+  commitCaptureLocation(resolveCaptureLocation(inputValue));
   renderCaptureLocationSuggestions(inputValue, true);
-  if (node) locationResolveTimer = window.setTimeout(() => resolveNodeLocation(inputValue), 160);
 }
 
 function renderCaptureLocationResolution() {
   if (!els.haulLocationMessage) return;
   const location = resolveCaptureLocation();
   els.haulLocationMessage.classList.add("is-hidden");
-  els.haulLocationMessage.classList.remove("needs-map", "is-pending");
+  els.haulLocationMessage.classList.remove("needs-map");
   els.haulLocationMessage.textContent = "";
   if (!location) return;
   els.haulLocationMessage.classList.remove("is-hidden");
-  if (location.resolving) {
-    els.haulLocationMessage.classList.add("is-pending");
-    els.haulLocationMessage.innerHTML = `<span class="location-resolution-copy"><strong>Node · ${escapeHtml(location.locationName || location.inputValue)}</strong><small>Checking its fishing table…</small></span>`;
-    return;
-  }
+
+
   if (location.type === "node") {
     const nodeName = location.locationName || location.node?.name || location.inputValue;
     if (location.zone) {
@@ -4079,7 +4761,7 @@ function renderCaptureLocationResolution() {
       return;
     }
     els.haulLocationMessage.classList.add("needs-map");
-    els.haulLocationMessage.innerHTML = `<span class="location-resolution-copy"><strong>Node · ${escapeHtml(nodeName)}</strong><small>Choose the exact water point to identify its table</small></span><button type="button" class="location-map-action">Choose on map</button>`;
+    els.haulLocationMessage.innerHTML = `<span class="location-resolution-copy"><strong>Node · ${escapeHtml(nodeName)}</strong><small>Choose water on the map</small></span><button type="button" class="location-map-action">Choose on map</button>`;
     const action = $(".location-map-action", els.haulLocationMessage);
     if (action) action.addEventListener("click", () => chooseCapturePointOnMap(location));
     return;
@@ -4090,10 +4772,9 @@ function renderCaptureLocationResolution() {
   els.haulLocationMessage.innerHTML = `<span class="location-resolution-copy"><strong>${primary}</strong><small>Fishing table · ${escapeHtml(location.zone?.name || location.locationName)}</small></span>`;
 }
 
-async function beginCaptureMapSelection() {
+function beginCaptureMapSelection() {
   closeCaptureLocationSuggestions();
-  let location = resolveCaptureLocation();
-  if (location?.type === "node" && location.resolving) location = await resolveNodeLocation(location.inputValue);
+  const location = resolveCaptureLocation();
   if (location?.type === "node") {
     chooseCapturePointOnMap(location);
     return;
@@ -4101,12 +4782,11 @@ async function beginCaptureMapSelection() {
   chooseCapturePointOnMap(null, location?.point || location?.zone?.center || null);
 }
 
-function chooseCapturePointOnMap(location = null, anchorOverride = null) {
+function chooseCapturePointOnMap(location = null, anchorOverride = null, scope = "capture") {
   const nodeLocation = location?.type === "node" ? location : null;
-  const anchor = anchorOverride || nodeLocation?.point || nodeLocation?.anchor || resolutionAnchor(null, nodeLocation?.node);
+  const anchor = anchorOverride || nodeLocation?.point || nodeLocation?.anchor;
   state.pendingMapLocation = {
-    scope: "capture",
-    inputKey: nodeLocation?.inputKey || "",
+    scope,
     inputValue: nodeLocation?.inputValue || "",
     locationName: nodeLocation?.locationName || "",
     node: nodeLocation?.node || null,
@@ -4118,25 +4798,26 @@ function chooseCapturePointOnMap(location = null, anchorOverride = null) {
   state.spotRequestId += 1;
   renderEmptySpotDrawer();
   updateMapResultSelection();
-  els.captureMapPromptText.textContent = nodeLocation?.locationName ? `Choose water near ${nodeLocation.locationName}` : "Choose the exact fishing point";
+  els.captureMapPromptText.textContent = nodeLocation ? `Click the water near ${nodeLocation.locationName}` : "Click the water where you fished";
   els.captureMapPrompt.classList.remove("is-hidden");
   navigate("map");
   setSpotDrawerOpen(false);
+  const selection = state.pendingMapLocation;
   window.requestAnimationFrame(() => {
+    if (state.pendingMapLocation !== selection) return;
     if (!state.map.initialized) homeMap();
     if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
       const frame = measureMapVisibleFrame();
-      state.map.scale = Math.max(state.map.scale, .72);
+      state.map.scale = Math.min(Math.max(state.map.scale, nodeLocation ? 1.6 : .72), state.map.maxScale);
       state.map.offsetX = frame.centerX - anchor.x * state.map.scale;
       state.map.offsetY = frame.centerY - anchor.y * state.map.scale;
       clampMap();
       applyMapTransform();
       renderTiles(true);
-      showPin(anchor.x, anchor.y);
+      showPin(anchor.x, anchor.y, Boolean(nodeLocation));
     } else {
       els.mapPin.classList.add("is-hidden");
     }
-    showToast(nodeLocation ? "Click the exact water where you fished." : "Click the exact fishing point on the map.");
   });
 }
 
@@ -4154,14 +4835,13 @@ function findZoneByInput(name) {
 }
 
 async function saveHaul() {
-  let location = resolveCaptureLocation();
-  if (location?.type === "node" && !location.zone && location.source !== "map-click") location = await resolveNodeLocation();
+  const location = resolveCaptureLocation();
   const zone = location?.zone || null;
   const method = state.method.capture;
   const masteryText = els.haulMastery.value.trim();
   const mastery = wholeAmount(masteryText);
   if (!location) { showToast("Choose a suggested node, fishing spot, or map point.", true); els.haulSpot.focus(); return; }
-  if (!zone && location.type === "node") { renderCaptureLocationResolution(); showToast("Choose the node's exact fishing point on the Map before saving.", true); els.haulSpot.focus(); return; }
+  if (!zone && location.type === "node") { chooseCapturePointOnMap(location); return; }
   if (!zone) { showToast("Choose a fishing spot or an exact point on the map.", true); els.haulSpot.focus(); return; }
   if (!Number.isFinite(mastery) || mastery < 0 || mastery > Number(els.haulMastery.max || 3000)) { showToast("Enter the fishing mastery used for this haul.", true); els.haulMastery.focus(); return; }
   const autoFishingReductionPercent = method === "rod" ? Math.max(0, Math.min(66.67, Number(state.captureAutoFishingReductionPercent) || 0)) : null;
@@ -4217,6 +4897,7 @@ async function saveHaul() {
     tradingRank: valuationProfile?.tradingRank || null,
     tradingLevel: valuationProfile?.tradingLevel || null,
     keepFrom: els.haulKeep.value,
+    ...fishingActivity.saveFields(),
     durationMinutes: timeDetails.durationMinutes,
     excludedMinutes: timeDetails.excludedMinutes,
     startedAt: timeDetails.startedAt,
@@ -4239,15 +4920,16 @@ async function saveHaul() {
   try {
     const wasEditing = Boolean(editingSession);
     const endpoint = wasEditing ? `/api/sessions/${encodeURIComponent(editingSession.id)}` : "/api/sessions";
-    await request(endpoint, { method: wasEditing ? "PUT" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+    const savedSession = await request(endpoint, { method: wasEditing ? "PUT" : "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
     if (wasEditing) {
       const originalSaleAmount = String(els.haulSoldAmount.dataset.original || "").trim();
       if (soldAmount !== (originalSaleAmount ? wholeAmount(originalSaleAmount) : null)) {
         if (!soldAmountText && originalSaleAmount) {
           await request(`/api/sessions/${encodeURIComponent(editingSession.id)}/sale`, { method: "DELETE" });
+          savedSession.sale = null;
         } else if (soldAmountText) {
           const existingSale = sessionSale(editingSession);
-          await request(`/api/sessions/${encodeURIComponent(editingSession.id)}/sale`, {
+          savedSession.sale = await request(`/api/sessions/${encodeURIComponent(editingSession.id)}/sale`, {
             method: "PUT",
             headers: { "content-type": "application/json" },
             body: JSON.stringify({
@@ -4263,6 +4945,10 @@ async function saveHaul() {
         }
       }
     }
+    await fishingActivity.load();
+    const savedIndex = state.sessions.findIndex(session => String(session.id) === String(savedSession.id));
+    if (savedIndex >= 0) state.sessions[savedIndex] = savedSession;
+    else state.sessions.unshift(savedSession);
     state.editingSessionId = "";
     state.editingProfileDetached = false;
     clearCaptureReview();
@@ -4385,23 +5071,15 @@ function saleItemBaseValue(item) {
 
 function saleQuoteFor(offer, item) {
   const value = Number(offer?.quotes?.[saleItemKey(item)]);
-  return Number.isFinite(value) ? Math.max(30, Math.min(130, value)) : 100;
+  return offer?.quotes?.[saleItemKey(item)] != null && Number.isFinite(value) && value >= 30 && value <= 130 ? value : null;
 }
 
 function saleOfferTotal(session, offer, bargainBonus = saleBargainBonus(session)) {
   const items = sessionCatches(session);
-  if (fishValueSummary(items).total == null) return null;
+  if (offer?.distance == null || fishValueSummary(items).total == null || items.some(item => saleQuoteFor(offer,item) == null)) return null;
   return items.reduce((sum, item) => (
     sum + saleProjection(saleItemBaseValue(item), saleQuoteFor(offer, item), offer?.distance, bargainBonus)
   ), 0);
-}
-
-function saleOfferEffectiveQuote(session, offer) {
-  const items = sessionCatches(session);
-  const baseValue = items.reduce((sum, item) => sum + saleItemBaseValue(item), 0);
-  if (baseValue <= 0) return 100;
-  const quotedValue = items.reduce((sum, item) => sum + saleItemBaseValue(item) * saleQuoteFor(offer, item) / 100, 0);
-  return Math.round(quotedValue / baseValue * 1000) / 10;
 }
 
 function nodeWorld(node) {
@@ -4422,18 +5100,46 @@ function pointToWorld(point) {
   };
 }
 
-function sessionOriginWorld(session) {
+function namedSaleSpots() {
+  const spotKey = (rgb, name) => `spot:${rgb}:${normalizeSearchText(name)}`;
+  const spots = new Map(state.saleOriginReference.map(({rgb, name, x, z}) => {
+    const key = spotKey(rgb, name);
+    return [key, {key, name, rgb, world:{x,z}, live:false}];
+  }));
+  for (const zone of state.zones) {
+    if (zone.zoneRole !== "named-table" || !usableFishingZone(zone)) continue;
+    const world = pointToWorld(zone.center);
+    if (!world) continue;
+    const key = spotKey(zone.rgb, zone.name);
+    spots.set(key, {key, name:zone.name, rgb:zone.rgb, world, live:true});
+  }
+  return [...spots.values()];
+}
+
+function sessionOriginWorld(session, spots = namedSaleSpots()) {
   const point = {
     x: session?.point?.x ?? session?.pointX ?? session?.point_x,
     y: session?.point?.y ?? session?.pointY ?? session?.point_y,
   };
   const exact = pointToWorld(point);
   if (exact) return { ...exact, exact: true };
-  const wanted = normalizeSearchText(session?.locationName || session?.location_name || "");
+  const savedZoneName = session?.zoneName || session?.zone_name || "";
+  const savedPlace = session?.locationName || session?.location_name || savedZoneName;
+  const rgb = normalizeRgb(session?.zoneRgb ?? session?.zone_rgb);
+  const labels = new Set([savedPlace,savedZoneName].map(normalizeSearchText).filter(Boolean));
+  const matchedSpots = spots.filter(spot => labels.has(normalizeSearchText(spot.name)));
+  const matchedLabels = new Set(matchedSpots.map(spot => normalizeSearchText(spot.name)));
+  if (matchedLabels.size > 1) return null;
+  const live = matchedSpots.filter(spot => spot.live);
+  const known = live.length ? live : matchedSpots;
+  const table = known.length === 1 ? known[0] : known.find(spot => spot.rgb === rgb);
+  if (table) return { ...table.world, exact: false, basis: "table-center" };
+  if (known.length) return null;
+  const wanted = normalizeSearchText(savedPlace);
   if (!wanted) return null;
   const matches = state.nodes.filter(entry => {
     const name = normalizeSearchText(entry.name || "");
-    const label = normalizeSearchText(entry.label || "");
+    const label = normalizeSearchText(entry.displayName || entry.label);
     return name === wanted || label === wanted;
   });
   // A place mentioned inside a user label is not a verified trade origin.
@@ -4442,14 +5148,30 @@ function sessionOriginWorld(session) {
 }
 
 function tradeDestinations() {
-  return TRADE_WAYPOINT_IDS.map(id => state.nodes.find(node => Number(node.waypointId ?? node.waypoint_id) === id))
-    .filter(Boolean)
-    .filter(node => nodeWorld(node))
-    .map(node => ({ id: Number(node.waypointId ?? node.waypoint_id), name: node.name || node.displayName || `Trade manager ${node.waypointId}`, world: nodeWorld(node) }));
+  const nameCounts = new Map();
+  for (const node of state.nodes) nameCounts.set(node.name, (nameCounts.get(node.name) || 0) + 1);
+  return state.nodes.filter(node => node.name && nodeWorld(node)).map(node => {
+    const id = Number(node.waypointId ?? node.waypoint_id);
+    const common = TRADE_WAYPOINT_IDS.includes(id);
+    const name = nameCounts.get(node.name) > 1 && !common ? node.displayName || node.label : node.name;
+    return {id, name:name || node.name, world:nodeWorld(node), common, nodeType:node.nodeType};
+  });
+}
+
+function sellingTraderOptions(selectedName) {
+  const choices = tradeDestinations();
+  const option = name => `<option value="${escapeHtml(name)}"${name === selectedName ? " selected" : ""}>${escapeHtml(name)}</option>`;
+  const retained = choices.some(trader => trader.name === selectedName) ? "" : option(selectedName);
+  return retained + [
+    ["Common destinations", choices.filter(trader => trader.common)],
+    ["Map locations", choices.filter(trader => !trader.common)],
+  ].map(([label, traders]) => `<optgroup label="${label}">${traders
+    .sort((a,b) => a.name.localeCompare(b.name))
+    .map(trader => option(trader.name)).join("")}</optgroup>`).join("");
 }
 
 function distanceBonusBetween(origin, destination) {
-  if (!origin || !destination?.world) return 0;
+  if (!origin || !destination?.world) return null;
   const distance = Math.hypot(destination.world.x - origin.x, destination.world.z - origin.z);
   return Math.round(Math.min(150, distance / WORLD_UNITS_PER_DISTANCE_PERCENT) * 10) / 10;
 }
@@ -4459,14 +5181,301 @@ function localDateTimeInput(value = new Date()) {
   return parts.date && parts.time ? `${parts.date}T${parts.time}` : "";
 }
 
-function offerDestinationOptions(selectedName) {
-  const destinations = tradeDestinations();
-  // Old/custom destinations can outlive the current map's destination list.
-  // Keep the saved name until the user deliberately chooses a replacement.
-  if (selectedName && !destinations.some(destination => destination.name === selectedName)) {
-    destinations.unshift({name:selectedName});
+function salePlannerSession() {
+  return state.sessions.find(entry => String(entry.id) === state.salePlanner.sessionId);
+}
+
+function saleOffersFor(session, origin = sessionOriginWorld(session)) {
+  const sale = sessionSale(session);
+  const savedTraders = sale?.details?.traders
+    ?? (sale?.destination ? [{name:sale.destination,distance:sale.distanceBonusPercent}] : []);
+  const current = tradeDestinations().map(destination => ({
+    name: destination.name,
+    distance: distanceBonusBetween(origin, destination),
+    common:destination.common,
+  })).sort((a,b) => Number(b.common) - Number(a.common) || (b.distance ?? -1) - (a.distance ?? -1));
+  const byName = new Map(current.map(offer => [offer.name, offer]));
+  for (const trader of savedTraders) {
+    // Older records stored 0 when the route was unknown. Map data takes
+    // precedence, including a real zero for a trader at the catch location.
+    const historicalDistance = finiteNumberOrNull(trader.distance);
+    byName.set(trader.name, {
+      ...trader,
+      distance: byName.get(trader.name)?.distance ?? (historicalDistance > 0 ? historicalDistance : null),
+    });
   }
-  return destinations.map(destination => `<option value="${escapeHtml(destination.name)}"${destination.name === selectedName ? " selected" : ""}>${escapeHtml(destination.name)}</option>`).join("");
+  return [...new Set([
+    ...savedTraders.map(trader => trader.name),
+    ...(session.saleTraders || []),
+    ...current.map(trader => trader.name),
+  ])].map(name => byName.get(name)).filter(Boolean);
+}
+
+function saleOriginStorageKey(session) {
+  return `bsl-fish-sale-origin:${session.id}`;
+}
+
+function saleOriginChoices(spots) {
+  const landmarks = state.nodes.flatMap(node => {
+    const world = nodeWorld(node);
+    const id = node.waypointId ?? node.waypoint_id;
+    return world && id != null && node.name
+      ? [{key:`node:${id}`,name:node.displayName || node.name,world}] : [];
+  });
+  return [
+    {label:"Fishing spots", places:spots},
+    {label:"Map landmarks", places:landmarks},
+  ];
+}
+
+function salePicker(control, label, options, width) {
+  return `<span class="sale-picker"${width ? ` style="--sale-picker-width:${width}px"` : ""}>
+    <button type="button" class="sale-picker-button" data-sale-picker role="combobox"
+      aria-label="${escapeHtml(label)}" aria-haspopup="listbox" aria-expanded="false">
+      <span class="sale-picker-label"></span><span class="sale-picker-caret" aria-hidden="true"></span>
+    </button>
+    <select ${control} hidden aria-hidden="true" tabindex="-1">${options}</select>
+  </span>`;
+}
+
+function syncSalePickerLabel(button, select) {
+  $(".sale-picker-label", button).textContent = select.selectedOptions[0]?.textContent || "";
+}
+
+function focusSalePicker(selector) {
+  const control = $(selector, els.saleTraders);
+  if (!control) return;
+  const button = control.matches("select") ? $("[data-sale-picker]", control.parentElement) : control;
+  button?.focus();
+}
+
+let openSalePicker = null;
+function dismissSalePicker(restoreFocus = false) {
+  if (!openSalePicker) return;
+  const {button, panel} = openSalePicker;
+  openSalePicker = null;
+  button.setAttribute("aria-expanded", "false");
+  button.removeAttribute("aria-activedescendant");
+  button.removeAttribute("aria-controls");
+  panel.remove();
+  if (restoreFocus) button.focus();
+}
+
+function positionSalePicker() {
+  if (!openSalePicker) return;
+  const {button,panel} = openSalePicker;
+  const modal = openSalePicker.host;
+  const bounds = modal.getBoundingClientRect();
+  const trigger = button.getBoundingClientRect();
+  const scaleX = bounds.width / modal.offsetWidth;
+  const scaleY = bounds.height / modal.offsetHeight;
+  if (!button.isConnected || !button.getClientRects().length || !scaleX || !scaleY || trigger.bottom <= bounds.top
+      || trigger.top >= bounds.bottom) {
+    dismissSalePicker();
+    return;
+  }
+  const inset = 5;
+  const gap = 4;
+  panel.style.minWidth = Math.min(Math.max(openSalePicker.search ? 240 : 0, trigger.width / scaleX), modal.clientWidth - 2 * inset) + "px";
+  panel.style.maxWidth = Math.min(328, modal.clientWidth - 2 * inset) + "px";
+  panel.style.maxHeight = "262px";
+  const below = bounds.bottom - inset - trigger.bottom - gap;
+  const above = trigger.top - gap - bounds.top - inset;
+  const opensAbove = panel.getBoundingClientRect().height > below && above > below;
+  panel.style.maxHeight = Math.min(262, Math.max(0, opensAbove ? above : below) / scaleY) + "px";
+  const size = panel.getBoundingClientRect();
+  const left = Math.max(bounds.left + inset, Math.min(trigger.left, bounds.right - inset - size.width));
+  const top = opensAbove ? trigger.top - gap - size.height : trigger.bottom + gap;
+  panel.style.left = ((left - bounds.left) / scaleX - modal.clientLeft + modal.scrollLeft) + "px";
+  panel.style.top = ((top - bounds.top) / scaleY - modal.clientTop + modal.scrollTop) + "px";
+}
+
+function highlightSalePicker(index) {
+  const picker = openSalePicker;
+  picker.index = Math.max(0, Math.min(picker.rows.length - 1, index));
+  for (const row of picker.allRows) row.classList.remove("is-current");
+  const row = picker.rows[picker.index];
+  const control = picker.search || picker.button;
+  if (!row) {
+    control.removeAttribute("aria-activedescendant");
+    return;
+  }
+  row.classList.add("is-current");
+  control.setAttribute("aria-activedescendant", row.id);
+  const bounds = picker.list.getBoundingClientRect();
+  const item = row.getBoundingClientRect();
+  const scale = bounds.height / picker.list.clientHeight || 1;
+  if (item.top < bounds.top) picker.list.scrollTop += (item.top - bounds.top) / scale;
+  else if (item.bottom > bounds.bottom) picker.list.scrollTop += (item.bottom - bounds.bottom) / scale;
+}
+
+function selectSalePickerOption(index) {
+  const picker = openSalePicker;
+  const row = picker?.rows[index];
+  if (!row) return;
+  const {button, select} = picker;
+  const changed = select.value !== row.dataset.option;
+  select.value = row.dataset.option;
+  syncSalePickerLabel(button, select);
+  dismissSalePicker(true);
+  if (changed) select.dispatchEvent(new Event("change", {bubbles:true}));
+}
+
+function showSalePicker(button) {
+  if (button.disabled || (button.closest("#saleModal") && state.salePlanner.saving)) return;
+  if (openSalePicker?.button === button) {
+    dismissSalePicker(true);
+    return;
+  }
+  dismissSalePicker();
+  const select = $("select", button.parentElement);
+  const panel = document.createElement("div");
+  panel.className = "sale-picker-panel";
+  panel.id = "salePickerOptions";
+  const list = document.createElement("div");
+  list.className = "sale-picker-list";
+  list.id = "salePickerList";
+  list.setAttribute("role", "listbox");
+  list.setAttribute("aria-label", button.getAttribute("aria-label"));
+  let search = null;
+  if (select.matches("[data-trader], [data-sale-origin]")) {
+    search = document.createElement("input");
+    search.type = "search";
+    search.className = "sale-picker-search";
+    search.placeholder = select.matches("[data-trader]") ? "Search trader locations" : "Search fishing locations";
+    search.setAttribute("aria-label", search.placeholder);
+    search.setAttribute("role", "combobox");
+    search.setAttribute("aria-autocomplete", "list");
+    search.setAttribute("aria-controls", list.id);
+    search.setAttribute("aria-expanded", "true");
+    search.autocomplete = "off";
+    panel.append(search);
+  }
+  const rows = [];
+  function addOption(option, parent) {
+    if (option.disabled) return;
+    const row = document.createElement("div");
+    row.id = "salePickerOption" + rows.length;
+    row.className = "sale-picker-option";
+    row.dataset.option = option.value;
+    row.textContent = option.textContent.trim();
+    row.setAttribute("role", "option");
+    row.setAttribute("aria-selected", String(option.selected));
+    parent.append(row);
+    rows.push(row);
+  }
+  for (const child of select.children) {
+    if (child.tagName === "OPTION") addOption(child, list);
+    else if (!child.disabled) {
+      const group = document.createElement("div");
+      group.setAttribute("role", "group");
+      group.setAttribute("aria-label", child.label);
+      const heading = document.createElement("div");
+      heading.className = "sale-picker-group";
+      heading.setAttribute("aria-hidden", "true");
+      heading.textContent = child.label;
+      group.append(heading);
+      for (const option of child.children) addOption(option, group);
+      list.append(group);
+    }
+  }
+  if (!rows.length) return;
+  panel.append(list);
+  const empty = document.createElement("div");
+  empty.className = "sale-picker-empty";
+  empty.textContent = "No matching locations";
+  empty.setAttribute("role", "status");
+  empty.hidden = true;
+  panel.append(empty);
+  const host = button.closest("#saleModal") || els["page-map"];
+  openSalePicker = {button, select, panel, list, search, host, allRows:rows, rows, index:0, query:"", typedAt:0};
+  button.setAttribute("aria-expanded", "true");
+  button.setAttribute("aria-controls", list.id);
+  panel.addEventListener("click", event => {
+    const option = event.target.closest(".sale-picker-option");
+    if (option) selectSalePickerOption(openSalePicker.rows.indexOf(option));
+  });
+  if (search) {
+    search.addEventListener("input", () => {
+      const query = normalizeSearchText(search.value);
+      for (const row of rows) row.hidden = !normalizeSearchText(row.textContent).includes(query);
+      for (const group of list.querySelectorAll('[role="group"]')) {
+        group.hidden = ![...group.querySelectorAll(".sale-picker-option")].some(row => !row.hidden);
+      }
+      openSalePicker.rows = rows.filter(row => !row.hidden);
+      empty.hidden = Boolean(openSalePicker.rows.length);
+      highlightSalePicker(0);
+      positionSalePicker();
+    });
+    search.addEventListener("keydown", handleSalePickerKey);
+  }
+  host.append(panel);
+  (search || button).focus({preventScroll:true});
+  positionSalePicker();
+  if (openSalePicker) highlightSalePicker(rows.findIndex(row => row.getAttribute("aria-selected") === "true"));
+}
+
+function handleSalePickerKey(event) {
+  const picker = openSalePicker;
+  const searching = event.target === picker?.search;
+  const button = searching ? picker.button : event.target.closest("[data-sale-picker]");
+  if (!button) return;
+  const key = event.key;
+  if (!picker || picker.button !== button) {
+    if (key === "ArrowDown" || key === "ArrowUp") {
+      event.preventDefault();
+      showSalePicker(button);
+    }
+    return;
+  }
+  if (key === "Tab") {
+    dismissSalePicker();
+    return;
+  }
+  if (key === "Enter" || (key === " " && !searching)) {
+    event.preventDefault();
+    selectSalePickerOption(picker.index);
+    return;
+  }
+  const positions = {ArrowDown:picker.index + 1, ArrowUp:picker.index - 1, Home:0, End:picker.rows.length - 1};
+  if (Object.hasOwn(positions, key) && !(searching && (key === "Home" || key === "End"))) {
+    event.preventDefault();
+    highlightSalePicker(positions[key]);
+  } else if (!searching && key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+    const now = Date.now();
+    picker.query = (now - picker.typedAt < 600 ? picker.query : "") + key.toLowerCase();
+    picker.typedAt = now;
+    const match = picker.rows.findIndex(row => row.textContent.toLowerCase().startsWith(picker.query));
+    if (match >= 0) highlightSalePicker(match);
+  }
+}
+
+function saleOriginControl(planner) {
+  if (!planner.originChoices) return "";
+  const groups = planner.originChoices.map(({label, places}) =>
+    `<optgroup label="${label}">${[...places].sort((a,b) => a.name.localeCompare(b.name))
+      .map(place => `<option value="${escapeHtml(place.key)}"${place.key === planner.manualOrigin ? " selected" : ""}>${escapeHtml(place.name)}</option>`)
+      .join("")}</optgroup>`).join("");
+  return `<div class="sale-origin-control"><span class="compare-label">Catch location</span>
+    ${salePicker("data-sale-origin","Catch location",`<option value="">Choose catch location</option>${groups}`,265)}</div>`;
+}
+
+function changeSaleOrigin(key) {
+  const session = salePlannerSession();
+  const planner = state.salePlanner;
+  if (!session || !planner.originChoices || planner.saving) return;
+  const place = planner.originChoices.flatMap(group => group.places).find(entry => entry.key === key);
+  planner.manualOrigin = place?.key || "";
+  try {
+    if (place) window.localStorage?.setItem(saleOriginStorageKey(session), place.key);
+    else window.localStorage?.removeItem(saleOriginStorageKey(session));
+  } catch { /* The current estimate still works when storage is unavailable. */ }
+  planner.availableOffers = saleOffersFor(session, place?.world ?? null);
+  const byName = new Map(planner.availableOffers.map(offer => [offer.name,offer]));
+  planner.offers = planner.offers.map(offer => byName.get(offer.name) || offer);
+  for (const [key,route] of planner.picks) planner.picks.set(key,{...route,distance:byName.get(route.trader)?.distance ?? null});
+  renderSaleOffers();
+  focusSalePicker("[data-sale-origin]");
 }
 
 function openSalePlanner(id) {
@@ -4477,202 +5486,873 @@ function openSalePlanner(id) {
     return;
   }
   const existing = sessionSale(session);
-  const items = sessionCatches(session);
-  const origin = sessionOriginWorld(session);
-  const ranked = tradeDestinations().map(destination => ({ ...destination, distance: distanceBonusBetween(origin, destination) })).sort((a,b) => b.distance - a.distance);
-  const defaults = ranked.slice(0, 3);
-  if (existing) {
-    const savedDestination = ranked.find(destination => destination.name === existing.destination)
-      || {name:existing.destination};
-    defaults[0] = { ...savedDestination, distance: Number(existing.distanceBonusPercent) || 0 };
+  const saved = existing?.details;
+  const spots = namedSaleSpots();
+  const mapped = sessionOriginWorld(session, spots);
+  const originChoices = mapped ? null : saleOriginChoices(spots);
+  let storedOrigin = "";
+  if (originChoices) {
+    try { storedOrigin = window.localStorage?.getItem(saleOriginStorageKey(session)) || ""; }
+    catch { /* A catch location can still be chosen for this estimate. */ }
   }
-  if (!defaults.length) {
+  const chosen = originChoices?.flatMap(group => group.places).find(place => place.key === storedOrigin);
+  const availableOffers = saleOffersFor(session, mapped || chosen?.world || null);
+  const offers = availableOffers.slice(0, 3);
+  if (!offers.length) {
     showToast("Selling-destination map data is unavailable.", true);
     return;
   }
+  const items = sessionCatches(session);
+  const quotes = new Map(offers.map(offer => [offer.name,{}]));
+  const soldAt = new Date(existing?.soldAt || Date.now());
+  const local = localDateTimeInput(soldAt);
   state.salePlanner = {
     sessionId: String(session.id),
-    selected: 0,
-    offers: defaults.map((destination, index) => ({
-      destination: destination.name,
-      distance: existing && index === 0 ? Number(existing.distanceBonusPercent) || 0 : destination.distance,
-      quotes: Object.fromEntries(items.map(item => [saleItemKey(item), existing && index === 0 ? Number(existing.marketPercent) || 100 : 100])),
+    originChoices,
+    manualOrigin: chosen?.key || "",
+    availableOffers,
+    offers,
+    quotes,
+    picks: new Map(items.flatMap(item => {
+      const key = saleItemKey(item), route = saved?.routes?.[key];
+      if (route) return [[key,{...route}]];
+      const trader = saved?.traders?.[saved?.picks?.[key]];
+      if (!trader) return [];
+      const percentage = trader.quotes?.[key];
+      return [[key,{trader:trader.name,distance:trader.distance,
+        ...(percentage != null && percentage !== 100 ? {percentage} : {}),
+        ...(saved.channel ? {channel:saved.channel} : {})}]];
     })),
+    planMode: "manual", showAllOffers: false,
+    date: local.slice(0, 10),
+    month: local.slice(0, 7),
+    hour: soldAt.getHours(),
+    minute: soldAt.getMinutes(),
+    mode: "hours",
+    originalTime: local,
+    originalSoldAt: soldAt.toISOString(),
+    handDegrees: soldAt.getHours() % 12 * 30,
   };
-  const locationName = session.locationName || session.location_name || session.zoneName || session.zone_name || "Fishing location";
-  els.saleTitle.textContent = existing ? `Recorded sale · ${locationName}` : `Sell ${locationName} haul`;
-  els.saleOrigin.textContent = `${locationName}${origin?.exact === false ? " · node position" : ""}`;
-  const tankValue = fishValueSummary(items);
-  els.saleTankValue.dataset.value = tankValue.total == null ? "" : String(tankValue.total);
-  els.saleTankValue.textContent = tankValue.total == null ? "Unknown" : `${silver(tankValue.total)} silver`;
-  els.saleTankValue.title = fishValueDescription(tankValue);
-  els.saleBargain.textContent = `${number(saleBargainBonus(session), 1)}%`;
-  els.saleSoldAt.value = localDateTimeInput(existing?.soldAt || new Date());
-  els.saleFinalAmount.value = existing?.finalAmount != null ? number(existing.finalAmount) : "";
+  els.saleFinalAmount.value = existing?.finalAmount != null && saved?.kind !== "estimated"
+    ? number(existing.finalAmount) : "";
   els.saleDelete.classList.toggle("is-hidden", !existing);
+  state.salePlanner.returnFocus = document.activeElement;
   renderSaleOffers();
+  renderSaleClock();
   els.saleBackdrop.classList.remove("is-hidden");
   els.saleBackdrop.setAttribute("aria-hidden", "false");
+  els.saleModal.scrollTop = 0;
+  els.saleClose.focus();
+  initializeSaleMarket(existing);
 }
 
 function closeSalePlanner() {
+  const planner = state.salePlanner;
+  if (planner.saving) return;
+  dismissSalePicker();
+  cancelSaleDial?.();
   els.saleBackdrop.classList.add("is-hidden");
   els.saleBackdrop.setAttribute("aria-hidden", "true");
-  state.salePlanner = { sessionId: "", offers: [], selected: 0 };
+  state.salePlanner = { sessionId: "" };
+  planner.returnFocus?.focus();
 }
 
-function renderSaleOffers() {
-  if (!state.salePlanner.offers.length) return;
-  const session = state.sessions.find(entry => String(entry.id) === state.salePlanner.sessionId);
-  if (!session) return;
-  const origin = sessionOriginWorld(session);
-  const items = sessionCatches(session).filter(item => item.count > 0);
-  const bargain = saleBargainBonus(session);
-  els.saleOffers.innerHTML = `<div class="sale-quote-grid">
-    <div class="sale-grid-corner"><strong>Fish in this tank</strong><span>${number(items.length)} kinds · ${number(sessionTotal(session))} retained</span></div>
-    ${state.salePlanner.offers.map((offer, index) => `<article class="sale-destination-card" data-sale-column="${index}">
-      <button type="button" class="sale-offer-select" data-sale-select="${index}" aria-label="Use ${escapeHtml(offer.destination)} for the sale record"><span></span></button>
-      <label><span>Destination</span><select data-sale-destination="${index}">${offerDestinationOptions(offer.destination)}</select></label>
-      <strong class="sale-distance-badge">${origin || sessionSale(session) ? `~${number(offer.distance, 1)}% distance` : "Distance unknown · using 0%"}</strong>
-    </article>`).join("")}
-    ${items.map(item => {
-      const key = saleItemKey(item);
-      const base = saleItemBaseValue(item);
-      return `<div class="sale-fish-cell">
-        <span class="sale-fish-icon grade-frame ${itemGradeClass(item.grade)}"><img src="/icon/${item.itemId}.webp" alt=""></span>
-        <span><strong>${escapeHtml(item.name)}</strong><small>${number(item.count)} × ${base == null ? "price unknown" : silver(item.price)}</small></span>
-        <b>${silverOrUnknown(base)}</b>
-      </div>${state.salePlanner.offers.map((offer, index) => `<label class="sale-quote-cell" data-sale-quote-cell="${index}">
-        <span class="sale-percent-input"><input data-sale-quote="${index}" data-sale-item="${escapeHtml(key)}" aria-label="${escapeHtml(item.name)} quotation at ${escapeHtml(offer.destination)}" type="number" min="30" max="130" step="0.1" value="${Number(saleQuoteFor(offer, item)).toFixed(1)}"><b>%</b></span>
-        <small data-sale-item-total="${index}:${escapeHtml(key)}">${base == null ? "—" : silver(saleProjection(base, saleQuoteFor(offer, item), offer.distance, bargain))}</small>
-      </label>`).join("")}`;
-    }).join("")}
-    <div class="sale-total-label"><strong>Estimated return</strong><span>before freshness</span></div>
-    ${state.salePlanner.offers.map((offer, index) => `<button type="button" class="sale-total-cell" data-sale-summary="${index}">
-      <span data-sale-rank="${index}">Comparison</span>
-      <strong data-sale-total="${index}">${silverOrUnknown(saleOfferTotal(session, offer, bargain))}</strong>
-      <small data-sale-delta="${index}"></small>
-    </button>`).join("")}
-  </div>`;
+function saleQuoteForSlot(item, slot) {
+  const planner = state.salePlanner;
+  return saleQuoteFor({quotes:planner.quotes.get(planner.offers[slot].name)}, item);
+}
 
-  $$('[data-sale-select]', els.saleOffers).forEach(button => {
-    button.addEventListener("click", () => {
-      state.salePlanner.selected = Number(button.dataset.saleSelect);
-      updateSaleDecisionTotals();
-    });
+function saleRouteKey(route) {
+  return route ? saleMarketKey(route.channel) + "|" + route.trader : "";
+}
+
+function saleRouteAmount(item, route, bargain = saleBargainBonus(salePlannerSession())) {
+  const base = saleItemBaseValue(item);
+  return base == null || route?.distance == null || route?.percentage == null ? null
+    : saleProjection(base, route.percentage, route.distance, bargain);
+}
+
+function saleCandidateRoutes(item) {
+  const planner = state.salePlanner, key = saleItemKey(item), routes = [];
+  const offers = new Map(planner.availableOffers.map(offer => [offer.name.toLowerCase(),offer]));
+  for (const [group,records] of planner.market?.records || []) {
+    const region = group.slice(0,group.indexOf(":"));
+    if (region !== planner.market.region) continue;
+    for (const record of records) {
+      const offer = offers.get(record.trader.toLowerCase());
+      if (String(record.itemId) !== key || record.percentage == null || !offer) continue;
+      routes.push({trader:offer.name,distance:offer.distance,percentage:record.percentage,
+        channel:{region,group:record.group || group.slice(group.indexOf(":")+1),channel:record.channel},
+        observedAt:record.observedAt});
+    }
+  }
+  // Saved sales retain their own prices, even after the active round is reset.
+  const saved = planner.picks.get(key);
+  if (saved?.percentage != null && !routes.some(route => saleRouteKey(route) === saleRouteKey(saved))) routes.push(saved);
+  const active = planner.planMarket || saleMarketKey(saleMarket(planner.market));
+  return routes.sort((a,b) => (saleRouteAmount(item,b) ?? -1) - (saleRouteAmount(item,a) ?? -1)
+    || Number(saleMarketKey(b.channel) === active) - Number(saleMarketKey(a.channel) === active)
+    || a.trader.localeCompare(b.trader) || (a.channel?.channel ?? 0) - (b.channel?.channel ?? 0));
+}
+
+function applySalePlan(items) {
+  const planner = state.salePlanner;
+  if (planner.planMode === "manual") return;
+  const routes = new Map(items.map(item => [saleItemKey(item),saleCandidateRoutes(item).filter(route => saleRouteAmount(item,route) != null)]));
+  let common = null;
+  if (planner.planMode === "convenient") {
+    const markets = new Map([...routes.values()].flat().map(route => [saleMarketKey(route.channel),route.channel]));
+    const candidates = [...markets].map(([key,channel]) => {
+      const picks = items.map(item => routes.get(saleItemKey(item)).find(route => saleMarketKey(route.channel) === key));
+      return {key,channel,picks,total:picks.every(Boolean) ? picks.reduce((sum,route,i) => sum + saleRouteAmount(items[i],route),0) : null};
+    }).filter(candidate => candidate.total != null).sort((a,b) => b.total-a.total
+      || Number(b.key === planner.planMarket) - Number(a.key === planner.planMarket)
+      || a.key.localeCompare(b.key));
+    common = candidates[0];
+  }
+  planner.planFallback = planner.planMode === "convenient" && !common;
+  planner.planExceptions = 0;
+  items.forEach((item,index) => {
+    const key = saleItemKey(item), best = routes.get(key)[0];
+    let choice = best;
+    if (common) {
+      const same = common.picks[index];
+      if (saleRouteAmount(item,same) >= saleRouteAmount(item,best) * .85) choice = same;
+      else planner.planExceptions++;
+    }
+    if (choice) planner.picks.set(key,choice); else planner.picks.delete(key);
   });
-  $$('[data-sale-summary]', els.saleOffers).forEach(button => {
-    button.addEventListener("click", () => {
-      state.salePlanner.selected = Number(button.dataset.saleSummary);
-      updateSaleDecisionTotals();
-    });
-  });
-  $$('[data-sale-destination]', els.saleOffers).forEach(control => {
-    control.addEventListener("change", event => {
-      const index = Number(event.target.dataset.saleDestination);
-      const destination = tradeDestinations().find(entry => entry.name === event.target.value);
-      state.salePlanner.offers[index].destination = event.target.value;
-      state.salePlanner.offers[index].distance = distanceBonusBetween(origin, destination);
-      renderSaleOffers();
-    });
-  });
-  $$('[data-sale-quote]', els.saleOffers).forEach(control => {
-    const syncQuote = event => {
-      const index = Number(event.target.dataset.saleQuote);
-      const key = String(event.target.dataset.saleItem || "");
-      const value = Number(event.target.value);
-      if (Number.isFinite(value)) state.salePlanner.offers[index].quotes[key] = Math.max(30, Math.min(130, value));
-      updateSaleDecisionTotals();
+}
+
+function saleAmounts(session, items) {
+  const planner = state.salePlanner;
+  const base = fishValueSummary(items).total, bargain = saleBargainBonus(session);
+  if (base == null) return {base, offer:null, distance:null, bargain:null, total:null, bargainRate:bargain, missing:"Fish prices unavailable"};
+  let offer = 0, travelled = 0, total = 0, missing = 0, distanceKnown = true;
+  for (const item of items) {
+    const route = planner.picks.get(saleItemKey(item)), value = saleItemBaseValue(item);
+    if (route?.percentage == null) { missing++; continue; }
+    offer += saleProjection(value,route.percentage,0,0);
+    if (route.distance == null) { distanceKnown = false; continue; }
+    travelled += saleProjection(value,route.percentage,route.distance,0);
+    total += saleProjection(value,route.percentage,route.distance,bargain);
+  }
+  if (missing) return {base,offer:null,distance:null,bargain:null,total:null,bargainRate:bargain,missing:`Choose an offer for ${missing} ${missing === 1 ? "fish" : "fish types"}`};
+  if (!distanceKnown) return {base,offer,distance:null,bargain:null,total:null,bargainRate:bargain,missing:"Distance unavailable"};
+  return {base,offer,distance:travelled-offer,bargain:total-travelled,total,bargainRate:bargain};
+}
+
+function saleMarket(view) {
+  if (!view?.region || !view.group || !view.channel) return null;
+  return {region:view.region, group:view.group, channel:view.channel};
+}
+
+function saleMarketGroup({region, group}) {
+  return region + ":" + group.toLowerCase();
+}
+
+function saleMarketKey(market) {
+  return market ? saleMarketGroup(market) + ":" + market.channel : "";
+}
+
+function initializeSaleMarket(existing) {
+  const settings = state.saleChannelSettings;
+  if (!settings) return;
+  const planner = state.salePlanner;
+  const saved = existing ? existing.details?.channel : settings.selection;
+  const currentGroup = saved || settings.selection || {};
+  const view = {
+    region:currentGroup.region || "", group:currentGroup.group || "",
+    channel:saved?.channel ?? null, custom:false, loading:false,
+    quotesByMarket:new Map(), lookups:new Map(), records:new Map(),
+  };
+  planner.market = view;
+  if (existing?.details) {
+    const add = (channel,trader,itemId,percentage) => {
+      if (!channel || percentage == null) return;
+      const key = saleMarketGroup(channel), records = view.records.get(key) || [];
+      records.push({channel:channel.channel,group:channel.group,trader,itemId,percentage,observedAt:existing.soldAt});
+      view.records.set(key,records);
     };
-    control.addEventListener("input", syncQuote);
-    control.addEventListener("change", event => {
-      syncQuote(event);
-      const index = Number(event.target.dataset.saleQuote);
-      const key = String(event.target.dataset.saleItem || "");
-      event.target.value = String(state.salePlanner.offers[index].quotes[key] ?? 100);
-    });
+    if (existing.details.routes) {
+      for (const [key,route] of Object.entries(existing.details.routes)) add(route.channel,route.trader,key,route.percentage);
+    } else {
+      for (const [key,route] of planner.picks) add(route.channel,route.trader,key,route.percentage);
+    }
+  }
+  selectSaleMarket(view.channel);
+}
+
+function saleChannelControls(planner, session) {
+  const view = planner.market;
+  if (!view) return "";
+  const settings = state.saleChannelSettings;
+  const option = (name,selected) => `<option${name === selected ? " selected" : ""}>${escapeHtml(name)}</option>`;
+  const knownGroup = Object.hasOwn(settings.groups, view.group);
+  const custom = view.custom || Boolean(view.group && !knownGroup);
+  const choices = Array.from({length:knownGroup ? settings.groups[view.group] : 6}, (_,i) => i+1);
+  const active = saleMarket(view);
+  const pinned = active && settings.pins.some(pin => saleMarketKey(pin) === saleMarketKey(active));
+  const chosenOrigin = planner.originChoices?.flatMap(origin => origin.places)
+    .find(origin => origin.key === planner.manualOrigin);
+  const catchName = chosenOrigin?.name || session.locationName || session.zoneName;
+  return `<div class="sale-channel-context">
+    <div class="sale-channel-catch">${locationSuggestionIcon()}<span>
+      <span class="sale-channel-label">Catch location</span><strong>${escapeHtml(catchName || "Unknown")}</strong></span></div>
+    <div class="sale-channel-controls">
+      ${salePicker("data-sale-region","Region",`<option value="">Region</option>${["EU","NA"].map(name=>option(name,view.region)).join("")}`)}
+      ${salePicker("data-sale-group","Server group",`<option value="">Server group</option>
+        ${Object.keys(settings.groups).map(name=>option(name,view.group)).join("")}
+        <option value="other"${custom ? " selected" : ""}>Other…</option>`)}
+      ${custom ? `<input type="text" data-sale-custom-group aria-label="Other server group" placeholder="Server group" maxlength="32" value="${escapeHtml(view.group)}">` : ""}
+      <div class="sale-channel-row" role="group" aria-label="Channel">
+        <span class="sale-channel-label">Channel</span>${choices.map(i => `<button type="button" data-sale-channel="${i}"
+          aria-label="${escapeHtml(view.group || "Channel")} ${i}" aria-pressed="${i === view.channel}">${i}</button>`).join("")}
+      </div>
+      ${active ? `<button type="button" class="sale-channel-pin" data-pin-sale-channel
+        aria-label="${pinned ? "Unpin" : "Pin"} ${escapeHtml(active.group)} ${active.channel}" aria-pressed="${Boolean(pinned)}">${pinned ? "★" : "☆"}</button>` : ""}
+    </div>
+  </div>`;
+}
+
+function refreshSaleChannelNote() {
+  const planner = state.salePlanner;
+  const view = planner.market;
+  const note = $(".sale-channel-note", els.saleTraders);
+  if (!view || !note) return;
+  const market = saleMarket(view);
+  const group = view.region && view.group ? saleMarketGroup(view) : "";
+  const records = view.records.get(group) || [];
+  for (const button of $$("[data-sale-channel]", els.saleTraders)) {
+    const channel = Number(button.dataset.saleChannel);
+    button.toggleAttribute("data-checked", records.some(record => record.channel === channel && record.percentage != null));
+    button.toggleAttribute("data-pinned", state.saleChannelSettings.pins.some(pin =>
+      saleMarketGroup(pin) === group && pin.channel === channel));
+  }
+  if (!market) {
+    note.textContent = !view.region || !view.group ? "Choose a region and server group" : "Choose a channel to save quotes";
+    return;
+  }
+  const session = salePlannerSession();
+  const checked = records.filter(record => record.percentage != null && record.channel === market.channel && planner.quotes.get(record.trader)?.[record.itemId] === record.percentage)
+    .map(record => record.observedAt).sort().at(-1);
+  const items = sessionCatches(session);
+  const comparison = planner.offers.slice(0,2).map(offer => {
+    const quotes = planner.quotes.get(offer.name) || {};
+    return {name:offer.name, total:items.every(item => Number.isFinite(quotes[saleItemKey(item)]))
+      ? saleOfferTotal(session,{...offer,quotes}) : null};
   });
+  const [first,second] = comparison;
+  const delta = first?.total != null && second?.total != null ? first.total - second.total : 0;
+  const [more,less] = delta >= 0 ? comparison : [second,first];
+  const missing = planner.offers.some(offer => items.some(item =>
+    !Number.isFinite(planner.quotes.get(offer.name)?.[saleItemKey(item)])));
+  const status = view.loading ? "Loading quotes…" : checked
+    ? "Last quote " + formatDate(checked) : "Enter the prices you checked";
+  note.innerHTML = `<span>${escapeHtml(status)}</span>${checked && missing ? "<span>Blank prices are left out</span>" : ""}${delta
+    ? `<strong>${escapeHtml(more.name)} +${saleCompact.format(Math.abs(delta))}</strong><span>compared with ${escapeHtml(less.name)} for the haul</span>` : ""}`;
+}
+
+let saleChannelWrites = Promise.resolve();
+function writeSaleChannelSettings(payload) {
+  saleChannelWrites = saleChannelWrites.then(async () => {
+    state.saleChannelSettings = await request("/api/sale-channels", {
+      method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(payload),
+    });
+    const view = state.salePlanner.market;
+    if (!view || !("pinned" in payload)) return;
+    const current = saleMarket(view);
+    const pin = $("[data-pin-sale-channel]", els.saleTraders);
+    if (pin && saleMarketKey(current) === saleMarketKey(payload.channel)) {
+      pin.textContent = payload.pinned ? "★" : "☆";
+      pin.setAttribute("aria-pressed", String(payload.pinned));
+      pin.setAttribute("aria-label", `${payload.pinned ? "Unpin" : "Pin"} ${current.group} ${current.channel}`);
+    }
+    refreshSaleChannelNote();
+  }).catch(error => showToast(error.message,true));
+}
+
+function toggleSaleChannelPin() {
+  const channel = saleMarket(state.salePlanner.market);
+  if (!channel || state.salePlanner.saving) return;
+  const pinned = state.saleChannelSettings.pins.some(pin => saleMarketKey(pin) === saleMarketKey(channel));
+  writeSaleChannelSettings({channel,pinned:!pinned});
+}
+
+function changeSaleChannelField(field) {
+  const view = state.salePlanner.market;
+  if (!view || state.salePlanner.saving) return;
+  let focus = "[data-sale-region]";
+  if (field.matches(focus)) {
+    view.region = field.value;
+  } else if (field.matches("[data-sale-group]")) {
+    view.custom = field.value === "other";
+    view.group = view.custom ? "" : field.value;
+    focus = view.custom ? "[data-sale-custom-group]" : "[data-sale-group]";
+  } else if (field.matches("[data-sale-custom-group]")) {
+    const group = field.value.trim().replace(/\s+/g," ");
+    if (group === view.group) return;
+    if (group && !/^[a-z][a-z0-9 '.-]{0,31}$/i.test(group)) {
+      showToast("Enter a valid server group.",true);
+      field.value = view.group;
+      return;
+    }
+    view.group = Object.keys(state.saleChannelSettings.groups)
+      .find(name => name.toLowerCase() === group.toLowerCase()) || group;
+    view.custom = !Object.hasOwn(state.saleChannelSettings.groups,view.group);
+    focus = view.custom ? "[data-sale-custom-group]" : "[data-sale-group]";
+  } else return;
+  selectSaleMarket(null);
+  focusSalePicker(focus);
+}
+
+function saleQuoteEndpoint(planner) {
+  return `/api/sessions/${encodeURIComponent(planner.sessionId)}/sale-quotes`;
+}
+
+async function selectSaleMarket(channel, remember = false) {
+  const planner = state.salePlanner;
+  const view = planner.market;
+  if (!view || planner.saving) return;
+  if (remember && (!view.region || !view.group)) {
+    const selector = !view.region ? "[data-sale-region]" : "[data-sale-group]";
+    const control = $(selector,els.saleTraders);
+    if (view.region && view.custom) focusSalePicker("[data-sale-custom-group]");
+    else showSalePicker($("[data-sale-picker]",control.parentElement));
+    return;
+  }
+  view.channel = channel;
+  const market = saleMarket(view);
+  const key = saleMarketKey(market);
+  const groupKey = view.region && view.group ? saleMarketGroup(view) : "";
+  const draft = view.quotesByMarket.get(key);
+  const emptyQuotes = () => new Map(planner.availableOffers.map(({name}) => [name,{}]));
+  planner.quotes = draft || emptyQuotes();
+  for (const {name} of planner.offers) {
+    if (!planner.quotes.has(name)) planner.quotes.set(name,{});
+  }
+  view.loading = Boolean(market && !draft && !view.records.has(groupKey));
+  renderSaleOffers();
+  if (remember && market) {
+    writeSaleChannelSettings({selection:market});
+    $(`[data-sale-channel="${market.channel}"]`,els.saleTraders)?.focus();
+  }
+  if (!groupKey) return;
+
+  function applyRecords() {
+    if (state.salePlanner !== planner || view.channel !== channel || saleMarketGroup(view) !== groupKey) return;
+    const known = view.records.get(groupKey);
+    if (market && !draft && known) {
+      const matches = new Map(planner.availableOffers.map(({name}) => [name.toLowerCase(),name]));
+      for (const record of known) {
+        const name = matches.get(record.trader.toLowerCase());
+        if (name && record.channel === market.channel && record.percentage != null) planner.quotes.get(name)[record.itemId] = record.percentage;
+      }
+      view.quotesByMarket.set(key, planner.quotes);
+    }
+    view.loading = false;
+    const focus = document.activeElement?.dataset?.saleChannel;
+    if (market && !draft) renderSaleOffers();
+    else refreshSaleChannelNote();
+    if (focus && Number(focus) === channel) $(`[data-sale-channel="${focus}"]`,els.saleTraders)?.focus();
+  }
+
+  if (view.records.has(groupKey)) {
+    applyRecords();
+    return;
+  }
+  if (!view.lookups.has(groupKey)) {
+    const query = new URLSearchParams({region:view.region,group:view.group});
+    const lookup = saleQuoteWrites.catch(() => {}).then(() => request(saleQuoteEndpoint(planner) + "?" + query))
+      .then(({quotes}) => view.records.set(groupKey,quotes))
+      .finally(() => view.lookups.delete(groupKey));
+    view.lookups.set(groupKey, lookup);
+  }
+  try { await view.lookups.get(groupKey); }
+  catch (error) { if (state.salePlanner === planner && saleMarketGroup(view) === groupKey) showToast(error.message,true); }
+  applyRecords();
+}
+
+let saleQuoteWrites = Promise.resolve();
+function updateSaleQuoteRecord(planner, channel, trader, itemId, percentage, observedAt) {
+  const group = saleMarketGroup(channel), records = planner.market.records.get(group) || [];
+  const previous = records.findIndex(record => record.channel === channel.channel && record.trader === trader && String(record.itemId) === String(itemId));
+  const record = {channel:channel.channel,group:channel.group,trader,itemId,percentage,observedAt};
+  if (previous >= 0) records[previous] = record; else records.push(record);
+  planner.market.records.set(group,records);
+}
+
+function recordSaleQuoteObservation(event) {
+  const field = event.target.closest("[data-quote]");
+  const planner = state.salePlanner, channel = saleMarket(planner.market);
+  if (!field?.dataset.quoteEdited || !channel || planner.saving) return;
+  delete field.dataset.quoteEdited;
+  const trader = planner.offers[Number(field.dataset.quote)]?.name;
+  if (!trader) return;
+  const percentage = planner.quotes.get(trader)?.[field.dataset.item] ?? null;
+  const payload = {id:crypto.randomUUID(),channel,trader,itemId:Number(field.dataset.item),percentage};
+  saleQuoteWrites = saleQuoteWrites.catch(() => {}).then(async () => {
+    try {
+      const {observedAt} = await request(saleQuoteEndpoint(planner), {
+        method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify(payload),
+      });
+      const record = planner.market.records.get(saleMarketGroup(channel))?.find(record =>
+        record.trader === trader && record.channel === channel.channel && String(record.itemId) === field.dataset.item);
+      if (record?.percentage === percentage) record.observedAt = observedAt;
+      planner.quoteFailures?.delete(saleMarketKey(channel) + "|" + trader + "|" + payload.itemId);
+      if (state.salePlanner === planner) refreshSaleChannelNote();
+    } catch (error) {
+      (planner.quoteFailures ??= new Set()).add(saleMarketKey(channel) + "|" + trader + "|" + payload.itemId);
+      showToast("Could not save that price. Enter it again.",true); throw error;
+    }
+  });
+  // Keep errors handled while retaining failure for the save barrier.
+  saleQuoteWrites.catch(() => {});
+}
+
+const saleCompact = new Intl.NumberFormat("en-GB", {notation:"compact", maximumFractionDigits:2});
+const saleQuoteDisplay = new Intl.NumberFormat("de-DE", {maximumFractionDigits:1});
+
+function renderSaleOffers() {
+  const session = salePlannerSession();
+  if (!session) return;
+  const planner = state.salePlanner, {offers} = planner;
+  dismissSalePicker();
+  els.saleTraders.innerHTML = `${saleChannelControls(planner,session)}<span class="compare-label">Compare</span>${offers.map(({name},slot) =>
+    salePicker(`data-trader="${slot}"`, `Trader ${slot+1}`, sellingTraderOptions(name),
+      Math.max(83, Math.min(224, 33 + name.length * 7.5)))).join("")}
+    ${planner.market ? '<div class="sale-channel-note"></div>' : ""}${saleOriginControl(planner)}
+    <div class="sale-plan-toolbar"><div role="group" aria-label="Sale plan" class="sale-plan-modes">
+      ${[["manual","Manual"],["convenient","Convenient"],["profit","Most profit"]].map(([key,label]) => `<button type="button" data-sale-plan="${key}" aria-pressed="false">${label}</button>`).join("")}
+    </div><button type="button" data-sale-all-offers aria-expanded="false">All offers</button><span class="sale-plan-note" role="status"></span></div>`;
+  for (const button of $$("[data-sale-picker]", els.saleTraders)) {
+    syncSalePickerLabel(button,$("select",button.parentElement));
+  }
+  const items = sessionCatches(session).filter(item => item.count > 0);
+  els.saleOffers.innerHTML = items.map(item => {
+    const key = escapeHtml(saleItemKey(item));
+    return `<article class="surface fish-card">
+      <div class="fish-info"><img class="fish-icon" src="/icon/${item.itemId}.webp" alt="">
+        <span><strong>${escapeHtml(item.name)}</strong><small>${number(item.count)} × ${item.price > 0 ? saleCompact.format(item.price) + " silver" : "price unknown"}</small></span>
+    </div><div class="sale-fish-route" data-route-summary="${key}"></div>${offers.map(({name},slot) => {
+      const value = saleQuoteFieldValue(item,slot);
+      return `<div class="offer" data-offer="${key}:${slot}">
+        <span class="inline-trader">${escapeHtml(name)}</span>
+        <label class="quote-field"><input type="text" inputmode="decimal"${planner.market?.loading || !saleMarket(planner.market) ? " disabled" : ""}
+          data-quote="${slot}" data-item="${key}" value="${value}" placeholder="—"
+          aria-label="${escapeHtml(item.name)} quotation at ${escapeHtml(name)}">%</label>
+        <button type="button" data-pick="${slot}" data-item="${key}" aria-pressed="false"></button>
+      </div>`;
+    }).join("")}<div class="sale-all-routes" data-route-options="${key}" hidden></div></article>`;
+  }).join("");
   updateSaleDecisionTotals();
+  if (planner.market) refreshSaleChannelNote();
+}
+
+function changeSaleTrader(event) {
+  const target = event.target.closest("[data-trader]");
+  const session = salePlannerSession();
+  if (!target || !session || state.salePlanner.saving) return;
+  const planner = state.salePlanner;
+  const slot = Number(target.dataset.trader);
+  const existing = planner.offers.findIndex(offer => offer.name === target.value);
+  if (existing === slot) return;
+  if (existing >= 0) {
+    [planner.offers[slot],planner.offers[existing]] = [planner.offers[existing],planner.offers[slot]];
+  } else {
+    const destination = planner.availableOffers.find(trader => trader.name === target.value);
+    if (!destination) return;
+    planner.offers[slot] = destination;
+    if (!planner.quotes.has(destination.name)) planner.quotes.set(destination.name, {});
+  }
+  renderSaleOffers();
+  focusSalePicker(`[data-trader="${slot}"]`);
+}
+
+function editSaleQuote(event) {
+  const field = event.target.closest("[data-quote]");
+  const planner = state.salePlanner, channel = saleMarket(planner.market);
+  if (!field || planner.saving || !channel) return;
+  field.dataset.quoteEdited = "true";
+  const {name} = planner.offers[Number(field.dataset.quote)];
+  const text = field.value.trim(), entered = Number(text.replace(",","."));
+  const valid = /^\d+(?:[,.]\d*)?$/.test(text) && entered >= 30 && entered <= 130;
+  const percentage = valid ? entered : null;
+  field.setAttribute("aria-invalid", String(Boolean(text) && !valid));
+  if (valid) planner.quotes.get(name)[field.dataset.item] = percentage;
+  else delete planner.quotes.get(name)[field.dataset.item];
+  updateSaleQuoteRecord(planner,channel,name,field.dataset.item,percentage,new Date().toISOString());
+  const picked = planner.picks.get(field.dataset.item);
+  if (saleRouteKey(picked) === saleRouteKey({trader:name,channel})) {
+    if (valid) planner.picks.set(field.dataset.item,{...picked,percentage});
+    else planner.picks.delete(field.dataset.item);
+  }
+  updateSaleDecisionTotals();
+  refreshSaleChannelNote();
+}
+
+function saleQuoteFieldValue(item, slot) {
+  const planner = state.salePlanner;
+  const quote = planner.quotes.get(planner.offers[slot].name)?.[saleItemKey(item)];
+  return Number.isFinite(quote) ? saleQuoteDisplay.format(quote) : "";
+}
+
+function formatSaleQuoteField(event) {
+  const field = event.target.closest("[data-quote]");
+  if (!field) return;
+  const planner = state.salePlanner;
+  const offer = planner.offers?.[Number(field.dataset.quote)];
+  if (offer) field.value = saleQuoteFieldValue({itemId:field.dataset.item},Number(field.dataset.quote));
+}
+
+function chooseSaleTrader(event) {
+  const planner = state.salePlanner;
+  if (planner.saving) return;
+  const button = event.target.closest("[data-pick], [data-route-pick]");
+  if (!button || button.disabled) return;
+  const item = sessionCatches(salePlannerSession()).find(item => saleItemKey(item) === button.dataset.item);
+  let route;
+  if (button.hasAttribute("data-route-pick")) route = saleCandidateRoutes(item)[Number(button.dataset.routePick)];
+  else {
+    const offer = planner.offers[Number(button.dataset.pick)], percentage = saleQuoteForSlot(item,Number(button.dataset.pick));
+    if (percentage == null) return;
+    route = {trader:offer.name,distance:offer.distance,percentage,channel:saleMarket(planner.market)};
+  }
+  if (!route) return;
+  planner.picks.set(button.dataset.item,route);
+  planner.planMode = "manual";
+  const index = button.dataset.routePick;
+  updateSaleDecisionTotals();
+  if (index != null) $(`[data-route-pick="${index}"][data-item="${button.dataset.item}"]`,els.saleOffers)?.focus({preventScroll:true});
+}
+
+const saleGlyph = path => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+const saleIcons = {
+  silver: '<img src="/silver.webp" alt="" aria-hidden="true">',
+  offer: saleGlyph('<circle cx="15" cy="7" r="3.5"/><path d="M15 5.5v3M4 16h3l2-2h5a1.5 1.5 0 0 1 0 3h-2m3.5-.8 4-2a1 1 0 0 1 1.2 1.5l-4 3.5c-.5.4-1 .7-1.8.7H4z"/>'),
+  distance: saleGlyph('<circle cx="4.8" cy="18.5" r="2.4"/><path d="M8.2 17.9c3.8-.5 4.8-2.5 5.5-5.2.5-1.8 1.2-3.4 2.8-4.7" stroke-dasharray="1.6 2.15"/><circle cx="19" cy="5.8" r="2.6"/>'),
+  bargain: saleGlyph('<path d="M12 4v16m-4 0h8M5 7h14M5 7l-3 6h6L5 7m14 0-3 6h6l-3-6M2 13a3 3 0 0 0 6 0m8 0a3 3 0 0 0 6 0"/>'),
+  calendar: saleGlyph('<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v5m8-5v5M4 10h16"/>'),
+  clock: saleGlyph('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/>'),
+};
+
+const saleDayFormat = new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+const saleMonthFormat = new Intl.DateTimeFormat("en-GB", {month:"long",year:"numeric",timeZone:"UTC"});
+const salePad = value => String(value).padStart(2, "0");
+
+function saleTimeText() {
+  return salePad(state.salePlanner.hour) + ":" + salePad(state.salePlanner.minute);
+}
+
+function renderSaleClock() {
+  els.saleClock.innerHTML = `<header class="panel-head"><h3>${saleIcons.calendar}Sold at</h3>
+    <div class="date-tools"><span class="subtle" data-sale-date-label></span>
+      <button type="button" data-sale-now>${saleIcons.clock}Now</button></div></header>
+    <div class="date-duo">
+      <div class="calendar fishing-date-calendar">
+        <div class="month-bar fishing-date-month"><button type="button" data-sale-month="-1" aria-label="Previous month">‹</button>
+          <strong data-sale-month-name></strong><button type="button" data-sale-month="1" aria-label="Next month">›</button></div>
+        <div class="day-grid weekdays fishing-date-weekdays" aria-hidden="true">${["Mo","Tu","We","Th","Fr","Sa","Su"].map(day => `<span>${day}</span>`).join("")}</div>
+        <div class="day-grid fishing-date-days" data-sale-days aria-label="Days of the month"></div>
+      </div>
+      <div class="clock fishing-clock" aria-label="Sale time">
+        <div class="clock-modes fishing-clock-modes" role="group" aria-label="Time to edit">
+          <button type="button" data-sale-mode="hours" data-unit="Hours"><strong data-sale-hour-text></strong></button>
+          <button type="button" data-sale-mode="minutes" data-unit="Minutes"><strong data-sale-minute-text></strong></button>
+        </div>
+        <div class="dial fishing-clock-dial" data-sale-dial role="group" tabindex="0"><span class="clock-hand fishing-clock-hand" aria-hidden="true"></span>
+          <span class="clock-pin fishing-clock-pin" aria-hidden="true"></span><div class="dial-digits" data-sale-digits></div></div>
+        <div class="clock-extra fishing-clock-extra" data-sale-period-selector role="group" aria-label="Time of day">
+          <button type="button" data-sale-period="0">AM</button><button type="button" data-sale-period="12">PM</button></div>
+        <div class="clock-extra fishing-clock-extra" data-sale-precision hidden>
+          <button type="button" data-sale-adjust="-1" aria-label="Subtract one minute">−</button>
+          <input type="number" inputmode="numeric" min="0" max="59" step="1" data-sale-minute-input aria-label="Exact minutes">
+          <button type="button" data-sale-adjust="1" aria-label="Add one minute">+</button>
+        </div>
+      </div>
+    </div>`;
+  $("[data-sale-dial] .clock-hand", els.saleClock).style.setProperty("--angle", state.salePlanner.handDegrees + "deg");
+  updateSaleCalendar();
+  updateSaleClock();
+}
+
+function updateSaleCalendar() {
+  const planner = state.salePlanner;
+  const [year, month] = planner.month.split("-").map(Number);
+  const start = new Date(Date.UTC(year,month-1,1));
+  $("[data-sale-month-name]", els.saleClock).textContent = saleMonthFormat.format(start);
+  $("[data-sale-days]", els.saleClock).innerHTML = fishingDateTimeUi.days(planner.month).map(({key,day,outside})=>
+    `<button type="button" data-sale-day="${key}" class="${outside ? "outside" : ""}"
+      aria-label="${saleDayFormat.format(new Date(key+"T12:00Z"))}" aria-pressed="false">${day}</button>`).join("");
+  updateSaleDateLabel();
+}
+
+function updateSaleDateLabel() {
+  const date = state.salePlanner.date;
+  $("[data-sale-date-label]", els.saleClock).textContent = saleDayFormat.format(new Date(date + "T12:00Z"));
+  for (const button of els.saleClock.querySelectorAll("[data-sale-day]")) {
+    button.setAttribute("aria-pressed", String(button.dataset.saleDay === date));
+  }
+}
+
+function updateSaleClock() {
+  const planner = state.salePlanner;
+  const minutes = planner.mode === "minutes";
+  $("[data-sale-hour-text]", els.saleClock).textContent = salePad(planner.hour);
+  $("[data-sale-minute-text]", els.saleClock).textContent = salePad(planner.minute);
+  $("[data-sale-minute-input]", els.saleClock).value = salePad(planner.minute);
+  $("[data-sale-period-selector]", els.saleClock).hidden = minutes;
+  $("[data-sale-precision]", els.saleClock).hidden = !minutes;
+  for (const button of els.saleClock.querySelectorAll("[data-sale-mode], [data-sale-period]")) {
+    const active = button.dataset.saleMode
+      ? button.dataset.saleMode === planner.mode
+      : Number(button.dataset.salePeriod) === Math.floor(planner.hour / 12) * 12;
+    button.setAttribute("aria-pressed", String(active));
+  }
+  const dial = $("[data-sale-dial]", els.saleClock);
+  const digits = $("[data-sale-digits]", els.saleClock);
+  dial.setAttribute("aria-label", minutes ? "Choose a minute" : "Choose an hour");
+  if (digits.dataset.unit !== planner.mode) {
+    digits.dataset.unit = planner.mode;
+    digits.innerHTML = fishingDateTimeUi.ticks(minutes ? "minute" : "hour").map(({value,label,x,y})=>
+      `<button type="button" class="clock-number fishing-clock-number" style="left:${x}%;top:${y}%" data-sale-tick="${value}"
+        aria-label="${minutes ? "Set minutes to " : "Set hour to "}${label}">${label}</button>`).join("");
+  }
+  const choice = minutes ? planner.minute : planner.hour % 12;
+  for (const button of digits.querySelectorAll("[data-sale-tick]")) {
+    button.setAttribute("aria-pressed", String(Number(button.dataset.saleTick) === choice));
+  }
+  planner.handDegrees = fishingDateTimeUi.angle(planner.handDegrees,choice,minutes ? "minute" : "hour");
+  $(".clock-hand", dial).style.setProperty("--angle", planner.handDegrees + "deg");
+}
+
+function selectSaleTimeMode(mode) {
+  const planner = state.salePlanner;
+  cancelSaleDial?.();
+  const changed = planner.mode !== mode;
+  planner.mode = mode;
+  updateSaleClock();
+  if (changed) fishingDateTimeUi.animate($("[data-sale-digits]",els.saleClock));
+}
+
+function bindSaleClockPointer() {
+  cancelSaleDial = bindFishingDial(els.saleClock, {
+    stage: () => !state.salePlanner.saving && (state.salePlanner.mode === "hours" ? "hour" : "minute"),
+    value: stage => stage === "hour" ? state.salePlanner.hour % 12 : state.salePlanner.minute,
+    select(stage, value) {
+      const planner = state.salePlanner;
+      if (stage === "hour") planner.hour = Math.floor(planner.hour/12)*12 + value;
+      else planner.minute = value;
+      updateSaleClock();
+    },
+    advance: () => selectSaleTimeMode("minutes"),
+  });
+  els.saleClock.addEventListener("keydown",event=>{
+    if (!event.target.matches('[data-sale-dial]') || state.salePlanner.saving) return;
+    const planner=state.salePlanner,shift={ArrowUp:1,ArrowRight:1,ArrowDown:-1,ArrowLeft:-1}[event.key];
+    if (shift) {
+      event.preventDefault();
+      if (planner.mode === "hours") planner.hour=(planner.hour+shift+24)%24;
+      else planner.minute=(planner.minute+shift+60)%60;
+      updateSaleClock();
+    } else if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();selectSaleTimeMode("minutes");$('[data-sale-minute-input]',els.saleClock).focus();
+    }
+  });
+}
+
+function onSaleClockChange(event) {
+  const planner = state.salePlanner;
+  if (!event.target.matches("[data-sale-minute-input]") || planner.saving) return;
+  if (event.target.value !== "") planner.minute = Math.max(0,Math.min(59,Math.trunc(Number(event.target.value))));
+  updateSaleClock();
+}
+
+function onSaleClockClick(event) {
+  const button = event.target.closest("button");
+  const planner = state.salePlanner;
+  if (!button || planner.saving) return;
+  const key = button.dataset;
+  if (key.saleMonth) {
+    const [year, month] = planner.month.split("-").map(Number);
+    planner.month = new Date(Date.UTC(year,month-1+Number(key.saleMonth),1)).toISOString().slice(0,7);
+    updateSaleCalendar();
+  } else if (key.saleDay) {
+    planner.date = key.saleDay;
+    updateSaleDateLabel();
+  } else if (key.saleNow !== undefined) {
+    const now = new Date();
+    planner.date = localDateTimeInput(now).slice(0,10);
+    planner.month = planner.date.slice(0,7);
+    planner.hour = now.getHours();
+    planner.minute = now.getMinutes();
+    updateSaleCalendar();
+    updateSaleClock();
+  } else if (key.saleMode) {
+    selectSaleTimeMode(key.saleMode);
+  } else if (key.salePeriod !== undefined) {
+    planner.hour = planner.hour % 12 + Number(key.salePeriod);
+    updateSaleClock();
+  } else if (key.saleAdjust) {
+    planner.minute = (planner.minute + Number(key.saleAdjust) + 60) % 60;
+    updateSaleClock();
+  } else if (key.saleTick !== undefined) {
+    if (planner.mode === "hours") {
+      planner.hour = Math.floor(planner.hour/12)*12 + Number(key.saleTick);
+      selectSaleTimeMode("minutes");
+      $('[data-sale-mode="minutes"]', els.saleClock).focus();
+    } else {
+      planner.minute = Number(key.saleTick);
+      updateSaleClock();
+    }
+  }
+}
+
+function saleRouteSummary(route) {
+  if (!route?.trader) return '<span class="sale-route-empty">Choose an offer</span>';
+  const channel = route.channel;
+  return `<div class="sale-route-caption"><span>${locationSuggestionIcon()} Sell at</span>
+    ${route.percentage != null ? `<span>${number(route.percentage,1)}%</span>` : ""}</div>
+    <div class="sale-route-destination"><strong>${escapeHtml(route.trader)}</strong>
+    ${channel ? `<span>${escapeHtml(`${channel.group} ${channel.channel}`)}</span>` : ""}</div>`;
+}
+
+function renderSaleRouteChoices(items) {
+  const planner = state.salePlanner;
+  for (const button of $$("[data-sale-plan]",els.saleTraders)) button.setAttribute("aria-pressed",button.dataset.salePlan === planner.planMode);
+  const all = $("[data-sale-all-offers]",els.saleTraders);
+  all?.setAttribute("aria-expanded",String(planner.showAllOffers));
+  if (all) all.textContent = planner.showAllOffers ? "Hide offers" : "All offers";
+  const note = $(".sale-plan-note",els.saleTraders);
+  if (note) note.textContent = planner.planMode === "convenient"
+    ? planner.planFallback ? "No fully checked channel. Using the best entered offers."
+      : `One channel, unless a fish loses over 15%.${planner.planExceptions ? ` ${planner.planExceptions} ${planner.planExceptions === 1 ? "exception" : "exceptions"}.` : ""}`
+    : planner.planMode === "profit" ? "Most money for each fish" : "Choose where to sell each fish";
+  const summaries = $$("[data-route-summary]",els.saleOffers);
+  const optionLists = $$("[data-route-options]",els.saleOffers);
+  for (const [index,item] of items.entries()) {
+    const key = saleItemKey(item), picked = planner.picks.get(key);
+    const summary = summaries[index], options = optionLists[index];
+    const markup = saleRouteSummary(picked);
+    if (summary && summary._routeMarkup !== markup) {
+      summary.innerHTML = markup;
+      summary._routeMarkup = markup;
+    }
+    if (!options) continue;
+    options.hidden = !planner.showAllOffers;
+    if (!planner.showAllOffers) continue;
+    const routes = saleCandidateRoutes(item);
+    options.innerHTML = routes.length ? routes.map((route,index) => {
+      const amount = saleRouteAmount(item,route), selected = saleRouteKey(route) === saleRouteKey(picked);
+      return `<button type="button" class="sale-route-choice" data-item="${escapeHtml(key)}" data-route-pick="${index}" aria-pressed="${selected}" title="${escapeHtml(route.observedAt ? "Checked " + formatDate(route.observedAt) : "Saved sale")}">
+        <span><b>${escapeHtml(route.trader)}</b><small>${escapeHtml(route.channel ? `${route.channel.region} · ${route.channel.group} ${route.channel.channel}` : "Saved sale")}</small></span>
+        <span>${number(route.percentage,1)}%</span><strong>${amount == null ? "—" : saleCompact.format(amount)}</strong></button>`;
+    }).join("") : '<p class="sale-no-offers">No prices entered yet</p>';
+  }
 }
 
 function updateSaleDecisionTotals() {
-  const session = state.sessions.find(entry => String(entry.id) === state.salePlanner.sessionId);
-  if (!session || !state.salePlanner.offers.length) return;
-  const bargain = saleBargainBonus(session);
+  const session = salePlannerSession();
+  if (!session) return;
   const items = sessionCatches(session).filter(item => item.count > 0);
-  const totals = state.salePlanner.offers.map(offer => saleOfferTotal(session, offer, bargain));
-  const complete = totals.every(value => value != null);
-  const bestTotal = complete ? Math.max(...totals) : null;
-  const bestIndex = complete ? totals.indexOf(bestTotal) : -1;
-  state.salePlanner.offers.forEach((offer, index) => {
-    const selected = index === state.salePlanner.selected;
-    const best = index === bestIndex;
-    const column = $(`[data-sale-column="${index}"]`, els.saleOffers);
-    const summary = $(`[data-sale-summary="${index}"]`, els.saleOffers);
-    column?.classList.toggle("is-selected", selected);
-    column?.classList.toggle("is-best", best);
-    summary?.classList.toggle("is-selected", selected);
-    summary?.classList.toggle("is-best", best);
-    $$(`[data-sale-quote-cell="${index}"]`, els.saleOffers).forEach(cell => cell.classList.toggle("is-selected", selected));
-    const totalNode = $(`[data-sale-total="${index}"]`, els.saleOffers);
-    const rankNode = $(`[data-sale-rank="${index}"]`, els.saleOffers);
-    const deltaNode = $(`[data-sale-delta="${index}"]`, els.saleOffers);
-    if (totalNode) totalNode.textContent = silverOrUnknown(totals[index]);
-    if (rankNode) rankNode.textContent = !complete ? "Price unknown" : best ? "Highest estimate" : "Compared with highest";
-    if (deltaNode) {
-      const difference = Math.max(0, bestTotal - totals[index]);
-      const percent = bestTotal > 0 ? difference / bestTotal * 100 : 0;
-      deltaNode.textContent = !complete ? "Incomplete fish prices" : best ? "With these inputs" : `${silver(difference)} less · ${number(percent, 1)}%`;
-    }
-    items.forEach(item => {
-      const base = saleItemBaseValue(item);
-      const itemTotal = base == null ? null : saleProjection(base, saleQuoteFor(offer, item), offer.distance, bargain);
-      const node = $(`[data-sale-item-total="${index}:${CSS.escape(saleItemKey(item))}"]`, els.saleOffers);
-      if (node) node.textContent = silverOrUnknown(itemTotal);
-    });
-  });
-  renderSaleChosenSummary();
+  const itemsById = new Map(items.map(item => [saleItemKey(item),item]));
+  applySalePlan(items);
+  const amounts = saleAmounts(session, items);
+  renderSaleRouteChoices(items);
+  for (const button of els.saleOffers.querySelectorAll("[data-pick]")) {
+    const slot = Number(button.dataset.pick);
+    const item = itemsById.get(button.dataset.item);
+    const offer = state.salePlanner.offers[slot];
+    const picked = state.salePlanner.picks.get(button.dataset.item);
+    const selected = saleRouteKey(picked) === saleRouteKey({trader:offer.name,channel:saleMarket(state.salePlanner.market)});
+    const base = saleItemBaseValue(item);
+    const total = base == null || offer.distance == null || saleQuoteForSlot(item,slot) == null ? null
+      : saleCompact.format(saleProjection(base,saleQuoteForSlot(item,slot),offer.distance,amounts.bargainRate));
+    button.textContent = total ?? "—";
+    button.disabled = saleQuoteForSlot(item,slot) == null || state.salePlanner.saving;
+    button.setAttribute("aria-label", `Sell ${item.name} at ${offer.name}, ${total == null ? "estimate unavailable" : `estimated ${total} silver`}`);
+    button.setAttribute("aria-pressed", String(selected));
+    button.closest(".offer").classList.toggle("picked", selected);
+  }
+  const rows = [
+    ["Base fish value", "silver", amounts.base, ""],
+    ["Trader’s offer", "offer", amounts.offer, ""],
+    ["Distance bonus", "distance", amounts.distance, "+"],
+    ["Bargain bonus", "bargain", amounts.bargain, "+"],
+  ];
+  els.saleChosenSummary.innerHTML = `<header class="panel-head"><h3>Sale breakdown</h3></header><dl class="numbers">
+    ${rows.map(([label,icon,value,sign]) => `<div class="number-row"><dt><span class="glyph">${saleIcons[icon]}</span>${label}</dt>
+      <dd>${value == null ? "—" : (value > 0 ? sign : "") + number(value)}
+      ${icon === "bargain" ? `<small>+${number(amounts.bargainRate,1)}%</small>` : ""}</dd></div>`).join("")}</dl>
+    <div class="estimate"><div><b>Estimated sale</b>${amounts.missing ? `<small>${amounts.missing}</small>` : "<small>Before freshness</small>"}</div>
+      <strong aria-live="polite" aria-label="${amounts.missing ?? number(amounts.total) + " silver"}">${amounts.total == null ? "—" : number(amounts.total)}</strong></div>`;
+  els.saleEstimate.disabled = state.salePlanner.market?.loading || amounts.total == null || amounts.total <= 0;
 }
 
-function renderSaleChosenSummary() {
-  const offer = state.salePlanner.offers[state.salePlanner.selected];
-  const session = state.sessions.find(entry => String(entry.id) === state.salePlanner.sessionId);
-  if (!offer || !session) return;
-  const bargain = saleBargainBonus(session);
-  const comparison = saleOfferTotal(session, offer, bargain);
-  const actual = wholeAmount(els.saleFinalAmount.value) || 0;
-  els.saleChosenSummary.innerHTML = `<span>${escapeHtml(offer.destination)}</span><strong>${actual > 0 ? silver(actual) : silverOrUnknown(comparison)}</strong><small>${actual > 0 ? "actual silver" : comparison == null ? "incomplete fish prices" : "comparison only"}</small>`;
-}
-
-async function saveRecordedSale() {
-  const session = state.sessions.find(entry => String(entry.id) === state.salePlanner.sessionId);
-  const offer = state.salePlanner.offers[state.salePlanner.selected];
-  const soldAt = new Date(els.saleSoldAt.value);
-  const finalAmount = wholeAmount(els.saleFinalAmount.value);
-  if (!session || !offer) return;
-  if (Number.isNaN(soldAt.getTime())) { showToast("Choose when the fish were sold.", true); return; }
-  if (!Number.isFinite(finalAmount) || finalAmount <= 0 || finalAmount > 100000000000000) { showToast("Enter the actual silver received in game.", true); els.saleFinalAmount.focus(); return; }
-  els.saleSave.disabled = true;
+async function saveRecordedSale(kind) {
+  const session = salePlannerSession();
+  const planner = state.salePlanner;
+  if (!session || planner.saving || planner.market?.loading) return;
+  const items = sessionCatches(session);
+  const values = saleAmounts(session, items);
+  const finalAmount = kind === "estimated" ? values.total : wholeAmount(els.saleFinalAmount.value);
+  const time = planner.date + "T" + saleTimeText();
+  const soldAt = new Date(time === planner.originalTime ? planner.originalSoldAt : time);
+  if (!Number.isFinite(soldAt.getTime()) || localDateTimeInput(soldAt) !== time) {
+    showToast("Choose a valid local sale time.", true);
+    return;
+  }
+  if (!Number.isFinite(finalAmount) || finalAmount <= 0 || finalAmount > 100000000000000) {
+    showToast(kind === "actual" ? "Enter the silver received in game." : "A complete estimate is required.", true);
+    if (kind === "actual") els.saleFinalAmount.focus();
+    return;
+  }
+  const used = [...new Set([...planner.picks.values()].map(route => route.trader))];
+  const destination = used.length === 1 ? used[0] : used.length ? "Multiple traders" : "Unspecified";
+  const detailTraders = planner.offers.map(offer => ({
+    name:offer.name,
+    distance:offer.distance ?? 0,
+    quotes:Object.fromEntries(items.flatMap(item => {
+      const quote = saleQuoteFor({quotes:planner.quotes.get(offer.name)},item);
+      return quote == null ? [] : [[saleItemKey(item),quote]];
+    })),
+  }));
+  planner.saving = true;
+  els.saleSave.disabled = els.saleEstimate.disabled = els.saleDelete.disabled = true;
   try {
+    await saleQuoteWrites.catch(() => {});
+    if (planner.quoteFailures?.size) throw new Error("Save the prices again first.");
     await request(`/api/sessions/${encodeURIComponent(session.id)}/sale`, {
       method: "PUT",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
         soldAt: soldAt.toISOString(),
-        destination: offer.destination,
+        destination,
         currentTankValue: Math.max(0, Math.round(sessionValue(session))),
-        marketPercent: saleOfferEffectiveQuote(session, offer),
-        distanceBonusPercent: offer.distance,
-        bargainBonusPercent: saleBargainBonus(session),
+        marketPercent: values.offer != null && values.base > 0 ? Math.max(30,Math.min(130,values.offer / values.base * 100)) : 100,
+        distanceBonusPercent: used.length === 1 ? [...planner.picks.values()][0].distance ?? 0 : 0,
+        bargainBonusPercent: values.bargainRate,
         finalAmount: Math.round(finalAmount),
+        details: {kind,traders:detailTraders,picks:Object.fromEntries(items.map(item => [saleItemKey(item),planner.offers.findIndex(offer => offer.name === planner.picks.get(saleItemKey(item))?.trader)])),
+          routes:Object.fromEntries([...planner.picks].map(([key,route]) => [key,{trader:route.trader,distance:route.distance,
+            ...(route.percentage != null ? {percentage:route.percentage} : {}),...(route.channel ? {channel:route.channel} : {})}])) ,
+          ...(saleMarket(planner.market) ? {channel:saleMarket(planner.market)} : {})},
       }),
     });
     await loadSessions();
+    planner.saving = false;
     closeSalePlanner();
     renderJournal();
-    showToast("Actual sale recorded.");
-  } catch (error) { showToast(error.message, true); }
-  finally { els.saleSave.disabled = false; }
+    refreshSalesCalendarAfterSale(session.id);
+    showToast(kind === "actual" ? "Actual sale recorded." : "Estimated sale recorded.");
+  } catch (error) {
+    showToast(error.message, true);
+  } finally {
+    planner.saving = false;
+    els.saleSave.disabled = els.saleDelete.disabled = false;
+    els.saleEstimate.disabled = values.total == null || values.total <= 0;
+  }
 }
 
 async function deleteRecordedSale() {
@@ -4683,6 +6363,7 @@ async function deleteRecordedSale() {
     await loadSessions();
     closeSalePlanner();
     renderJournal();
+    refreshSalesCalendarAfterSale(id);
     showToast("Recorded sale removed.");
   } catch (error) { showToast(error.message, true); }
 }
@@ -4717,6 +6398,261 @@ function journalSilver(value, description = `${number(value)} silver`, tag = "st
   return `<${tag} class="journal-silver" aria-label="${escapeHtml(description)}"><img src="/silver.webp" alt="" aria-hidden="true">${silver(value)}</${tag}>`;
 }
 
+const calendarMonthLabel = new Intl.DateTimeFormat("en-GB", {month:"long",year:"numeric"});
+const calendarDayLabel = new Intl.DateTimeFormat("en-GB", {weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const calendarWeekdayLabel = new Intl.DateTimeFormat("en-GB", {weekday:"long"});
+const calendarDetailMonth = new Intl.DateTimeFormat("en-GB", {month:"long"});
+const calendarShortMonth = new Intl.DateTimeFormat("en-GB", {month:"short"});
+
+function calendarDate(date, days = 0) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days, 12);
+}
+
+function calendarWeekRange(date) {
+  const start = calendarDate(date, -((date.getDay() + 6) % 7));
+  return {start, end: calendarDate(start, 6)};
+}
+
+function calendarWeekTitle(start, end) {
+  if (start.getFullYear() !== end.getFullYear()) {
+    const label = new Intl.DateTimeFormat("en-GB", {day:"numeric",month:"long",year:"numeric"});
+    return `${label.format(start)} – ${label.format(end)}`;
+  }
+  if (start.getMonth() !== end.getMonth()) {
+    return `${start.getDate()} ${calendarDetailMonth.format(start)} – ${end.getDate()} ${calendarDetailMonth.format(end)}`;
+  }
+  return `${start.getDate()}–${end.getDate()} ${calendarDetailMonth.format(end)}`;
+}
+
+function calendarSaleEntries() {
+  return state.sessions.flatMap(session => {
+    const sale = sessionSale(session);
+    if (!sale?.soldAt || sale.details?.kind === "estimated" || isLegacyAggregateSession(session)) return [];
+    const date = new Date(sale.soldAt);
+    const amount = finiteNumberOrNull(sale.finalAmount);
+    if (!Number.isFinite(+date) || amount == null || amount < 0) return [];
+    return [{session, sale, date, key:localDateTimeParts(date).date, amount}];
+  }).sort((a,b) => b.date - a.date);
+}
+
+function calendarSaleTotal(entries) {
+  return entries.reduce((total, entry) => total + entry.amount, 0);
+}
+
+function calendarAmount(amount) {
+  return `<strong class="calendar-amount"><img src="/silver.webp" alt=""><span>${number(amount)}</span><span class="calendar-visually-hidden"> silver</span></strong>`;
+}
+
+function renderSalesCalendar() {
+  const today = calendarDate(new Date());
+  const todayKey = localDateTimeParts(today).date;
+  const entries = calendarSaleEntries();
+  const selected = state.calendarDay ??= today;
+  const selectedKey = localDateTimeParts(selected).date;
+  const weekly = state.calendarView === "week";
+  const root = els["page-calendar"].querySelector(".calendar-content");
+  root.dataset.calendarPeriod = weekly ? "week" : "month";
+  for (const button of $$("[data-calendar-view]", root)) {
+    button.setAttribute("aria-pressed", button.dataset.calendarView === state.calendarView);
+  }
+  $(".calendar-month-nav", root).setAttribute("aria-label", weekly ? "Change week" : "Change month");
+  for (const button of $$("[data-calendar-step]", root)) {
+    button.setAttribute("aria-label", `${Number(button.dataset.calendarStep) < 0 ? "Previous" : "Next"} ${weekly ? "week" : "month"}`);
+  }
+  els.calendarDays.setAttribute("aria-label", weekly ? "Days of the week" : "Days of the month");
+  $(".calendar-weekdays", root).hidden = weekly;
+  const selectors = $(".calendar-week-selectors", root);
+  selectors.hidden = weekly;
+  const first = new Date(selected.getFullYear(), selected.getMonth(), 1, 12);
+  const last = new Date(selected.getFullYear(), selected.getMonth() + 1, 0, 12);
+  const offset = (first.getDay() + 6) % 7;
+  const byDay = new Map();
+  for (const entry of entries) {
+    if (!byDay.has(entry.key)) byDay.set(entry.key, []);
+    byDay.get(entry.key).push(entry);
+  }
+  const range = calendarWeekRange(selected);
+  const weekStart = localDateTimeParts(range.start).date;
+  const weekEnd = localDateTimeParts(range.end).date;
+  const period = entries.filter(entry => weekly
+    ? entry.key >= weekStart && entry.key <= weekEnd
+    : entry.key.startsWith(selectedKey.slice(0,7)));
+  const dayButtonHadFocus = els.calendarDays.contains(document.activeElement);
+  const monthTitle = weekly ? calendarWeekTitle(range.start, range.end) : calendarMonthLabel.format(first);
+  if (els.calendarMonthTitle.textContent !== monthTitle) els.calendarMonthTitle.textContent = monthTitle;
+  els.calendarTotals.innerHTML = `
+    <div class="calendar-month-count"><span>Sales this ${weekly ? "week" : "month"}</span><strong>${number(period.length)}</strong></div>
+    ${calendarAmount(calendarSaleTotal(period))}`;
+  els.calendarTotals.setAttribute("aria-label", `${weekly ? "Weekly" : "Monthly"} sales totals`);
+  const dayCount = weekly ? 7 : 7 * Math.ceil((offset + last.getDate()) / 7);
+  selectors.innerHTML = weekly ? "" : Array.from({length:dayCount / 7}, (_,index) => {
+    const start = calendarDate(first,index * 7 - offset);
+    const end = calendarDate(start,6);
+    const key = localDateTimeParts(start).date;
+    const label = `View week ${calendarDayLabel.format(start)} to ${calendarDayLabel.format(end)}`;
+    return `<button type="button" class="calendar-open-week${selectedKey >= key && selectedKey <= localDateTimeParts(end).date ? " has-selected-day" : ""}"
+      data-calendar-open-week="${key}" aria-label="${escapeHtml(label)}"><span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>`;
+  }).join("");
+  selectors.style.gridTemplateRows = `repeat(${dayCount / 7},minmax(0,1fr))`;
+  els.calendarDays.innerHTML = Array.from({length:dayCount}, (_,index) => {
+    const date = weekly ? calendarDate(range.start,index) : calendarDate(first,index - offset);
+    const key = localDateTimeParts(date).date;
+    const outside = !weekly && date.getMonth() !== first.getMonth();
+    const active = key === selectedKey;
+    const isToday = key === todayKey;
+    const sales = outside ? [] : byDay.get(key) || [];
+    const total = calendarSaleTotal(sales);
+    const descriptions = [calendarDayLabel.format(date)];
+    if (sales.length) descriptions.push(`${number(total)} silver`);
+    if (outside) descriptions.push("Outside displayed month");
+    else if (!sales.length) descriptions.push("No sales");
+    return `<button type="button" class="calendar-day${outside ? " is-outside" : ""}${sales.length ? " has-sales" : ""}"
+      data-calendar-day="${key}" tabindex="${active ? 0 : -1}" aria-pressed="${active}"${isToday ? ' aria-current="date"' : ""}
+      aria-label="${descriptions.join(", ")}">
+      ${weekly ? `<span class="calendar-week-cell-heading"><span>${calendarWeekdayLabel.format(date)}</span><strong>${date.getDate()}</strong></span>`
+        : `<span class="calendar-day-top"><strong>${date.getDate()}</strong>${isToday ? "<small>Today</small>" : ""}</span>`}
+      ${sales.length ? `<span class="calendar-day-received">${silver(total)}</span>` : ""}
+    </button>`;
+  }).join("");
+  const sales = weekly ? period : byDay.get(selectedKey) || [];
+  root.dataset.calendarDaySales = String(sales.length);
+  els.calendarDayTitle.classList.toggle("is-week",weekly);
+  els.calendarDayTitle.setAttribute("aria-label", weekly ? monthTitle : calendarDayLabel.format(selected));
+  els.calendarDayTitle.innerHTML = `
+    <span class="calendar-date-weekday">${weekly ? "Week" : calendarWeekdayLabel.format(selected)}</span>
+    <span class="calendar-date-number">${weekly ? `${range.start.getDate()}–${range.end.getDate()}` : selected.getDate()}</span>
+    <span class="calendar-date-month">${weekly ? range.start.getMonth() === range.end.getMonth() ? calendarDetailMonth.format(range.end) : `${calendarShortMonth.format(range.start)} · ${calendarShortMonth.format(range.end)}` : calendarDetailMonth.format(selected)}</span>`;
+  const dayTotal = $(".calendar-day-total", root);
+  dayTotal.hidden = !sales.length;
+  dayTotal.innerHTML = sales.length ? calendarAmount(calendarSaleTotal(sales)) : "";
+  els.calendarDaySales.innerHTML = sales.length
+    ? weekly ? calendarWeekSummary(sales) : `<ol class="calendar-sale-list">${sales.map(calendarSaleRow).join("")}</ol>`
+    : '<p class="calendar-empty">No sales recorded</p>';
+  if (dayButtonHadFocus) focusSelectedCalendarDay();
+  const board = $(".calendar-board",root);
+  if (weekly) {
+    const button = $('[data-calendar-day][aria-pressed="true"]',els.calendarDays);
+    const bounds = board.getBoundingClientRect();
+    const dayBounds = button.getBoundingClientRect();
+    if (dayBounds.left < bounds.left) board.scrollLeft -= bounds.left - dayBounds.left;
+    else if (dayBounds.right > bounds.right) board.scrollLeft += dayBounds.right - bounds.right;
+  } else board.scrollLeft = 0;
+}
+
+function calendarFishSummary(items, percentages = new Map()) {
+  return `<span class="calendar-fish-summary">${items.map(item => {
+    const percentage = percentages.get(saleItemKey(item));
+    return `<span class="calendar-fish" title="${escapeHtml(item.name)}">
+      <img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt="${escapeHtml(item.name)}">
+      <span class="calendar-fish-value"><b>×${number(item.count)}</b>${percentage != null ? `<span class="calendar-fish-percent">${number(percentage,1)}%</span>` : ""}</span>
+    </span>`;
+  }).join("")}</span>`;
+}
+
+function calendarWeekSummary(sales) {
+  const fish = new Map(), locations = new Set();
+  for (const {session} of sales) {
+    locations.add(session.locationName || session.zoneName || "Unknown catch location");
+    for (const item of sessionCatches(session)) {
+      if (item.count <= 0) continue;
+      const key = saleItemKey(item);
+      if (!fish.has(key)) fish.set(key,{...item,count:0});
+      fish.get(key).count += item.count;
+    }
+  }
+  return `<div class="calendar-week-summary"><span class="calendar-sale-origin">${locationSuggestionIcon()}${[...locations].map(escapeHtml).join(" · ")}</span>
+    ${calendarFishSummary([...fish.values()].sort((a,b) => b.count-a.count || a.name.localeCompare(b.name)))}</div>`;
+}
+
+function calendarWeekSummary(sales) {
+  const fish = new Map(), spots = new Set();
+  for (const {session} of sales) {
+    spots.add(session.locationName || session.zoneName || "Unknown catch location");
+    for (const item of sessionCatches(session)) {
+      if (item.count <= 0) continue;
+      const key = saleItemKey(item), known = fish.get(key);
+      if (known) known.count += item.count;
+      else fish.set(key,{...item});
+    }
+  }
+  return `<div class="calendar-week-summary"><div class="calendar-week-spots">${[...spots].map(name => `<span class="calendar-sale-origin">${locationSuggestionIcon()}${escapeHtml(name)}</span>`).join("")}</div>
+    <div class="calendar-fish-summary">${[...fish.values()].sort((a,b) => b.count-a.count || a.name.localeCompare(b.name)).map(item => `<span class="calendar-fish" data-week-fish="${escapeHtml(saleItemKey(item))}" title="${escapeHtml(item.name)}">
+      <img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt="${escapeHtml(item.name)}"><span class="calendar-fish-value"><b>×${number(item.count)}</b></span></span>`).join("")}</div></div>`;
+}
+
+function calendarSaleRow({session, sale, amount}) {
+  const location = session.locationName || session.location_name || session.zoneName || session.zone_name || "Unknown catch location";
+  const items = sessionCatches(session).filter(item => item.count > 0).sort((a,b) => b.count - a.count);
+  const percentages = new Map(items.flatMap(item => {
+    const key = saleItemKey(item), route = sale.details?.routes?.[key];
+    const trader = sale.details?.traders?.[sale.details?.picks?.[key]];
+    const percentage = route ? route.percentage : trader?.quotes?.[key];
+    const entered = percentage >= 30 && percentage <= 130 && (route || percentage !== 100);
+    return entered ? [[key,percentage]] : [];
+  }));
+  return `<li><button type="button" class="calendar-sale" data-calendar-sale="${escapeHtml(session.id)}">
+    <span class="calendar-sale-main"><span class="calendar-sale-origin">${locationSuggestionIcon()}${escapeHtml(location)}</span><span class="calendar-sale-value">${calendarAmount(amount)}</span></span>
+    ${calendarFishSummary(items,percentages)}
+    <svg class="calendar-sale-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m6 4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="calendar-visually-hidden">Open sale details</span></button></li>`;
+}
+
+function focusSelectedCalendarDay() {
+  $('[data-calendar-day][aria-pressed="true"]',els.calendarDays)?.focus({preventScroll:true});
+}
+
+function refreshSalesCalendarAfterSale(id) {
+  if (!els["page-calendar"]?.classList.contains("is-active")) return;
+  renderSalesCalendar();
+  const saleButton = $$("[data-calendar-sale]",els.calendarDaySales).find(button => button.dataset.calendarSale === String(id));
+  if (saleButton) saleButton.focus();
+  else focusSelectedCalendarDay();
+}
+
+function bindSalesCalendar() {
+  const view = els["page-calendar"];
+  view.addEventListener("click", event => {
+    const sale = event.target.closest("[data-calendar-sale]");
+    if (sale) return openSalePlanner(sale.dataset.calendarSale);
+    const day = event.target.closest("[data-calendar-day]");
+    const step = event.target.closest("[data-calendar-step]");
+    const mode = event.target.closest("[data-calendar-view]");
+    const week = event.target.closest("[data-calendar-open-week]");
+    if (day) state.calendarDay = new Date(day.dataset.calendarDay + "T12:00:00");
+    else if (mode) state.calendarView = mode.dataset.calendarView;
+    else if (week) {
+      const weekday = (state.calendarDay.getDay() + 6) % 7;
+      state.calendarDay = calendarDate(new Date(week.dataset.calendarOpenWeek + "T12:00:00"),weekday);
+      state.calendarView = "week";
+    }
+    else if (step) {
+      const selected = state.calendarDay;
+      state.calendarDay = state.calendarView === "week"
+        ? calendarDate(selected,Number(step.dataset.calendarStep) * 7)
+        : new Date(selected.getFullYear(), selected.getMonth() + Number(step.dataset.calendarStep), 1, 12);
+    } else if (event.target.closest("[data-calendar-today]")) state.calendarDay = calendarDate(new Date());
+    else return;
+    renderSalesCalendar();
+    if (day) focusSelectedCalendarDay();
+    if (week) $('[data-calendar-view="week"]',view).focus({preventScroll:true});
+  });
+  $(".calendar-view-switch",view).addEventListener("keydown", event => {
+    if (!event.target.matches("[data-calendar-view]") || !["ArrowLeft","ArrowRight"].includes(event.key)) return;
+    event.preventDefault();
+    state.calendarView = state.calendarView === "week" ? "month" : "week";
+    renderSalesCalendar();
+    $(`[data-calendar-view="${state.calendarView}"]`,view).focus({preventScroll:true});
+  });
+  els.calendarDays.addEventListener("keydown", event => {
+    if (!event.target.matches("[data-calendar-day]")) return;
+    const offsets = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-7,ArrowDown:7};
+    if (!Object.hasOwn(offsets,event.key)) return;
+    event.preventDefault();
+    state.calendarDay = calendarDate(state.calendarDay,offsets[event.key]);
+    renderSalesCalendar();
+  });
+}
+
 function renderJournal() {
   const sessions = filteredJournalSessions();
   const totalFish = sessions.reduce((sum,session) => sum + sessionTotal(session),0);
@@ -4728,15 +6664,20 @@ function renderJournal() {
   const legacyValueSummary = legacyAggregateCount
     ? `<small class="journal-legacy-value-summary">Excludes ${number(legacyAggregateCount)} aggregate-only ${legacyAggregateCount === 1 ? "import" : "imports"}</small>`
     : "";
-  const sales = sessions.map(sessionSale).filter(Boolean);
+  const allSales = sessions.map(sessionSale).filter(Boolean);
+  const sales = allSales.filter(sale => sale.details?.kind !== "estimated");
+  const estimates = allSales.filter(sale => sale.details?.kind === "estimated");
   const recordedValue = sales.reduce((sum, sale) => sum + Number(sale.finalAmount || 0), 0);
+  const estimateSummary = estimates.length
+    ? `<small>Estimated sales: ${journalSilver(estimates.reduce((sum,sale) => sum + sale.finalAmount,0), undefined, "span")}</small>`
+    : "";
   const legacyReceivedEntries = sessions.map(legacyReceivedSilver).filter(value => value != null);
   const legacyReceivedValue = legacyReceivedEntries.reduce((sum, value) => sum + value, 0);
   const legacyReceivedSummary = legacyReceivedEntries.length
     ? `<small class="journal-legacy-summary">Legacy received: ${journalSilver(legacyReceivedValue, `${number(legacyReceivedValue)} silver received in v0.1.7`, "span")} &middot; ${number(legacyReceivedEntries.length)} imported ${legacyReceivedEntries.length === 1 ? "haul" : "hauls"}</small>`
     : "";
   els.journalStatusField.classList.toggle("is-hidden", state.journalFilters.mode === "sales");
-  els.journalSummary.innerHTML = `<div class="summary-card"><span>${state.journalFilters.mode === "sales" ? "Sold hauls" : "Catches"}</span><strong>${number(sessions.length)}</strong></div><div class="summary-card"><span>Retained fish</span><strong>${number(totalFish)}</strong></div><div class="summary-card value-summary"><span>Base fish value</span>${totalValueKnown ? journalSilver(totalValue) : `<strong aria-label="${unknownFish ? `${number(unknownFish)} fish without prices` : "Not recorded for aggregate-only imports"}">—</strong>`}${unknownFish ? `<small>${number(unknownFish)} fish without prices</small>` : ""}${legacyValueSummary}</div><div class="summary-card value-summary recorded-summary"><span>Recorded sales</span>${sales.length ? journalSilver(recordedValue) : '<strong aria-label="No recorded sales">—</strong>'}<small>${number(sales.length)} ${sales.length === 1 ? "sale" : "sales"}</small>${legacyReceivedSummary}</div>`;
+  els.journalSummary.innerHTML = `<div class="summary-card"><span>${state.journalFilters.mode === "sales" ? "Sold hauls" : "Catches"}</span><strong>${number(sessions.length)}</strong></div><div class="summary-card"><span>Retained fish</span><strong>${number(totalFish)}</strong></div><div class="summary-card value-summary"><span>Base fish value</span>${totalValueKnown ? journalSilver(totalValue) : `<strong aria-label="${unknownFish ? `${number(unknownFish)} fish without prices` : "Not recorded for aggregate-only imports"}">—</strong>`}${unknownFish ? `<small>${number(unknownFish)} fish without prices</small>` : ""}${legacyValueSummary}</div><div class="summary-card value-summary recorded-summary"><span>Recorded sales</span>${sales.length ? journalSilver(recordedValue) : '<strong aria-label="No recorded actual sales">—</strong>'}<small>${number(sales.length)} actual ${sales.length === 1 ? "sale" : "sales"}</small>${estimateSummary}${legacyReceivedSummary}</div>`;
   if (!sessions.length) {
     const hasFilters = Boolean(state.journalFilters.from || state.journalFilters.to || state.journalFilters.status !== "all" || state.journalFilters.mode === "sales");
     els.journalList.innerHTML = `<div class="surface empty-state"><div class="empty-stack"><span></span><span></span><span></span></div><strong>${hasFilters ? "No matching journal entries" : "No saved hauls yet"}</strong>${hasFilters ? "" : `<button class="primary-button small" data-empty-add style="margin-top:16px">Add your first haul</button>`}</div>`;
@@ -4775,7 +6716,7 @@ function renderJournal() {
       : catches.map(item => `<span class="fish-peek-item grade-frame ${itemGradeClass(item.grade)}" title="${escapeHtml(item.name)} &middot; ${number(item.count)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.count)}</b></span>`).join("");
     const values = legacyAggregate
       ? `<div class="journal-value is-tank is-empty"><span>Base fish value</span><strong aria-label="Not recorded">&mdash;</strong><small class="journal-value-note">Species were not stored</small></div><div class="journal-value is-sale${receivedSilver == null ? " is-empty" : ""}"><span>Legacy received</span>${receivedSilver == null ? `<strong aria-label="Not recorded">&mdash;</strong>` : journalSilver(receivedSilver)}</div>`
-      : `<div class="journal-value is-tank"><span>Base fish value</span>${rawValue.total == null ? `<strong aria-label="${escapeHtml(fishValueDescription(rawValue))}">${silverOrUnknown(rawValue.total)}</strong>` : journalSilver(rawValue.total, fishValueDescription(rawValue))}${rawValue.total == null ? `<small class="journal-value-note">${fishValueDescription(rawValue)}</small>` : ""}</div><div class="journal-value is-sale${sale ? "" : " is-empty"}"><span>Recorded sale</span>${sale ? journalSilver(sale.finalAmount) : `<strong aria-label="No recorded sale">&mdash;</strong>`}</div>`;
+      : `<div class="journal-value is-tank"><span>Base fish value</span>${rawValue.total == null ? `<strong aria-label="${escapeHtml(fishValueDescription(rawValue))}">${silverOrUnknown(rawValue.total)}</strong>` : journalSilver(rawValue.total, fishValueDescription(rawValue))}${rawValue.total == null ? `<small class="journal-value-note">${fishValueDescription(rawValue)}</small>` : ""}</div><div class="journal-value is-sale${sale ? "" : " is-empty"}"><span>${sale?.details?.kind === "estimated" ? "Estimated sale" : "Recorded sale"}</span>${sale ? journalSilver(sale.finalAmount) : `<strong aria-label="No recorded sale">&mdash;</strong>`}</div>`;
     const actions = legacyAggregate
       ? `<span class="journal-legacy-lock" title="This v0.1.7 entry contains aggregate totals, not editable fish species or a recalculable sale."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v12H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm3 4a2 2 0 0 0-1 3.73V20h2v-2.27A2 2 0 0 0 12 14Z"/></svg><span>Read-only import</span></span>`
       : `<button type="button" class="journal-sale-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4V5Zm1 5h14l-1 9H6l-1-9Zm5 2v5h4v-5h-4Z"/></svg><span>${sale ? "Sale details" : "Where to sell?"}</span></button><button type="button" class="journal-edit-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.7 3.3 5 5L8.9 20.1 3 21l.9-5.9L15.7 3.3Zm0 2.8L5.8 16l-.3 2.5L8 18.2l9.9-9.9-2.2-2.2Z"/></svg><span>Edit</span></button>`;
@@ -4787,7 +6728,7 @@ function renderJournal() {
       </div>
       <div class="fish-peek${legacyAggregate ? " is-legacy" : ""}"><span class="fish-peek-count"><strong>${number(total)}</strong><small>fish</small></span><div class="fish-peek-icons">${fishDetails}</div></div>
       <div class="journal-values">${values}</div>
-      <div class="journal-actions${legacyAggregate ? " is-legacy" : ""}"><button type="button" class="journal-map-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 4 6-2v16l-6 2-6-2-6 2V4l6-2 6 2Zm-5 .2v12l4 1.33v-12L10 4.2ZM5 6v11.23l3-1V5L5 6Zm11-.23v12l3-1V5.1l-3 .67Z"/></svg><span>Location</span></button>${actions}<button type="button" class="delete-session" aria-label="Delete haul"><svg viewBox="0 0 24 24"><path d="M8 4V2h8v2h5v2H3V4h5Zm-3 4h14l-1 14H6L5 8Zm4 3v8h2v-8H9Zm4 0v8h2v-8h-2Z"/></svg></button></div>
+      <div class="journal-actions${legacyAggregate ? " is-legacy" : ""}"><button type="button" class="journal-map-button">${locationSuggestionIcon()}<span>Location</span></button>${actions}<button type="button" class="delete-session" aria-label="Delete haul"><svg viewBox="0 0 24 24"><path d="M8 4V2h8v2h5v2H3V4h5Zm-3 4h14l-1 14H6L5 8Zm4 3v8h2v-8H9Zm4 0v8h2v-8h-2Z"/></svg></button></div>
     </article>`;
   }).join("");
   $$(".journal-row", els.journalList).forEach(row => {
@@ -4819,7 +6760,11 @@ function showJournalSessionOnMap(id) {
   }
   const method = session.method === "harpoon" ? "harpoon" : "rod";
   state.method.map = method;
-  $$('[data-method-switch="map"] [data-method]').forEach(button => button.classList.toggle("is-active", button.dataset.method === method));
+  $$('[data-method-switch="map"] [data-method]').forEach(button => {
+    const active = button.dataset.method === method;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
   applyMapFilters();
   navigate("map");
   window.requestAnimationFrame(() => {
@@ -4905,9 +6850,7 @@ const STATS_GRADE_DEFINITIONS = Object.freeze([
   { key: "other", label: "Other" },
 ]);
 
-function statsLocationInputKey(value = els.statsLocation?.value) {
-  return String(value || "").trim().toLowerCase();
-}
+
 
 function closeStatsLocationSuggestions() {
   state.statsSuggestionIndex = -1;
@@ -4941,8 +6884,8 @@ function renderStatsLocationSuggestions(query = els.statsLocation.value, forceOp
   }
   const groups = captureLocationSuggestionGroups(value);
   const visibleGroups = [
-    ["Nodes", groups.nodes.slice(0, 7)],
     ["Fishing spots", groups.zones.slice(0, 7)],
+    ["Map landmarks", groups.nodes.slice(0, 7)],
   ];
   state.statsSuggestions = visibleGroups.flatMap(([, items]) => items);
   state.statsSuggestionIndex = -1;
@@ -4950,7 +6893,7 @@ function renderStatsLocationSuggestions(query = els.statsLocation.value, forceOp
   els.statsLocationSuggestions.innerHTML = visibleGroups.filter(([, items]) => items.length).map(([heading, items]) => {
     const options = items.map(item => {
       const index = optionIndex++;
-      return `<button id="stats-location-option-${index}" type="button" class="location-suggestion" role="option" aria-selected="false" data-suggestion-index="${index}"><span class="location-suggestion-icon">${locationSuggestionIcon(item.type)}</span><span class="location-suggestion-copy"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.meta)}</small></span></button>`;
+      return `<button id="stats-location-option-${index}" type="button" class="location-suggestion" role="option" aria-selected="false" data-suggestion-index="${index}"><span class="location-suggestion-icon">${locationSuggestionIcon()}</span><span class="location-suggestion-copy"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.meta)}</small></span></button>`;
     }).join("");
     return `<div class="location-suggestion-group">${heading}</div>${options}`;
   }).join("");
@@ -4958,10 +6901,8 @@ function renderStatsLocationSuggestions(query = els.statsLocation.value, forceOp
   els.statsLocationSuggestions.classList.toggle("is-hidden", !shouldOpen);
   els.statsLocation.setAttribute("aria-expanded", String(shouldOpen));
   $$(".location-suggestion", els.statsLocationSuggestions).forEach(option => {
-    option.addEventListener("pointerdown", event => {
-      event.preventDefault();
-      selectStatsLocationSuggestion(Number(option.dataset.suggestionIndex));
-    });
+    option.addEventListener("mousedown", event => event.preventDefault());
+    option.addEventListener("click", () => selectStatsLocationSuggestion(Number(option.dataset.suggestionIndex)));
     option.addEventListener("pointerenter", () => setActiveStatsLocationSuggestion(Number(option.dataset.suggestionIndex)));
   });
 }
@@ -4970,18 +6911,15 @@ function renderStatsLocationSelection() {
   const location = state.statsLocation;
   els.statsLocationClear.classList.toggle("is-hidden", !els.statsLocation.value.trim());
   els.statsLocationMessage.classList.add("is-hidden");
-  els.statsLocationMessage.classList.remove("needs-map", "is-pending");
+  els.statsLocationMessage.classList.remove("needs-map");
   els.statsLocationMessage.textContent = "";
   if (!location) return;
   els.statsLocationMessage.classList.remove("is-hidden");
-  if (location.resolving) {
-    els.statsLocationMessage.classList.add("is-pending");
-    els.statsLocationMessage.textContent = "Finding its fishing table...";
-    return;
-  }
+
+
   if (location.requiresExactClick || !location.zone) {
     els.statsLocationMessage.classList.add("needs-map");
-    els.statsLocationMessage.textContent = "This node crosses tables - mark the exact water on the map.";
+    els.statsLocationMessage.textContent = "Choose water on the map.";
     return;
   }
   els.statsLocationMessage.textContent = `Fishing table: ${location.zone.name}`;
@@ -4996,101 +6934,25 @@ function commitStatsLocation(location, updateInput = true) {
   return state.statsLocation;
 }
 
-async function resolveStatsNodeLocation(name = els.statsLocation.value) {
-  const inputValue = String(name || "").trim();
-  const inputKey = statsLocationInputKey(inputValue);
-  const node = findNodeByInput(inputValue);
-  if (!node) return state.statsLocation;
-  if (state.statsLocation?.inputKey === inputKey && (state.statsLocation.source === "map-click" || state.statsLocation.zone)) return state.statsLocation;
-  const requestId = ++state.statsLocationResolveRequestId;
-  try {
-    const result = await request(`/api/location-resolve?q=${encodeURIComponent(inputValue)}`);
-    if (requestId !== state.statsLocationResolveRequestId || statsLocationInputKey() !== inputKey) return null;
-    const location = result.location || (Array.isArray(result.matches) && result.matches.length === 1 ? result.matches[0] : null) || node;
-    const aggregation = result.aggregation || {};
-    const ambiguousZones = result.ambiguousZones || aggregation.ambiguousZones || result.candidateZones || aggregation.candidateZones || [];
-    const requiresExactClick = result.requiresExactClick === true
-      || aggregation.requiresExactClick === true
-      || location.requiresExactClick === true
-      || location.zoneBoundaryAmbiguous === true
-      || result.ambiguous === true
-      || aggregation.ambiguous === true
-      || location.ambiguous === true
-      || ambiguousZones.length > 1
-      || (result.status && result.status !== "resolved");
-    const zone = requiresExactClick ? null : zoneFromLocationData(
-      aggregation.zoneRgb ?? location.zoneRgb,
-      aggregation.zoneName ?? location.zoneName,
-    );
-    return commitStatsLocation({
-      type: "node",
-      inputKey,
-      inputValue,
-      locationName: String(aggregation.displayLocationName || location.name || node.name || inputValue),
-      node: { ...node, ...location },
-      zone,
-      requiresExactClick: requiresExactClick || !zone,
-      anchor: resolutionAnchor(result, node),
-      candidateZones: ambiguousZones,
-      source: zone ? "node-resolver" : "exact-click-required",
-    }, false);
-  } catch {
-    if (requestId !== state.statsLocationResolveRequestId || statsLocationInputKey() !== inputKey) return null;
-    return commitStatsLocation({
-      type: "node",
-      inputKey,
-      inputValue,
-      locationName: node.name,
-      node,
-      zone: null,
-      requiresExactClick: true,
-      anchor: resolutionAnchor(null, node),
-      source: "exact-click-required",
-    }, false);
-  }
-}
-
 function selectStatsLocationSuggestion(index) {
   const suggestion = state.statsSuggestions[index];
   if (!suggestion) return;
   els.statsLocation.value = suggestion.label;
   closeStatsLocationSuggestions();
-  if (suggestion.type === "zone") {
-    const zone = suggestion.value;
-    commitStatsLocation({ type: "zone", inputKey: statsLocationInputKey(suggestion.label), inputValue: suggestion.label, locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" }, false);
-    return;
-  }
-  const node = suggestion.value;
-  state.statsLocation = { type: "node", inputKey: statsLocationInputKey(suggestion.label), inputValue: suggestion.label, locationName: node.name, node, zone: null, requiresExactClick: false, resolving: true, source: "node-resolver" };
-  renderStatsLocationSelection();
-  renderStats();
-  resolveStatsNodeLocation(suggestion.label);
+  const location = suggestion.type === "zone"
+    ? { type: "zone", inputKey: captureInputKey(suggestion.label), inputValue: suggestion.label, locationName: suggestion.value.name, node: null, zone: suggestion.value }
+    : nodeLocation(suggestion.label, suggestion.value);
+  commitStatsLocation(location, false);
+  if (!location.zone) beginStatsMapSelection();
 }
 
 function onStatsLocationInput() {
-  window.clearTimeout(statsLocationResolveTimer);
-  state.statsLocationResolveRequestId += 1;
   const inputValue = els.statsLocation.value;
-  const inputKey = statsLocationInputKey(inputValue);
-  els.statsLocationClear.classList.toggle("is-hidden", !inputKey);
-  if (!inputKey) {
-    state.statsLocation = null;
-    state.statsSelected = null;
-    renderStatsLocationSelection();
-    closeStatsLocationSuggestions();
-    renderStats();
-    return;
-  }
-  if (state.statsLocation?.inputKey !== inputKey) state.statsLocation = null;
-  const zone = directZoneByInput(inputValue);
-  const node = findNodeByInput(inputValue);
-  if (zone) state.statsLocation = { type: "zone", inputKey, inputValue, locationName: zone.name, node: null, zone, requiresExactClick: false, source: "fishing-region" };
-  else if (node) state.statsLocation = { type: "node", inputKey, inputValue, locationName: node.name, node, zone: null, requiresExactClick: false, resolving: true, source: "node-resolver" };
-  state.statsSelected = null;
-  renderStatsLocationSelection();
+  const location = state.statsLocation?.inputKey === captureInputKey(inputValue)
+    ? state.statsLocation
+    : locationFromName(inputValue);
+  commitStatsLocation(location, false);
   renderStatsLocationSuggestions(inputValue, true);
-  renderStats();
-  if (node) statsLocationResolveTimer = window.setTimeout(() => resolveStatsNodeLocation(inputValue), 160);
 }
 
 function onStatsLocationKeydown(event) {
@@ -5115,8 +6977,6 @@ function onStatsLocationKeydown(event) {
 }
 
 function clearStatsLocation() {
-  window.clearTimeout(statsLocationResolveTimer);
-  state.statsLocationResolveRequestId += 1;
   state.statsLocation = null;
   state.statsSelected = null;
   els.statsLocation.value = "";
@@ -5126,51 +6986,16 @@ function clearStatsLocation() {
   els.statsLocation.focus();
 }
 
-async function beginStatsMapSelection() {
+function beginStatsMapSelection() {
   closeStatsLocationSuggestions();
-  let location = state.statsLocation;
-  if (location?.type === "node" && location.resolving) location = await resolveStatsNodeLocation(location.inputValue);
-  const nodeLocation = location?.type === "node" ? location : null;
-  const anchor = nodeLocation?.anchor || nodeLocation?.point || location?.point || location?.zone?.center || resolutionAnchor(null, nodeLocation?.node);
-  state.pendingMapLocation = {
-    scope: "stats",
-    inputKey: nodeLocation?.inputKey || "",
-    inputValue: nodeLocation?.inputValue || "",
-    locationName: nodeLocation?.locationName || "",
-    node: nodeLocation?.node || null,
-    anchor,
-  };
-  state.selectedZone = null;
-  state.selectedPoint = null;
-  renderSpotPoints(state.filteredZones);
-  state.spotRequestId += 1;
-  renderEmptySpotDrawer();
-  updateMapResultSelection();
-  els.captureMapPromptText.textContent = nodeLocation?.locationName ? `Mark water near ${nodeLocation.locationName}` : "Mark the fishing location";
-  els.captureMapPrompt.classList.remove("is-hidden");
-  navigate("map");
-  setSpotDrawerOpen(false);
-  window.requestAnimationFrame(() => {
-    if (!state.map.initialized) homeMap();
-    if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
-      const frame = measureMapVisibleFrame();
-      state.map.scale = Math.max(state.map.scale, .72);
-      state.map.offsetX = frame.centerX - anchor.x * state.map.scale;
-      state.map.offsetY = frame.centerY - anchor.y * state.map.scale;
-      clampMap();
-      applyMapTransform();
-      renderTiles(true);
-      showPin(anchor.x, anchor.y);
-    } else {
-      els.mapPin.classList.add("is-hidden");
-    }
-    showToast(nodeLocation ? "Mark the exact water where you fished." : "Mark the fishing location on the map.");
-  });
+  const location = state.statsLocation;
+  const node = location?.type === "node" ? location : null;
+  chooseCapturePointOnMap(node, location?.point || node?.anchor || location?.zone?.center || null, "stats");
 }
 
 function statsLocationMatchesSession(session) {
   const location = state.statsLocation;
-  if (!location || location.resolving || !location.zone) return true;
+  if (!location?.zone) return true;
   const selectedRgb = normalizeRgb(location.zone.rgb);
   const sessionRgb = normalizeRgb(session.zoneRgb ?? session.zone_rgb);
   if (Number.isFinite(selectedRgb) && Number.isFinite(sessionRgb)) return selectedRgb === sessionRgb;
@@ -5204,8 +7029,9 @@ function buildPersonalStats() {
     const zoneName = String(session.zoneName || session.zone_name || "Fishing table");
     const locationName = String(session.locationName || session.location_name || zoneName).trim() || zoneName;
     const tableKey = Number.isFinite(rgb) ? String(rgb) : zoneName.toLowerCase();
-    const key = `${tableKey}|${locationName.toLowerCase()}`;
-    if (!bySpot.has(key)) bySpot.set(key, { key, rgb, name: locationName, tableName: zoneName, depth: session.depth || depthKey({name:zoneName}), sessions: 0, totalFish: 0, totalValue: 0, unknownPriceFish: 0, totalMinutes: 0, timedFish: 0, timedGradeCounts: new Map(), resourceLevels: new Set(), catches: new Map() });
+    const keepFrom = captureKeepFrom(session);
+    const key = `${tableKey}|${locationName.toLowerCase()}|${keepFrom}`;
+    if (!bySpot.has(key)) bySpot.set(key, { key, rgb, keepFrom, canCompareGrades:keepFrom === "all", name: locationName, tableName: zoneName, depth: session.depth || depthKey({name:zoneName}), sessions: 0, totalFish: 0, totalValue: 0, unknownPriceFish: 0, totalMinutes: 0, timedFish: 0, timedGradeCounts: new Map(), resourceLevels: new Set(), catches: new Map() });
     const spot = bySpot.get(key);
     spot.sessions += 1;
     const catches = sessionCatches(session);
@@ -5240,7 +7066,7 @@ function buildPersonalStats() {
       return {
         ...definition,
         count,
-        percentage: count / spot.totalFish * 100,
+        percentage: spot.canCompareGrades ? count / spot.totalFish * 100 : null,
         perHour: spot.totalMinutes > 0 ? timedCount / spot.totalMinutes * 60 : null,
       };
     });
@@ -5264,13 +7090,14 @@ function renderStats() {
       `${number(spot.totalFish)} fish`,
       `${number(spot.sessions)} ${spot.sessions === 1 ? "haul" : "hauls"}`,
       spot.totalMinutes ? formatDuration(spot.totalMinutes) : null,
+      keepFromLabel(spot.keepFrom),
       spot.resourceSummary !== "Not recorded" ? spot.resourceSummary : null,
       normalizeSearchText(spot.name).includes(normalizeSearchText(waterLabel)) ? null : waterLabel,
     ].filter(Boolean).join(" &middot; ");
     return `<button class="stats-row ${spot.key === state.statsSelected ? "is-active" : ""}" data-key="${escapeHtml(spot.key)}">
       <span class="stats-spot"><strong>${escapeHtml(spot.name)}</strong><small>${info}</small></span>
       <span class="stats-fishes">${spot.fish.slice(0,5).map(item => `<span class="stats-fish" title="${escapeHtml(item.name)}"><span class="stats-fish-icon grade-frame ${itemGradeClass(item.grade)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.per100,1)}</b></span></span>`).join("")}</span>
-      <span class="stats-value"><span class="stats-value-metric"><strong>${silverOrUnknown(spot.valuePer100)}</strong><small>Base value / 100${spot.unknownPriceFish ? " · incomplete" : ""}</small></span><span class="stats-value-metric is-time"><strong>${spot.hoursPer100 != null ? formatDuration(Math.round(spot.hoursPer100 * 60)) : "&mdash;"}</strong><small>Time for 100 fish</small></span></span>
+      <span class="stats-value"><span class="stats-value-metric"><strong>${silverOrUnknown(spot.valuePer100)}</strong><small>Base value / 100${spot.unknownPriceFish ? " · incomplete" : ""}</small></span><span class="stats-value-metric is-time"><strong>${spot.hoursPer100 != null ? formatDuration(Math.round(spot.hoursPer100 * 60)) : "&mdash;"}</strong><small>${spot.canCompareGrades ? "Time for 100 fish" : "Time for 100 kept"}</small></span></span>
     </button>`;
   }).join("");
   $$(".stats-row", els.statsList).forEach(row => row.addEventListener("click", () => { state.statsSelected = row.dataset.key; renderStats(); }));
@@ -5280,14 +7107,13 @@ function renderStats() {
 }
 
 function renderStatsDetail(spot) {
-  const gradeByKey = new Map((spot.grades || []).map(grade => [grade.key, grade]));
-  const focusGrades = [gradeByKey.get("red"), gradeByKey.get("yellow")].filter(Boolean);
+  const gradeByKey = new Map((spot.grades || []).map(grade => [grade.key,grade]));
+  const focusGrades = [gradeByKey.get("red"),gradeByKey.get("yellow")].filter(Boolean);
   const visibleGrades = (spot.grades || []).filter(grade => grade.count > 0);
   els.statsDetail.innerHTML = `<div class="stats-detail-header">
-    <h2>${escapeHtml(spot.name)}</h2><p>${number(spot.totalFish)} fish &middot; ${number(spot.sessions)} ${spot.sessions === 1 ? "haul" : "hauls"}${spot.totalMinutes ? ` &middot; ${formatDuration(spot.totalMinutes)}` : ""}</p>
-  </div>
-  <div class="grade-insights">
-    <div class="grade-focus-grid">${focusGrades.map(grade => `<article class="grade-focus-card ${grade.key}">
+    <h2>${escapeHtml(spot.name)}</h2><p>${number(spot.totalFish)} kept &middot; ${number(spot.sessions)} ${spot.sessions === 1 ? "haul" : "hauls"}${spot.totalMinutes ? ` &middot; ${formatDuration(spot.totalMinutes)}` : ""}</p>
+    <p class="stats-discard-note">${keepFromLabel(spot.keepFrom)}</p>
+  </div><div class="grade-insights">${spot.canCompareGrades ? `    <div class="grade-focus-grid">${focusGrades.map(grade => `<article class="grade-focus-card ${grade.key}">
       <header><span></span><strong>${escapeHtml(grade.label)}</strong></header>
       <div class="grade-focus-values"><strong>${number(grade.percentage,1)}%</strong><span><b>${grade.perHour != null ? number(grade.perHour,2) : "&mdash;"}</b><small>${grade.perHour != null ? "per hour" : "no time"}</small></span></div>
       <p>${number(grade.count)} of ${number(spot.totalFish)} retained</p>
@@ -5297,13 +7123,9 @@ function renderStatsDetail(spot) {
       <div class="grade-composition-bar" aria-label="Catch composition">${visibleGrades.map(grade => `<i class="${grade.key}" style="width:${grade.percentage}%" title="${escapeHtml(grade.label)} ${number(grade.percentage,1)}%"></i>`).join("")}</div>
       <div class="grade-legend">${visibleGrades.map(grade => `<span class="${grade.key}"><i></i><b>${escapeHtml(grade.label)}</b><strong>${number(grade.percentage,1)}%</strong></span>`).join("")}</div>
     </section>
-    <div class="grade-time-summary"><span><small>Timed fishing</small><strong>${spot.totalMinutes ? formatDuration(spot.totalMinutes) : "&mdash;"}</strong></span><span><small>Catch pace</small><strong>${spot.fishPerHour != null ? `${number(spot.fishPerHour,1)} / hour` : "&mdash;"}</strong></span><span><small>Time for 100 fish</small><strong>${spot.hoursPer100 != null ? formatDuration(Math.round(spot.hoursPer100 * 60)) : "&mdash;"}</strong></span></div>
+` : `<div class="stats-kept-list" aria-label="Kept fish">${spot.fish.map(item => `<div class="stats-kept-fish"><img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt=""><strong>${escapeHtml(item.name)}</strong><b>×${number(item.count)}</b></div>`).join("")}</div>`}
+    <div class="grade-time-summary"><span><small>Timed fishing</small><strong>${spot.totalMinutes ? formatDuration(spot.totalMinutes) : "&mdash;"}</strong></span><span><small>${spot.canCompareGrades ? "Catch pace" : "Kept / hour"}</small><strong>${spot.fishPerHour != null ? `${number(spot.fishPerHour,1)} / hour` : "&mdash;"}</strong></span><span><small>${spot.canCompareGrades ? "Time for 100 fish" : "Time for 100 kept"}</small><strong>${spot.hoursPer100 != null ? formatDuration(Math.round(spot.hoursPer100 * 60)) : "&mdash;"}</strong></span></div>
   </div>`;
-  return;
-  els.statsDetail.innerHTML = `<div class="stats-detail-header">
-    <h2>${escapeHtml(spot.name)}</h2><p>${number(spot.totalFish)} fish &middot; ${number(spot.sessions)} ${spot.sessions === 1 ? "haul" : "hauls"}${spot.totalMinutes ? ` &middot; ${formatDuration(spot.totalMinutes)}` : ""}</p>
-    <div class="detail-totals"><div class="detail-total"><strong>${silverOrUnknown(spot.valuePer100)}</strong><small>Base value / 100${spot.unknownPriceFish ? " · incomplete" : ""}</small></div><div class="detail-total"><strong>${spot.fishPerHour ? number(spot.fishPerHour,1) : "—"}</strong><small>${spot.fishPerHour ? "retained fish / hour" : "no time entered"}</small></div></div>
-  </div><div class="detail-fish-list">${spot.fish.map(item => `<div class="detail-fish-row"><img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt=""><div><strong>${escapeHtml(item.name)}</strong><small>${number(item.count)} caught · ${item.price ? silver(item.price) : "value unknown"}</small></div><div class="detail-fish-rate"><strong>${number(item.per100,1)}</strong><small>per 100 · ${number(item.percentage,1)}%</small></div></div>`).join("")}</div>`;
 }
 
 function bindStatsFilters() {
@@ -5328,8 +7150,375 @@ function bindStatsFilters() {
   });
 }
 
+/* Inline session history. Dates remain local text until validated; saved times stay UTC. */
+(function (scope) {
+  'use strict';
+  const clone = value => value == null ? null : JSON.parse(JSON.stringify(value));
+  const pad = n => String(n).padStart(2, '0');
+  function localValue(iso) {
+    const d = new Date(iso);
+    return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+  function field(iso) { return iso ? { original: iso, initial: localValue(iso), value: localValue(iso) } : null; }
+  function readTime(input) {
+    // Preserve seconds and the original offset in a repeated DST hour when unchanged.
+    if (input.value === input.initial) return input.original;
+    const parsed = new Date(input.value);
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(input.value) || !Number.isFinite(parsed.getTime()) || localValue(parsed.toISOString()) !== input.value) {
+      throw Error('Choose a valid date and time.');
+    }
+    return parsed.toISOString();
+  }
+  function draftOf(record) {
+    return { record: clone(record), start: field(record.startedAt), end: field(record.endedAt),
+      breaks: record.breaks.map(b => ({ start: field(b.startedAt), end: field(b.endedAt) })) };
+  }
+  function readDraft(draft, now = Date.now()) {
+    const record = clone(draft.record);
+    record.startedAt = readTime(draft.start);
+    record.endedAt = draft.end ? readTime(draft.end) : null;
+    record.breaks = draft.breaks.map(b => ({ startedAt: readTime(b.start), endedAt: b.end ? readTime(b.end) : null }))
+      .sort((a,b) => Date.parse(a.startedAt)-Date.parse(b.startedAt));
+    const start = Date.parse(record.startedAt), end = record.endedAt ? Date.parse(record.endedAt) : now;
+    if (start > end || end > now) throw Error('Keep session times in the past, with Stop after Start.');
+    let previous = start;
+    for (const b of record.breaks) {
+      const left = Date.parse(b.startedAt), right = b.endedAt ? Date.parse(b.endedAt) : end;
+      if (left < previous || right < left || right > end) throw Error('Breaks must stay inside the session and cannot overlap.');
+      previous = right;
+    }
+    return record;
+  }
+  function addBreak(draft, now = Date.now()) {
+    const record = readDraft(draft, now), end = record.endedAt || new Date(now).toISOString();
+    let start = record.startedAt, finish = end;
+    for (const b of record.breaks) {
+      if (Date.parse(b.startedAt) > Date.parse(start)) { finish = b.startedAt; break; }
+      start = b.endedAt || end;
+    }
+    if (Date.parse(start) >= Date.parse(finish)) throw Error('There is no free time left for another break.');
+    start = new Date(Math.max(Date.parse(start), Date.parse(finish) - 15*60000)).toISOString();
+    const added = { start: field(start), end: field(finish) };
+    draft.breaks.push(added);
+    draft.breaks.sort((a,b) => Date.parse(readTime(a.start))-Date.parse(readTime(b.start)));
+    return draft.breaks.indexOf(added);
+  }
+  function totals(record, now = Date.now()) {
+    const start = Date.parse(record.startedAt), end = record.endedAt ? Date.parse(record.endedAt) : now;
+    const away = record.breaks.reduce((sum,b) => sum+Math.max(0,(b.endedAt ? Date.parse(b.endedAt) : end)-Date.parse(b.startedAt)),0);
+    return { start, end, away, fishing: Math.max(0,end-start-away) };
+  }
+  function create(root, options) {
+    const q = selector => root.querySelector(selector), all = selector => [...root.querySelectorAll(selector)];
+    const dateTime = fishingDateTimeUi;
+    const duration = ms => { const m = Math.max(0, Math.round(ms/60000)); return m >= 60 ? `${Math.floor(m/60)}h ${m%60}m` : `${m}m`; };
+    const dateLabel = value => new Date(value+'T12:00').toLocaleDateString([], { day:'numeric',month:'short',year:'numeric' });
+    let current = null, latest = {}, draft = null, snapshot = null, active = 'start', endpoint = 'start';
+    let stage = 'hour', month = null, signature = '', clockStage = '', handAngle = null, saving = false;
+    let returnFocus = null;
+    const opened = () => Boolean(draft);
+    const selected = () => active === 'start' ? draft.start : active === 'end' ? draft.end : draft.breaks[Number(active)][endpoint];
+    const parts = () => { const [date,time] = selected().value.split('T'); const [hour,minute] = time.split(':').map(Number); return {date,hour,minute}; };
+    const frozen = () => saving || latest.busy;
+    function showError(error) { q('.dt-error').textContent = error.message; q('.dt-error').hidden = false; }
+    function setPart(key, value) {
+      const p = parts(); p[key] = value;
+      selected().value = `${p.date}T${pad(p.hour)}:${pad(p.minute)}`;
+    }
+    function updateSummary() {
+      let record;
+      try { record = draft ? readDraft(draft) : current; q('.dt-error').hidden = true; }
+      catch (error) { showError(error); }
+      const view = draft || (current && draftOf(current)); if (!view) return;
+      const stamp = f => f ? f.value.slice(11) : 'Now';
+      const title = (label,f) => f && f.value.slice(0,10) !== view.start.value.slice(0,10) ? `${label} · ${dateLabel(f.value.slice(0,10))}` : label;
+      const entries = [{id:'start',label:'Started',time:stamp(view.start),enabled:true},
+        {id:'end',label:title(view.end?'Stopped':'Still fishing',view.end),time:view.end?stamp(view.end):'Now',enabled:Boolean(view.end)},
+        ...view.breaks.map((b,i)=>({id:String(i),label:title(`Break ${i+1}`,b.start),time:stamp(b.start)+'–'+stamp(b.end),enabled:true}))];
+      if (!view.end && view.breaks.at(-1)?.end === null) entries[1].label = 'Paused';
+      const nextSignature = entries.map(e=>e.id).join('|');
+      if (signature !== nextSignature) {
+        q('.ds-events').replaceChildren(...entries.map(item=>{
+          const b = document.createElement('button'); b.type='button'; b.className='ds-event'; b.dataset.event=item.id;
+          b.append(document.createElement('span'),document.createElement('strong'));
+          b.addEventListener('click',()=>switchTo(item.id)); return b;
+        })); signature=nextSignature;
+      }
+      all('.ds-event').forEach((b,i)=>{const item=entries[i];b.querySelector('span').textContent=item.label;b.querySelector('strong').textContent=item.time;
+        b.setAttribute('aria-label',`${item.label}, ${item.time}`);b.setAttribute('aria-pressed',String(opened()&&active===item.id));b.disabled=frozen()||!item.enabled;});
+      q('.ds-add').disabled=frozen();
+      const t = record && totals(record);
+      q('.ds-fishing-total').textContent = t ? duration(t.fishing) : '—'; q('.ds-break-total').textContent = t ? duration(t.away) : '—';
+      if (!opened() && t) {
+        let cursor=t.start; const spans=[];
+        const add=(from,to,gap)=>{if(to<=from)return;const s=document.createElement('span');s.style.flexGrow=String(to-from);s.classList.toggle('pause',gap);spans.push(s);};
+        for(const b of record.breaks){const left=Date.parse(b.startedAt),right=b.endedAt?Date.parse(b.endedAt):t.end;add(cursor,left,false);add(left,right,true);cursor=right;}
+        add(cursor,t.end,false);q('.ds-track').replaceChildren(...spans);
+        q('.ds-timeline').setAttribute('aria-label',`${duration(t.fishing)} fishing, ${duration(t.away)} breaks`);
+      }
+      if (!opened()) return;
+      const b = /^\d+$/.test(active) ? draft.breaks[Number(active)] : null;
+      q('.ds-editing').textContent=entries.find(e=>e.id===active)?.label || 'Started';
+      q('.ds-endpoints').hidden=!b; q('.ds-remove').hidden=!b; q('.ds-remove').disabled=frozen()||!b?.end;
+      all('[data-endpoint]').forEach(button=>{const key=button.dataset.endpoint;button.disabled=frozen()||!b?.[key];button.setAttribute('aria-pressed',String(endpoint===key));button.querySelector('span').textContent=b?stamp(b[key]):'';});
+      q('.ds-selected-date').textContent=dateLabel(parts().date);
+      q('.ds-discard').hidden=Boolean(snapshot.context); q('.ds-discard').disabled=frozen();
+    }
+    function begin() {
+      if (draft || !current || frozen()) return;
+      draft=draftOf(current);snapshot={...latest};returnFocus=document.activeElement;
+      root.classList.remove('is-collapsed');options.onEditing?.(true);
+    }
+    function switchTo(id,part='start') {
+      if(frozen())return;begin();if(!draft)return;
+      active=id;endpoint=part;
+      const p=parts();month=new Date(Number(p.date.slice(0,4)),Number(p.date.slice(5,7))-1,1);stage='hour';
+      render();
+    }
+    function showPane(pane) {cancelSessionDial();root.classList.toggle('time-pane',pane==='time');all('[data-pane]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pane===pane)));}
+    function renderCalendar() {
+      const p=parts(), now=new Date(),today=localValue(now).slice(0,10);
+      q('.dt-month').textContent=month.toLocaleDateString([], {month:'long',year:'numeric'});
+      const nodes=[];
+      for(const cell of dateTime.days(localValue(month).slice(0,7))){
+        const value=cell.key,b=document.createElement('button');
+        b.type='button';b.className='dt-day';b.textContent=cell.day;b.classList.toggle('other',cell.outside);b.classList.toggle('today',value===today);
+        b.disabled=frozen()||value>today;b.setAttribute('aria-label',dateLabel(value));b.setAttribute('aria-pressed',String(value===p.date));
+        b.addEventListener('click',()=>{setPart('date',value);month=new Date(Number(value.slice(0,4)),Number(value.slice(5,7))-1,1);showPane('time');render();});nodes.push(b);
+      }
+      q('.dt-days').replaceChildren(...nodes);
+      q('.dt-next').disabled=frozen()||month.getFullYear()>now.getFullYear()||(month.getFullYear()===now.getFullYear()&&month.getMonth()>=now.getMonth());
+      q('.dt-day-caption').textContent=new Date(p.date+'T12:00').toLocaleDateString([], {weekday:'long',day:'numeric',month:'long'});
+    }
+    function renderClock() {
+      const p=parts();
+      if(document.activeElement!==q('.dt-hours'))q('.dt-hours').value=pad(p.hour);
+      if(document.activeElement!==q('.dt-minutes'))q('.dt-minutes').value=pad(p.minute);
+      q('.dt-hours').classList.toggle('active',stage==='hour');q('.dt-minutes').classList.toggle('active',stage==='minute');
+    all('[data-stage]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.stage===stage)));
+      q('.dt-dial').setAttribute('aria-label',stage==='hour'?'Choose an hour':'Choose a minute');q('.dt-adjust-unit').textContent=stage==='hour'?'1 hour':'1 minute';
+      q('[data-session-periods]').hidden=stage!=='hour';q('.dt-adjust').hidden=stage!=='minute';
+      all('[data-session-period]').forEach(b=>{b.disabled=frozen();b.setAttribute('aria-pressed',String(Number(b.dataset.sessionPeriod)===Math.floor(p.hour/12)*12));});
+      if(clockStage!==stage){
+        const nodes=dateTime.ticks(stage).map(({value,label,x,y})=>{
+          const b=document.createElement('button');b.type='button';b.className='dt-number fishing-clock-number';b.textContent=label;
+          b.style.left=x+'%';b.style.top=y+'%';b.dataset.clockValue=String(value);b.setAttribute('aria-label',`${stage==='hour'?'Hour':'Minute'} ${label}`);
+          b.addEventListener('click',e=>{if(e.detail!==0||frozen())return;setPart(stage,stage==='hour'?Math.floor(parts().hour/12)*12+value:value);if(stage==='hour')stage='minute';renderClock();updateSummary();});return b;
+        });
+        q('.dt-numbers').replaceChildren(...nodes);if(clockStage)dateTime.animate(q('.dt-numbers'));clockStage=stage;
+      }
+      const selected=stage==='hour'?p.hour%12:p.minute;
+      all('.dt-number').forEach(b=>{b.disabled=frozen();b.setAttribute('aria-pressed',String(Number(b.dataset.clockValue)===selected));});
+      handAngle=dateTime.angle(handAngle,selected,stage);q('.dt-hand').style.setProperty('--angle',handAngle+'deg');
+    }
+
+    function render() {
+      root.hidden=!current;root.classList.toggle('is-collapsed',!opened());
+      all('.dt-panels input,.dt-panels button,.dt-actions button,.dt-prev,.dt-today,[data-pane]').forEach(b=>b.disabled=frozen());
+      root.setAttribute('aria-busy',String(frozen()));
+      if(opened()){renderCalendar();renderClock();}updateSummary();
+    }
+    function reset(restoreFocus=true) {
+      cancelSessionDial();
+      draft=null;snapshot=null;active='start';endpoint='start';root.classList.add('is-collapsed');q('.dt-error').hidden=true;
+      options.onEditing?.(false);render();if(restoreFocus&&returnFocus?.isConnected)returnFocus.focus();
+    }
+    async function save() {
+      if(frozen()||!draft)return;
+      let failure = null;
+      try {
+        for(const [selector,key,max] of [['.dt-hours','hour',23],['.dt-minutes','minute',59]]){
+          const value=q(selector).value;if(!/^\d{1,2}$/.test(value)||Number(value)>max)throw Error('Enter a valid time.');setPart(key,Number(value));
+        }
+        const next=readDraft(draft);saving=true;render();
+        if(await options.onSave(next,snapshot)){saving=false;reset();}
+      }catch(error){failure=error;}
+      finally{saving=false;render();if(failure)showError(failure);}
+    }
+
+    all('[data-session-period]').forEach(b=>b.addEventListener('click',()=>{if(frozen())return;setPart('hour',parts().hour%12+Number(b.dataset.sessionPeriod));renderClock();updateSummary();}));
+    q('.dt-prev').addEventListener('click',()=>{month.setMonth(month.getMonth()-1);renderCalendar();});q('.dt-next').addEventListener('click',()=>{month.setMonth(month.getMonth()+1);renderCalendar();});
+    q('.dt-today').addEventListener('click',()=>{const now=new Date();setPart('date',localValue(now).slice(0,10));month=new Date(now.getFullYear(),now.getMonth(),1);showPane('time');render();});
+    all('[data-stage]').forEach(b=>b.addEventListener('click',()=>{stage=b.dataset.stage;renderClock();}));all('[data-pane]').forEach(b=>b.addEventListener('click',()=>showPane(b.dataset.pane)));
+    function adjust(step) {const p=parts(),limit=stage==='hour'?24:60;setPart(stage,(p[stage]+step+limit)%limit);renderClock();updateSummary();}
+    for(const [selector,key,max] of [['.dt-hours','hour',23],['.dt-minutes','minute',59]]){
+      const input=q(selector);
+      input.addEventListener('focus',()=>{stage=key;renderClock();input.select();});
+      input.addEventListener('input',()=>{if(/^\d{1,2}$/.test(input.value)&&Number(input.value)<=max){setPart(key,Number(input.value));renderClock();updateSummary();}else showError(Error('Enter a valid time.'));});
+      input.addEventListener('change',()=>{if(!/^\d{1,2}$/.test(input.value)||Number(input.value)>max)input.value=pad(parts()[key]);else{setPart(key,Number(input.value));input.value=pad(parts()[key]);}renderClock();updateSummary();});
+      input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();input.blur();}else if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();adjust(e.key==='ArrowUp'?1:-1);input.value=pad(parts()[key]);}});
+    }
+    const dial=q('.dt-dial');
+    dial.tabIndex = -1;
+    const cancelSessionDial = bindFishingDial(dial, {
+      stage: () => opened() && !frozen() && stage,
+      value: unit => unit === 'hour' ? parts().hour % 12 : parts().minute,
+      select(unit, value) {
+        setPart(unit, unit === 'hour' ? Math.floor(parts().hour/12)*12 + value : value);
+        renderClock();
+        updateSummary();
+      },
+      advance() {
+        stage = 'minute';
+        renderClock();
+        q('.dt-minutes').focus({preventScroll:true});
+      },
+    });
+    all('[data-adjust]').forEach(b=>b.addEventListener('click',()=>adjust(Number(b.dataset.adjust))));
+    q('.dt-done').addEventListener('click',save);q('.dt-cancel').addEventListener('click',()=>{if(!frozen())reset();});
+    all('[data-endpoint]').forEach(b=>b.addEventListener('click',()=>switchTo(active,b.dataset.endpoint)));
+    q('.ds-add').addEventListener('click',()=>{begin();try{const index=addBreak(draft);switchTo(String(index));}catch(error){showError(error);}});
+    q('.ds-remove').addEventListener('click',()=>{const i=Number(active);if(!draft.breaks[i]?.end)return;draft.breaks.splice(i,1);switchTo('start');});
+    q('.ds-discard').addEventListener('click',async()=>{if(frozen())return;if(!window.confirm('Discard this session and its times? Your saved hauls stay unchanged.'))return;saving=true;render();try{if(await options.onDiscard(snapshot)){saving=false;reset();}}finally{saving=false;render();}});
+    root.addEventListener('keydown',e=>{if(e.key==='Escape'&&opened()&&!frozen()){e.stopPropagation();reset();}});
+    return { isOpen:opened, focusSave:()=>q('.dt-done'), open:()=>switchTo('start'),
+      update(record,context){if(draft&&(context.context!==latest.context||record?.id!==current?.id))reset(false);current=clone(record);latest={...context};render();},
+      reset:()=>reset(false) };
+  }
+  const api={create,localValue,field,readTime,draftOf,readDraft,addBreak,totals};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;else scope.BslSessionEditor=api;
+})(globalThis);
+
+/* End inline session editor. */
+
+function createFishingActivity() {
+  const el = id => document.getElementById(id);
+  const clone = value => value == null ? null : JSON.parse(JSON.stringify(value));
+  let envelope = null, edited = null, original = null, busy = false;
+  let clearRevision = null, clearAction = "unknown";
+  const current = () => state.editingSessionId ? edited : envelope?.session;
+  const paused = record => Boolean(record?.breaks?.length && !record.breaks.at(-1).endedAt && !record.endedAt);
+  const clock = value => new Date(value).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const day = value => new Date(value).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  const duration = ms => { const m = Math.max(0, Math.floor(ms / 60000)); return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}m`; };
+  function totals(record, now = Date.now()) {
+    const start = Date.parse(record.startedAt), end = record.endedAt ? Date.parse(record.endedAt) : now;
+    const away = record.breaks.reduce((sum, b) => sum + Math.max(0, (b.endedAt ? Date.parse(b.endedAt) : end) - Date.parse(b.startedAt)), 0);
+    return { start, end, away, fishing: Math.max(0, end - start - away) };
+  }
+  function renderUnknownAction() {
+    const available = Boolean(!state.editingSessionId && envelope?.session);
+    if (!available || editor.isOpen() || clearRevision !== envelope.revision) clearRevision = null;
+    const confirming = clearRevision != null;
+    el('recordUnknown').hidden = !available || confirming;
+    el('recordUnknown').disabled = busy || editor.isOpen();
+    el('recordCancel').hidden = !available || confirming;
+    el('recordCancel').disabled = busy || editor.isOpen();
+    const cancelling = clearAction === 'cancel';
+    el('recordClearMessage').textContent = cancelling ? 'Cancel this fishing session? Your catch stays here.' : 'Clear session times? You can still save your catch.';
+    el('recordClearTimes').textContent = cancelling ? 'Cancel session' : 'Clear times';
+    el('recordKeepTimes').textContent = cancelling ? 'Keep session' : 'Cancel';
+    el('recordClearPanel').hidden = !confirming;
+    el('recordClearTimes').disabled = el('recordKeepTimes').disabled = busy;
+  }
+  function render() {
+    const record = current(), done = Boolean(record?.endedAt), onBreak = paused(record);
+    const manual = !record;
+    el('haulTimeMode').parentElement.classList.toggle('session-time-hidden', !manual);
+    el('haulDurationPanel').classList.toggle('session-time-hidden', !manual);
+    el('haulRangePanel').classList.toggle('session-time-hidden', !manual);
+    el('fishingSessionCard').hidden = Boolean(state.editingSessionId && !record);
+    el('recordEmpty').hidden = Boolean(record);
+
+    el('recordStart').hidden = Boolean(record);
+    el('recordPause').hidden = !record || done;
+    el('recordStop').hidden = !record || done;
+    el('recordSaveHint').hidden = !done;
+    el('recordSaveHint').textContent = state.editingSessionId && JSON.stringify(edited) === JSON.stringify(original) ? 'Saved with this haul' : 'Save with your haul';
+    const status = el('recordStatus');
+    status.textContent = !record ? 'Ready' : done ? 'Stopped' : onBreak ? 'Paused' : 'Fishing';
+    status.className = `record-status${done || !record ? ' stopped' : onBreak ? ' paused' : ''}`;
+    el('recordPause').innerHTML = `<span class="${onBreak ? 'control-play' : 'control-pause'}" aria-hidden="true"></span><span>${onBreak ? 'Continue' : 'Pause'}</span>`;
+    for (const id of ['recordStart','recordPause','recordStop']) el(id).disabled = busy || !envelope || editor.isOpen();
+    editor.update(record, { revision: envelope?.revision, context: state.editingSessionId || null, busy });
+    renderUnknownAction();
+    if (!record) { el('recordDate').textContent = ''; return; }
+    el('recordDate').textContent = day(record.startedAt);
+  }
+
+  async function load() {
+    const latest = await request('/api/fishing-activity');
+    if (!envelope || latest.revision >= envelope.revision) envelope = latest;
+    render();
+  }
+  async function change(action, session = null, revision = envelope?.revision) {
+    if (busy || !envelope) return false;
+    busy = true; render();
+    try {
+      envelope = await request('/api/fishing-activity', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ revision, action, session }) });
+      return true;
+    } catch (error) {
+      showToast(error.message || 'Could not save the session. Try again.', true);
+      // Refresh a stale revision without replacing the user's editor inputs.
+      try { await load(); } catch {}
+      return false;
+    } finally {
+      busy = false; render();
+    }
+  }
+  function capture() {
+    if (editor.isOpen()) return { error: 'Save or cancel the time changes first.', focus: editor.focusSave() };
+    if (clearRevision != null) return { error: clearAction === 'cancel' ? 'Cancel or keep this session before saving.' : 'Clear or keep the session times before saving.', focus: el('recordClearTimes') };
+    const record = current();
+    if (!record) return null;
+    if (!record.endedAt) return { error: 'Stop the session before saving the haul.', focus: el('recordStop') };
+    const t = totals(record);
+    if (t.fishing <= 0) return { error: 'The session needs some fishing time.', focus: el('recordStart') };
+    const minutes = Math.max(1, Math.round(t.fishing / 60000));
+    return { startedAt: record.startedAt, endedAt: record.endedAt, caughtAt: record.endedAt,
+      durationMinutes: minutes, excludedMinutes: Math.max(0, Math.round((t.end - t.start) / 60000) - minutes) };
+  }
+  function saveFields() {
+    if (state.editingSessionId) return edited ? { activity: edited, activityOriginal: original } : {};
+    return envelope?.session ? { activityRevision: envelope.revision, activityId: envelope.session.id } : {};
+  }
+  const editor = BslSessionEditor.create(el('bsl-polished-session'), {
+    onEditing() {
+      for (const id of ['recordStart','recordPause','recordStop']) el(id).disabled = busy || !envelope || editor.isOpen();
+      renderUnknownAction();
+    },
+    async onSave(next, snapshot) {
+      if ((state.editingSessionId || null) !== snapshot.context) return false;
+      if (state.editingSessionId) { edited = next; render(); return true; }
+      return change('edit', next, snapshot.revision);
+    },
+    async onDiscard(snapshot) { return change('discard', null, snapshot.revision); },
+  });
+  el('recordStart').addEventListener('click',()=>change('start'));
+  el('recordPause').addEventListener('click',()=>change(paused(current())?'resume':'pause'));
+  el('recordStop').addEventListener('click',()=>change('stop'));
+  function confirmClear(action) {
+    if (busy || !envelope?.session || state.editingSessionId || editor.isOpen()) return;
+    clearAction = action;
+    clearRevision = envelope.revision;
+    renderUnknownAction();
+    el('recordKeepTimes').focus();
+  }
+  el('recordUnknown').addEventListener('click', () => confirmClear('unknown'));
+  el('recordCancel').addEventListener('click', () => confirmClear('cancel'));
+  el('recordKeepTimes').addEventListener('click', () => {
+    clearRevision = null;
+    renderUnknownAction();
+    el(clearAction === 'cancel' ? 'recordCancel' : 'recordUnknown').focus();
+  });
+  el('recordClearTimes').addEventListener('click', async () => {
+    if (clearRevision == null || busy) return;
+    const cancelling = clearAction === 'cancel';
+    if (await change('discard', null, clearRevision)) {
+      resetCaptureTimeFields();
+      el('recordStart').focus();
+      showToast(cancelling ? 'Session cancelled. Start again whenever you are ready.' : 'Session times cleared. You can save your catch.');
+    }
+  });
+  // Only redraw visible, minute-level information; no background timer is needed.
+  window.setInterval(()=>{if(!document.hidden && el('page-capture').classList.contains('is-active') && current() && !current().endedAt)render();},30000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)load().catch(error=>showToast(error.message,true));});
+  return { load, render, capture, saveFields, editHaul(record){editor.reset();edited=clone(record);original=clone(record);} };
+}
+
 async function initialize() {
   cacheElements();
+  fishingActivity = createFishingActivity();
   restoreUiOpacity();
   bindUiOpacity();
   bindNavigation();
@@ -5339,33 +7528,40 @@ async function initialize() {
   bindMapFilters();
   bindCapture();
   bindJournal();
+  bindSalesCalendar();
   bindStatsFilters();
   try {
-    const bootstrap = await request("/api/bootstrap");
+    const [bootstrap, saleSpots, saleChannels] = await Promise.all([
+      request("/api/bootstrap"),
+      request("/sale-spots.json").catch(() => []),
+      request("/api/sale-channels").catch(() => null),
+    ]);
+    state.saleOriginReference = Array.isArray(saleSpots) ? saleSpots : [];
+    state.saleChannelSettings = saleChannels;
     normalizeBootstrap(bootstrap);
     setSourceState(bootstrap.source || bootstrap.provenance || {});
     populateOptions();
     renderRegions();
     applyMapFilters();
-    await loadSessions().catch(() => []);
-    await loadFishingProfiles().catch(() => []);
-    await loadLegacyMigrationStatus().catch(() => null);
+    await Promise.all([
+      loadSessions().catch(() => []),
+      fishingActivity.load(),
+      loadFishingProfiles().catch(() => []),
+      loadLegacyMigrationStatus().catch(() => null),
+    ]);
     refreshProfileOptions();
     refreshEquipmentOptions();
-    els.boot.classList.add("is-done");
     els.app.classList.remove("is-hidden");
     initializeDesktopScaling();
-    window.setTimeout(() => {
-      els.boot.remove();
-      if (!state.selectedZone) homeMap();
-      // Give the visible application two complete paint opportunities before
-      // any source refresh can contend with map setup and first interaction.
-      window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
-        request("/api/background-refresh", { method: "POST" }).catch(() => {});
-        window.setTimeout(refreshLiveBootstrap, 1400);
-      }));
-    }, 280);
+    if (!state.selectedZone) homeMap();
+    els.boot.remove();
+    // Let the completed map paint before checking for fresh reference data.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(() => {
+      request("/api/background-refresh", { method: "POST" }).catch(() => {});
+      window.setTimeout(refreshLiveBootstrap, 1400);
+    }));
   } catch (error) {
+    els.boot.removeAttribute("aria-label");
     els.bootText.textContent = `Could not open the fishing data: ${error.message}`;
     els.bootText.style.color = "#ff9caf";
   }
@@ -5377,6 +7573,7 @@ async function refreshLiveBootstrap(attempt = 0) {
     const previousZone = state.selectedZone;
     const previousPoint = state.selectedPoint;
     const maskChanged = state.data?.fishingRegionLayer?.revision !== fresh.fishingRegionLayer?.revision;
+    if (maskChanged) window.BslGamePins?.close();
     normalizeBootstrap(fresh);
     setSourceState(fresh.source || fresh.provenance || {});
     populateOptions();

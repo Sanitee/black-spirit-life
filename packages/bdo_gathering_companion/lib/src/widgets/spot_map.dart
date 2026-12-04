@@ -9,6 +9,7 @@ import '../domain/models.dart';
 import '../domain/world_map.dart';
 import '../recipe_checklist.dart';
 import '../ui/theme.dart';
+import '../ui/map_frame.dart';
 
 /// Source-recorded world nodes and area anchors, using world X / -Z tiles.
 /// Map tile bytes remain only in a bounded RAM cache.
@@ -357,7 +358,11 @@ class _SpotMapState extends State<SpotMap> {
                 Positioned.fill(
                   child: widget.preview
                       ? const CompanionBackdrop(child: SizedBox.expand())
-                      : const ColoredBox(color: Color(0xFF304448)),
+                      : ColoredBox(
+                          color: GatheringMapFrame.maybeOf(context) == null
+                              ? const Color(0xFF304448)
+                              : context.gatheringColors.canvasDeep,
+                        ),
                 ),
                 ..._tiles(),
                 if (widget.viewInsets == EdgeInsets.zero)

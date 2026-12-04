@@ -92,7 +92,9 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
   @override
   void initState() {
     super.initState();
-    _catalogRepository = CatalogRepository(widget.controller.owner.catalog);
+    _catalogRepository = CatalogRepository.cached(
+      widget.controller.owner.catalog,
+    );
     _installSessions(widget.sessionController);
     _syncSessionSearch();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -107,7 +109,9 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
       oldWidget.controller.owner.catalog,
       widget.controller.owner.catalog,
     )) {
-      _catalogRepository = CatalogRepository(widget.controller.owner.catalog);
+      _catalogRepository = CatalogRepository.cached(
+        widget.controller.owner.catalog,
+      );
     }
     if (!identical(oldWidget.sessionController, widget.sessionController)) {
       oldWidget.sessionController?.removeListener(_onSessionRequest);
@@ -1045,6 +1049,15 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
               controller: _searchText,
               focusNode: _searchFocus,
               hintText: 'Search editor',
+              suffixIcon: AppSearchClear(
+                controller: _searchText,
+                onClear: () {
+                  _searchTimer?.cancel();
+                  _searchText.clear();
+                  setState(() => _session.search = '');
+                  _searchFocus.requestFocus();
+                },
+              ),
               accented: true,
               height: 33,
               onChanged: _onSearchChanged,
@@ -1943,6 +1956,7 @@ class _EditorTextField extends StatefulWidget {
     this.focusNode,
     this.label,
     this.hintText,
+    this.suffixIcon,
     this.onChanged,
     this.onSubmitted,
     this.keyboardType,
@@ -1959,6 +1973,7 @@ class _EditorTextField extends StatefulWidget {
   final FocusNode? focusNode;
   final String? label;
   final String? hintText;
+  final Widget? suffixIcon;
   final ValueChanged<String>? onChanged;
   final ValueChanged<String>? onSubmitted;
   final TextInputType? keyboardType;
@@ -2065,56 +2080,71 @@ class _EditorTextFieldState extends State<_EditorTextField> {
           width: denseLayout && _focused ? 2 : 1,
         ),
       ),
-      child: TextField(
-        controller: widget.controller,
-        focusNode: widget.focusNode,
-        onChanged: widget.onChanged,
-        onSubmitted: widget.onSubmitted,
-        keyboardType: widget.keyboardType,
-        inputFormatters: groupedNumberFormatters(
-          widget.inputFormatters,
-          enabled: widget.keyboardType?.index == TextInputType.number.index,
-        ),
-        expands: widget.multiline,
-        maxLines: widget.multiline ? null : 1,
-        minLines: null,
-        textAlignVertical: widget.multiline
-            ? TextAlignVertical.top
-            : TextAlignVertical.center,
-        cursorColor: spec.palette.primaryBright,
-        style: TextStyle(
-          color: spec.isStandard ? const Color(0xFFFFF4D8) : spec.palette.text,
-          fontFamily: ledger ? 'Georgia' : spec.typography.body.fontFamily,
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-          height: 1.15,
-        ),
-        decoration: InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          enabledBorder: InputBorder.none,
-          focusedBorder: InputBorder.none,
-          disabledBorder: InputBorder.none,
-          hintText: widget.hintText,
-          hintStyle: TextStyle(
-            color: spec.palette.textMuted.withAlpha(185),
-            fontFamily: ledger ? 'Georgia' : spec.typography.body.fontFamily,
-            fontSize: 13,
-            fontWeight: FontWeight.w500,
-          ),
-          contentPadding: widget.multiline
-              ? const EdgeInsets.fromLTRB(10, 7, 10, 6)
-              : ledger
-              ? const EdgeInsets.fromLTRB(10, 12, 10, 0)
-              : sakura
-              ? const EdgeInsets.fromLTRB(10, 10, 10, 0)
-              : EdgeInsets.fromLTRB(
-                  10,
-                  widget.standardSingleLineTopInset,
-                  10,
-                  0,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: widget.controller,
+              focusNode: widget.focusNode,
+              onChanged: widget.onChanged,
+              onSubmitted: widget.onSubmitted,
+              keyboardType: widget.keyboardType,
+              inputFormatters: groupedNumberFormatters(
+                widget.inputFormatters,
+                enabled:
+                    widget.keyboardType?.index == TextInputType.number.index,
+              ),
+              expands: widget.multiline,
+              maxLines: widget.multiline ? null : 1,
+              minLines: null,
+              textAlignVertical: widget.multiline
+                  ? TextAlignVertical.top
+                  : TextAlignVertical.center,
+              cursorColor: spec.palette.primaryBright,
+              style: TextStyle(
+                color: spec.isStandard
+                    ? const Color(0xFFFFF4D8)
+                    : spec.palette.text,
+                fontFamily: ledger
+                    ? 'Georgia'
+                    : spec.typography.body.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                height: 1.15,
+              ),
+              decoration: InputDecoration(
+                isDense: true,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                hintText: widget.hintText,
+                hintStyle: TextStyle(
+                  color: spec.palette.textMuted.withAlpha(185),
+                  fontFamily: ledger
+                      ? 'Georgia'
+                      : spec.typography.body.fontFamily,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
                 ),
-        ),
+                contentPadding: widget.multiline
+                    ? const EdgeInsets.fromLTRB(10, 7, 10, 6)
+                    : ledger
+                    ? const EdgeInsets.fromLTRB(10, 12, 10, 0)
+                    : sakura
+                    ? const EdgeInsets.fromLTRB(10, 10, 10, 0)
+                    : EdgeInsets.fromLTRB(
+                        10,
+                        widget.standardSingleLineTopInset,
+                        10,
+                        0,
+                      ),
+              ),
+            ),
+          ),
+          ?widget.suffixIcon,
+        ],
       ),
     );
     Widget result = Focus(
@@ -2414,6 +2444,14 @@ class _IngredientEditorRow extends StatelessWidget {
                               height: ingredientFieldHeight,
                               standardSingleLineTopInset: 11.5,
                               label: 'Item',
+                              suffixIcon: AppSearchClear(
+                                controller: controller,
+                                onClear: () {
+                                  controller.clear();
+                                  onChanged();
+                                  focusNode.requestFocus();
+                                },
+                              ),
                               onChanged: (_) => onChanged(),
                               onSubmitted: (_) {
                                 final canonical = foldedValue(

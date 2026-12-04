@@ -67,6 +67,21 @@ def fixed_datetime(now: SystemDateTime) -> type[SystemDateTime]:
     return FixedDateTime
 
 
+class PackagedIndexTest(unittest.TestCase):
+    def test_new_install_uses_bundled_index_and_matches_a_full_rebuild(self) -> None:
+        now = SystemDateTime.now(timezone.utc)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(
+            data_module, "datetime", fixed_datetime(now)
+        ):
+            with mock.patch.object(FishDataRepository, "_rebuild_indexes",
+                                   side_effect=AssertionError("Stale bundled fishing index")):
+                cached = FishDataRepository(PAYLOAD_ROOT, Path(tmp) / "clean")
+            with mock.patch.object(FishDataRepository, "_load_derived_index_cache", return_value=False):
+                rebuilt = FishDataRepository(PAYLOAD_ROOT, Path(tmp) / "rebuild")
+            self.assertEqual(cached.bootstrap(), rebuilt.bootstrap())
+            self.assertEqual(cached._derived_index_payload(), rebuilt._derived_index_payload())
+
+
 class DerivedIndexCacheTest(unittest.TestCase):
     def setUp(self) -> None:
         self._temporary = tempfile.TemporaryDirectory(

@@ -103,7 +103,10 @@ void main() {
         ),
       );
       await _pumpWorkspace(tester);
-      expect(find.text('Preparing your planner'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('startup-loading-indicator')),
+        findsOneWidget,
+      );
       _expectNoMountedFish();
       expect(serviceStarts, 0);
       expect(readinessChecks, 0);
@@ -347,7 +350,10 @@ void main() {
       );
 
       expect(fishServiceStarts, 0);
-      expect(find.text('Preparing your planner'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('startup-loading-indicator')),
+        findsOneWidget,
+      );
       expect(
         find.byType(ApplicationWorkspace, skipOffstage: false),
         findsNothing,
@@ -1133,7 +1139,7 @@ void main() {
     },
   );
 
-  testWidgets('all title strips follow Appearance except independent Fish', (
+  testWidgets('all title strips follow the selected Appearance', (
     tester,
   ) async {
     configureApplicationTestSurface(tester, const Size(1500, 940));
@@ -1178,34 +1184,16 @@ void main() {
       'assets/sakura/materials/blackened-cedar.png',
     );
 
-    Future<void> expectWorkspaceTitle(
-      String label,
-      AppTitleBarVisual? expected,
-    ) async {
+    Future<void> expectWorkspaceTitle(String label) async {
       await tester.tap(_workspaceTab(label));
       for (var attempt = 0; attempt < 6; attempt++) {
         await tester.pump(const Duration(milliseconds: 80));
         if (_isSelected(tester, _workspaceTab(label)) == true) break;
       }
-      if (expected == null) {
-        expect(find.byType(AppTitleBarVisualScope), findsNothing);
-        expect(titleDecoration().gradient, plannerDecoration.gradient);
-        expect(titleDecoration().image, plannerDecoration.image);
-      } else {
-        final scope = tester.widget<AppTitleBarVisualScope>(
-          find.byType(AppTitleBarVisualScope),
-        );
-        expect(scope.visual, same(expected));
-        expect(titleDecoration().gradient, expected.titleGradient);
-        final selectedTabDecoration =
-            tester
-                    .widget<AnimatedContainer>(
-                      find.byKey(AppTitleTabStrip.surfaceKey(label)),
-                    )
-                    .decoration
-                as BoxDecoration;
-        expect(selectedTabDecoration.color, expected.tabSelectedSurface);
-      }
+
+      expect(find.byType(AppTitleBarVisualScope), findsNothing);
+      expect(titleDecoration().gradient, plannerDecoration.gradient);
+      expect(titleDecoration().image, plannerDecoration.image);
       expect(
         harness.bundle.controller.documentSnapshot.alchemy.appearance,
         same(plannerAppearance),
@@ -1213,9 +1201,14 @@ void main() {
       );
     }
 
-    await expectWorkspaceTitle('Resource Map', null);
-    await expectWorkspaceTitle('Gathering', null);
-    await expectWorkspaceTitle('Fish Map', AppTitleBarVisual.fishMap);
+    await expectWorkspaceTitle('Resource Map');
+    await expectWorkspaceTitle('Gathering');
+    await expectWorkspaceTitle('Fish Map');
+    final fishView = find.byType(FishCompanionView);
+    expect(
+      tester.widget<FishCompanionView>(fishView).appearance?['color-scheme'],
+      'dark',
+    );
 
     await tester.tap(_workspaceTab('Craft Planner'));
     await tester.pump(const Duration(milliseconds: 160));
@@ -1226,6 +1219,20 @@ void main() {
     expect(
       harness.bundle.controller.documentSnapshot.alchemy.appearance,
       same(plannerAppearance),
+    );
+    final retainedFish = find.byType(FishCompanionView, skipOffstage: false);
+    final originalFish = tester.state(retainedFish);
+    harness.bundle.controller.updateDocument(
+      (doc) =>
+          AppearanceActions.selectSharedBackground(doc, 'illuminated-ledger'),
+    );
+    await tester.pump();
+    await tester.tap(_workspaceTab('Fish Map'));
+    await tester.pump(const Duration(milliseconds: 160));
+    expect(tester.state(fishView), same(originalFish));
+    expect(
+      tester.widget<FishCompanionView>(fishView).appearance?['color-scheme'],
+      'light',
     );
     expect(tester.takeException(), isNull);
 

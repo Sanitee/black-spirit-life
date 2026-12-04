@@ -1,0 +1,22 @@
+{
+  "date": "2026-11-09",
+  "itemId": 7323,
+  "name": "High-Quality Pepper",
+  "grade": 1,
+  "nativeIcon": "New_Icon/03_ETC/07_ProductMaterial/00007301.dds",
+  "sameNativeArtworkAs": [
+    7301,
+    7335
+  ],
+  "artworkSha256": "0dec4bc0e8179bc6dabd03147141c0a042e2029305a29363746544866277854b",
+  "source": "https://bdocodex.com/us/item/7323/",
+  "factsSha256": "a54b5735052c990e189ff1a50afb6d5442cc80e0ba8dabff995979bc8d35c821",
+  "changedFields": [
+    "itemIcons/High-Quality Pepper",
+    "cooking/itemIcons/High-Quality Pepper",
+    "processing/itemIcons/High-Quality Pepper",
+    "itemIconArtwork/high-quality pepper",
+    "itemIconGrades/high-quality pepper",
+    "itemIconGradesById/7323"
+  ]
+}

@@ -196,6 +196,8 @@ final class PlannerRules {
   }
 }
 
+typedef ReopenedCraft = ({double demand, double priorCredits});
+
 final class PlannerState {
   PlannerState({
     required this.target,
@@ -203,6 +205,7 @@ final class PlannerState {
     Map<String, double> inventory = const <String, double>{},
     Map<String, double> craftedInventory = const <String, double>{},
     Set<String> completedSteps = const <String>{},
+    Map<String, ReopenedCraft> reopenedCrafts = const {},
     this.ignoreTargetInventory = true,
     this.ignoreIngredientInventory = true,
     this.alchemyMastery = 0,
@@ -218,6 +221,7 @@ final class PlannerState {
   }) : inventory = UnmodifiableMapView(Map<String, double>.from(inventory)),
        craftedInventory = Map.unmodifiable(craftedInventory),
        completedSteps = Set.unmodifiable(completedSteps),
+       reopenedCrafts = Map.unmodifiable(reopenedCrafts),
        substituteChoices = UnmodifiableMapView(
          Map<String, String>.from(substituteChoices),
        ),
@@ -238,6 +242,7 @@ final class PlannerState {
   final Map<String, double> inventory;
   final Map<String, double> craftedInventory;
   final Set<String> completedSteps;
+  final Map<String, ReopenedCraft> reopenedCrafts;
   final bool ignoreTargetInventory;
   final bool ignoreIngredientInventory;
   final int alchemyMastery;

@@ -1,0 +1,50 @@
+{
+  "reviewedAt": "2026-11-15",
+  "scope": "Mapped vendor NPCs only. This is development evidence, not in-app text.",
+  "reason": "The checked PC client knowledge data and public NPC entries use the generic collected_study symbol. No verified individual native portrait found. Keep the ordinary NPC fallback until a correct picture is available.",
+  "clientKnowledgeSha256": "8d62a714185174592c1aa0a51ea7f496a614519b309686525dcb671e2ad9fd6d",
+  "entries": [
+    {
+      "sourceVendorId": "npc:45057:1",
+      "name": "Sahin",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/45057/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1218/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    },
+    {
+      "sourceVendorId": "npc:49531:1",
+      "name": "Klau",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/49531/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1213/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    },
+    {
+      "sourceVendorId": "npc:49532:1",
+      "name": "Stee",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/49532/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1214/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    },
+    {
+      "sourceVendorId": "npc:49533:1",
+      "name": "Lajee",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/49533/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1215/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    },
+    {
+      "sourceVendorId": "npc:49534:1",
+      "name": "Jak",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/49534/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1216/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    },
+    {
+      "sourceVendorId": "npc:49535:1",
+      "name": "Zya",
+      "npcSourceUrl": "https://bdocodex.com/us/npc/49535/",
+      "knowledgeSourceUrl": "https://bdocodex.com/us/theme/1217/",
+      "sourceImage": "ui_artwork/collected_study.webp"
+    }
+  ]
+}

@@ -115,28 +115,11 @@ void main() {
       find.byKey(const ValueKey<String>('resource-map-node-quick-panel-tail')),
       findsOneWidget,
     );
-    final surface = tester.widget<Material>(
-      find.byKey(const ValueKey<String>('resource-map-node-quick-panel')),
+    final surface = find.byKey(
+      const ValueKey<String>('resource-map-node-quick-panel'),
     );
-    expect(surface.color, Colors.transparent);
-    expect(surface.elevation, 12);
-    expect(surface.shadowColor, const Color(0x8F000000));
-    final surfaceShape = surface.shape! as RoundedRectangleBorder;
-    expect(surfaceShape.borderRadius, BorderRadius.circular(14));
-    expect(surfaceShape.side, const BorderSide(color: Color(0xFF765C61)));
-    final outline = tester.widget<DecoratedBox>(
-      find.byKey(
-        const ValueKey<String>('resource-map-node-quick-panel-accent'),
-      ),
-    );
-    final outlineDecoration = outline.decoration as BoxDecoration;
-    expect(outlineDecoration.gradient, isA<LinearGradient>());
-    expect(outlineDecoration.border, isNull);
-    expect(outlineDecoration.borderRadius, isNull);
     expect(
-      find.byKey(
-        const ValueKey<String>('resource-map-node-quick-panel-accent'),
-      ),
+      find.descendant(of: surface, matching: find.byType(BackdropFilter)),
       findsOneWidget,
     );
     final exactArtworkHost = find.byKey(
@@ -611,25 +594,13 @@ void main() {
       ),
     );
 
-    final chrome = ResourceMapChromeThemeData.illuminatedAtlas;
-    final surface = tester.widget<Material>(
-      find.byKey(const ValueKey<String>('resource-map-node-quick-panel')),
-    );
-    final shape = surface.shape! as RoundedRectangleBorder;
-    expect(surface.shadowColor, chrome.idleShadow.color);
-    expect(shape.borderRadius, BorderRadius.circular(chrome.surfaceRadius));
-    expect(shape.side.color, chrome.warmOutline);
-
-    final decorated = tester.widget<DecoratedBox>(
-      find.byKey(
-        const ValueKey<String>('resource-map-node-quick-panel-accent'),
-      ),
+    final surface = find.byKey(
+      const ValueKey<String>('resource-map-node-quick-panel'),
     );
     expect(
-      (decorated.decoration as BoxDecoration).gradient,
-      chrome.surfaceGradient,
+      find.descendant(of: surface, matching: find.byType(BackdropFilter)),
+      findsOneWidget,
     );
-
     final atlasPainter = tester.widget<CustomPaint>(tailFinder).painter!;
     expect(atlasPainter.shouldRepaint(sakuraPainter), isTrue);
     expect(tester.takeException(), isNull);

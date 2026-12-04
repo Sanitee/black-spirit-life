@@ -11,12 +11,14 @@ class SculptedPanel extends StatelessWidget {
     required this.onClose,
     required this.body,
     this.footer,
+    this.headerAction,
     super.key,
   });
   final String title;
   final VoidCallback onClose;
   final Widget body;
   final Widget? footer;
+  final Widget? headerAction;
 
   @override
   Widget build(BuildContext context) {
@@ -107,6 +109,7 @@ class SculptedPanel extends StatelessWidget {
                                 ),
                               ),
                             ),
+                            ?headerAction,
                             const SizedBox(width: 8),
                             AppButton(
                               role: AppButtonRole.optionPill,

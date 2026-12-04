@@ -58,7 +58,7 @@ class _InventoryViewState extends State<InventoryView> {
   bool _statusIsError = false;
   InventoryProjection? _projectionCache;
   List<Object?>? _projectionRecipes;
-  List<Object?>? _projectionStates;
+  List<ModeState>? _projectionStates;
   late ModeState _renderedState;
   bool _screenshotBusy = false;
 
@@ -158,14 +158,22 @@ class _InventoryViewState extends State<InventoryView> {
       for (final mode in CraftMode.values)
         widget.controller.owner.modes[mode]!.recipes,
     ];
-    final states = <Object?>[
+    final states = <ModeState>[
       for (final mode in CraftMode.values)
         widget.controller.owner.modes[mode]!.state.value,
     ];
     final cached = _projectionCache;
     if (cached != null &&
         listEquals(_projectionRecipes, recipes) &&
-        listEquals(_projectionStates, states)) {
+        _projectionStates != null &&
+        Iterable<int>.generate(states.length).every((index) {
+          final before = _projectionStates![index];
+          final after = states[index];
+          return mapEquals(before.inventory, after.inventory) &&
+              mapEquals(before.ingredientMeta, after.ingredientMeta) &&
+              mapEquals(before.recipeEdits, after.recipeEdits) &&
+              listEquals(before.customCategories, after.customCategories);
+        })) {
       return cached;
     }
     final projection = InventoryProjection.assemble(widget.controller);
@@ -768,17 +776,11 @@ class _InventoryViewState extends State<InventoryView> {
                   focusNode: _searchFocus,
                   semanticLabel: 'Search inventory items',
                   hintText: 'Search items',
-                  suffixIcon: _searchText.text.isEmpty
-                      ? null
-                      : Center(
-                          widthFactor: 1,
-                          child: AppButton.icon(
-                            icon: const AppVectorGlyph('close', size: 11),
-                            semanticLabel: 'Clear inventory search',
-                            tooltip: 'Clear inventory search',
-                            onPressed: _clearSearch,
-                          ),
-                        ),
+                  suffixIcon: AppSearchClear(
+                    controller: _searchText,
+                    semanticLabel: 'Clear inventory search',
+                    onClear: _clearSearch,
+                  ),
                   onChanged: _onSearchChanged,
                   onSubmitted: _commitSearch,
                 ),
@@ -938,71 +940,68 @@ class _InventoryViewState extends State<InventoryView> {
             );
 
         var rowIndex = 0;
-        final slivers = <Widget>[];
+        // One lazy delegate for the complete grouped list. A separate SliverList
+        // per subsection lays out its first row even far below the viewport.
+        final entries = <WidgetBuilder>[];
         for (final section in sections) {
-          slivers.add(
-            SliverToBoxAdapter(
-              child: _InventorySectionHeading(
-                key: ValueKey<String>('inventory-section:${section.name}'),
-                title: section.name,
-                itemCount: section.itemCount,
-              ),
+          entries.add(
+            (context) => _InventorySectionHeading(
+              key: ValueKey<String>('inventory-section:${section.name}'),
+              title: section.name,
+              itemCount: section.itemCount,
             ),
           );
           for (final subsection in section.subsections) {
-            slivers.add(
-              SliverToBoxAdapter(
-                child: _InventorySubsectionHeading(
-                  key: ValueKey<String>(
-                    'inventory-subsection:${section.name}:${subsection.name}',
-                  ),
-                  title: subsection.name,
-                  itemCount: subsection.items.length,
+            entries.add(
+              (context) => _InventorySubsectionHeading(
+                key: ValueKey<String>(
+                  'inventory-subsection:${section.name}:${subsection.name}',
                 ),
+                title: subsection.name,
+                itemCount: subsection.items.length,
               ),
             );
             final firstIndex = rowIndex;
             rowIndex += subsection.items.length;
             final gridRowCount =
                 (subsection.items.length + columnCount - 1) ~/ columnCount;
-            slivers.add(
-              SliverPadding(
-                padding: const EdgeInsets.only(bottom: 10),
-                sliver: SliverList(
-                  delegate: SliverChildBuilderDelegate((context, gridRowIndex) {
-                    final rowStart = gridRowIndex * columnCount;
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: gridRowIndex == gridRowCount - 1 ? 0 : 6,
-                      ),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          for (
-                            var columnIndex = 0;
-                            columnIndex < columnCount;
-                            columnIndex++
-                          ) ...<Widget>[
-                            if (columnIndex > 0)
-                              const SizedBox(width: columnSpacing),
-                            Expanded(
-                              child:
-                                  rowStart + columnIndex <
-                                      subsection.items.length
-                                  ? buildRow(
-                                      subsection.items[rowStart + columnIndex],
-                                      firstIndex + rowStart + columnIndex,
-                                    )
-                                  : const SizedBox.shrink(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    );
-                  }, childCount: gridRowCount),
-                ),
-              ),
-            );
+            for (
+              var gridRowIndex = 0;
+              gridRowIndex < gridRowCount;
+              gridRowIndex++
+            ) {
+              final row = gridRowIndex;
+              entries.add((context) {
+                final rowStart = row * columnCount;
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: row == gridRowCount - 1 ? 10 : 6,
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      for (
+                        var columnIndex = 0;
+                        columnIndex < columnCount;
+                        columnIndex++
+                      ) ...<Widget>[
+                        if (columnIndex > 0)
+                          const SizedBox(width: columnSpacing),
+                        Expanded(
+                          child:
+                              rowStart + columnIndex < subsection.items.length
+                              ? buildRow(
+                                  subsection.items[rowStart + columnIndex],
+                                  firstIndex + rowStart + columnIndex,
+                                )
+                              : const SizedBox.shrink(),
+                        ),
+                      ],
+                    ],
+                  ),
+                );
+              });
+            }
           }
         }
         if (widget
@@ -1012,18 +1011,16 @@ class _InventoryViewState extends State<InventoryView> {
             .alchemy
             .inventory
             .isNotEmpty) {
-          slivers.add(
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 4, bottom: 2),
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: AppButton.label(
-                    'Empty inventory',
-                    key: InventoryActionKeys.emptyInventory,
-                    role: AppButtonRole.danger,
-                    onPressed: () => unawaited(_emptyInventory()),
-                  ),
+          entries.add(
+            (context) => Padding(
+              padding: const EdgeInsets.only(top: 4, bottom: 2),
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: AppButton.label(
+                  'Empty inventory',
+                  key: InventoryActionKeys.emptyInventory,
+                  role: AppButtonRole.danger,
+                  onPressed: () => unawaited(_emptyInventory()),
                 ),
               ),
             ),
@@ -1035,7 +1032,14 @@ class _InventoryViewState extends State<InventoryView> {
             key: InventoryActionKeys.i14,
             controller: _session.itemScrollController,
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            slivers: slivers,
+            slivers: [
+              SliverList(
+                delegate: SliverChildBuilderDelegate(
+                  (context, index) => entries[index](context),
+                  childCount: entries.length,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -1323,24 +1327,11 @@ class _InventoryViewState extends State<InventoryView> {
                 minimumHeight: referenceGeometry ? 38 : null,
                 semanticLabel: 'I01 Search inventory names and metadata',
                 hintText: 'Search inventory',
-                suffixIcon: _searchText.text.isEmpty
-                    ? null
-                    : Center(
-                        widthFactor: 1,
-                        heightFactor: 1,
-                        child: SizedBox.square(
-                          dimension: 30,
-                          child: AppButton(
-                            role: AppButtonRole.optionPill,
-                            minimumSize: Size.zero,
-                            padding: EdgeInsets.zero,
-                            semanticLabel: 'Clear inventory search',
-                            tooltip: 'Clear inventory search',
-                            onPressed: _clearSearch,
-                            child: const AppVectorGlyph('close', size: 11),
-                          ),
-                        ),
-                      ),
+                suffixIcon: AppSearchClear(
+                  controller: _searchText,
+                  semanticLabel: 'Clear inventory search',
+                  onClear: _clearSearch,
+                ),
                 onChanged: _onSearchChanged,
                 onSubmitted: _commitSearch,
               ),

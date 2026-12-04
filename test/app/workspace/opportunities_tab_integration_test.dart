@@ -5,10 +5,8 @@ import 'dart:io';
 import 'package:bdo_craft_planner_flutter/app/window/window_host_service.dart';
 import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
-import 'package:bdo_craft_planner_flutter/domain/formatting/planner_formatters.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/opportunities/exchange_models.dart';
-import 'package:bdo_craft_planner_flutter/domain/opportunities/opportunity_calculator.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_item_actions.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_workspace.dart';
 import 'package:flutter/material.dart';
@@ -102,7 +100,7 @@ void main() {
   }
 
   testWidgets(
-    'second tab is Opportunities, mounts lazily and leaves the planner intact',
+    'second tab is Exchanges, mounts lazily and leaves the planner intact',
     (tester) async {
       configureApplicationTestSurface(tester, const Size(1500, 940));
       final harness = await _createHarness(tester);
@@ -112,6 +110,7 @@ void main() {
       expect(alchemy.selectTarget('Clear Liquid Reagent'), isTrue);
       expect(alchemy.commitAmount('75'), isTrue);
       expect(alchemy.commitInventory('Wild Grass', '123'), isTrue);
+      expect(alchemy.commitInventory('Sangpyeong Coin', '56'), isTrue);
       await tester.pump();
       final plannerBefore = planner.documentSnapshot;
       await tester.pumpWidget(_host(harness, window));
@@ -141,45 +140,18 @@ void main() {
       await _completeIo(tester, controller.ready);
       expect(controller.loading, isFalse);
       expect(controller.scanning, isFalse);
-      expect(controller.quotes, isNotEmpty);
+      expect(controller.quotes, isEmpty);
       expect(controller.market.items, isEmpty);
       final retainedElement = tester.element(_opportunities());
       final itemActions = OpportunityItemActionsScope.maybeOf(retainedElement);
       expect(itemActions?.resolveMapLookup, isNotNull);
       expect(itemActions?.openMapLookup, isNotNull);
 
-      await tester.enterText(_input('craft-search'), 'Beer');
-      await tester.pump();
-      controller.change((preferences) => preferences.crafts = 12);
-      expect(
-        OpportunityItemActionsScope.maybeOf(
-          tester.element(find.byKey(const ValueKey('craft-toolbar'))),
-        ),
-        same(itemActions),
-        reason: 'The split toolbar retains the application map actions.',
-      );
-      await tester.tap(find.byKey(const ValueKey('craft-sort-preorders')));
-      expect(controller.preferences.demandOnly, isFalse);
-      await tester.tap(find.byKey(const ValueKey('craft-has-demand')));
-      await tester.tap(find.byKey(const ValueKey('craft-ingredients-menu')));
-      await tester.pump();
-      await tester.tap(
-        find.byKey(const ValueKey('craft-ingredients-available')),
-      );
-      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
-      await tester.pump();
-      await _completeIo(tester, controller.calculationSettled);
-      expect(controller.preferences.craftSearch, 'Beer');
-      expect(controller.preferences.crafts, 12);
-      expect(controller.preferences.craftSort, 'preorders');
-      expect(controller.preferences.demandOnly, isTrue);
-      expect(controller.preferences.readyOnly, isTrue);
-      expect(find.byKey(const ValueKey('Crafts')), findsNothing);
-      expect(find.byType(Dialog), findsNothing);
-
-      await tester.tap(_withinOpportunities('Exchanges'));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('exchange-choose-item')));
+      expect(controller.preferences.section, 'exchanges');
+      controller.change((p) => p.section = 'best-use');
+      expect(controller.preferences.section, 'exchanges');
+      expect(_withinOpportunities('Crafting'), findsNothing);
+      expect(_withinOpportunities('Best use'), findsNothing);
       await tester.pumpAndSettle();
       await tester.enterText(_input('exchange-search'), 'Sangpyeong');
       await tester.pump();
@@ -188,28 +160,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(controller.currency.id, 'sangpyeong');
+      expect(controller.owned, 56);
+      await tester.enterText(_input('You have'), '0');
+      await tester.pump();
+      expect(controller.owned, 0);
       await tester.enterText(_input('You have'), '1234');
       await tester.pump();
       expect(_withinOpportunities('List for sale'), findsNothing);
       expect(_withinOpportunities('Current buyers'), findsNothing);
       expect(controller.exchangeSaleMode, ExchangeSaleMode.listing);
       expect(controller.owned, 1234);
-
-      await tester.tap(_withinOpportunities('Crafting'));
-      await tester.pump();
-      expect(_inputText(tester, 'craft-search'), 'Beer');
-      expect(controller.preferences.crafts, 12);
-      expect(
-        tester
-            .widget<FilterChip>(find.byKey(const ValueKey('craft-has-demand')))
-            .selected,
-        isTrue,
-      );
-      expect(controller.preferences.readyOnly, isTrue);
-      expect(find.text('Ingredients · available'), findsOneWidget);
-      expect(controller.preferences.craftSort, 'preorders');
-      expect(find.byType(Dialog), findsNothing);
-      expect(controller.craftSaleMode, OpportunitySaleMode.listing);
 
       await tester.tap(_topTab('planner'));
       await tester.pump();
@@ -228,20 +188,6 @@ void main() {
         tester.widget<OpportunitiesWorkspace>(_opportunities()).controller,
         same(controller),
       );
-      expect(_inputText(tester, 'craft-search'), 'Beer');
-      expect(controller.preferences.crafts, 12);
-      expect(controller.preferences.craftSort, 'preorders');
-      expect(
-        tester
-            .widget<FilterChip>(find.byKey(const ValueKey('craft-has-demand')))
-            .selected,
-        isTrue,
-      );
-      expect(controller.preferences.readyOnly, isTrue);
-      expect(find.text('Ingredients · available'), findsOneWidget);
-      await tester.tap(_withinOpportunities('Exchanges'));
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('exchange-choose-item')));
       await tester.pumpAndSettle();
       expect(_inputText(tester, 'exchange-search'), 'Sangpyeong');
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
@@ -262,12 +208,6 @@ void main() {
         return jsonDecode(await file.readAsString()) as Map<String, dynamic>;
       }))!;
       expect(saved['section'], 'exchanges');
-      expect(saved['craftSearch'], 'Beer');
-      expect(saved['crafts'], 12);
-      expect(saved['craftSort'], 'preorders');
-      expect(saved['demandOnly'], isTrue);
-      expect(saved['readyOnly'], isTrue);
-      expect(saved['craftSale'], controller.preferences.craftSale);
       expect(saved['exchangeSearch'], 'Sangpyeong');
       expect(saved['exchangeSale'], controller.preferences.exchangeSale);
       expect((saved['owned'] as Map)[controller.currency.id], 4321);
@@ -276,162 +216,6 @@ void main() {
 
       await tester.pumpWidget(const SizedBox.shrink());
       expect(window.beforeClose, isNull);
-      await _completeIo(tester, harness.dispose());
-    },
-  );
-
-  testWidgets(
-    'inline Opportunities mastery commits to the shared Planner state',
-    (tester) async {
-      configureApplicationTestSurface(tester, const Size(1200, 752));
-      final harness = await _createHarness(tester);
-      final window = _RecordingWindowHost();
-      try {
-        await tester.pumpWidget(_host(harness, window));
-        await tester.tap(_topTab('opportunities'));
-        await tester.pump();
-        final controller = tester
-            .widget<OpportunitiesWorkspace>(_opportunities())
-            .controller;
-        await _completeIo(tester, controller.ready);
-        final planner = harness.bundle.controller;
-        expect(
-          find.byKey(const ValueKey('opportunities-sidebar')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('opportunities-sections')),
-          findsOneWidget,
-        );
-        final input = find.descendant(
-          of: find.byKey(const ValueKey('craft-mastery-input')),
-          matching: find.byType(TextField),
-          matchRoot: true,
-        );
-        for (final record in [
-          (CraftMode.cooking, 925),
-          (CraftMode.alchemy, 1700),
-          (CraftMode.processing, 2750),
-        ]) {
-          await tester.tap(find.byKey(ValueKey('craft-mode-${record.$1.key}')));
-          await tester.pump();
-          await _completeIo(tester, controller.calculationSettled);
-          final mode = planner.modes[record.$1]!;
-          final before = mode.state.value;
-          await tester.tap(find.byKey(const ValueKey('craft-mastery')));
-          await tester.pump();
-          await tester.enterText(input, '${record.$2}');
-          await tester.pump();
-          expect(mode.state.value, same(before));
-          expect(find.byType(Dialog), findsNothing);
-          await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pump();
-          await _completeIo(tester, controller.calculationSettled);
-          final state = mode.state.value;
-          final value = switch (record.$1) {
-            CraftMode.cooking => state.cookingMastery,
-            CraftMode.alchemy => state.alchemyMastery,
-            CraftMode.processing => state.processingMastery,
-          };
-          expect(value, record.$2);
-          expect(controller.state, same(state));
-          expect(input, findsNothing);
-          expect(
-            find.descendant(
-              of: find.byKey(const ValueKey('craft-mastery')),
-              matching: find.text(
-                formatGroupedEditableQuantity(record.$2.toDouble()),
-              ),
-            ),
-            findsOneWidget,
-          );
-        }
-        expect(planner.documentSnapshot.cooking.cookingMastery, 925);
-        expect(planner.documentSnapshot.alchemy.alchemyMastery, 1700);
-        expect(planner.documentSnapshot.processing.processingMastery, 2750);
-        final committed = planner.documentSnapshot;
-        await tester.tap(_topTab('planner'));
-        await tester.pump();
-        await tester.tap(_topTab('opportunities'));
-        await tester.pump();
-        expect(planner.documentSnapshot, same(committed));
-        expect(
-          find.descendant(
-            of: find.byKey(const ValueKey('craft-mastery')),
-            matching: find.text('2.750'),
-          ),
-          findsOneWidget,
-        );
-        expect(find.byType(Dialog), findsNothing);
-        expect(tester.takeException(), isNull);
-        await _completeIo(tester, window.beforeClose!());
-      } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        await _completeIo(tester, harness.dispose());
-      }
-    },
-  );
-
-  testWidgets(
-    'crafting mode buttons only offer recipes from the selected production mode',
-    (tester) async {
-      configureApplicationTestSurface(tester, const Size(1500, 940));
-      final harness = await _createHarness(tester);
-      final window = _RecordingWindowHost();
-      await tester.pumpWidget(_host(harness, window));
-      await tester.tap(_topTab('opportunities'));
-      await tester.pump();
-      final controller = tester
-          .widget<OpportunitiesWorkspace>(_opportunities())
-          .controller;
-      await _completeIo(tester, controller.ready);
-      final plannerBefore = harness.bundle.controller.documentSnapshot;
-
-      for (final mode in [
-        CraftMode.cooking,
-        CraftMode.alchemy,
-        CraftMode.processing,
-      ]) {
-        await tester.tap(_withinOpportunities(mode.label).first);
-        await tester.pump();
-        await _completeIo(tester, controller.calculationSettled);
-        expect(controller.preferences.mode, mode);
-        final expected = controller.recipes.values
-            .where(
-              (recipe) =>
-                  recipe.isCraftable &&
-                  recipe.type.trim().toLowerCase() == mode.key,
-            )
-            .map((recipe) => recipe.name)
-            .toSet();
-        expect(expected, isNotEmpty);
-        expect(
-          controller.quotes.map((quote) => quote.recipeName).toSet(),
-          expected,
-          reason: '${mode.label} must not offer recipes from another mode.',
-        );
-        if (mode == CraftMode.cooking) {
-          expect(
-            controller.recipes['Barley Flour']?.type.trim().toLowerCase(),
-            'processing',
-          );
-          expect(
-            controller.quotes.any(
-              (quote) => quote.recipeName == 'Barley Flour',
-            ),
-            isFalse,
-            reason: 'Supporting ingredients stay resolvable, not selectable.',
-          );
-          expect(
-            controller.quotes.any((quote) => quote.recipeName == 'Beer'),
-            isTrue,
-          );
-        }
-      }
-      expect(harness.bundle.controller.documentSnapshot, same(plannerBefore));
-      expect(tester.takeException(), isNull);
-      await _completeIo(tester, window.beforeClose!());
-      await tester.pumpWidget(const SizedBox.shrink());
       await _completeIo(tester, harness.dispose());
     },
   );

@@ -110,6 +110,13 @@ void main() {
           stock: {'Fruit': 1, 'Special Fruit': 100},
           prices: {'Fruit': 10},
         ).missing.single.name,
+        'Special Fruit',
+      );
+      expect(
+        fruit(
+          stock: {'Fruit': 100, 'Special Fruit': 100},
+          prices: {'Fruit': 10},
+        ).missing.single.name,
         'Fruit',
       );
     },

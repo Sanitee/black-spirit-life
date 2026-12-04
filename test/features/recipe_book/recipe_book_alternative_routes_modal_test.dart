@@ -259,7 +259,7 @@ void main() {
   }
 
   testWidgets(
-    'Berserk duplicate from Processing keeps its batch and targets the complete recipe',
+    'Processing Berserk preview keeps its batch and targets the complete recipe',
     (tester) async {
       final harness = await _openBook(
         tester,
@@ -278,23 +278,13 @@ void main() {
       final originalProcessingTarget = processing.state.value.target;
       await tester.enterText(_search(), name);
       await tester.pumpAndSettle();
-      await revealBookControl(
-        tester,
-        find.descendant(
-          of: find.byKey(RecipeBookKeys.card(name)),
-          matching: find.byKey(RecipeBookKeys.r13Details(name)),
-        ),
-      );
-      await tester.tap(
-        find.descendant(
-          of: find.byKey(RecipeBookKeys.card(name)),
-          matching: find.byKey(RecipeBookKeys.r13Details(name)),
-        ),
-      );
-      await tester.pumpAndSettle();
       final book = tester
           .widget<RecipeBookModal>(find.byType(RecipeBookModal))
           .controller;
+      // Identical recipe families now share a card. Inspect this mode directly
+      // without assuming that a duplicate Processing card is present.
+      book.openPreview(name, mode: CraftMode.processing);
+      await tester.pumpAndSettle();
       expect(book.previewRoutesFor(name), hasLength(1));
       expect(book.previewController.modeController.mode, CraftMode.alchemy);
       expect(

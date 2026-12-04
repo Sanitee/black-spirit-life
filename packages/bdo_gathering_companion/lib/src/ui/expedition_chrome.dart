@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:bdo_ui_symbols/bdo_ui_symbols.dart' show BdoLocationPinIcon;
 
 import '../domain/models.dart';
 import '../widgets/spot_map.dart';
@@ -189,7 +190,7 @@ class GatheringSpotBanner extends StatelessWidget {
                 key: const ValueKey('show-chosen-spot-map'),
                 onPressed: onMap,
                 tooltip: 'Show on map',
-                icon: const Icon(Icons.map_outlined, size: 21),
+                icon: const BdoLocationPinIcon(size: 21),
               ),
             ),
         ],

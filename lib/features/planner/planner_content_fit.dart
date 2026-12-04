@@ -108,7 +108,13 @@ List<double> plannerQueueFitBreakpoints(
       ])
         (
           label: measure(value.$1, labelStyle),
-          value: measure(formatQuantity(value.$2), summaryValueStyle),
+          value: measure(
+            formatQuantity(
+              value.$2,
+              fractionDigits: value.$1 == 'Results' ? 0 : null,
+            ),
+            summaryValueStyle,
+          ),
         ),
     ];
     for (final boundary in _quantityWrapBoundaries(

@@ -24,10 +24,13 @@ import '../../domain/state/craft_completion.dart';
 import '../../domain/state/inventory_storage.dart';
 import '../../domain/state/planner_content_scale.dart';
 import '../../domain/state/planner_state.dart';
+import '../../domain/state/recipe_search_recents.dart';
+import '../../domain/state/reopened_crafts.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/user_source_notes.dart';
 import '../first_run_setup.dart';
 import '../planning/planner_assembly.dart';
+import 'mode_content_listenable.dart';
 
 typedef SavePlannerState = Future<PlannerState> Function(PlannerState state);
 
@@ -53,6 +56,7 @@ final class PlannerApplicationController {
        deleteToolsEnabled = ValueNotifier(initialState.showDeleteTools),
        marketTax = ValueNotifier(initialState.marketTax),
        afkWeightProfile = ValueNotifier(initialState.afkWeightProfile),
+       marketLoadingSpirit = ValueNotifier(initialState.marketLoadingSpirit),
        plannerContentScale = ValueNotifier(initialState.plannerContentScale),
        resourceMapFavoriteIds = ValueNotifier(
          _resourceMapFavoriteIdsFrom(initialState),
@@ -91,6 +95,7 @@ final class PlannerApplicationController {
   final ValueNotifier<bool> deleteToolsEnabled;
   final ValueNotifier<MarketTax> marketTax;
   final ValueNotifier<AfkWeightProfile> afkWeightProfile;
+  final ValueNotifier<MarketLoadingSpirit> marketLoadingSpirit;
   final ValueNotifier<double> plannerContentScale;
   final ValueNotifier<Set<String>> resourceMapFavoriteIds;
   final ValueNotifier<BdoNodeNetworkPreferences>
@@ -156,7 +161,11 @@ final class PlannerApplicationController {
     var next = update(previous);
     for (final mode in CraftMode.values) {
       final source = next.forMode(mode);
-      final capped = capCraftCreditsToInventory(source);
+      var capped = capCraftCreditsToInventory(source);
+      final before = previous.forMode(mode);
+      if (before.target != source.target || before.want != source.want) {
+        capped = clearReopenedCrafts(capped);
+      }
       if (!identical(source, capped)) next = _withMode(next, mode, capped);
     }
     _document = next;
@@ -176,6 +185,7 @@ final class PlannerApplicationController {
     if (previous.plannerContentScale != next.plannerContentScale) {
       plannerContentScale.value = next.plannerContentScale;
     }
+    marketLoadingSpirit.value = next.marketLoadingSpirit;
     _syncResourceMapFavoriteIds(next);
     _syncResourceMapNodeNetworkPreferences(next);
     _syncResourceMapGatherChecklist(next);
@@ -443,6 +453,10 @@ final class PlannerApplicationController {
 
   void _replaceMode(CraftMode mode, ModeState next, {bool immediate = false}) {
     if (_disposed || _mutationsFrozen) return;
+    final before = _document.forMode(mode);
+    if (before.target != next.target || before.want != next.want) {
+      next = clearReopenedCrafts(next);
+    }
     next = capCraftCreditsToInventory(next);
     _document = _withMode(_document, mode, next);
     modes[mode]!._replaceState(next, persist: false);
@@ -463,6 +477,7 @@ final class PlannerApplicationController {
     if (!identical(afkWeightProfile.value, state.afkWeightProfile)) {
       afkWeightProfile.value = state.afkWeightProfile;
     }
+    marketLoadingSpirit.value = state.marketLoadingSpirit;
     plannerContentScale.value = state.plannerContentScale;
     _syncResourceMapFavoriteIds(state);
     _syncResourceMapNodeNetworkPreferences(state);
@@ -560,6 +575,7 @@ final class PlannerApplicationController {
     deleteToolsEnabled.dispose();
     marketTax.dispose();
     afkWeightProfile.dispose();
+    marketLoadingSpirit.dispose();
     plannerContentScale.dispose();
     resourceMapFavoriteIds.dispose();
     resourceMapNodeNetworkPreferences.dispose();
@@ -640,14 +656,18 @@ final class ModeFeatureController {
     required this.mode,
     required ModeState initialState,
   }) : state = ValueNotifier(initialState),
+       marketRegion = ValueNotifier(initialState.market.region),
        expandedSteps = ValueNotifier(const <String>{}),
        priceRowsVisible = ValueNotifier(false) {
+    contentState = ModeContentListenable(state);
     plan = ValueNotifier(_buildPlan(initialState));
   }
 
   final PlannerApplicationController owner;
   final CraftMode mode;
   final ValueNotifier<ModeState> state;
+  final ValueNotifier<String> marketRegion;
+  late final ModeContentListenable contentState;
   late final ValueNotifier<planning.PlanResult> plan;
   final ValueNotifier<Set<String>> expandedSteps;
   final ValueNotifier<bool> priceRowsVisible;
@@ -661,6 +681,12 @@ final class ModeFeatureController {
   List<String>? _craftableNamesCache;
   _PlanProjection? _planProjection;
   _PlanProjection? _completedPlanProjection;
+  _PlanProjection? _substituteProjection;
+  final Map<
+    (String, Ingredient, String),
+    ({String name, double owned, double missing, double needed})
+  >
+  _substituteAmounts = {};
 
   /// The full recipe reference used beside a partially completed queue.
   /// Expanding a row or repainting a receipt must not assemble it again.
@@ -678,6 +704,7 @@ final class ModeFeatureController {
       recipes: recipes,
       state: owner.assembly.plannerState(
         source.copyWith(completedSteps: const <String>{}),
+        includeReopenedCrafts: true,
       ),
       rules: owner.plannerRules,
     );
@@ -921,6 +948,26 @@ final class ModeFeatureController {
     return true;
   }
 
+  List<String> recentRecipeChoices(String scope) =>
+      recipeSearchRecents(state.value, scope);
+
+  void rememberRecipeChoice(String scope, String name) =>
+      _changeRecentRecipe(scope, name, remove: false);
+
+  void forgetRecipeChoice(String scope, String name) =>
+      _changeRecentRecipe(scope, name, remove: true);
+
+  void _changeRecentRecipe(String scope, String name, {required bool remove}) {
+    if (scope != 'main' && scope != 'bonus') return;
+    final next = changeRecipeSearchRecent(
+      state.value,
+      scope,
+      name,
+      remove: remove,
+    );
+    if (!identical(next, state.value)) _commit(next);
+  }
+
   /// Selects a target and one of its complete recipe variants in one state
   /// commit. Used In results can therefore open a route or batch that actually
   /// contains the queried material instead of briefly targeting the saved
@@ -1049,7 +1096,8 @@ final class ModeFeatureController {
       completedSteps: const <String>{},
       afkCraftProgress: const {},
       extensions: Map<String, Object?>.of(state.value.extensions)
-        ..remove(craftCreditsKey),
+        ..remove(craftCreditsKey)
+        ..remove(reopenedCraftsKey),
     ),
     immediate: true,
   );
@@ -1091,6 +1139,55 @@ final class ModeFeatureController {
 
   CraftCompletionReview? get completionReview =>
       CraftCompletionReview.from(owner.documentSnapshot, mode);
+
+  bool hasRecipeCompletion(String recipeName) =>
+      recipeCraftCompletion(owner.documentSnapshot, mode, recipeName) != null;
+
+  /// Re-add covered work without editing stock or manufacturing an Undo receipt.
+  bool reopenCoveredStep(
+    planning.PlanStep step, {
+    required planning.PlanResult expectedPlan,
+  }) {
+    if (owner._disposed ||
+        owner._mutationsFrozen ||
+        !identical(plan.value, expectedPlan) ||
+        hasRecipeCompletion(step.name) ||
+        !step.demand.isFinite ||
+        step.demand <= 0 ||
+        recipeDefinition(step.name)?.isCraftable != true ||
+        plan.value.steps.any((row) => _fold(row.name) == _fold(step.name))) {
+      return false;
+    }
+    final next = reopenCraft(state.value, step);
+    final preview = _buildPlan(next);
+    if (!preview.steps.any((row) => _fold(row.name) == _fold(step.name))) {
+      return false;
+    }
+    _commit(next, immediate: true);
+    return true;
+  }
+
+  CraftCompletionReview? recipeCompletionReview(String recipeName) =>
+      CraftCompletionReview.forRecipe(owner.documentSnapshot, mode, recipeName);
+
+  bool undoRecipeCompletion(
+    String recipeName, {
+    required String expectedReceipt,
+  }) {
+    if (owner._disposed || owner._mutationsFrozen) return false;
+    final review = recipeCompletionReview(recipeName);
+    if (review == null || review.blocked || review.token != expectedReceipt) {
+      return false;
+    }
+    final restored = undoRecipeCraftCompletion(
+      owner.documentSnapshot,
+      mode,
+      recipeName,
+    );
+    if (restored == null) return false;
+    owner.updateDocument((_) => restored, immediate: true);
+    return true;
+  }
 
   bool canUndoCompletion({String? progressKey}) {
     final receipt = latestCraftCompletion(owner.documentSnapshot, mode);
@@ -1291,9 +1388,19 @@ final class ModeFeatureController {
     required Ingredient ingredient,
     required String selection,
   }) {
-    final source = state.value.copyWith(
+    final current = state.value;
+    final recipes = _recipesFor(current);
+    final previous = _substituteProjection;
+    if (previous == null || !previous.matches(current, recipes)) {
+      _substituteAmounts.clear();
+      _substituteProjection = _PlanProjection(current, recipes, plan.value);
+    }
+    final key = (_fold(parentName), ingredient, _fold(selection));
+    final cached = _substituteAmounts[key];
+    if (cached != null) return cached;
+    final source = current.copyWith(
       substituteChoices: {
-        ...state.value.substituteChoices,
+        ...current.substituteChoices,
         owner.assembly.engine.substituteChoiceKey(parentName, ingredient):
             selection,
       },
@@ -1301,7 +1408,7 @@ final class ModeFeatureController {
     final projected = owner.assembly.engine.buildPlan(
       mode: mode,
       recipes: _recipesFor(source),
-      state: owner.assembly.plannerState(source),
+      state: owner.assembly.plannerState(source, includeReopenedCrafts: true),
       rules: owner.plannerRules,
     );
     final input = projected.steps
@@ -1313,12 +1420,17 @@ final class ModeFeatureController {
     final missing = projected.missing
         .where((row) => _fold(row.name) == _fold(name))
         .firstOrNull;
-    return (
+    final result = (
       name: name,
       owned: _foldedValue(source.inventory, name) ?? 0,
       missing: missing?.missing ?? input?.missing ?? 0,
       needed: missing?.need ?? input?.need ?? 0,
     );
+    // Bound the per-input cache even if many different groups are inspected.
+    // Reopening or repainting the same chooser must not rebuild every plan.
+    if (_substituteAmounts.length >= 512) _substituteAmounts.clear();
+    _substituteAmounts[key] = result;
+    return result;
   }
 
   bool selectRecipeVariant({
@@ -1492,9 +1604,7 @@ final class ModeFeatureController {
     String? selectedName,
   }) {
     final parent = selectedRecipe(parentName);
-    if (parent == null ||
-        parent.type.trim().toLowerCase() == 'processing' ||
-        recipeHasAuthoritativeQualityVariants(parentName)) {
+    if (parent == null || recipeHasAuthoritativeQualityVariants(parentName)) {
       return null;
     }
     final catalog = CatalogRepository.cached(owner.catalog);
@@ -1517,17 +1627,6 @@ final class ModeFeatureController {
       final blue = options.entries
           .firstWhere((entry) => entry.key != _fold(normal))
           .value;
-      if (recipeDefinition(normal)?.type.trim().toLowerCase() != 'alchemy' ||
-          catalog.itemIconGrade(normal) != 1 ||
-          catalog.itemIconGrade(blue) != 2 ||
-          ingredientQualityProfile(
-                rules: owner.plannerRules,
-                parentIsProcessing: false,
-                ingredientName: normal,
-              ).family !=
-              IngredientQualityFamily.none) {
-        continue;
-      }
       final normalRatio = _foldedValue(ingredient.substituteRatios, normal);
       final blueRatio = _foldedValue(ingredient.substituteRatios, blue);
       if (normalRatio == null ||
@@ -1536,7 +1635,11 @@ final class ModeFeatureController {
           (blueRatio - 1 / 3).abs() > 0.000001) {
         continue;
       }
-      return (normal: normal, blue: blue);
+      final pair = catalog.elixirQualityPair([
+        (name: normal, quantity: normalRatio),
+        (name: blue, quantity: blueRatio),
+      ]);
+      if (pair != null) return pair;
     }
     return null;
   }
@@ -1588,9 +1691,17 @@ final class ModeFeatureController {
         state.value.substituteChoices,
         'recipe:$parentName:${ingredient.substituteGroup ?? ingredientName}',
       );
-      return _fold(selected ?? selectedName) == _fold(pair.blue)
-          ? 'blue'
-          : 'normal';
+      if (_fold(selected ?? selectedName) == _fold(pair.blue)) return 'blue';
+      if (selected != null) return 'normal';
+      // Older saved plans can express the same choice as a quality preference.
+      return selectedIngredientQualityGrade(
+        rules: owner.plannerRules,
+        parentIsProcessing: selectedRecipe(parentName)?.type == 'processing',
+        parentName: parentName,
+        originalIngredientName: ingredientName,
+        selectedIngredientName: selectedName,
+        savedGrades: state.value.ingredientGrades,
+      );
     }
     final parent = selectedRecipe(parentName);
     return selectedIngredientQualityGrade(
@@ -1873,6 +1984,7 @@ final class ModeFeatureController {
     bool forcePlan = false,
   }) {
     state.value = next;
+    marketRegion.value = next.market.region;
     plan.value = _buildPlan(next, force: forcePlan);
     if (persist) owner._replaceMode(mode, next);
   }
@@ -1916,7 +2028,7 @@ final class ModeFeatureController {
     final result = owner.assembly.engine.buildPlan(
       mode: mode,
       recipes: recipes,
-      state: owner.assembly.plannerState(source),
+      state: owner.assembly.plannerState(source, includeReopenedCrafts: true),
       rules: owner.plannerRules,
     );
     _planProjection = _PlanProjection(source, recipes, result);
@@ -1924,6 +2036,8 @@ final class ModeFeatureController {
   }
 
   void dispose() {
+    marketRegion.dispose();
+    contentState.dispose();
     state.dispose();
     plan.dispose();
     expandedSteps.dispose();
@@ -1957,6 +2071,7 @@ final class _PlanProjection {
       source.useMassProcessing == next.useMassProcessing &&
       mapEquals(source.inventory, next.inventory) &&
       mapEquals(craftCredits(source), craftCredits(next)) &&
+      mapEquals(reopenedCrafts(source), reopenedCrafts(next)) &&
       (ignoreCompleted ||
           setEquals(source.completedSteps, next.completedSteps)) &&
       mapEquals(source.substituteChoices, next.substituteChoices) &&

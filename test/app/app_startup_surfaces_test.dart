@@ -6,11 +6,11 @@ import 'package:bdo_craft_planner_flutter/app/app.dart';
 import 'package:bdo_craft_planner_flutter/app/application_bootstrap.dart';
 import 'package:bdo_craft_planner_flutter/app/first_run_setup_view.dart';
 import 'package:bdo_craft_planner_flutter/app/window/app_title_bar.dart';
-import 'package:bdo_craft_planner_flutter/app/window/world_root_startup_animation.dart';
 import 'package:bdo_craft_planner_flutter/app_identity.dart';
 import 'package:bdo_craft_planner_flutter/data/persistence/planner_state_repository.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
+import 'package:bdo_craft_planner_flutter/features/market/market_spirit_scene.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/draggable_overlay_surface.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_surface.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/section_header.dart';
@@ -35,7 +35,13 @@ void main() {
       ),
     );
 
-    expect(find.byType(SakuraNightGardenBackdrop), findsOneWidget);
+    expect(
+      tester
+          .element(find.byType(MarketSpiritScene))
+          .visualTheme
+          .isSakuraNightGarden,
+      isTrue,
+    );
     expect(find.byType(StandardBackdrop), findsNothing);
     expect(
       tester.widget<MaterialApp>(find.byType(MaterialApp)).scrollBehavior,
@@ -45,16 +51,17 @@ void main() {
       tester.widget<MaterialApp>(find.byType(MaterialApp)).title,
       AppIdentity.displayName,
     );
-    expect(find.byType(AppSurface), findsOneWidget);
-    expect(find.byType(WorldRootStartupAnimation), findsOneWidget);
-    expect(find.byKey(WorldRootStartupAnimation.artworkKey), findsOneWidget);
-    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.byType(MarketSpiritScene), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assets/scenes/market-smoke.webp')),
+      findsOneWidget,
+    );
     expect(
       find.byKey(const ValueKey<String>('startup-loading-indicator')),
       findsOneWidget,
     );
-    expect(find.text('Preparing your planner'), findsOneWidget);
-    _expectOwnedStartupFrame(tester, find.text('Preparing your planner'));
+    expect(find.text('Preparing your planner'), findsNothing);
+    _expectOwnedStartupFrame(tester, find.byType(MarketSpiritScene));
     expect(
       find.bySemanticsLabel(
         'Loading the complete BDO catalog and planner state',
@@ -82,10 +89,10 @@ void main() {
       ),
     );
 
-    expect(find.text('Preparing your planner'), findsOneWidget);
+    expect(find.text('Preparing your planner'), findsNothing);
     expect(
       find.text('Loading the complete catalog and saved state…'),
-      findsOneWidget,
+      findsNothing,
     );
     expect(tester.takeException(), isNull);
   });
@@ -102,7 +109,7 @@ void main() {
     pending.completeError(StateError('catalog unavailable'));
     await tester.pump();
 
-    expect(find.byType(WorldRootStartupAnimation), findsNothing);
+    expect(find.byType(MarketSpiritScene), findsNothing);
     expect(find.byType(SakuraNightGardenBackdrop), findsOneWidget);
     expect(find.byType(StandardBackdrop), findsNothing);
     expect(find.byType(SectionHeader), findsOneWidget);
@@ -214,7 +221,7 @@ void main() {
     expect(find.byType(SakuraNightGardenBackdrop), findsOneWidget);
     expect(find.byType(StandardBackdrop), findsNothing);
     expect(find.text('Bring your Avalonia planner state?'), findsOneWidget);
-    expect(find.byType(WorldRootStartupAnimation), findsNothing);
+    expect(find.byType(MarketSpiritScene), findsNothing);
     expect(find.byKey(const ValueKey('migration-start-fresh')), findsOneWidget);
     expect(find.byKey(const ValueKey('migration-import-copy')), findsOneWidget);
     _expectOwnedStartupFrame(

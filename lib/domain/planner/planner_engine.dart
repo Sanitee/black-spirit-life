@@ -151,8 +151,15 @@ final class _PlannerContext {
   final Map<String, double> _selectionCraftCounts = {};
 
   PlanResult buildPlan({String? targetOverride, int? wantOverride}) {
-    final craftables = items.names.where(_isCraftable).toList()
-      ..sort(_compareNames);
+    // Enumerating and sorting the entire catalog is only needed to choose a
+    // fallback target. Substitute previews already have a real target, and can
+    // otherwise repeat this catalog-wide work for every option in the popup.
+    String fallbackTarget() {
+      final craftables = items.names.where(_isCraftable).toList()
+        ..sort(_compareNames);
+      return craftables.firstOrNull ?? '';
+    }
+
     final target =
         targetOverride != null &&
             targetOverride.trim().isNotEmpty &&
@@ -160,9 +167,7 @@ final class _PlannerContext {
         ? targetOverride
         : items.contains(state.target)
         ? state.target
-        : craftables.isEmpty
-        ? ''
-        : craftables.first;
+        : fallbackTarget();
     final requested = wantOverride ?? state.want;
     final want = requested < 0 ? 0 : requested;
 
@@ -180,12 +185,12 @@ final class _PlannerContext {
 
     for (final name in reversed) {
       final folded = _fold(name);
+      final requested = _reopened(name)?.demand ?? 0;
+      if (_isCraftable(name) && requested > demand.value(name)) {
+        demand.add(name, requested - demand.value(name));
+      }
       final gross = demand.value(name);
-      final have = _isSameName(name, target)
-          ? state.ignoreTargetInventory
-                ? _numberFor(state.craftedInventory, name)
-                : _numberFor(state.inventory, name)
-          : _haveFor(name);
+      final have = _haveFor(name, target: _isSameName(name, target));
       final completed = _setContains(state.completedSteps, name);
       final net = completed ? 0.0 : _nonNegative(gross - have);
       netNeed[folded] = net;
@@ -230,11 +235,7 @@ final class _PlannerContext {
     for (final name in reversed) {
       final folded = _fold(name);
       final gross = demand.value(name);
-      final have = _isSameName(name, target)
-          ? state.ignoreTargetInventory
-                ? _numberFor(state.craftedInventory, name)
-                : _numberFor(state.inventory, name)
-          : _haveFor(name);
+      final have = _haveFor(name, target: _isSameName(name, target));
       final net = _setContains(state.completedSteps, name)
           ? 0.0
           : _nonNegative(gross - have);
@@ -373,7 +374,10 @@ final class _PlannerContext {
         craftable: _isCraftable(selected.key),
       );
     }).toList();
-    final batchSize = mode == CraftMode.processing && state.useMassProcessing
+    final batchSize =
+        mode == CraftMode.processing &&
+            state.useMassProcessing &&
+            supportsMasteryMassProcessing(recipe)
         ? massProcessingBatchSize(state.processingMastery)
         : 1;
     final batchCount = batchSize > 1
@@ -558,12 +562,20 @@ final class _PlannerContext {
     _IngredientPick pick, {
     _NameTotals? allocated,
   }) {
-    final have = _nonNegative(
-      _haveFor(pick.name) - (allocated?.value(pick.name) ?? 0),
-    );
+    final reserved = allocated?.value(pick.name) ?? 0;
+    final have = _nonNegative(_haveFor(pick.name) - reserved);
     final missing = _nonNegative(pick.quantity - have);
     final market = _materialMarketState(pick.name, missing);
-    final available = have > 0 || market.buyable > 0;
+    // Earlier rows may already need some of this listing after using owned
+    // items. Do not count the same inventory or market stock twice.
+    final remainingStock = _nonNegative(
+      market.stock - _nonNegative(reserved - _haveFor(pick.name)),
+    );
+    final buyable = market.marketable && market.stockKnown
+        ? remainingStock.clamp(0.0, missing)
+        : market.buyable;
+    final covered = buyable >= missing;
+    final partiallyAvailable = have > 0 || buyable > 0;
     final unknown =
         (market.marketable && !market.stockKnown) || _isCraftable(pick.name);
     return _EvaluatedOption(
@@ -572,11 +584,13 @@ final class _PlannerContext {
       missing: missing,
       availability: missing <= 0
           ? 0
-          : available
+          : covered
           ? 1
-          : unknown
+          : partiallyAvailable
           ? 2
-          : 3,
+          : unknown
+          ? 3
+          : 4,
       // Compare the complete remaining investment, never just the few units
       // listed for sale. Otherwise zero stock misleadingly looks free.
       total: missing <= 0
@@ -636,9 +650,26 @@ final class _PlannerContext {
     return recipe?.isCraftable ?? false;
   }
 
-  double _haveFor(String name) => state.ignoreIngredientInventory
-      ? _numberFor(state.craftedInventory, name)
-      : _numberFor(state.inventory, name);
+  ReopenedCraft? _reopened(String name) {
+    for (final entry in state.reopenedCrafts.entries) {
+      if (_isSameName(entry.key, name)) return entry.value;
+    }
+    return null;
+  }
+
+  double _haveFor(String name, {bool target = false}) {
+    final reopened = _reopened(name);
+    if (reopened != null) {
+      return _nonNegative(
+        _numberFor(state.craftedInventory, name) - reopened.priorCredits,
+      );
+    }
+    return (target
+            ? state.ignoreTargetInventory
+            : state.ignoreIngredientInventory)
+        ? _numberFor(state.craftedInventory, name)
+        : _numberFor(state.inventory, name);
+  }
 
   String _categoryOf(String name) {
     final recipe = items[name];

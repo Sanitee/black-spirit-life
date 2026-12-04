@@ -173,7 +173,15 @@ void main() {
         reason: 'Different coordinates/levels must not reuse one flat tile.',
       );
       expect(_painter(tester).nodeIconImages.keys, unorderedEquals(_nodeKeys));
-      expect(find.byType(BackdropFilter), findsNothing);
+      final glass = find.descendant(
+        of: find.byKey(const ValueKey('resource-map-field-desk')),
+        matching: find.byType(BackdropFilter),
+      );
+      expect(glass, findsOneWidget);
+      expect(
+        tester.getRect(glass),
+        tester.getRect(find.byKey(const ValueKey('resource-map-field-desk'))),
+      );
       expect(tester.takeException(), isNull);
       frames.capture('first-settled');
       final settled = frames.byName('first-settled');

@@ -7,6 +7,7 @@ import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/editor/editor.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_button.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_form_controls.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_search_clear.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_surface.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_vector_glyph.dart';
 import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
@@ -26,6 +27,54 @@ const MethodChannel _windowChannel = MethodChannel(
 );
 
 void main() {
+  for (final spec in [
+    StandardSpec.theme,
+    SakuraNightGardenSpec.theme,
+    IlluminatedLedgerSpec.theme,
+  ]) {
+    testWidgets('clear editor search cancels pending filtering ${spec.id}', (
+      tester,
+    ) async {
+      final harness = EditorTestHarness();
+      await pumpEditor(
+        tester,
+        harness,
+        size: const Size(1500, 940),
+        spec: spec,
+      );
+      final before = harness.controller.documentSnapshot;
+      final search = find.byKey(EditorActionKeys.e01);
+      await tester.enterText(
+        find.descendant(of: search, matching: find.byType(EditableText)),
+        'not-an-item',
+      );
+      await tester.pump();
+      final clear = find.descendant(
+        of: search,
+        matching: find.byWidgetPredicate(
+          (w) => w is AppSearchClear && w.semanticLabel == 'Clear search',
+        ),
+      );
+      await tester.tap(clear);
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(
+        harness.session.forMode(harness.controller.active.mode).search,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<EditableText>(
+              find.descendant(of: search, matching: find.byType(EditableText)),
+            )
+            .controller
+            .text,
+        isEmpty,
+      );
+      expect(harness.controller.documentSnapshot.toJson(), before.toJson());
+      expect(tester.takeException(), isNull);
+      await finishEditor(tester, harness);
+    });
+  }
   testWidgets(
     'Recipe Editor harness initializes',
     (tester) async {

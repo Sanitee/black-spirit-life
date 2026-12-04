@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' show Tristate, ImageByteFormat;
 
 import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
@@ -26,12 +27,15 @@ import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_w
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunity_craft_card_material.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunity_silver_amount.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dart';
+import 'package:bdo_craft_planner_flutter/features/planner/planner_map_menu_presentation.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_item_info_view.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/mode_item_icon.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/profile_game_icon.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_switch_controls.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/silver_amount_content.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_button.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_search_clear.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_substitute_button.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_surface.dart';
 import 'package:bdo_craft_planner_flutter/visual/foundations/application_theme.dart';
 import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
@@ -1143,6 +1147,8 @@ void main() {
               region: find.byKey(const ValueKey('exchange-toolbar')),
             );
             checkGeometry();
+            await tester.ensureVisible(owner);
+            await tester.pumpAndSettle();
             final initial = tester.getRect(owner);
             await capture('idle');
             await mouse.addPointer(location: const Offset(1, 1));
@@ -1420,7 +1426,6 @@ void main() {
       try {
         await tester.pumpWidget(_host(fixture.controller));
         await _settleImages(tester);
-        await tester.tap(find.byKey(const ValueKey('exchange-choose-item')));
         await tester.pumpAndSettle();
         final search = find.descendant(
           of: find.byKey(const ValueKey('exchange-search')),
@@ -1443,7 +1448,16 @@ void main() {
         await tester.tap(choice);
         await tester.pumpAndSettle();
         expect(fixture.controller.currency.id, 'witchs-delicacy');
-        expect(search, findsNothing);
+        final title = find.descendant(
+          of: find.byKey(const ValueKey('exchange-identity')),
+          matching: find.text(fixture.controller.currency.item.name),
+        );
+        expect(title, findsOneWidget);
+        final titleRect = tester.getRect(title);
+        final paneRect = tester.getRect(
+          find.byKey(const ValueKey('opportunities-capture')),
+        );
+        expect(paneRect.contains(titleRect.center), isTrue);
         expect(tester.takeException(), isNull);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
@@ -2770,7 +2784,6 @@ void main() {
               .first;
           tester.state<ScrollableState>(scrollable).position.jumpTo(0);
           await tester.pump();
-          await tester.tap(find.byKey(const ValueKey('exchange-choose-item')));
           await _settleImages(tester);
           final search = find.descendant(
             of: find.byKey(const ValueKey('exchange-search')),
@@ -4548,140 +4561,143 @@ void main() {
   }
 
   for (final scale in [1.0, 2.0]) {
-    _glassTestWidgets('custom sale price is local, grouped and reversible $scale', (
-      tester,
-    ) async {
-      configureApplicationTestSurface(
-        tester,
-        const Size(1200, 940),
-        textScaleFactor: scale,
-      );
-      final fixture = (await tester.runAsync(
-        () => _Fixture.create(
-          exchange: false,
-          pricesByName: {
-            'Cup of Reticent Moonbeams': 6500000000,
-            "Cup of Earth's Sorrows": 3950000000,
-            'Essence of Dawn': 67500000,
-          },
-        ),
-      ))!;
-      fixture.controller.change((p) {
-        p.mode = CraftMode.processing;
-        p.craftSearch = 'Cup of Reticent Moonbeams';
-      }, assemble: true);
-      await _settleWork(tester, fixture.controller.refresh());
-      await _settleWork(
-        tester,
-        fixture.controller.ensureMarketDepth(
-          fixture.controller.market.items.keys,
-        ),
-      );
-      await _settleCalculation(tester, fixture.controller);
-      await tester.pumpWidget(_host(fixture.controller));
-      await _settleImages(tester);
-      await _openCalculation(tester, 'Cup of Reticent Moonbeams');
-      Finder price() => find.descendant(
-        of: find.byKey(const ValueKey('opportunity-custom-sale-price')),
-        matching: find.byType(TextField),
-      );
-      Finder crafts() => find.descendant(
-        of: find.byKey(const ValueKey('opportunity-detail-crafts')),
-        matching: find.byType(TextField),
-      );
-      expect(find.text('Custom sale price'), findsOneWidget);
-      expect(tester.widget<TextField>(price()).controller!.text, isEmpty);
-      expect(tester.widget<TextField>(price()).decoration!.labelText, isNull);
-      expect(tester.getSize(crafts()).height, greaterThanOrEqualTo(42));
-      expect(tester.getSize(price()).height, tester.getSize(crafts()).height);
-      final originalQuotes = fixture.controller.quotes;
-      final requests = fixture.requests.length;
-      for (var length = 1; length <= 10; length++) {
-        final digits = '6400000000'.substring(0, length);
-        await tester.enterText(price(), digits);
+    _glassTestWidgets(
+      'custom sale price is local, grouped and reversible $scale',
+      (tester) async {
+        configureApplicationTestSurface(
+          tester,
+          const Size(1200, 940),
+          textScaleFactor: scale,
+        );
+        final fixture = (await tester.runAsync(
+          () => _Fixture.create(
+            exchange: false,
+            pricesByName: {
+              'Cup of Reticent Moonbeams': 6500000000,
+              "Cup of Earth's Sorrows": 3950000000,
+              'Essence of Dawn': 67500000,
+            },
+          ),
+        ))!;
+        fixture.controller.change((p) {
+          p.mode = CraftMode.processing;
+          p.craftSearch = 'Cup of Reticent Moonbeams';
+        }, assemble: true);
+        await _settleWork(tester, fixture.controller.refresh());
+        await _settleWork(
+          tester,
+          fixture.controller.ensureMarketDepth(
+            fixture.controller.market.items.keys,
+          ),
+        );
+        await _settleCalculation(tester, fixture.controller);
+        await tester.pumpWidget(_host(fixture.controller));
+        await _settleImages(tester);
+        await _openCalculation(tester, 'Cup of Reticent Moonbeams');
+        Finder price() => find.descendant(
+          of: find.byKey(const ValueKey('opportunity-custom-sale-price')),
+          matching: find.byType(TextField),
+        );
+        Finder crafts() => find.descendant(
+          of: find.byKey(const ValueKey('opportunity-detail-crafts')),
+          matching: find.byType(TextField),
+        );
+        expect(find.text('Custom sale price'), findsOneWidget);
+        expect(tester.widget<TextField>(price()).controller!.text, isEmpty);
+        expect(tester.widget<TextField>(price()).decoration!.labelText, isNull);
+        expect(tester.getSize(crafts()).height, greaterThanOrEqualTo(42));
+        expect(tester.getSize(price()).height, tester.getSize(crafts()).height);
+        final originalQuotes = fixture.controller.quotes;
+        final requests = fixture.requests.length;
+        for (var length = 1; length <= 10; length++) {
+          final digits = '6400000000'.substring(0, length);
+          await tester.enterText(price(), digits);
+          await tester.pump();
+          expect(
+            tester.widget<TextField>(price()).controller!.text,
+            formatQuantity(double.parse(digits)),
+          );
+        }
+        await tester.enterText(crafts(), '2');
         await tester.pump();
+        final recipe = fixture.controller.recipes['Cup of Reticent Moonbeams']!;
+        void checkPrice(int? customPrice) {
+          final quote = fixture.controller
+              .inspectRecipe(
+                recipe: recipe,
+                crafts: 2,
+                customSalePrice: customPrice,
+              )
+              .quote;
+          final money = find.byKey(const ValueKey('craft-money-summary'));
+          expect(
+            find.descendant(
+              of: money,
+              matching: find.text(
+                formatCompactOpportunitySilver(quote.listingRevenue!),
+              ),
+            ),
+            findsOneWidget,
+          );
+          _expectMetricText(
+            tester,
+            find.byKey(
+              const ValueKey('craft-result:Cup of Reticent Moonbeams'),
+            ),
+            'Profit',
+            '${quote.hasEstimatedInputs ? '≈ ' : ''}${formatCompactOpportunitySilver(quote.listingProfit!)}',
+          );
+        }
+
+        checkPrice(6400000000);
+        expect(identical(fixture.controller.quotes, originalQuotes), isTrue);
+        expect(
+          fixture.requests.length,
+          requests,
+          reason: 'Typing uses the existing receipts; it must not fetch.',
+        );
+        FocusManager.instance.primaryFocus?.unfocus();
+        await _settleImages(tester);
+        await _captureSubstitutes(
+          tester,
+          'custom-sale-price-${scale.toInt() * 100}',
+        );
+        await _openIngredient(tester, "Cup of Earth's Sorrows");
+        expect(tester.widget<TextField>(price()).controller!.text, isEmpty);
+        await tester.enterText(price(), '2000000000');
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('ingredient-recipe-back')));
+        await _settleImages(tester);
         expect(
           tester.widget<TextField>(price()).controller!.text,
-          formatQuantity(double.parse(digits)),
+          '6.400.000.000',
         );
-      }
-      await tester.enterText(crafts(), '2');
-      await tester.pump();
-      final recipe = fixture.controller.recipes['Cup of Reticent Moonbeams']!;
-      void checkPrice(int? customPrice) {
-        final quote = fixture.controller
-            .inspectRecipe(
-              recipe: recipe,
-              crafts: 2,
-              customSalePrice: customPrice,
-            )
-            .quote;
-        final money = find.byKey(const ValueKey('craft-money-summary'));
-        expect(
-          find.descendant(
-            of: money,
-            matching: find.text(
-              formatCompactOpportunitySilver(quote.listingRevenue!),
-            ),
-          ),
-          findsOneWidget,
-        );
+        expect(tester.widget<TextField>(crafts()).controller!.text, '2');
+        checkPrice(6400000000);
+        await tester.enterText(price(), '0');
+        await tester.pump();
+        expect(find.text('Enter a whole price above 0'), findsOneWidget);
         _expectMetricText(
           tester,
           find.byKey(const ValueKey('craft-result:Cup of Reticent Moonbeams')),
           'Profit',
-          '${quote.hasEstimatedInputs ? '≈ ' : ''}${formatCompactOpportunitySilver(quote.listingProfit!)}',
+          '—',
         );
-      }
-
-      checkPrice(6400000000);
-      expect(identical(fixture.controller.quotes, originalQuotes), isTrue);
-      expect(
-        fixture.requests.length,
-        requests,
-        reason: 'Typing uses the existing receipts; it must not fetch.',
-      );
-      FocusManager.instance.primaryFocus?.unfocus();
-      await _settleImages(tester);
-      await _captureSubstitutes(
-        tester,
-        'custom-sale-price-${scale.toInt() * 100}',
-      );
-      await _openIngredient(tester, "Cup of Earth's Sorrows");
-      expect(tester.widget<TextField>(price()).controller!.text, isEmpty);
-      await tester.enterText(price(), '2000000000');
-      await tester.pump();
-      await tester.tap(find.byKey(const ValueKey('ingredient-recipe-back')));
-      await _settleImages(tester);
-      expect(
-        tester.widget<TextField>(price()).controller!.text,
-        '6.400.000.000',
-      );
-      expect(tester.widget<TextField>(crafts()).controller!.text, '2');
-      checkPrice(6400000000);
-      await tester.enterText(price(), '0');
-      await tester.pump();
-      expect(find.text('Enter a whole price above 0'), findsOneWidget);
-      _expectMetricText(
-        tester,
-        find.byKey(const ValueKey('craft-result:Cup of Reticent Moonbeams')),
-        'Profit',
-        '—',
-      );
-      await tester.enterText(price(), '');
-      await tester.pump();
-      expect(find.text('Enter a whole price above 0'), findsNothing);
-      checkPrice(null);
-      FocusManager.instance.primaryFocus?.unfocus();
-      await _settleImages(tester);
-      await _captureSubstitutes(
-        tester,
-        'custom-sale-price-cleared-${scale.toInt() * 100}',
-      );
-      expect(tester.takeException(), isNull);
-      await tester.pumpWidget(const SizedBox.shrink());
-      await _settleWork(tester, fixture.dispose());
-    });
+        await tester.enterText(price(), '');
+        await tester.pump();
+        expect(find.text('Enter a whole price above 0'), findsNothing);
+        checkPrice(null);
+        FocusManager.instance.primaryFocus?.unfocus();
+        await _settleImages(tester);
+        await _captureSubstitutes(
+          tester,
+          'custom-sale-price-cleared-${scale.toInt() * 100}',
+        );
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _settleWork(tester, fixture.dispose());
+      },
+    );
   }
 
   for (final exchange in [false, true]) {
@@ -4694,15 +4710,13 @@ void main() {
       ))!;
       await tester.pumpWidget(_host(fixture.controller));
       await _settleImages(tester);
-      if (exchange) {
-        await tester.tap(find.byKey(const ValueKey('exchange-choose-item')));
-        await _settleImages(tester);
-      }
       final field = find.descendant(
         of: find.byKey(ValueKey(exchange ? 'exchange-search' : 'craft-search')),
         matching: find.byType(TextField),
       );
-      final expectedHint = exchange ? 'Find an exchange item' : 'Find a recipe';
+      final expectedHint = exchange
+          ? 'Find currency or material'
+          : 'Find a recipe';
       expect(tester.widget<TextField>(field).decoration!.labelText, isNull);
       expect(
         tester.widget<TextField>(field).decoration!.hintText,
@@ -4711,7 +4725,10 @@ void main() {
       final bounds = tester.getRect(field);
       await tester.tap(field);
       await tester.pump(const Duration(milliseconds: 250));
-      expect(tester.widget<TextField>(field).decoration!.hintText, isNull);
+      expect(
+        tester.widget<TextField>(field).decoration!.hintText,
+        exchange ? expectedHint : isNull,
+      );
       expect(tester.widget<TextField>(field).decoration!.labelText, isNull);
       expect(tester.getRect(field), bounds);
       await _captureSubstitutes(
@@ -4721,7 +4738,25 @@ void main() {
       await tester.enterText(field, 'cup');
       await tester.pump();
       expect(tester.widget<TextField>(field).controller!.text, 'cup');
-      await tester.enterText(field, '');
+      await tester.tap(
+        find.descendant(
+          of: field,
+          matching: exchange
+              ? find.byTooltip('Clear search')
+              : find.byWidgetPredicate(
+                  (w) =>
+                      w is AppSearchClear && w.semanticLabel == 'Clear search',
+                ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(
+        exchange
+            ? fixture.controller.preferences.exchangeSearch
+            : fixture.controller.preferences.craftSearch,
+        isEmpty,
+      );
       FocusManager.instance.primaryFocus?.unfocus();
       await tester.pump();
       expect(
@@ -4735,6 +4770,70 @@ void main() {
   }
 
   for (final scale in [1.0, 2.0]) {
+    _glassTestWidgets('elixir grade controls in Opportunities $scale', (
+      tester,
+    ) async {
+      configureApplicationTestSurface(
+        tester,
+        const Size(1280, 940),
+        textScaleFactor: scale,
+      );
+      final fixture = (await tester.runAsync(
+        () => _Fixture.create(exchange: false, stockCount: 19),
+      ))!;
+      fixture.controller.change((preferences) {
+        preferences.mode = CraftMode.alchemy;
+        preferences.craftSearch = 'Corruption Draught';
+        preferences.mode = CraftMode.processing;
+      }, assemble: true);
+      await _settleWork(tester, fixture.controller.refresh());
+      await _settleCalculation(tester, fixture.controller);
+      final before = fixture.controller.appController.documentSnapshot.toJson();
+      await tester.pumpWidget(_host(fixture.controller));
+      await _settleImages(tester);
+      await _openCalculation(tester, 'Corruption Draught');
+      for (final grade in ['normal', 'blue', 'normal']) {
+        final button = find.byKey(
+          ValueKey('opportunity-grade:Elixir of Perforation:$grade'),
+        );
+        expect(button, findsOneWidget);
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await _settleImages(tester);
+        final name = grade == 'normal'
+            ? 'Elixir of Perforation'
+            : 'Elixir of Brutal Perforation';
+        final quantity = find.byKey(ValueKey('ingredient-per-craft:$name'));
+        expect(quantity, findsOneWidget);
+        expect(
+          tester.widget<Text>(quantity).data,
+          grade == 'normal' ? '×30' : '×10',
+        );
+        expect(
+          find.byKey(ValueKey('ingredient-substitutes:$name')),
+          findsNothing,
+        );
+        expect(
+          find.byKey(const ValueKey('opportunity-substitute-chooser')),
+          findsNothing,
+        );
+        if (grade == 'blue') {
+          await _captureSubstitutes(
+            tester,
+            'elixir-grades-${scale.toInt() * 100}',
+            region: find.byType(Dialog),
+          );
+        }
+      }
+      expect(
+        fixture.controller.appController.documentSnapshot.toJson(),
+        before,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _settleWork(tester, fixture.dispose());
+    });
     _glassTestWidgets(
       'substitute chooser quantity split and name-only copy $scale',
       (tester) async {
@@ -4788,7 +4887,12 @@ void main() {
         final name = before.ingredients.first.name;
         final swap = find.byKey(ValueKey('ingredient-substitutes:$name'));
         expect(swap, findsOneWidget);
+        expect(tester.widget(swap), isA<AppSubstituteButton>());
         await tester.ensureVisible(swap);
+        await _captureSubstitutes(
+          tester,
+          'quiet-substitute-button-${scale.toInt() * 100}',
+        );
         await tester.tap(swap);
         await _settleImages(tester);
         final chooser = find.byKey(
@@ -5084,6 +5188,249 @@ void main() {
     );
   }
 
+  for (final (currencyId, scale) in [
+    ('sangpyeong-chest', 1.0),
+    ('sangpyeong-chest', 2.0),
+    ('mysterious-catalyst', 1.0),
+    ('wallet-890061', 1.0),
+    ('sangpyeong', 1.0),
+  ]) {
+    _glassTestWidgets('exchange guide $currencyId at ${scale}x', (
+      tester,
+    ) async {
+      configureApplicationTestSurface(
+        tester,
+        scale == 1 ? const Size(1560, 900) : const Size(900, 720),
+        textScaleFactor: scale,
+      );
+      final fixture = (await tester.runAsync(
+        () => _Fixture.create(
+          exchange: true,
+          backgroundId: 'sakura-night-garden',
+        ),
+      ))!;
+      final controller = fixture.controller;
+      controller.change((p) => p.currencyId = currencyId);
+      try {
+        await tester.pumpWidget(_host(controller));
+        await _settleImages(tester);
+        final header = find.byKey(const ValueKey('exchange-toolbar'));
+        final info = find.byKey(const ValueKey('exchange-currency-info'));
+        await tester.ensureVisible(info);
+        await tester.pumpAndSettle();
+        if (scale == 1) expect(tester.getSize(header).width, lessThan(585));
+        await _captureSubstitutes(
+          tester,
+          'header-$currencyId-${scale.toInt()}x',
+          region: header,
+        );
+        await tester.tap(info);
+        await _settleImages(tester);
+        final modal = find.byType(Dialog);
+        final surface = find.descendant(
+          of: modal,
+          matching: find.byWidgetPredicate(
+            (w) => w is OpportunitySurface && w.role == AppSurfaceRole.modal,
+          ),
+        );
+        Finder textIn(String text) =>
+            find.descendant(of: modal, matching: find.text(text));
+        expect(textIn('How to obtain'), findsOneWidget);
+        if (currencyId == 'sangpyeong-chest' ||
+            currencyId == 'mysterious-catalyst') {
+          final ids = currencyId == 'sangpyeong-chest'
+              ? ['ic_02040.webp', 'ic_02032.webp']
+              : ['ic_010411.webp', 'ic_00735.webp'];
+          for (final id in ids) {
+            expect(
+              find.descendant(
+                of: modal,
+                matching: find.byWidgetPredicate(
+                  (w) =>
+                      w is Image &&
+                      w.image is AssetImage &&
+                      (w.image as AssetImage).assetName.endsWith(id),
+                ),
+              ),
+              findsOneWidget,
+            );
+          }
+        }
+        if (currencyId == 'sangpyeong-chest') {
+          expect(textIn('Once per family'), findsOneWidget);
+          expect(textIn('Crystal of Harmony ×1'), findsOneWidget);
+        }
+        if (currencyId == 'wallet-890061') {
+          expect(textIn('Manage Currency'), findsOneWidget);
+        }
+        if (currencyId == 'sangpyeong') {
+          expect(textIn('Hyunyong'), findsNothing);
+          final locations = find.descendant(
+            of: modal,
+            matching: find.textContaining('Exchange locations ('),
+          );
+          await tester.ensureVisible(locations);
+          await tester.tap(locations);
+          await tester.pumpAndSettle();
+          expect(textIn('Hyunyong'), findsOneWidget);
+        }
+        expect(textIn(controller.currency.sources.first.label), findsNothing);
+        await _captureSubstitutes(
+          tester,
+          'guide-$currencyId-${scale.toInt()}x',
+          region: surface,
+        );
+        final sources = textIn('Sources');
+        await tester.ensureVisible(sources);
+        await tester.tap(sources);
+        await tester.pumpAndSettle();
+        expect(textIn(controller.currency.sources.first.label), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _settleWork(tester, fixture.dispose());
+      }
+    });
+  }
+
+  _glassTestWidgets('real material lists use item and source artwork', (
+    tester,
+  ) async {
+    configureApplicationTestSurface(tester, const Size(950, 1000));
+    final fixture = (await tester.runAsync(
+      () => _Fixture.create(exchange: true),
+    ))!;
+    final book = fixture.controller.itemInfoController;
+    final mode = fixture.controller.modeController.mode;
+    Future<void> readItem(String name) async {
+      final info = book.itemInfoFor(name, mode: mode)!;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ThemeSpecScope(
+            spec: SakuraNightGardenSpec.theme,
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ItemReferenceSections(
+                  controller: book,
+                  name: name,
+                  mode: mode,
+                  info: info,
+                  spec: SakuraNightGardenSpec.theme,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await _settleImages(tester);
+    }
+
+    await readItem("Fairy's Breath");
+    for (final material in [
+      'Wild Grass',
+      'Log',
+      'Rough Stone',
+      'Fruit of Nature',
+      'Trace of Nature',
+    ]) {
+      expect(
+        find.byKey(ModeItemIconKeys.image(material)),
+        findsWidgets,
+        reason: material,
+      );
+    }
+    expect(
+      find.text('900 Contribution EXP and 30 Gathering EXP'),
+      findsOneWidget,
+    );
+    await readItem('Iron Ore');
+    expect(find.text('Workers · Mining nodes'), findsOneWidget);
+    expect(find.byType(PlannerMapActionEmblem), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _settleWork(tester, fixture.dispose());
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    _glassTestWidgets('Cron Stone source artwork at ${scale}x', (tester) async {
+      configureApplicationTestSurface(
+        tester,
+        const Size(1024, 880),
+        textScaleFactor: scale,
+      );
+      final fixture = (await tester.runAsync(
+        () => _Fixture.create(
+          exchange: true,
+          backgroundId: 'sakura-night-garden',
+        ),
+      ))!;
+      final controller = fixture.controller;
+      const currency = 'wallet-761105';
+      controller.change((p) => p.currencyId = currency);
+      await _settleCalculation(tester, controller);
+      await tester.pumpWidget(_host(controller));
+      await _settleImages(tester);
+      final open = find.byWidgetPredicate(
+        (w) =>
+            w is AppButton &&
+            w.semanticLabel == 'Exchange details for Cron Stone',
+      );
+      await _scrollRewardsTo(tester, currency, open);
+      await tester.tap(open);
+      await _settleDepth(tester, controller);
+      await _settleImages(tester);
+      final dialog = find.byType(Dialog);
+      final info = controller.itemInfoController.itemInfoFor('Cron Stone')!;
+      final routes = info.exchangesByNote.values;
+      expect(
+        routes.where((r) => r.currency.name == 'Seal of the Undying'),
+        hasLength(2),
+      );
+      expect(
+        routes.any((r) => r.container?.name == 'Box of 20 Cron Stones'),
+        isTrue,
+      );
+      for (final route in routes) {
+        final row = find.descendant(
+          of: dialog,
+          matching: find.byWidgetPredicate(
+            (w) => w is Semantics && w.properties.label == route.note,
+          ),
+        );
+        expect(row, findsOneWidget, reason: route.note);
+        for (final item in [route.currency, route.reward]) {
+          expect(
+            find.descendant(
+              of: row,
+              matching: find.image(AssetImage(item.iconAsset)),
+            ),
+            findsOneWidget,
+          );
+        }
+      }
+      expect(
+        find.descendant(
+          of: dialog,
+          matching: find.byKey(const ValueKey('availability-game-icon:npc')),
+        ),
+        findsWidgets,
+      );
+      expect(tester.takeException(), isNull);
+      await _captureSubstitutes(
+        tester,
+        'cron-sources-${scale.toInt()}x',
+        region: find.descendant(
+          of: dialog,
+          matching: find.byWidgetPredicate(
+            (w) => w is OpportunitySurface && w.role == AppSurfaceRole.modal,
+          ),
+        ),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _settleWork(tester, fixture.dispose());
+    });
+  }
+
   for (final scenario in [
     (
       name: 'gold_bar',
@@ -5100,22 +5447,22 @@ void main() {
       scale: 1.0,
     ),
     (
-      name: 'cooks_clothes',
-      currency: 'imperial-cuisine-seal',
-      item: 705037,
+      name: 'flora_lightstone',
+      currency: 'wallet-890061',
+      item: 766107,
       missing: true,
       scale: 1.0,
     ),
     (
-      name: 'cooks_clothes_large',
-      currency: 'imperial-cuisine-seal',
-      item: 705037,
+      name: 'flora_lightstone_large',
+      currency: 'wallet-890061',
+      item: 766107,
       missing: true,
       scale: 2.0,
     ),
     (
       name: 'milk_batch',
-      currency: 'imperial-cuisine-seal',
+      currency: 'wallet-890061',
       item: 9065,
       missing: false,
       scale: 1.0,
@@ -5141,9 +5488,9 @@ void main() {
           buyerCount: 15,
           stockCount: 6,
           noBuyers: scenario.name == 'no_preorders',
-          preorders: scenario.item == 705037
+          preorders: scenario.item == 766107
               ? const {
-                  '705037': [
+                  '766107': [
                     OpportunityMarketLevel(price: 259000000, quantity: 13),
                     OpportunityMarketLevel(price: 224000000, quantity: 1),
                     OpportunityMarketLevel(price: 223000000, quantity: 1),
@@ -5151,7 +5498,7 @@ void main() {
                 }
               : const {},
           pricesById: const {
-            '705037': 241000000,
+            '766107': 241000000,
             '821344': 46600000,
             '9065': 23400,
           },
@@ -5177,7 +5524,7 @@ void main() {
             w.semanticLabel ==
                 'Exchange details for ${quote.route.rewards.first.name}',
       );
-      await tester.ensureVisible(open);
+      await _scrollRewardsTo(tester, scenario.currency, open);
       await tester.tap(open);
       await _settleDepth(tester, fixture.controller);
       await _settleImages(tester);
@@ -5214,7 +5561,6 @@ void main() {
         'Price',
         'Earlier price',
         'Orders by price',
-        'Manage Currency',
       ]) {
         expect(
           find.descendant(of: dialog, matching: find.text(removed)),
@@ -5247,7 +5593,7 @@ void main() {
           expect(
             find.descendant(
               of: dialog,
-              matching: find.text(scenario.item == 705037 ? '13' : '15'),
+              matching: find.text(scenario.item == 766107 ? '13' : '15'),
             ),
             findsOneWidget,
           );
@@ -5283,13 +5629,13 @@ void main() {
         );
       }
       expect(tester.takeException(), isNull);
-      if (scenario.item == 705037) {
+      if (scenario.item == 766107) {
         expect(
           find.descendant(
             of: dialog,
-            matching: find.text('Manufacture · Processing (L)'),
+            matching: find.text('Imperfect Lightstone of Flora'),
           ),
-          findsOneWidget,
+          findsWidgets,
         );
       }
       if (Platform.isWindows) {
@@ -5401,7 +5747,6 @@ void main() {
   );
 
   for (final scenario in [
-    (currency: 'imperial-training-seal', route: 'training-seal-vera'),
     (currency: 'crow-coin', route: 'crow-box-752066'),
     (currency: 'witchs-delicacy', route: 'witchs-delicacy-exp'),
   ]) {
@@ -5474,9 +5819,14 @@ void main() {
       );
       expect(find.byKey(const ValueKey('exchange-instructions')), findsNothing);
       expect(
-        textInDialog(route.location),
-        findsNothing,
-        reason: 'There is no location or Manage Currency disclosure.',
+        textInDialog(route.location).evaluate().where(
+          (element) =>
+              element.findAncestorWidgetOfExactType<ItemReferenceSections>() ==
+              null,
+        ),
+        isEmpty,
+        reason:
+            'Locations belong to acquisition routes inside the item reference.',
       );
       for (final label in ['Price', 'Earlier price', 'Orders by price']) {
         expect(textInDialog(label), findsNothing);
@@ -5696,10 +6046,13 @@ void main() {
       if (scenario.exchange) {
         _expectExchangeHeaderSpacing(tester);
         expect(
-          find.byKey(const ValueKey('exchange-choose-item')).hitTestable(),
+          find.byKey(const ValueKey('exchange-search')).hitTestable(),
           findsOneWidget,
         );
-        expect(find.byKey(const ValueKey('exchange-search')), findsNothing);
+        expect(
+          find.byKey(const ValueKey('exchange-currency-picker')),
+          findsOneWidget,
+        );
       } else if (scenario.details) {
         await _openCalculation(tester, 'Beer');
         await _settleImages(tester);
@@ -5791,11 +6144,14 @@ void main() {
         if (scenario.exchange) {
           _expectExchangeHeaderSpacing(tester);
           expect(
-            find.byKey(const ValueKey('exchange-choose-item')).hitTestable(),
+            find.byKey(const ValueKey('exchange-search')).hitTestable(),
             findsOneWidget,
           );
-          expect(find.byKey(const ValueKey('exchange-search')), findsNothing);
-          if (scenario.scale < 2) {
+          expect(
+            find.byKey(const ValueKey('exchange-currency-picker')),
+            findsOneWidget,
+          );
+          if (scenario.scale == 1) {
             expect(find.text('Repeatable'), findsOneWidget);
           }
           expect(
@@ -5917,19 +6273,10 @@ void main() {
           );
         }
         if (scenario.exchange && scenario.scale == 2) {
-          await tester.scrollUntilVisible(
+          await _scrollRewardsTo(
+            tester,
+            fixture.controller.currency.id,
             find.text('Repeatable'),
-            180,
-            scrollable: find.descendant(
-              of: find.byKey(
-                PageStorageKey('exchange-${fixture.controller.currency.id}'),
-              ),
-              matching: find.byWidgetPredicate(
-                (widget) =>
-                    widget is Scrollable &&
-                    widget.axisDirection == AxisDirection.down,
-              ),
-            ),
           );
           await _settleImages(tester);
           expect(find.text('Repeatable'), findsOneWidget);
@@ -8851,19 +9198,42 @@ Recipe _recipeWithIngredients(
 // verify that the unchanged quote uses its approved lowercase k/m/b/t display.
 String _testSilver(double value) => formatCompactOpportunitySilver(value);
 
-void _expectExchangeHeaderSpacing(WidgetTester tester) {
-  final toolbar = tester.getRect(
-    find.byKey(const ValueKey('exchange-toolbar')),
+Future<void> _scrollRewardsTo(
+  WidgetTester tester,
+  String currencyId,
+  Finder target,
+) async {
+  final list = tester.widget<ListView>(
+    find.byKey(PageStorageKey('exchange-$currencyId')),
   );
+  final position = list.controller!.position;
+  while (target.hitTestable().evaluate().isEmpty && position.extentAfter > 0) {
+    position.jumpTo(math.min(position.maxScrollExtent, position.pixels + 150));
+    await tester.pump();
+  }
+}
+
+void _expectExchangeHeaderSpacing(WidgetTester tester) {
+  final toolbarFinder = find.byKey(const ValueKey('exchange-toolbar'));
+  if (toolbarFinder.evaluate().isEmpty) {
+    // At large system text, the currency list can occupy the first viewport.
+    expect(
+      find.byKey(const ValueKey('exchange-search')).hitTestable(),
+      findsOneWidget,
+    );
+    return;
+  }
+  final toolbar = tester.getRect(toolbarFinder);
   final identity = tester.getRect(
     find.byKey(const ValueKey('exchange-identity')),
   );
   expect(identity.top, greaterThanOrEqualTo(toolbar.top + 14));
   expect(identity.bottom, lessThan(toolbar.bottom));
-  final chooser = tester.getRect(
-    find.byKey(const ValueKey('exchange-choose-item')),
+  final chooser = tester.getRect(find.byKey(const ValueKey('exchange-search')));
+  expect(
+    chooser.right <= toolbar.left || chooser.bottom <= toolbar.top,
+    isTrue,
   );
-  expect(chooser.top, greaterThanOrEqualTo(identity.bottom + 10));
   expect(
     find.textContaining('exchanges covered by current buyers'),
     findsNothing,
@@ -9055,8 +9425,18 @@ void _expectCraftOverviewTypography(
       final profit = tester.widget<Text>(
         find.byKey(ValueKey('craft-per-item-profit:$name')),
       );
-      expect(profit.style!.fontSize, 20);
-      expect(profit.style!.fontWeight, FontWeight.w600);
+      const missingPriceLabels = {
+        'Yield unknown',
+        'No sale price',
+        'Missing cost',
+        'Profit unknown',
+      };
+      if (missingPriceLabels.contains(profit.data)) {
+        expect(profit.style, tester.element(card).visualTheme.typography.meta);
+      } else {
+        expect(profit.style!.fontSize, 20);
+        expect(profit.style!.fontWeight, FontWeight.w600);
+      }
       expect(
         find.descendant(of: card, matching: find.text('per item')),
         findsNothing,

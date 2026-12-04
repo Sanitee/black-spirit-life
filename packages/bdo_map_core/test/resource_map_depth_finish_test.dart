@@ -153,7 +153,7 @@ void main() {
           await tester.pumpAndSettle();
           expect(find.text('Iron Ore'), findsNWidgets(3));
           expect(find.text('Houses'), findsNWidgets(3));
-          expect(find.byType(BackdropFilter), findsNothing);
+          expect(find.byType(BackdropFilter), findsNWidgets(3));
           expect(find.byType(Opacity), findsNothing);
           final firstOption = find.byType(ResourceMapPill).first;
           final bounds = tester.getRect(firstOption);

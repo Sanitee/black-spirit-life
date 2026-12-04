@@ -10,7 +10,14 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   final css = File('assets/fish_companion/static/app.css').readAsStringSync();
   const marker = '/* Codex all-tabs trial — tide instruments.';
-  final trial = css.substring(css.indexOf(marker));
+  // Keep the material-only contract scoped to its original stylesheet block.
+  final trial = css
+      .substring(css.indexOf(marker))
+      .split(
+        '/* Timestamp-based Fishing session and editable break history. */',
+      )
+      .first
+      .replaceAll('\r\n', '\n');
   final withoutComments = trial.replaceAll(RegExp(r'/\*[\s\S]*?\*/'), '');
   final rules = RegExp(r'([^{}]+)\{([^{}]*)\}').allMatches(withoutComments);
 
@@ -25,9 +32,9 @@ void main() {
         .trimRight();
     expect(
       hash(baseline),
-      // Approved Beta includes Journal silver icons and aligned values.
+      // Approved Beta includes the Selling dialog and its anchored dropdowns.
       // Browser captures cover normal/enlarged geometry and retained actions.
-      '1cd95af10d1de3af346c792edd4bd4fc72824f5a4832bd0c314a9a49a455cc39',
+      '1b797d5741261af27dfe0706325aa1de77bbdaf182ad46e7336a98d729ca544d',
     );
 
     // Presentation additions cannot move controls, change hit targets, clamp
@@ -94,21 +101,19 @@ void main() {
         hash(
           html.replaceAll('codex-depth-instruments-2', 'codex-field-desk-1'),
         ),
-        'f33f7fe08c420e4487338043c9af128b267050c5a2ac782a432bb52f135693f7',
+        // Approved fish-first default and retained area-ranking options.
+        'd1ecdf53aad36a660b0bbe639f327dbd3391b72ede4c980b921951c8d5c8c4ed',
       );
       expect(
         hash(script.replaceAll('\r\n', '\n')),
-        // Real-JS sale/unknown-value tests independently check the revised
-        // arithmetic; this pin prevents later presentation-only drift.
-        'fb3c69c9d38eac382508d7eb5f35802ed7e7a36ab82f8278f7cd7b31601e40a4',
+        // Includes expandable fish locations and source-area highlights.
+        'b9c8c06b97eaa04f0c082c00495ed2a440e950f58d2c9cfaf65d71a7e4c705ca',
       );
       expect(html, contains('aria-label="Hide towns and cities"'));
-      expect(html, contains('before freshness'));
-      expect(html, contains('Imperial delivery is not included'));
-      expect(
-        html,
-        isNot(contains('data-page="map" title="Fishing map"')),
-      );
+      expect(html, contains('<h2 id="saleTitle">Selling</h2>'));
+      expect(html, contains('Record estimated sale'));
+      expect(script, contains('<small>Before freshness</small>'));
+      expect(html, isNot(contains('data-page="map" title="Fishing map"')));
       expect(script, contains('els.profileButton.removeAttribute("title");'));
       expect(
         script,

@@ -100,6 +100,21 @@ class _OpportunitiesContentViewportState
   );
 }
 
+class ExchangeBrowserLayout {
+  const ExchangeBrowserLayout(this.size, this.textScale);
+  final Size size;
+  final double textScale;
+  double get minimumWideWidth => 810 * textScale;
+  double get minimumWideHeight => 280 * textScale;
+  bool get wide =>
+      size.width >= minimumWideWidth && size.height >= minimumWideHeight;
+  double get browserWidth =>
+      (size.width * .25).clamp(258 * textScale, 325 * textScale);
+  double get gap => 20 * textScale;
+  double get reservedWidth => wide ? browserWidth + gap : 0;
+  double get rewardsWidth => size.width - reservedWidth;
+}
+
 /// Keep the current grid and content branches. Breakpoints are supplied in
 /// unscaled overview coordinates, never recalculated from the slider preview.
 double opportunitiesContentMaximumScale({
@@ -119,15 +134,29 @@ double opportunitiesContentMaximumScale({
     if (width >= threshold) minimum = math.max(minimum, threshold);
   }
 
+  var heightLimit = 1.25;
   if (section == 'exchanges') {
+    final layout = ExchangeBrowserLayout(size, text);
+    if (layout.wide) {
+      preserve(layout.minimumWideWidth);
+      heightLimit = math.min(
+        heightLimit,
+        size.height / layout.minimumWideHeight,
+      );
+    }
+    void preserveRewards(double threshold) =>
+        preserve(layout.reservedWidth + threshold);
     final gridText = text.clamp(1.0, 2.0);
-    final columns = (width / (420 * gridText)).floor().clamp(1, 3);
-    if (columns > 1) preserve(columns * 420 * gridText);
+    final columns = (layout.rewardsWidth / (420 * gridText)).floor().clamp(
+      1,
+      3,
+    );
+    if (columns > 1) preserveRewards(columns * 420 * gridText);
     // The identity panel's content has fourteen pixels on each side.
-    preserve(680 * text + 28);
+    preserveRewards(680 * text + 28);
     for (final inner in cardBreakpoints) {
       if (inner <= 560 * gridText - 28) {
-        preserve(columns * (inner + 28) + (columns - 1) * 12);
+        preserveRewards(columns * (inner + 28) + (columns - 1) * 12);
       }
     }
   } else {
@@ -156,10 +185,8 @@ double opportunitiesContentMaximumScale({
     preserve(threshold);
   }
   final scale =
-      ((math.min(1.25, width / minimum) * 100 + .000001).floor() / 100).clamp(
-        1.0,
-        1.25,
-      );
+      ((math.min(heightLimit, width / minimum) * 100 + .000001).floor() / 100)
+          .clamp(1.0, 1.25);
   // Division can land just below an exact breakpoint in binary floating point.
   // Use the actual viewport width rather than reducing safe exact fits.
   if (scale > 1 && width / scale < minimum) {

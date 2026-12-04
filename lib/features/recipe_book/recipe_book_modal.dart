@@ -23,6 +23,8 @@ import '../opportunities/opportunity_craft_card_material.dart';
 import '../planner/planner_choice_market.dart';
 import '../planner/planner_contracts.dart';
 import '../planner/planner_map_quick_lookup.dart';
+import '../shared/market_region_selector.dart';
+import '../shared/npc_source_marker.dart';
 import '../shared/recipe_variant_selector.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
@@ -444,6 +446,8 @@ class _RecipeBookBody extends StatelessWidget {
                 ),
               ),
             ),
+            ModeMarketRegionSelector(controller.modeController),
+            const SizedBox(width: 8),
             AppButton(
               key: RecipeBookKeys.r02Close,
               role: ledger ? AppButtonRole.primary : AppButtonRole.optionPill,
@@ -565,28 +569,15 @@ class _RecipeBookToolbar extends StatelessWidget {
               : 'Search recipes',
           hintText: controller.searchHint,
           minimumHeight: searchControlHeight,
-          suffixIcon: controller.search.isEmpty
-              ? null
-              : Center(
-                  widthFactor: 1,
-                  heightFactor: 1,
-                  child: SizedBox.square(
-                    dimension: 30,
-                    child: AppButton(
-                      key: RecipeBookKeys.r03ClearSearch,
-                      role: AppButtonRole.optionPill,
-                      minimumSize: Size.zero,
-                      padding: EdgeInsets.zero,
-                      semanticLabel: 'Clear recipe search',
-                      tooltip: 'Clear recipe search',
-                      onPressed: () {
-                        searchController.clear();
-                        controller.setSearch('');
-                      },
-                      child: const AppVectorGlyph('close', size: 11),
-                    ),
-                  ),
-                ),
+          suffixIcon: AppSearchClear(
+            key: RecipeBookKeys.r03ClearSearch,
+            controller: searchController,
+            semanticLabel: 'Clear recipe search',
+            onClear: () {
+              searchController.clear();
+              controller.setSearch('');
+            },
+          ),
           onChanged: controller.setSearch,
         );
         searchInput = SizedBox(height: searchControlHeight, child: searchInput);
@@ -978,6 +969,7 @@ class _RecipeBookMarketControls extends StatelessWidget {
       if (controller.marketControlsVisible) ...<Widget>[
         _MarketRefreshButton(
           loading: controller.marketLoading,
+          checkedAt: controller.modeController.state.value.market.fetchedAt,
           onPressed: controller.checkMarket,
         ),
         AppFilterButton(
@@ -1073,7 +1065,12 @@ String? _conciseMarketStatus(String? message) {
 }
 
 class _MarketRefreshButton extends StatefulWidget {
-  const _MarketRefreshButton({required this.loading, required this.onPressed});
+  const _MarketRefreshButton({
+    required this.loading,
+    required this.onPressed,
+    required this.checkedAt,
+  });
+  final int checkedAt;
 
   final bool loading;
   final Future<void> Function() onPressed;
@@ -1129,9 +1126,12 @@ class _MarketRefreshButtonState extends State<_MarketRefreshButton>
       semanticLabel: widget.loading
           ? 'Refreshing Recipe Book market stock'
           : 'Refresh Recipe Book market stock',
-      tooltip: widget.loading
-          ? 'Refreshing market stock'
-          : 'Refresh market stock',
+      tooltip: marketReadingTooltip(
+        widget.loading ? 'Refreshing market stock' : 'Refresh market stock',
+        widget.checkedAt > 0
+            ? DateTime.fromMillisecondsSinceEpoch(widget.checkedAt)
+            : null,
+      ),
       onPressed: widget.loading ? null : widget.onPressed,
       child: RotationTransition(
         key: RecipeBookKeys.r24RefreshGlyph,
@@ -1540,15 +1540,20 @@ class _RecipeCard extends StatelessWidget {
                                     children: [
                                       AppTooltip(
                                         message: entry.name,
-                                        child: Text(
-                                          itemDisplayName(entry.name),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: spec.typography.label.copyWith(
-                                            fontSize: metrics.nameSize,
-                                            fontWeight: FontWeight.w700,
-                                            height: 1.25,
-                                            color: spec.palette.text,
+                                        child: itemNameWithVendor(
+                                          controller.modeController,
+                                          entry.name,
+                                          Text(
+                                            itemDisplayName(entry.name),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: spec.typography.label
+                                                .copyWith(
+                                                  fontSize: metrics.nameSize,
+                                                  fontWeight: FontWeight.w700,
+                                                  height: 1.25,
+                                                  color: spec.palette.text,
+                                                ),
                                           ),
                                         ),
                                       ),
@@ -2183,10 +2188,14 @@ class _RecipePreviewOverlay extends StatelessWidget {
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: <Widget>[
-                                            Text(
-                                              itemDisplayName(recipeName),
-                                              style: ItemDetailStyle.title(
-                                                spec,
+                                            itemNameWithVendor(
+                                              controller.modeController,
+                                              recipeName,
+                                              Text(
+                                                itemDisplayName(recipeName),
+                                                style: ItemDetailStyle.title(
+                                                  spec,
+                                                ),
                                               ),
                                             ),
                                             const SizedBox(height: 6),

@@ -10,6 +10,7 @@ import '../services/loot_recognizer.dart';
 import '../services/native_bridge.dart';
 import 'field_desk_materials.dart';
 import 'theme.dart';
+import 'search_clear.dart';
 
 const _maximumAmount = 999999999999;
 const _batchHelp =
@@ -874,6 +875,15 @@ class _LootPanelState extends State<LootPanel> {
               onSubmitted: (_) => onSubmitted(),
               decoration: InputDecoration(
                 hintText: 'Search items…',
+                suffixIcon: GatheringSearchClear(
+                  controller: controller,
+                  enabled: !_busy,
+                  onClear: () {
+                    controller.clear();
+                    setState(() => _manualItem = null);
+                    focusNode.requestFocus();
+                  },
+                ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 10,
@@ -1549,6 +1559,13 @@ class _ItemPicker extends StatefulWidget {
 
 class _ItemPickerState extends State<_ItemPicker> {
   String _query = '';
+  final _searchText = TextEditingController();
+  @override
+  void dispose() {
+    _searchText.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _search(widget.catalog, _query);
@@ -1566,10 +1583,18 @@ class _ItemPickerState extends State<_ItemPicker> {
         children: [
           TextField(
             autofocus: true,
+            controller: _searchText,
             onChanged: (value) => setState(() => _query = value),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: 'Search items',
               hintText: 'Meat, hide, sap, item name…',
+              suffixIcon: GatheringSearchClear(
+                controller: _searchText,
+                onClear: () {
+                  _searchText.clear();
+                  setState(() => _query = '');
+                },
+              ),
             ),
           ),
           const SizedBox(height: 10),

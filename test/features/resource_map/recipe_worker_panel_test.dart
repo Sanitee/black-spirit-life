@@ -18,6 +18,73 @@ import '../../support/application_test_harness.dart';
 import 'recipe_worker_fixture.dart';
 
 void main() {
+  testWidgets(
+    'worker item and recipe searches clear without changing the plan',
+    (tester) async {
+      final c = RecipeWorkerController(
+        catalogBuilder: workerCatalog,
+        loadMap: () async => workerMap(),
+        loadEconomics: () async => workerEconomics(),
+        initial: BdoRecipeWorkerPreferences(target: 'Target', budget: 8),
+        onSave: (_) {},
+      );
+      await tester.runAsync(c.load);
+      c.showPage(RecipeWorkerPage.items);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 420,
+              child: RecipeWorkerPanel(
+                controller: c,
+                artwork: (_, size) => SizedBox.square(dimension: size),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final before = c.plan;
+      final itemSearch = find.byKey(
+        const ValueKey('recipe-workers-item-search'),
+      );
+      await tester.enterText(itemSearch, 'not-there');
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: itemSearch,
+          matching: find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip == 'Clear search',
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(c.itemQuery, isEmpty);
+      c.showPage(RecipeWorkerPage.recipe);
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('recipe-workers-picker')));
+      await tester.pumpAndSettle();
+      final search = find.byKey(const ValueKey('recipe-workers-recipe-search'));
+      await tester.enterText(search, 'not-there');
+      await tester.pump();
+      await tester.tap(
+        find.descendant(
+          of: search,
+          matching: find.byWidgetPredicate(
+            (w) => w is IconButton && w.tooltip == 'Clear search',
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      expect(search, findsOneWidget);
+      expect(c.targets, ['Target']);
+      expect(identical(c.plan, before), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
   setUpAll(() async {
     for (final entry in {
       'Segoe UI': [

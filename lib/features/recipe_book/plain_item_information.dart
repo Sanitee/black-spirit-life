@@ -1,6 +1,7 @@
 import 'item_source_index.dart';
 import 'recipe_book_item_info.dart';
 import 'recipe_book_item_purpose.dart';
+import 'reviewed_gathering_locations.dart';
 import 'reviewed_gathering_wording.dart';
 import 'reviewed_item_source_additions.dart';
 
@@ -12,7 +13,25 @@ RecipeBookItemInfo withPlainItemInformation(
   Iterable<String>? reviewedRoutes,
 }) {
   if (info.isTemporarilyArchived) return info;
-  final hints = bundledItemSourceHints[int.tryParse(itemId ?? '')];
+  String identity(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll('-', ' ')
+      .replaceAll(RegExp(r'\s+'), ' ');
+  final numericId = int.tryParse(itemId ?? '');
+  final indexed = bundledItemSourceHints[numericId];
+  final reviewed = reviewedItemSourceAdditions[numericId];
+  final locationReview = reviewedGatheringLocations[numericId];
+  final sourceNames = [
+    if (indexed != null) indexed.name,
+    if (reviewed != null) reviewed.name,
+    if (reviewed != null) ...reviewed.aliases,
+    if (locationReview != null) ...locationReview.names,
+  ];
+  final hints =
+      sourceNames.any((name) => identity(name) == identity(info.title))
+      ? indexed
+      : null;
   final workers = hints?.workers ?? const <String>[];
   final original = info.acquisitionNotes;
   final lines = <String>[];
@@ -192,11 +211,6 @@ RecipeBookItemInfo withPlainItemInformation(
     );
   }
   final additions = reviewedItemSourceAdditions[int.tryParse(itemId ?? '')];
-  String identity(String value) => value
-      .trim()
-      .toLowerCase()
-      .replaceAll('-', ' ')
-      .replaceAll(RegExp(r'\s+'), ' ');
   // Legacy aliases can share a replacement item's ID. Do not transfer its
   // current sources to an old item or a user-defined same-ID reference.
   if (additions != null &&
@@ -221,9 +235,18 @@ RecipeBookItemInfo withPlainItemInformation(
     final identity = text.toLowerCase().replaceFirst(RegExp(r'\.$'), '');
     if (text.isNotEmpty && seen.add(identity)) unique.add(text);
   }
+  final compact = compactReviewedAcquisitionSources(info.title, unique);
+  final locations = reviewedGatheringLocations[int.tryParse(itemId ?? '')];
+  final matchesLocationIdentity =
+      locations != null &&
+      locations.names.any((name) => identity(name) == identity(info.title));
   return info.copyWith(
     summary: plainItemDescription(summary),
-    acquisitionNotes: compactReviewedAcquisitionSources(info.title, unique),
+    acquisitionNotes: matchesLocationIdentity
+        ? {
+            for (final line in compact) locations.replacements[line] ?? line,
+          }.toList()
+        : compact,
     uses: uses,
     notes: notes,
   );

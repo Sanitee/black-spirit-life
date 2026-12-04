@@ -12,7 +12,8 @@ A free Windows app for Black Desert life skills. Plan what to craft, see what yo
 
 - **Crafting:** recipes, substitutes, inventory, market stock and profit.
 - **Resource Map:** gathering spots, vendors, worker nodes, housing and storage.
-- **Opportunities:** compare crafting and item exchanges.
+- **Market Picks:** see what to craft, buy or sell from your inventory.
+- **Exchanges:** find what your currencies can buy, or search for a reward.
 - **Gathering and Fishing:** maps, profiles and saved runs or catches.
 - **Imports:** read inventory screenshots and review Gathering sessions.
 

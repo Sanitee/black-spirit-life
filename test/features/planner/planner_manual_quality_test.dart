@@ -71,7 +71,8 @@ void main() {
         await tester.tap(find.byKey(PlannerActionKeys.p15));
         await tester.pumpAndSettle();
         final mode = harness.controller.active;
-        expect(mode.plan.value.missing.single.name, 'Special Sunrise Herb');
+        // Auto prefers enough listed supply over a cheaper partial listing.
+        expect(mode.plan.value.missing.single.name, 'High-Quality Sunrise Herb');
         final queue = find.byKey(
           PlannerActionKeys.row('P14', 'Intermediate Reagent:Sunrise Herb'),
         );
@@ -126,7 +127,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(mode.plan.value.missing.single.name, 'Special Sunrise Herb');
+        expect(mode.plan.value.missing.single.name, 'High-Quality Sunrise Herb');
         expect(tester.takeException(), isNull);
       },
     );

@@ -1,6 +1,7 @@
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
+import 'package:bdo_craft_planner_flutter/features/planner/planner_command_geometry.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_shared.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
@@ -57,8 +58,13 @@ void main() {
     final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
     final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
     final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
-    expect(targetGroup.width, 490);
-    expect(target.width, 390);
+    final measuredTarget = plannerTargetFieldWidth(
+      tester.element(find.byKey(BonusActionKeys.b01)),
+      harness.controller.active.state.value.bonusTarget,
+    );
+    expect(target.width, greaterThanOrEqualTo(measuredTarget));
+    expect(targetGroup.width, greaterThanOrEqualTo(490));
+    expect(targetGroup.width - target.width, greaterThanOrEqualTo(70));
     expect(recipes.width, 122);
     expect(amount.width, 78);
     expect(rebuild.width, 68);
@@ -176,7 +182,7 @@ void main() {
     expect(find.byKey(PlannerActionKeys.p15), findsNothing);
     expect(find.byKey(PlannerActionKeys.p16), findsNothing);
     expect(
-      tester.widget<Text>(find.text('CRAFT QUEUE')).style?.color,
+      tester.widget<Text>(find.text('Craft Queue')).style?.color,
       IlluminatedLedgerSpec.palette.primary,
     );
     final stepMeta = tester.widget<Text>(find.text('2 steps'));

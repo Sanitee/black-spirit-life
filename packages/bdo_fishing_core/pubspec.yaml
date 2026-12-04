@@ -9,6 +9,7 @@ environment:
 
 dependencies:
   crypto: ^3.0.7
+  xml: ^7.0.1
   flutter:
     sdk: flutter
   webview_flutter_windows:

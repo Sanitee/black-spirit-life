@@ -147,33 +147,35 @@ void main() {
             requestedScale == 1 ? equals(1) : greaterThan(1),
           );
 
-          final sourceButton = find.byWidgetPredicate(
+          final weightButton = find.byWidgetPredicate(
             (widget) =>
                 widget is AppButton &&
                 widget.semanticLabel ==
-                    'Source information for Purified Water, closed',
+                    'AFK Weight for Clear Liquid Reagent, closed',
           );
-          expect(sourceButton.hitTestable(), findsOneWidget);
-          await tester.tap(sourceButton);
+          expect(weightButton.hitTestable(), findsOneWidget);
+          await tester.tap(weightButton);
           await _settle(tester);
-          final source = find.byKey(const ValueKey('planner-source-info-card'));
-          final sourceBounds = tester.getRect(source);
-          expect(sourceBounds.left, greaterThanOrEqualTo(0));
-          expect(sourceBounds.top, greaterThanOrEqualTo(0));
-          expect(sourceBounds.right, lessThanOrEqualTo(1566));
-          expect(sourceBounds.bottom, lessThanOrEqualTo(991));
-          expect(source.hitTestable(), findsOneWidget);
+          final weight = find.byWidgetPredicate(
+            (w) =>
+                w is AppSurface &&
+                w.semanticLabel == 'AFK Weight plan for Clear Liquid Reagent',
+          );
+          final weightBounds = tester.getRect(weight);
+          expect(weightBounds.left, greaterThanOrEqualTo(0));
+          expect(weightBounds.top, greaterThanOrEqualTo(0));
+          expect(weightBounds.right, lessThanOrEqualTo(1566));
+          expect(weightBounds.bottom, lessThanOrEqualTo(991));
+          expect(weight.hitTestable(), findsOneWidget);
           if (requestedScale > 1) {
             await _capture(
               tester,
-              'scaled-source-text${(textScale * 100).round()}',
+              'scaled-weight-text${(textScale * 100).round()}',
             );
           }
-          await tester.tap(
-            find.byKey(const ValueKey('planner-source-info-close')),
-          );
+          await tester.tap(find.byKey(const ValueKey('planner-afk-close')));
           await _settle(tester);
-          expect(source, findsNothing);
+          expect(weight, findsNothing);
 
           final target = find.descendant(
             of: find.byKey(PlannerActionKeys.p01),

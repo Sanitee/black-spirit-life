@@ -142,7 +142,9 @@ class MarketCountBadges extends StatelessWidget {
                           ? 'Market stock: not checked'
                           : 'Market stock: ${formatQuantity(stock!.toDouble())}',
                     AvailabilityArtwork.preorders =>
-                      'Preorders: ${formatQuantity(preorders!.toDouble())} waiting to buy',
+                      preorders == null
+                          ? 'Preorders: not checked'
+                          : 'Preorders: ${formatQuantity(preorders!.toDouble())} waiting to buy',
                     _ => 'Available from an NPC',
                   },
                   child: Container(

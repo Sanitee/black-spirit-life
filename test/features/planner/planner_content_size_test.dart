@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/app/app.dart';
+import 'package:bdo_craft_planner_flutter/domain/formatting/compact_quantity.dart';
 import 'package:bdo_craft_planner_flutter/domain/formatting/planner_formatters.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_content_fit.dart';
@@ -511,7 +512,10 @@ void _expectRealQuantities(WidgetTester tester) {
             ),
           )
           .data,
-      formatQuantity(field.$2),
+      formatQuantity(
+        field.$2,
+        fractionDigits: field.$1 == 'Results' ? 0 : null,
+      ),
     );
   }
   final need = tester.widget<PlannerNeedQuantities>(
@@ -524,14 +528,17 @@ void _expectRealQuantities(WidgetTester tester) {
     ('Missing', need.missing),
   ]) {
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(
-              ValueKey('planner-need-quantity:${need.stableId}:${field.$1}'),
-            ),
-          )
-          .data,
-      formatQuantity(field.$2),
+      find.descendant(
+        of: find.byKey(
+          ValueKey('planner-need-quantity:${need.stableId}:${field.$1}'),
+        ),
+        matching: find.text(
+          field.$1 == 'Have'
+              ? formatCompactQuantity(field.$2)
+              : '${field.$1} ${formatCompactQuantity(field.$2)}',
+        ),
+      ),
+      findsOneWidget,
     );
   }
 }

@@ -35,6 +35,19 @@ OpportunityMarketItem decodeOpportunityQuote({
   );
 }
 
+List<int?> decodeDailyMarketPrices(Uint8List bytes) {
+  final fields = _resultMessage(bytes).split('-');
+  if (fields.length != 90) {
+    throw const FormatException('Expected 90 daily prices');
+  }
+  return fields
+      .map((field) {
+        final price = _number(field);
+        return price == 0 ? null : price;
+      })
+      .toList(growable: false);
+}
+
 OpportunityMarketItem decodeOpportunityOrderBook({
   required Uint8List bytes,
   required String itemId,

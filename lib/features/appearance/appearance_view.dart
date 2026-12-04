@@ -104,7 +104,7 @@ class _AppearanceViewState extends State<AppearanceView> {
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<ModeState>(
-    valueListenable: _mode.state,
+    valueListenable: _mode.contentState,
     builder: (context, state, _) {
       final appearance = state.appearance;
 

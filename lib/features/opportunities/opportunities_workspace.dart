@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 
 import '../../data/opportunities/exchange_catalog.dart';
@@ -37,9 +36,12 @@ import '../recipe_book/exchange_reference_information.dart';
 import '../recipe_book/recipe_book_item_info.dart';
 import '../recipe_book/recipe_book_item_info_view.dart';
 import '../shared/market_count_badges.dart';
+import '../shared/market_region_selector.dart';
 import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
+import '../shared/open_item_search.dart';
 import '../shared/profile_game_icon.dart';
+import '../shared/quality_grade_button.dart';
 import '../shared/silver_amount_content.dart';
 import '../shared/source_availability_badges.dart';
 import 'opportunities_content_viewport.dart';
@@ -60,6 +62,8 @@ part 'opportunity_best_use_pane.dart';
 part 'opportunity_content_fit.dart';
 part 'opportunity_crafting_toolbar.dart';
 part 'opportunity_detail_inputs.dart';
+part 'opportunity_exchange_browser.dart';
+part 'opportunity_exchange_guide.dart';
 part 'opportunity_exchange_items.dart';
 part 'opportunity_expanding_card.dart';
 part 'opportunity_substitutes.dart';
@@ -127,12 +131,20 @@ class _OpportunitiesContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
-    animation: controller,
+    animation: controller.contentChanges,
     builder: (context, _) => ScrollConfiguration(
       behavior: const AppScrollBehavior(),
-      child: _OpportunityBody(
-        controller: controller,
-        onContentMaximumChanged: onContentMaximumChanged,
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (event) {
+          if (event.depth == 0 && event.scrollDelta != 0) {
+            controller.noteListScroll();
+          }
+          return false;
+        },
+        child: _OpportunityBody(
+          controller: controller,
+          onContentMaximumChanged: onContentMaximumChanged,
+        ),
       ),
     ),
   );
@@ -155,7 +167,16 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
   // scroll positions and the lazy market-interest owners intact on resize.
   final _panes = GlobalKey();
   final _contentFitCache = _OpportunityFitCache();
+  final _visitedPanes = List<Widget>.filled(3, const SizedBox.shrink());
   OpportunitiesController get controller => widget.controller;
+
+  @override
+  void didUpdateWidget(_OpportunityBody oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.controller, controller)) {
+      _visitedPanes.fillRange(0, _visitedPanes.length, const SizedBox.shrink());
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +205,19 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-        final rail = constraints.maxWidth >= 1120 * scale;
+        final rail =
+            !controller.exchangesOnly && constraints.maxWidth >= 1120 * scale;
+        final paneIndex = switch (p.section) {
+          'exchanges' => 1,
+          'best-use' => 2,
+          _ => 0,
+        };
+        // Keep scroll and editor state, but only update the visible pane.
+        _visitedPanes[paneIndex] = switch (paneIndex) {
+          1 => _ExchangePane(controller: controller),
+          2 => _BestUsePane(controller: controller, showSortControl: !rail),
+          _ => _CraftingPane(controller: controller, showModeTabs: !rail),
+        };
         final content = KeyedSubtree(
           key: _panes,
           child: OpportunitiesContentViewport(
@@ -199,16 +232,8 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
             ),
             child: IndexedStack(
               key: const ValueKey('opportunities-panes'),
-              index: switch (p.section) {
-                'exchanges' => 1,
-                'best-use' => 2,
-                _ => 0,
-              },
-              children: [
-                _CraftingPane(controller: controller, showModeTabs: !rail),
-                _ExchangePane(controller: controller),
-                _BestUsePane(controller: controller, showSortControl: !rail),
-              ],
+              index: paneIndex,
+              children: List<Widget>.of(_visitedPanes),
             ),
           ),
         );
@@ -230,12 +255,24 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
                       Image.asset(
                         'assets/opportunities/items/66771.webp',
                         key: const ValueKey('opportunities-brand-icon'),
-                        width: 30,
-                        height: 30,
+                        width: 32,
+                        height: 32,
                         filterQuality: FilterQuality.high,
                       ),
                       const SizedBox(width: 10),
-                      Text('Opportunities', style: spec.typography.display),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            controller.exchangesOnly
+                                ? 'Exchanges'
+                                : 'Opportunities',
+                            style: spec.typography.display.smallCapsHeading
+                                .copyWith(fontSize: 42, height: 1.1),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                   Wrap(
@@ -245,6 +282,7 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
                     children: [
                       if (p.section == 'crafting')
                         _CraftMasteryControl(controller: controller),
+                      _opportunityRegion(controller),
                       OpportunityButton.label(
                         'Market · ${p.region.toUpperCase()}',
                         key: const ValueKey('opportunities-market'),
@@ -275,46 +313,11 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
                   ],
                 ),
               ),
-              Column(
-                key: const ValueKey('opportunities-market-progress'),
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OpportunityMarketProgress(
-                    status: controller.summaryStatus,
-                    showLoading: false,
-                    label: controller.summaryStatus.loading
-                        ? 'Loading prices'
-                        : 'Prices',
-                  ),
-                  OpportunityMarketProgress(
-                    status: controller.detailStatus,
-                    showLoading: false,
-                    label:
-                        p.section != 'exchanges' &&
-                            (p.craftSort == 'preorders' || p.demandOnly)
-                        ? 'Preorders'
-                        : 'Market details',
-                  ),
-                  for (final message in <String?>[
-                    controller.saveError,
-                    controller.notice,
-                  ].whereType<String>().toSet())
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Semantics(
-                        liveRegion: true,
-                        child: Text(
-                          message,
-                          style: spec.typography.meta.copyWith(
-                            color: spec.palette.warning,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+              _OpportunityMarketProgressPanel(controller: controller),
               Expanded(
-                child: rail
+                child: controller.exchangesOnly
+                    ? content
+                    : rail
                     ? Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
@@ -347,6 +350,57 @@ class _OpportunityBodyState extends State<_OpportunityBody> {
       },
     );
   }
+}
+
+class _OpportunityMarketProgressPanel extends StatelessWidget {
+  const _OpportunityMarketProgressPanel({required this.controller});
+  final OpportunitiesController controller;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controller,
+    builder: (context, _) {
+      final summary = controller.summaryStatus;
+      final p = controller.preferences;
+      final spec = context.visualTheme;
+      return Column(
+        key: const ValueKey('opportunities-market-progress'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OpportunityMarketProgress(
+            status: summary,
+            showLoading: false,
+            label: summary.loading ? 'Loading prices' : 'Prices',
+          ),
+          OpportunityMarketProgress(
+            status: controller.detailStatus,
+            showLoading: false,
+            label:
+                p.section != 'exchanges' &&
+                    (p.craftSort == 'preorders' || p.demandOnly)
+                ? 'Preorders'
+                : 'Market details',
+          ),
+          for (final message in <String?>[
+            controller.saveError,
+            controller.notice,
+          ].whereType<String>().toSet())
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  message,
+                  style: spec.typography.meta.copyWith(
+                    color: spec.palette.warning,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    },
+  );
 }
 
 class _WorkbenchNavigation extends StatelessWidget {
@@ -384,7 +438,17 @@ class _WorkbenchNavigation extends StatelessWidget {
                       : spec.palette.textMuted,
                 ),
                 const SizedBox(width: 10),
-                Expanded(child: Text(choice.$1)),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      choice.$1,
+                      maxLines: 1,
+                      style: const TextStyle().smallCapsHeading,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -417,14 +481,15 @@ class _DeskTabs extends StatelessWidget {
     runSpacing: 8,
     children: [
       for (final choice in choices)
-        OpportunityButton.label(
-          choice.$1,
+        OpportunityButton(
+          semanticLabel: choice.$1,
           key: ValueKey('opportunities-section-${choice.$1.toLowerCase()}'),
           role: AppButtonRole.infoChip,
           selected: choice.$2,
           minimumSize: const Size(0, 40),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           onPressed: choice.$3,
+          child: Text(choice.$1, style: const TextStyle().smallCapsHeading),
         ),
     ],
   );
@@ -454,7 +519,6 @@ class _CraftingPaneState extends State<_CraftingPane> {
       minimumCardWidth: OpportunityCraftCardLayout.minimumWidth,
       maximumCardWidth: OpportunityCraftCardLayout.maximumWidth,
       maximumColumns: OpportunityCraftCardLayout.maximumColumns,
-      independentColumns: true,
       header: Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Column(
@@ -484,7 +548,7 @@ class _CraftingPaneState extends State<_CraftingPane> {
                   'Rare results, byproducts, tool and buff costs are not included.',
                   'Check the recipe’s level and knowledge requirements in game. The estimate assumes successful crafts.',
                   'A high price does not guarantee a sale.',
-                  'Shared across tabs. Reused for five minutes; checked again when needed.',
+                  'Shared across tabs for one hour per session.',
                 ]),
               ],
             ),
@@ -750,6 +814,7 @@ Widget _craftSummary(
                             ],
                           ),
                         ),
+                        stockController: controller,
                       ),
                     )
                   : null,
@@ -761,238 +826,149 @@ Widget _craftSummary(
   );
 }
 
-class _ExchangePane extends StatelessWidget {
+class _ExchangePane extends StatefulWidget {
   const _ExchangePane({required this.controller});
   final OpportunitiesController controller;
   @override
+  State<_ExchangePane> createState() => _ExchangePaneState();
+}
+
+class _ExchangePaneState extends State<_ExchangePane> {
+  final _browser = GlobalKey();
+  final _detailsScroll = ScrollController();
+  OpportunitiesController get controller => widget.controller;
+
+  @override
+  void dispose() {
+    _detailsScroll.dispose();
+    super.dispose();
+  }
+
+  void _select(ExchangeCurrency currency, double headingOffset) {
+    controller.change((p) => p.currencyId = currency.id);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_detailsScroll.hasClients) return;
+      final offset = headingOffset.clamp(
+        0.0,
+        _detailsScroll.position.maxScrollExtent,
+      );
+      if (MediaQuery.disableAnimationsOf(context) || headingOffset == 0) {
+        _detailsScroll.jumpTo(offset);
+      } else {
+        _detailsScroll.animateTo(
+          offset,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final spec = context.visualTheme;
     final currency = controller.currency;
-    final quotes = controller.exchangeQuotes;
+    final matchingRoutes = {
+      for (final offer in findExchangeRewardOffers(
+        currency,
+        controller.preferences.exchangeSearch,
+      ))
+        offer.route.id,
+    };
+    final quotes = controller.exchangeQuotes.where(
+      (quote) =>
+          matchingRoutes.isEmpty || matchingRoutes.contains(quote.route.id),
+    );
     final repeatable =
         quotes.where((quote) => quote.route.limit.isRepeatable).toList()..sort(
           (a, b) => (b.displayQuote.valuePerCurrency ?? -1).compareTo(
             a.displayQuote.valuePerCurrency ?? -1,
           ),
         );
-    final limited = quotes
-        .where((quote) => !quote.route.limit.isRepeatable)
-        .toList();
-    final identity = LayoutBuilder(
-      key: const ValueKey('exchange-identity'),
-      builder: (context, constraints) {
-        final heading = Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final limited =
+        quotes.where((quote) => !quote.route.limit.isRepeatable).toList()..sort(
+          (a, b) => (b.displayQuote.valuePerCurrency ?? -1).compareTo(
+            a.displayQuote.valuePerCurrency ?? -1,
+          ),
+        );
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        final textScale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        final layout = ExchangeBrowserLayout(bounds.biggest, textScale);
+        final wide = layout.wide;
+        final browserHeight = (bounds.maxHeight * .42).clamp(
+          200.0 * textScale,
+          318.0 * textScale,
+        );
+        final browser = _ExchangeCurrencyBrowser(
+          key: _browser,
+          controller: controller,
+          onSelected: (currency) =>
+              _select(currency, wide ? 0 : browserHeight + 16),
+        );
+        final details = ListView(
+          key: PageStorageKey('exchange-${currency.id}'),
+          controller: _detailsScroll,
+          primary: false,
           children: [
-            OpportunityItemRegion(
-              controller: controller,
-              name: currency.item.name,
-              stableId: 'exchange-selected:${currency.id}',
-              child: _exchangeIcon(controller, currency.item, 48),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  OpportunityCopyName(
-                    name: currency.item.name,
-                    style: spec.typography.section.copyWith(fontSize: 24),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(currency.sourceActivity, style: spec.typography.meta),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            _info(context, 'About ${currency.item.name}', [
-              currency.sourceActivity,
-              ...currency.notes,
-              if (currency.item.vendorSellPrice case final price?)
-                'You can sell this item to an NPC for ${_quantity(price.toDouble())} silver each.',
-            ], sources: currency.sources),
-          ],
-        );
-        final balance = _numberInput(
-          'You have',
-          controller.owned.toDouble(),
-          (value) =>
-              controller.change((p) => p.owned[currency.id] = value.toInt()),
-          width: 150 * MediaQuery.textScalerOf(context).scale(14) / 14,
-          integer: true,
-        );
-        if (constraints.maxWidth >=
-            680 * MediaQuery.textScalerOf(context).scale(14) / 14) {
-          return Row(
-            children: [
-              Expanded(child: heading),
-              const SizedBox(width: 36),
-              balance,
+            if (!wide) ...[
+              SizedBox(height: browserHeight, child: browser),
+              const SizedBox(height: 16),
             ],
-          );
-        }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [heading, const SizedBox(height: 18), balance],
-        );
-      },
-    );
-    return ListView(
-      key: PageStorageKey('exchange-${currency.id}'),
-      children: [
-        OpportunitySurface(
-          key: const ValueKey('exchange-toolbar'),
-          role: AppSurfaceRole.panel,
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              identity,
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerLeft,
-                child: _ExchangeCurrencyChooser(controller: controller),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        _DeskSection(
-          title: 'Repeatable',
-          meta: '${repeatable.length}',
-          trailing: _info(context, 'Exchange value', [
-            'Each card is a different way to use the same items. Do not add their values together.',
-            'Value is what you receive after selling the reward. It is not crafting profit.',
-            'Values are per item. Enter a balance only if you want totals.',
-            'Only whole exchanges count. Leftover items stay in your balance.',
-            'Market rewards use the listing price after tax. NPC rewards use their shop value.',
-            'Limited exchanges need you to confirm how many are still available. The app cannot read your account.',
-          ]),
-        ),
-        const SizedBox(height: 10),
-        _wrappedCards(
-          context,
-          repeatable
-              .map(
-                (quote) => _ExchangeCard(controller: controller, quote: quote),
-              )
-              .toList(),
-        ),
-        if (limited.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          _DeskSection(
-            title: 'Limited',
-            meta: 'Check your remaining exchanges',
-          ),
-          const SizedBox(height: 10),
-          _wrappedCards(
-            context,
-            limited
-                .map(
-                  (quote) =>
-                      _ExchangeCard(controller: controller, quote: quote),
-                )
-                .toList(),
-          ),
-        ],
-        const SizedBox(height: 12),
-      ],
-    );
-  }
-}
-
-class _ExchangeCurrencyChooser extends StatelessWidget {
-  const _ExchangeCurrencyChooser({required this.controller});
-  final OpportunitiesController controller;
-
-  @override
-  Widget build(BuildContext context) => AnchoredPopover(
-    overlayId: 'exchange-currency',
-    preferredWidth: 440,
-    maximumHeight: 510,
-    popoverBuilder: (context, close) => AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final search = controller.preferences.exchangeSearch
-            .trim()
-            .toLowerCase();
-        final items = exchangeCatalog
-            .where(
-              (currency) =>
-                  search.isEmpty ||
-                  currency.item.name.toLowerCase().contains(search),
-            )
-            .toList();
-        return OpportunitySurface(
-          role: AppSurfaceRole.popup,
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _TextInput(
-                key: const ValueKey('exchange-search'),
-                label: 'Find an exchange item',
-                value: controller.preferences.exchangeSearch,
-                onChanged: (value) =>
-                    controller.change((p) => p.exchangeSearch = value),
-                prefix: const Icon(Icons.search, size: 18),
-              ),
-              const SizedBox(height: 10),
-              Flexible(
-                child: ListView.separated(
-                  key: const ValueKey('exchange-currency-picker'),
-                  shrinkWrap: true,
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 4),
-                  itemBuilder: (context, index) {
-                    final currency = items[index];
-                    return OpportunityButton(
-                      key: ValueKey('exchange-currency-${currency.id}'),
-                      role: AppButtonRole.infoChip,
-                      selected: currency.id == controller.currency.id,
-                      semanticLabel: currency.item.name,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      onPressed: () {
-                        controller.change((p) => p.currencyId = currency.id);
-                        close();
-                      },
-                      child: Row(
-                        children: [
-                          _exchangeIcon(controller, currency.item, 36),
-                          const SizedBox(width: 12),
-                          Expanded(child: Text(currency.item.name)),
-                          if (currency.id == controller.currency.id)
-                            const Icon(Icons.check, size: 18),
-                        ],
-                      ),
-                    );
-                  },
+            _ExchangeCurrencyHeader(controller: controller, currency: currency),
+            const SizedBox(height: 20),
+            if (repeatable.isNotEmpty || limited.isEmpty) ...[
+              _DeskSection(
+                title: 'Repeatable',
+                meta: '${repeatable.length} · Highest silver per item first',
+                trailing: OpportunityButton.icon(
+                  icon: const Icon(Icons.info_outline, size: 19),
+                  semanticLabel: 'Exchange value',
+                  onPressed: () => _exchangeValueGuide(context),
                 ),
               ),
+              const SizedBox(height: 10),
+              _wrappedCards(
+                context,
+                repeatable
+                    .map(
+                      (quote) =>
+                          _ExchangeCard(controller: controller, quote: quote),
+                    )
+                    .toList(),
+              ),
             ],
-          ),
+            if (limited.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              _DeskSection(
+                title: 'Limited',
+                meta: 'Check your remaining exchanges',
+              ),
+              const SizedBox(height: 10),
+              _wrappedCards(
+                context,
+                limited
+                    .map(
+                      (quote) =>
+                          _ExchangeCard(controller: controller, quote: quote),
+                    )
+                    .toList(),
+              ),
+            ],
+            const SizedBox(height: 12),
+          ],
+        );
+        if (!wide) return details;
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(width: layout.browserWidth, child: browser),
+            SizedBox(width: layout.gap),
+            Expanded(child: details),
+          ],
         );
       },
-    ),
-    anchorBuilder: (context, toggle, showing) => OpportunityButton(
-      key: const ValueKey('exchange-choose-item'),
-      role: AppButtonRole.infoChip,
-      selected: showing,
-      onPressed: toggle,
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('Change item'),
-          SizedBox(width: 8),
-          Icon(Icons.expand_more, size: 18),
-        ],
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _DeskSection extends StatelessWidget {
@@ -1110,7 +1086,13 @@ class _ExchangeCard extends StatelessWidget {
                                   const SizedBox(width: 10),
                                   Expanded(
                                     child: reward.item == null
-                                        ? OpportunityCopyName(name: reward.name)
+                                        ? itemNameWithVendor(
+                                            controller.modeController,
+                                            reward.name,
+                                            OpportunityCopyName(
+                                              name: reward.name,
+                                            ),
+                                          )
                                         : _exchangeName(
                                             controller,
                                             reward.item!,
@@ -1293,27 +1275,6 @@ String _exchangeValueHelp(ExchangeQuote quote) {
       : 'After market tax, using the current selling price.';
   return '$basis $sale';
 }
-
-Widget _switches(
-  BuildContext context,
-  List<(String, bool, VoidCallback)> choices, {
-  bool enabled = true,
-  double minimumHeight = 38,
-}) => Wrap(
-  spacing: 6,
-  runSpacing: 6,
-  children: [
-    for (final choice in choices)
-      OpportunityButton.label(
-        choice.$1,
-        selected: choice.$2,
-        role: AppButtonRole.optionPill,
-        minimumSize: Size(0, minimumHeight),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        onPressed: enabled ? choice.$3 : null,
-      ),
-  ],
-);
 
 Widget _itemIcon(
   OpportunitiesController controller,
@@ -1717,7 +1678,6 @@ Widget _cardList(
   double minimumCardWidth = 420,
   double maximumCardWidth = 560,
   int maximumColumns = 3,
-  bool independentColumns = false,
 }) => LayoutBuilder(
   builder: (context, constraints) {
     final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
@@ -1747,75 +1707,36 @@ Widget _cardList(
           SliverToBoxAdapter(child: header),
           SliverPadding(
             padding: EdgeInsets.fromLTRB(sidePadding, 1, sidePadding, 20),
-            sliver: independentColumns && gridColumns > 0
-                ? SliverCrossAxisGroup(
-                    slivers: [
+            sliver: SliverList(
+              delegate: SliverChildBuilderDelegate(
+                (context, row) => Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       for (var column = 0; column < gridColumns; column++) ...[
-                        if (column > 0)
-                          const SliverConstrainedCrossAxis(
-                            maxExtent: 14,
-                            sliver: SliverToBoxAdapter(
-                              child: SizedBox.shrink(),
-                            ),
-                          ),
-                        SliverCrossAxisExpanded(
-                          flex: 1,
-                          sliver: SliverList.builder(
-                            itemCount: ((count - column) / columns).ceil(),
-                            itemBuilder: (context, row) {
-                              final index = row * columns + column;
-                              return Padding(
-                                padding: const EdgeInsets.only(bottom: 14),
-                                child: Semantics(
-                                  sortKey: OrdinalSortKey(index.toDouble()),
-                                  child: FocusTraversalOrder(
-                                    order: NumericFocusOrder(index.toDouble()),
-                                    child: builder(index),
+                        if (column > 0) const SizedBox(width: 14),
+                        SizedBox(
+                          width: cardWidth,
+                          child: row * columns + column < count
+                              ? Align(
+                                  alignment: Alignment.topLeft,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: maximumCardWidth * scale,
+                                    ),
+                                    child: builder(row * columns + column),
                                   ),
-                                ),
-                              );
-                            },
-                          ),
+                                )
+                              : const SizedBox.shrink(),
                         ),
                       ],
                     ],
-                  )
-                : SliverList(
-                    delegate: SliverChildBuilderDelegate(
-                      (context, row) => Padding(
-                        padding: const EdgeInsets.only(bottom: 14),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (
-                              var column = 0;
-                              column < gridColumns;
-                              column++
-                            ) ...[
-                              if (column > 0) const SizedBox(width: 14),
-                              SizedBox(
-                                width: cardWidth,
-                                child: row * columns + column < count
-                                    ? Align(
-                                        alignment: Alignment.topLeft,
-                                        child: ConstrainedBox(
-                                          constraints: BoxConstraints(
-                                            maxWidth: maximumCardWidth * scale,
-                                          ),
-                                          child: builder(
-                                            row * columns + column,
-                                          ),
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      childCount: (count / columns).ceil(),
-                    ),
                   ),
+                ),
+                childCount: (count / columns).ceil(),
+              ),
+            ),
           ),
         ],
       ),
@@ -1968,6 +1889,14 @@ class _TextInputState extends State<_TextInput> {
           semanticLabel: widget.label,
           flat: true,
           prefixIcon: widget.prefix,
+          suffixIcon: AppSearchClear(
+            controller: text,
+            onClear: () {
+              text.clear();
+              _changed('');
+              focus.requestFocus();
+            },
+          ),
           onChanged: _changed,
           keyboardType: TextInputType.text,
           minimumHeight: 40,
@@ -1987,46 +1916,26 @@ class _TextInputState extends State<_TextInput> {
   );
 }
 
-Widget _info(
-  BuildContext context,
-  String title,
-  List<String> paragraphs, {
-  List<ExchangeSource> sources = const [],
-}) => OpportunityButton.icon(
-  icon: const Icon(Icons.info_outline, size: 19),
-  semanticLabel: title,
-  onPressed: () => _dialog(
-    context,
-    title,
-    (context) => Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final text in paragraphs)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(text),
-          ),
-        _sources(sources),
-      ],
-    ),
-  ),
-);
-
-Widget _sources(List<ExchangeSource> sources) => Builder(
-  builder: (context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final source in sources)
-        OpportunityButton.label(
-          source.label,
-          role: AppButtonRole.infoChip,
-          onPressed: () => unawaited(_openSource(context, source.url)),
+Widget _info(BuildContext context, String title, List<String> paragraphs) =>
+    OpportunityButton.icon(
+      icon: const Icon(Icons.info_outline, size: 19),
+      semanticLabel: title,
+      onPressed: () => _dialog(
+        context,
+        title,
+        (context) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            for (final text in paragraphs)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(text),
+              ),
+          ],
         ),
-    ],
-  ),
-);
+      ),
+    );
 
 Future<void> _openSource(BuildContext context, String url) async {
   final uri = Uri.tryParse(url);
@@ -2046,10 +1955,17 @@ Future<void> _openSource(BuildContext context, String url) async {
   }
 }
 
+Widget _opportunityRegion(OpportunitiesController controller) =>
+    MarketRegionSelector(
+      region: controller.preferences.region,
+      onChanged: (region) => controller.change((p) => p.region = region),
+    );
+
 Future<void> _dialog(
   BuildContext context,
   String title,
   WidgetBuilder body, {
+  OpportunitiesController? stockController,
   Widget? icon,
   String? copyTitleName,
   Widget Function(BuildContext)? titleBuilder,
@@ -2104,6 +2020,11 @@ Future<void> _dialog(
                                 style: ItemDetailStyle.title(spec),
                               )),
                   ),
+                  if (stockController != null)
+                    AnimatedBuilder(
+                      animation: stockController,
+                      builder: (_, _) => _opportunityRegion(stockController),
+                    ),
                   OpportunityButton.icon(
                     icon: const Icon(Icons.close, size: 20),
                     semanticLabel: 'Close',
@@ -2265,6 +2186,7 @@ Future<void> _craftDetails(
           },
         ),
       ),
+      stockController: controller,
       scrollBody: false,
       maxWidth: bestUse == null ? 1280 : 1000,
       onBack: goBack,
@@ -2306,9 +2228,13 @@ Future<void> _craftDetails(
                             ),
                             const SizedBox(width: 12),
                             Expanded(
-                              child: OpportunityCopyName(
-                                name: page.itemName,
-                                style: ItemDetailStyle.title(spec),
+                              child: itemNameWithVendor(
+                                controller.modeController,
+                                page.itemName,
+                                OpportunityCopyName(
+                                  name: page.itemName,
+                                  style: ItemDetailStyle.title(spec),
+                                ),
                               ),
                             ),
                           ],
@@ -2457,6 +2383,7 @@ Widget _craftCalculationBody(
   OpportunityRecipeInspection? inspection,
   Set<String> substituteGroups = const {},
   ValueChanged<OpportunityIngredientQuote>? onSubstitutes,
+  Widget? Function(OpportunityIngredientQuote)? qualityChoiceBuilder,
   bool allowInventory = true,
   bool compact = false,
   OpportunityBestUseQuote? bestUse,
@@ -2557,11 +2484,15 @@ Widget _craftCalculationBody(
                               runSpacing: 3,
                               crossAxisAlignment: WrapCrossAlignment.center,
                               children: [
-                                OpportunityCopyName(
-                                  name: ingredient.name,
-                                  style: spec.typography.body.copyWith(
-                                    fontSize: compact ? 16 : 18,
-                                    fontWeight: FontWeight.w600,
+                                itemNameWithVendor(
+                                  controller.modeController,
+                                  ingredient.name,
+                                  OpportunityCopyName(
+                                    name: ingredient.name,
+                                    style: spec.typography.body.copyWith(
+                                      fontSize: compact ? 16 : 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                                 Text(
@@ -2576,18 +2507,16 @@ Widget _craftCalculationBody(
                                       substituteGroups.contains,
                                     )) ...[
                                   const SizedBox(width: 6),
-                                  OpportunityButton.icon(
-                                    key: ValueKey(
-                                      'ingredient-substitutes:${ingredient.name}',
-                                    ),
-                                    icon: const AppVectorGlyph(
-                                      'swap',
-                                      size: 19,
-                                    ),
-                                    semanticLabel:
-                                        'Substitutes for ${ingredient.name}',
-                                    onPressed: () => onSubstitutes(ingredient),
-                                  ),
+                                  qualityChoiceBuilder?.call(ingredient) ??
+                                      AppSubstituteButton(
+                                        key: ValueKey(
+                                          'ingredient-substitutes:${ingredient.name}',
+                                        ),
+                                        semanticLabel:
+                                            'Substitutes for ${ingredient.name}',
+                                        onPressed: () =>
+                                            onSubstitutes(ingredient),
+                                      ),
                                 ],
                               ],
                             ),
@@ -3373,6 +3302,47 @@ class _IngredientRecipeViewState extends State<_IngredientRecipeView> {
                 .where((entry) => entry.value.length > 1)
                 .map((entry) => entry.key)
                 .toSet(),
+            qualityChoiceBuilder: (input) {
+              // A merged row may represent several different choices. Keep its
+              // full chooser; a single elixir slot uses the shared grade cards.
+              if (input.originalNames.length != 1 ||
+                  recipeHasAuthoritativeQualityVariants(selected.itemName)) {
+                return null;
+              }
+              final original = input.originalNames.single;
+              final pair = widget.controller.catalog.elixirQualityPair([
+                for (final option
+                    in candidates[original]?.values ??
+                        const <OpportunityIngredientQuote>[])
+                  (name: option.name, quantity: option.quantityPerCraft),
+              ]);
+              if (pair == null) return null;
+              return Wrap(
+                spacing: 4,
+                children: [
+                  for (final grade in [
+                    ('normal', 'Green', pair.normal),
+                    ('blue', 'Blue', pair.blue),
+                  ])
+                    QualityGradeButton(
+                      key: ValueKey('opportunity-grade:$original:${grade.$1}'),
+                      label: grade.$2,
+                      grade: grade.$1,
+                      normalIsBlueFamily: true,
+                      selected:
+                          input.name == grade.$3 &&
+                          !selected.allocations.containsKey(original),
+                      onPressed: () {
+                        setState(() {
+                          selected.allocations.remove(original);
+                          selected.choices[original] = grade.$3;
+                        });
+                        widget.edits.value++;
+                      },
+                    ),
+                ],
+              );
+            },
             onSubstitutes: (input) async {
               for (final original in input.originalNames.where(
                 (name) => (candidates[name]?.length ?? 0) > 1,
@@ -3743,7 +3713,7 @@ Widget _marketTimestamp(
   return AppTooltip(
     message: first == null
         ? 'Refresh to load prices and stock.'
-        : 'Oldest price check: ${_date(first)}\nLatest price check: ${_date(last)}\nShared across tabs for five minutes. While you stay in Opportunities, data is reused for 30 minutes and checked only when needed. Buy/sell orders keep their own check date.',
+        : 'Oldest price check: ${_date(first)}\nLatest price check: ${_date(last)}\nShared across tabs for one hour per session. Buy/sell orders keep their own check date.',
     child: Text(
       first == null ? 'Prices not loaded' : 'Prices from ${_date(first)}',
       key: const ValueKey('opportunities-market-timestamp'),
@@ -3850,11 +3820,15 @@ Future<void> _exchangeDetails(
                       const SizedBox(width: 10),
                       Expanded(
                         child: reward.item == null
-                            ? OpportunityCopyName(
-                                name: reward.name,
-                                displayLabel:
-                                    '${reward.name} ×${_quantity(reward.quantity)}',
-                                style: ItemDetailStyle.recipe(spec),
+                            ? itemNameWithVendor(
+                                controller.modeController,
+                                reward.name,
+                                OpportunityCopyName(
+                                  name: reward.name,
+                                  displayLabel:
+                                      '${reward.name} ×${_quantity(reward.quantity)}',
+                                  style: ItemDetailStyle.recipe(spec),
+                                ),
                               )
                             : _exchangeName(
                                 controller,
@@ -3877,26 +3851,38 @@ Future<void> _exchangeDetails(
                 ).copyWith(fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (
-                    var count = 0;
-                    count <= (route.limit.maximum ?? 1);
-                    count++
-                  )
-                    OpportunityButton.label(
-                      '$count',
-                      selected:
-                          controller.preferences.remainingLimits[route.id] ==
-                          count,
-                      onPressed: () => controller.change(
-                        (p) => p.remainingLimits[route.id] = count,
+              if (route.limit.maximum == null || route.limit.maximum! > 10)
+                _numberInput(
+                  'Remaining',
+                  (controller.preferences.remainingLimits[route.id] ?? 0)
+                      .toDouble(),
+                  (v) => controller.change(
+                    (p) => p.remainingLimits[route.id] = v.toInt(),
+                  ),
+                  integer: true,
+                  maximum: (route.limit.maximum ?? 1000000000).toDouble(),
+                )
+              else
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    for (
+                      var count = 0;
+                      count <= (route.limit.maximum ?? 1);
+                      count++
+                    )
+                      OpportunityButton.label(
+                        '$count',
+                        selected:
+                            controller.preferences.remainingLimits[route.id] ==
+                            count,
+                        onPressed: () => controller.change(
+                          (p) => p.remainingLimits[route.id] = count,
+                        ),
                       ),
-                    ),
-                ],
-              ),
+                  ],
+                ),
               const SizedBox(height: 8),
               Text('For this session', style: spec.typography.meta),
             ],
@@ -3964,11 +3950,15 @@ Future<void> _exchangeDetails(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (route.rewards.length > 1) ...[
-                        OpportunityCopyName(
-                          name: reward.name,
-                          style: ItemDetailStyle.ingredient(
-                            spec,
-                          ).copyWith(fontWeight: FontWeight.w700),
+                        itemNameWithVendor(
+                          controller.modeController,
+                          reward.name,
+                          OpportunityCopyName(
+                            name: reward.name,
+                            style: ItemDetailStyle.ingredient(
+                              spec,
+                            ).copyWith(fontWeight: FontWeight.w700),
+                          ),
                         ),
                         const SizedBox(height: 8),
                       ],
@@ -3986,6 +3976,7 @@ Future<void> _exchangeDetails(
         );
       },
     ),
+    stockController: controller,
     maxWidth: 700,
     copyTitleName:
         initial.route.rewardContainer?.name ??
@@ -4046,18 +4037,11 @@ Future<void> _taxDialog(
             runSpacing: 10,
             children: [
               Text('Region', style: spec.typography.body),
-              _switches(context, [
-                (
-                  'EU',
-                  controller.preferences.region == 'eu',
-                  () => controller.change((p) => p.region = 'eu'),
-                ),
-                (
-                  'NA',
-                  controller.preferences.region == 'na',
-                  () => controller.change((p) => p.region = 'na'),
-                ),
-              ]),
+              MarketRegionSelector(
+                region: controller.preferences.region,
+                onChanged: (region) =>
+                    controller.change((p) => p.region = region),
+              ),
             ],
           ),
           const SizedBox(height: 20),

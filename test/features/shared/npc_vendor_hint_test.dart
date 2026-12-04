@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:bdo_craft_planner_flutter/data/catalog/bundled_catalog_parser.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/npc_source_marker.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/gestures.dart';
@@ -30,8 +32,7 @@ void main() {
             rule.canonicalName,
         for (final mode in app.modes.values)
           for (final recipe in mode.recipes.values)
-            if (recipe.npcPrice > 0 ||
-                (recipe.vendor ?? '').trim().isNotEmpty)
+            if (recipe.npcPrice > 0 || (recipe.vendor ?? '').trim().isNotEmpty)
               recipe.name,
       };
       var checked = 0;
@@ -52,7 +53,7 @@ void main() {
         }
         expect(npcVendorHint(mode, 'Base Sauce'), 'Food Vendor or Innkeeper');
         expect(npcVendorHint(mode, 'base sauce'), 'Food Vendor or Innkeeper');
-        expect(mode.resolveItemSource('Base Sauce').npcPrice, 0);
+        expect(mode.resolveItemSource('Base Sauce').npcPrice, 40);
         expect(npcVendorHint(mode, 'Milk'), isNull);
         expect(npcVendorHint(mode, 'Corn'), isNull);
         expect(npcVendorHint(mode, 'Paprika'), contains('Milano Belucci'));
@@ -60,6 +61,18 @@ void main() {
       }
       expect(checked, greaterThan(100));
       expect(app.documentSnapshot.toJson(), before);
+      final mode = app.modes[CraftMode.cooking]!;
+      expect(npcVendorHint(mode, 'Corn'), isNull);
+      mode.updateState(
+        (state) => state.copyWith(
+          ingredientMeta: {
+            ...state.ingredientMeta,
+            'Corn': IngredientMetadata(vendor: 'Example vendor'),
+          },
+        ),
+      );
+      expect(npcVendorHint(mode, 'Corn'), 'Example vendor');
+      expect(mode.resolveItemSource('Corn').npcPrice, 0);
       // The count is evidence of display coverage, not a new game-data audit.
       // ignore: avoid_print
       print(

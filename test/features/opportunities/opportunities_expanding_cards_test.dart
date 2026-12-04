@@ -477,77 +477,90 @@ void main() {
     }
   });
 
-  testWidgets(
-    'one expansion, independent columns, sorted position and scrolling',
-    (tester) async {
-      final f = await _fixture(tester, 'sakura-night-garden');
-      try {
-        f.controller.change((p) {
-          p.craftSearch = '';
-          p.craftSort = 'profit';
-        });
-        await _settleCalculation(tester, f.controller);
-        await tester.pumpWidget(_host(f));
-        await _settleImages(tester);
-        final margins = f.controller.visibleQuotes
-            .map(
-              (quote) => OpportunityPerItemQuote(
-                quote,
-                f.controller.craftSaleMode,
-              ).profit,
-            )
-            .whereType<double>()
-            .toList();
-        for (var i = 1; i < margins.length; i++) {
-          expect(margins[i], lessThanOrEqualTo(margins[i - 1]));
-        }
-        final names = f.controller.visibleQuotes
-            .take(4)
-            .map((q) => q.recipeName)
-            .toList();
-        final first = find.byKey(ValueKey('craft-expand-button:${names[0]}'));
-        final second = find.byKey(ValueKey('craft-expand-button:${names[1]}'));
-        final neighborBefore = tester.getRect(_card(names[1]));
-        expect(
-          neighborBefore.left,
-          greaterThan(tester.getRect(_card(names[0])).left),
-        );
-        final initialState = f.controller.appController.documentSnapshot;
-        await tester.tap(first);
-        await tester.pumpAndSettle();
-        expect(tester.getRect(_card(names[1])), neighborBefore);
-        expect(
-          find.byKey(ValueKey('craft-inline-details:${names[0]}')),
-          findsOneWidget,
-        );
-        await tester.tap(second);
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('craft-inline-details:${names[0]}')),
-          findsNothing,
-        );
-        expect(
-          find.byKey(ValueKey('craft-inline-details:${names[1]}')),
-          findsOneWidget,
-        );
-        expect(f.controller.appController.documentSnapshot, same(initialState));
-        await _capture(tester, find.byKey(_captureKey), 'workspace-expanded');
-        await tester.drag(
-          find.byKey(const PageStorageKey('craft-opportunities')),
-          const Offset(0, -900),
-        );
-        await tester.pumpAndSettle();
-        expect(
-          find.byKey(ValueKey('craft-expand-button:${names[0]}')).hitTestable(),
-          findsNothing,
-        );
-        expect(tester.takeException(), isNull);
-        expect(f.transport.requests, 0);
-      } finally {
-        await _dispose(tester, f);
+  testWidgets('one expansion, aligned rows, sorted position and scrolling', (
+    tester,
+  ) async {
+    final f = await _fixture(tester, 'sakura-night-garden');
+    try {
+      f.controller.change((p) {
+        p.craftSearch = '';
+        p.craftSort = 'profit';
+      });
+      await _settleCalculation(tester, f.controller);
+      await tester.pumpWidget(_host(f));
+      await _settleImages(tester);
+      final margins = f.controller.visibleQuotes
+          .map(
+            (quote) => OpportunityPerItemQuote(
+              quote,
+              f.controller.craftSaleMode,
+            ).profit,
+          )
+          .whereType<double>()
+          .toList();
+      for (var i = 1; i < margins.length; i++) {
+        expect(margins[i], lessThanOrEqualTo(margins[i - 1]));
       }
-    },
-  );
+      final names = f.controller.visibleQuotes
+          .take(4)
+          .map((q) => q.recipeName)
+          .toList();
+      final first = find.byKey(ValueKey('craft-expand-button:${names[0]}'));
+      final second = find.byKey(ValueKey('craft-expand-button:${names[1]}'));
+      final neighborBefore = tester.getRect(_card(names[1]));
+      final rects = [
+        for (final quote in f.controller.visibleQuotes.take(12))
+          if (_card(quote.recipeName).evaluate().isNotEmpty)
+            tester.getRect(_card(quote.recipeName)),
+      ];
+      final columns = rects.indexWhere(
+        (rect) => rect.left == rects.first.left,
+        1,
+      );
+      expect(columns, greaterThan(1));
+      expect(rects.length, greaterThanOrEqualTo(columns * 2));
+      for (int index = 0; index < rects.length; index++) {
+        expect(rects[index].top, rects[index - index % columns].top);
+      }
+      expect(
+        neighborBefore.left,
+        greaterThan(tester.getRect(_card(names[0])).left),
+      );
+      final initialState = f.controller.appController.documentSnapshot;
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(_card(names[1])), neighborBefore);
+      expect(
+        find.byKey(ValueKey('craft-inline-details:${names[0]}')),
+        findsOneWidget,
+      );
+      await tester.tap(second);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('craft-inline-details:${names[0]}')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(ValueKey('craft-inline-details:${names[1]}')),
+        findsOneWidget,
+      );
+      expect(f.controller.appController.documentSnapshot, same(initialState));
+      await _capture(tester, find.byKey(_captureKey), 'workspace-expanded');
+      await tester.drag(
+        find.byKey(const PageStorageKey('craft-opportunities')),
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(ValueKey('craft-expand-button:${names[0]}')).hitTestable(),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      expect(f.transport.requests, 0);
+    } finally {
+      await _dispose(tester, f);
+    }
+  });
 
   testWidgets(
     'stock colours stay independent from profit and unknown stays unknown',
