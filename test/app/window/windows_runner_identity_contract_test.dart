@@ -55,7 +55,7 @@ void main() {
     expect(bytes[2], 1);
     expect(bytes[3], 0);
     final count = bytes[4] | (bytes[5] << 8);
-    expect(count, 7);
+    expect(count, 9);
     final sizes = <int>{};
     for (var index = 0; index < count; index++) {
       final offset = 6 + index * 16;
@@ -66,6 +66,6 @@ void main() {
       expect(bytes[offset + 3], 0);
       sizes.add(width);
     }
-    expect(sizes, <int>{16, 24, 32, 48, 64, 128, 256});
+    expect(sizes, <int>{16, 20, 24, 32, 40, 48, 64, 128, 256});
   });
 }

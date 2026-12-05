@@ -8,7 +8,6 @@ import 'package:flutter/material.dart';
 import '../app_identity.dart';
 import '../data/persistence/planner_state_repository.dart';
 import '../domain/market/market_price_gateway.dart';
-import '../domain/state/planner_state.dart' show MarketLoadingSpirit;
 import '../features/fishing/fish_map_workspace.dart';
 import '../features/market/market_spirit_scene.dart';
 import '../features/resource_map/resource_map_workspace.dart';
@@ -667,20 +666,7 @@ class _StartupLoading extends StatelessWidget {
         key: const ValueKey<String>('startup-loading-indicator'),
         liveRegion: true,
         label: 'Loading the complete BDO catalog and planner state',
-        child: const Center(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: MarketSpiritScene(
-                spirit: MarketLoadingSpirit.smoke,
-                openingFrame: AssetImage(
-                  'assets/scenes/market-smoke-opening.webp',
-                ),
-              ),
-            ),
-          ),
-        ),
+        child: const Center(child: ApplicationLoadingSpirit()),
       ),
     );
   }

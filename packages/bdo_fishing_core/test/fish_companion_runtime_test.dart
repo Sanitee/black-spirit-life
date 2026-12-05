@@ -425,32 +425,28 @@ void main() {
     addTearDown(runtimeHost.shutdown);
 
     await tester.pumpWidget(
-      MaterialApp(home: FishCompanionView(runtimeHost: runtimeHost)),
+      MaterialApp(
+        home: FishCompanionView(
+          runtimeHost: runtimeHost,
+          loadingArtwork: const SizedBox(key: Key('chosen-spirit')),
+        ),
+      ),
     );
 
     expect(find.byKey(const Key('fish-companion-starting')), findsOneWidget);
-    expect(
-      find.byKey(const Key('fish-companion-loading-app-icon')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('chosen-spirit')), findsOneWidget);
     final loadingSemantics = tester.widget<Semantics>(
       find.byKey(const Key('fish-companion-loading-semantics')),
     );
     expect(loadingSemantics.excludeSemantics, isTrue);
     expect(find.text('Opening Fish Map…'), findsNothing);
     expect(loadingSemantics.properties.label, 'Opening Fish Map…');
-    final loadingIcon = tester.widget<Image>(
-      find.byKey(const Key('fish-companion-loading-app-icon')),
-    );
-    expect(
-      (loadingIcon.image as AssetImage).assetName,
-      'assets/fish_companion/static/black-spirit-life.png',
-    );
     expect(startCount, 0);
     await runtimeHost.freezeAndFlushForApplicationExit();
     await tester.pump();
     expect(find.text('Closing Fish Map…'), findsNothing);
     expect(find.bySemanticsLabel('Closing Fish Map…'), findsOneWidget);
+    expect(find.byKey(const Key('chosen-spirit')), findsOneWidget);
     expect(find.byKey(const Key('fish-companion-starting')), findsNothing);
     expect(startCount, 0);
     expect(tester.takeException(), isNull);

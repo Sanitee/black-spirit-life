@@ -24,6 +24,8 @@ void main() {
     double textScale = 1,
     double opacity = 60,
     GlobalKey? captureKey,
+    bool statsConfirmed = true,
+    double selectedDropBonus = 0,
     ValueChanged<BairogCalculatorSettings>? onPreview,
     ValueChanged<BairogCalculatorSettings?>? onResult,
     BairogCalculatorSettings initial = const BairogCalculatorSettings(
@@ -56,6 +58,9 @@ void main() {
                     catalog: catalog,
                     initial: initial,
                     onPreview: onPreview,
+                    statsConfirmed: statsConfirmed,
+                    selectedDropBonus: selectedDropBonus,
+                    preparationLabel: 'Buffs',
                   );
                   onResult?.call(result);
                 },
@@ -92,12 +97,10 @@ void main() {
         onResult: (value) => result = value,
       );
       expect(find.text('Your stats'), findsOneWidget);
-      expect(find.text('Base mastery'), findsOneWidget);
-      expect(find.text('Base drop rate %'), findsOneWidget);
-      expect(
-        find.textContaining('Leave out selected buffs and stones.'),
-        findsOneWidget,
-      );
+      expect(find.text('Mastery'), findsOneWidget);
+      expect(find.textContaining('Saved drop bonus 40%'), findsOneWidget);
+      expect(find.byKey(const ValueKey('gathering-setup-gdr')), findsNothing);
+      expect(find.textContaining('copy your mastery'), findsOneWidget);
       expect(find.text('LIGHTSTONES'), findsNothing);
       expect(find.text('ARTIFACTS'), findsNothing);
       expect(find.byKey(const ValueKey('loot-option-afuaru')), findsNothing);
@@ -105,22 +108,18 @@ void main() {
         tester
             .getSize(find.byKey(const ValueKey('gathering-setup-frame')))
             .height,
-        lessThan(420),
+        lessThan(520),
       );
       await tester.enterText(
         find.byKey(const ValueKey('gathering-setup-mastery')),
         '1950',
       );
-      await tester.enterText(
-        find.byKey(const ValueKey('gathering-setup-gdr')),
-        '47.5',
-      );
       expect(previews.last.mastery, 1950);
-      expect(previews.last.gatheringDropRatePercent, 47.5);
+      expect(previews.last.gatheringDropRatePercent, 40);
       await tester.tap(find.text('Save stats'));
       await tester.pumpAndSettle();
       expect(result?.mastery, 1950);
-      expect(result?.gatheringDropRatePercent, 47.5);
+      expect(result?.gatheringDropRatePercent, 40);
       expect(tester.takeException(), isNull);
     },
   );
@@ -165,10 +164,7 @@ void main() {
     final mastery = tester.getRect(
       find.byKey(const ValueKey('gathering-setup-mastery')),
     );
-    final dropRate = tester.getRect(
-      find.byKey(const ValueKey('gathering-setup-gdr')),
-    );
-    expect(dropRate.left - mastery.right, greaterThanOrEqualTo(16));
+    expect(mastery.width, 112);
     expect(
       tester
           .getTopLeft(find.byKey(const ValueKey('gathering-base-stats-note')))
@@ -213,106 +209,110 @@ void main() {
     );
     expect(tester.takeException(), isNull);
   });
-  for (final scale in [1.0, 2.0]) {
-    testWidgets(
-      'Drop-rate help stays readable without changing stats at $scale',
-      (tester) async {
-        final previews = <BairogCalculatorSettings>[];
-        await open(
-          tester,
-          size: const Size(420, 750),
-          textScale: scale,
-          initial: const BairogCalculatorSettings(
-            gatheringDropRatePercent: 47.25,
-          ),
-          onPreview: previews.add,
-        );
-        final field = find.byKey(const ValueKey('gathering-setup-gdr'));
-        final controller = tester.widget<TextField>(field).controller;
-        final help = find.byKey(const ValueKey('gathering-drop-rate-help'));
-        await tester.ensureVisible(help);
-        await tester.pumpAndSettle();
-        final hover = tester.widget<Tooltip>(
-          find.byKey(const ValueKey('gathering-drop-rate-help-hover')),
-        );
-        expect(
-          hover.message,
-          contains('Additional Drop Rate (excluding Mastery)'),
-        );
-        await tester.tap(help);
-        await tester.pumpAndSettle();
-        final popup = find.byKey(
-          const ValueKey('gathering-drop-rate-help-dialog'),
-        );
-        expect(popup, findsOneWidget);
-        expect(tester.widget<AlertDialog>(popup).scrollable, isTrue);
-        expect(
-          find.textContaining('not “Basic Resource Drop Rate”'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('52% with a selected +10% bonus: enter 42%.'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Gathering level is already reflected in Mastery.'),
-          findsOneWidget,
-        );
-        await tester.tap(find.text('Close'));
-        await tester.pumpAndSettle();
-        expect(tester.widget<TextField>(field).controller, same(controller));
-        expect(controller!.text, '47,25');
-        expect(previews, isEmpty);
-        expect(tester.takeException(), isNull);
-      },
-    );
-  }
-  testWidgets('Drop-rate hover and clicked help read clearly at25percent', (
+  testWidgets('Selecting a tool replaces the saved total with its preset', (
     tester,
   ) async {
-    const capture = bool.fromEnvironment('CAPTURE_GATHERING_SETUP');
-    final oldShadows = debugDisableShadows;
-    if (capture) debugDisableShadows = false;
-    try {
-      final key = GlobalKey();
+    BairogCalculatorSettings? saved;
+    final previews = <BairogCalculatorSettings>[];
+    final captureKey = GlobalKey();
+    await open(
+      tester,
+      captureKey: captureKey,
+      selectedDropBonus: 10,
+      onPreview: previews.add,
+      onResult: (value) => saved = value,
+    );
+    Future<void> choose(String name) async {
+      final option = find.byKey(ValueKey('gathering-tool-$name'));
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+    }
+
+    await choose('manos');
+    expect(previews.last.gatheringDropRatePercent, 30);
+    expect(previews.last.mastery, 1800);
+    expect(find.text('40%'), findsOneWidget);
+    expect(find.text('including 10% from Buffs'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
+    if (const bool.fromEnvironment('CAPTURE_GATHERING_SETUP')) {
+      await _captureSetup(tester, captureKey, 'manos-setup');
+    }
+    await choose('demihar');
+    expect(previews.last.gatheringDropRatePercent, 80);
+    expect(previews.last.tool, GatheringTool.demihar);
+    await choose('manual');
+    expect(previews.last.gatheringDropRatePercent, 40);
+    await choose('loggia');
+    await tester.tap(find.text('Save stats'));
+    await tester.pumpAndSettle();
+    final restored = BairogCalculatorSettings.fromJson(saved!.toJson());
+    await open(tester, initial: restored);
+    expect(restored.gatheringDropRatePercent, 30);
+    expect(find.text('Saved'), findsNothing);
+    expect(restored.tool, GatheringTool.loggia);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Fresh setup needs only an equipped mastery number and a tool', (
+    tester,
+  ) async {
+    BairogCalculatorSettings? saved;
+    await open(
+      tester,
+      statsConfirmed: false,
+      initial: const BairogCalculatorSettings(
+        tool: GatheringTool.basic,
+        gatheringDropRatePercent: 0,
+      ),
+      onResult: (value) => saved = value,
+    );
+    expect(find.text('Basic'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
+    expect(find.text('Saved'), findsNothing);
+    final mastery = find.byKey(const ValueKey('gathering-setup-mastery'));
+    expect(tester.widget<TextField>(mastery).controller!.text, isEmpty);
+    await tester.tap(find.byKey(const ValueKey('gathering-tool-manos')));
+    await tester.pumpAndSettle();
+    await tester.enterText(mastery, '725');
+    await tester.tap(find.text('Save stats'));
+    await tester.pumpAndSettle();
+    expect(saved!.mastery, 725);
+    expect(saved!.gatheringDropRatePercent, 30);
+    expect(saved!.tool, GatheringTool.manos);
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('A saved tool keeps its exact bonus and mechanics at $scale', (
+      tester,
+    ) async {
+      final previews = <BairogCalculatorSettings>[];
       await open(
         tester,
-        size: const Size(1500, 950),
-        opacity: 25,
-        captureKey: key,
+        size: const Size(420, 750),
+        textScale: scale,
+        initial: const BairogCalculatorSettings(
+          tool: GatheringTool.demihar,
+          gatheringDropRatePercent: 84.5,
+        ),
+        onPreview: previews.add,
       );
-      final help = find.byKey(const ValueKey('gathering-drop-rate-help'));
-      final mouse = await tester.createGesture(
-        kind: ui.PointerDeviceKind.mouse,
-      );
-      await mouse.addPointer(location: Offset.zero);
-      await mouse.moveTo(tester.getCenter(help));
-      await tester.pump(const Duration(seconds: 1));
-      await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Use “Additional Drop Rate', findRichText: true),
-        findsOneWidget,
-      );
-      if (capture) {
-        await _captureSetup(tester, key, 'stats-drop-rate-hover-opacity25');
-      }
-      await mouse.moveTo(Offset.zero);
-      await mouse.removePointer();
-      await tester.pumpAndSettle();
-      await tester.tap(help);
-      await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('gathering-drop-rate-help-dialog')),
-        findsOneWidget,
-      );
-      if (capture) {
-        await _captureSetup(tester, key, 'stats-drop-rate-help-opacity25');
+      expect(find.textContaining('Saved drop bonus 84,5%'), findsOneWidget);
+      expect(previews, isEmpty);
+      for (final name in ['demihar', 'manual']) {
+        final option = find.byKey(ValueKey('gathering-tool-$name'));
+        await tester.ensureVisible(option);
+        await tester.tap(option);
+        await tester.pumpAndSettle();
+        expect(previews.last.tool, GatheringTool.demihar);
+        expect(
+          previews.last.gatheringDropRatePercent,
+          name == 'demihar' ? 80 : 84.5,
+        );
       }
       expect(tester.takeException(), isNull);
-    } finally {
-      debugDisableShadows = oldShadows;
-    }
-  });
+    });
+  }
   testWidgets('Saved decimal stats survive a dialog Advanced-only change', (
     tester,
   ) async {
@@ -325,13 +325,7 @@ void main() {
       ),
       onPreview: previews.add,
     );
-    expect(
-      tester
-          .widget<TextField>(find.byKey(const ValueKey('gathering-setup-gdr')))
-          .controller!
-          .text,
-      '47,25',
-    );
+    expect(find.textContaining('Saved drop bonus 47,25%'), findsOneWidget);
     await advanced(tester);
     await tester.tap(find.byKey(const ValueKey('minigame-event')));
     expect(previews.last.gatheringDropRatePercent, 47.25);

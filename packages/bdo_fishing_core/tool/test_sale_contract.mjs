@@ -177,7 +177,6 @@ run(`
 check("state.salePlanner.picks.get('1').channel.channel",1);
 check("state.salePlanner.picks.get('2').channel.channel",1);
 check("state.salePlanner.picks.get('3').channel.channel",2);
-check('state.salePlanner.planExceptions',1);
 run("state.salePlanner.market.channel=2; applySalePlan(sessionCatches(synthetic))");
 check("state.salePlanner.picks.get('2').channel.channel",1);
 run("state.salePlanner.planMode='profit'; applySalePlan(sessionCatches(synthetic))");
@@ -190,12 +189,42 @@ check('saleQuoteFor({quotes:{1:100}},synthetic.items[0])',100);
 run(`state.salePlanner.picks.clear();
   state.salePlanner.market.records.get('EU:serendia').forEach(record=>{if(record.itemId===3)record.percentage=null;});
   state.salePlanner.planMode='convenient'; applySalePlan(sessionCatches(synthetic));`);
-check('state.salePlanner.planFallback',true);
 check("state.salePlanner.picks.has('3')",false);
 check('saleAmounts(synthetic,synthetic.items).total',null);
 check('saleCandidateRoutes(sessionCatches(synthetic)[2]).length',0);
 run("state.salePlanner.market.region='NA'; state.salePlanner.picks.clear()");
 check('saleCandidateRoutes(sessionCatches(synthetic)[0]).length',0);
+run(`
+  synthetic.items = [
+    {itemId:1,name:'Blue Bat Star',count:12,unitPrice:16000000},
+    {itemId:2,name:'Silver Beltfish',count:4,unitPrice:80000000},
+    {itemId:3,name:'Yellow Corvina',count:45,unitPrice:8000000}
+  ];
+  const quotes = [
+    {trader:'Bukpo',itemId:1,percentage:123}, {trader:'Bukpo',itemId:2,percentage:128},
+    ...[125,130,130].map((percentage,i)=>({trader:'Unjongga Street',itemId:i+1,percentage}))
+  ].map(row=>({...row,group:'Serendia',channel:3}));
+  const places = [
+    {name:'Bukpo',distance:150,world:{x:4000000,z:1000}},
+    {name:'Unjongga Street',distance:141,world:{x:3600000,z:0}}
+  ];
+  const recalculate = mode => {state.salePlanner.planMode=mode; applySalePlan(sessionCatches(synthetic));};
+  Object.assign(state.salePlanner,{availableOffers:places,travelOrigin:{x:0,z:0},
+    market:{region:'EU',group:'Serendia',channel:3,records:new Map([['EU:serendia',quotes]])}});
+  recalculate('convenient');`);
+check("[...state.salePlanner.picks.values()].every(r=>r.trader==='Unjongga Street' && r.channel.channel===3)",true);
+check("state.salePlanner.picks.size",3);
+run("recalculate('profit')");
+check("[...state.salePlanner.picks.values()].map(r=>r.trader).join(',')",'Bukpo,Bukpo,Unjongga Street');
+run("places[1].distance=150; quotes.push({...quotes[0],itemId:3,percentage:130}); quotes[0].percentage=130; recalculate('convenient')");
+check("state.salePlanner.picks.get('1').trader",'Unjongga Street');
+run("state.salePlanner.travelOrigin={x:5000000,z:0}; recalculate('convenient')");
+check("[...state.salePlanner.picks.values()].every(r=>r.trader==='Bukpo')",true);
+run("quotes.find(r=>r.itemId===2 && r.trader==='Bukpo').percentage=50; recalculate('convenient')");
+check("state.salePlanner.picks.get('2').trader",'Unjongga Street');
+run("for(const r of quotes.filter(r=>r.itemId===3)) r.percentage=null; recalculate('convenient')");
+check("state.salePlanner.picks.has('3')",false);
+check("state.salePlanner.picks.size",2);
 assert.match(html, /id="saleTitle">Selling/);
 assert.match(html, /id="saleTraders"/);
 assert.match(html, /Record estimated sale/);

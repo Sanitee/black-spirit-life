@@ -285,10 +285,7 @@ void main() {
         find.byKey(const ValueKey('inline-stats-mastery')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey('inline-stats-drop-rate')),
-        findsOneWidget,
-      );
+      expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
       expect(
         find.byKey(const ValueKey('inline-stats-advanced')),
         findsOneWidget,

@@ -307,6 +307,11 @@ class _CompanionHomeState extends State<CompanionHome> {
       context: context,
       catalog: catalog,
       initial: previous.baseSettings,
+      statsConfirmed:
+          previous.statsConfirmed || previous.requiresStoneStatReview,
+      selectedDropBonus:
+          _estimateSetup.gatheringDropRatePercent -
+          previous.baseSettings.gatheringDropRatePercent,
       preparationLabel: _hostedFieldDesk ? 'Buffs' : 'Prepare',
       requiresStoneStatReview: previous.requiresStoneStatReview,
       onPreview: (draft) {

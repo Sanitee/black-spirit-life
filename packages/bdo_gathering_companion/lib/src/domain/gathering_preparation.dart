@@ -25,9 +25,7 @@ const gatheringExtraProcPetIds = <String>{
 /// part of those user-entered base values. Other calculator inputs are retained.
 class GatheringPreparation {
   GatheringPreparation({
-    BairogCalculatorSettings baseSettings = const BairogCalculatorSettings(
-      enabledExpenseItemIds: {},
-    ),
+    BairogCalculatorSettings baseSettings = _startingSettings,
     Iterable<String> buffIds = const [],
     Iterable<String> petIds = const [],
     this.statsConfirmed = false,
@@ -37,6 +35,11 @@ class GatheringPreparation {
        petIds = _immutableIds(petIds);
 
   static const schemaVersion = 2;
+  static const _startingSettings = BairogCalculatorSettings(
+    tool: GatheringTool.basic,
+    gatheringDropRatePercent: 0,
+    enabledExpenseItemIds: {},
+  );
 
   final BairogCalculatorSettings baseSettings;
   final Set<String> buffIds;
@@ -58,7 +61,7 @@ class GatheringPreparation {
     final legacy = preferences[_legacyEstimatePreferenceKey];
     final base = legacy is Map
         ? BairogCalculatorSettings.fromJson(Map<String, dynamic>.from(legacy))
-        : const BairogCalculatorSettings(enabledExpenseItemIds: {});
+        : _startingSettings;
     // Legacy totals may already include buffs. Never select a starter preset or
     // infer which mastery/drop bonuses to subtract. Only an already-enabled,
     // energy-only expense can be represented without altering those totals.

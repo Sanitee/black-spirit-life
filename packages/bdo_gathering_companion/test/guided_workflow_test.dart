@@ -1,4 +1,3 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:bdo_gathering_companion/domain/models.dart';
@@ -200,27 +199,29 @@ void main() {
       final mastery = keyed('inline-stats-mastery');
       final dropRate = keyed('inline-stats-drop-rate');
       expect(tester.widget<TextField>(mastery).controller!.text, '');
-      expect(tester.widget<TextField>(dropRate).controller!.text, '');
+      expect(dropRate, findsNothing);
       expectActionsEnabled(true);
-      final before = jsonEncode(store.preferences);
-
       await tester.enterText(mastery, '1735');
       await tester.pumpAndSettle();
-      expectActionsEnabled(false);
-      expect(jsonEncode(store.preferences), before);
+      expectActionsEnabled(true);
+      expect(
+        GatheringPreparation.fromPreferences(
+          store.preferences,
+        ).baseSettings.mastery,
+        1735,
+      );
       await tap('workflow-spots');
       await tap('workflow-prepare');
-      expect(tester.widget<TextField>(mastery).controller!.text, '1735');
-      expect(tester.widget<TextField>(dropRate).controller!.text, '');
-      expectActionsEnabled(false);
+      expect(tester.widget<TextField>(mastery).controller!.text, '1.735');
+      expect(dropRate, findsNothing);
+      expectActionsEnabled(true);
 
-      await tester.enterText(dropRate, '47');
-      await tester.pumpAndSettle();
+      await tap('gathering-tool-manos');
       expectActionsEnabled(true);
       final confirmed = GatheringPreparation.fromPreferences(store.preferences);
       expect(confirmed.statsConfirmed, isTrue);
       expect(confirmed.baseSettings.mastery, 1735);
-      expect(confirmed.baseSettings.gatheringDropRatePercent, 47);
+      expect(confirmed.baseSettings.gatheringDropRatePercent, 30);
 
       await tester.enterText(mastery, '3001');
       await tester.pumpAndSettle();
@@ -231,7 +232,7 @@ void main() {
       );
       await tap('inline-stats-reset');
       expect(tester.widget<TextField>(mastery).controller!.text, '1.735');
-      expect(tester.widget<TextField>(dropRate).controller!.text, '47');
+      expect(dropRate, findsNothing);
       expectActionsEnabled(true);
 
       await tap('preparation-lightstones-buff-yawning-hedgehog');
@@ -240,9 +241,9 @@ void main() {
       expect(buffed.buffIds, contains('buff-yawning-hedgehog'));
       final effective = buffed.effectiveSettings(catalog);
       expect(effective.mastery, greaterThan(1735));
-      expect(effective.gatheringDropRatePercent, greaterThan(47));
+      expect(effective.gatheringDropRatePercent, greaterThan(30));
       expect(tester.widget<TextField>(mastery).controller!.text, '1.735');
-      expect(tester.widget<TextField>(dropRate).controller!.text, '47');
+      expect(dropRate, findsNothing);
 
       await tap('record-results');
       expect(findActionHint('Pause timer'), findsNothing);
@@ -260,7 +261,7 @@ void main() {
         objectMap(snapshot['profile']),
       );
       expect(recordedProfile.baseSettings.mastery, 1735);
-      expect(recordedProfile.baseSettings.gatheringDropRatePercent, 47);
+      expect(recordedProfile.baseSettings.gatheringDropRatePercent, 30);
       expect(
         objectMap(snapshot['effectiveSettings'])['mastery'],
         effective.mastery,

@@ -312,11 +312,12 @@ void main() {
           final originalPreferences = jsonEncode(store.preferences);
           await tap(tester, 'open-gathering-setup');
           await tester.enterText(keyed('gathering-setup-mastery'), '1800');
-          await tester.enterText(keyed('gathering-setup-gdr'), '40');
+          await tap(tester, 'gathering-tool-manos');
           await tester.pumpAndSettle();
           final editedBase = profile.baseSettings.copyWith(
             mastery: 1800,
-            gatheringDropRatePercent: 40,
+            gatheringDropRatePercent: 30,
+            tool: GatheringTool.manos,
           );
           expect(expectProjection(editedBase), isNot(initialValue));
           expect(
@@ -333,7 +334,7 @@ void main() {
 
           await tap(tester, 'open-gathering-setup');
           await tester.enterText(keyed('gathering-setup-mastery'), '1800');
-          await tester.enterText(keyed('gathering-setup-gdr'), '40');
+          await tap(tester, 'gathering-tool-manos');
           await tap(tester, 'apply-gathering-setup');
           final saved = GatheringPreparation.fromPreferences(
             store.preferences,

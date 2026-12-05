@@ -58,6 +58,8 @@ Future<BairogCalculatorSettings?> showGatheringSetupDialog({
   required Catalog catalog,
   required BairogCalculatorSettings initial,
   ValueChanged<BairogCalculatorSettings>? onPreview,
+  bool statsConfirmed = true,
+  double selectedDropBonus = 0,
   String preparationLabel = 'Prepare',
   bool requiresStoneStatReview = false,
 }) => showDialog<BairogCalculatorSettings>(
@@ -67,6 +69,8 @@ Future<BairogCalculatorSettings?> showGatheringSetupDialog({
     catalog: catalog,
     initial: initial,
     onPreview: onPreview,
+    statsConfirmed: statsConfirmed,
+    selectedDropBonus: selectedDropBonus,
     preparationLabel: preparationLabel,
     requiresStoneStatReview: requiresStoneStatReview,
   ),
@@ -77,6 +81,7 @@ class _GatheringSetupDialog extends StatefulWidget {
     required this.catalog,
     required this.initial,
     this.onPreview,
+    this.selectedDropBonus = 0,
     this.inline = false,
     this.effectiveSettings,
     this.statsConfirmed = true,
@@ -101,6 +106,7 @@ class _GatheringSetupDialog extends StatefulWidget {
   final int advancedRequest;
   final ValueChanged<bool>? onAdvancedExpandedChanged;
   final String preparationLabel;
+  final double selectedDropBonus;
   final bool requiresStoneStatReview;
 
   @override
@@ -109,9 +115,10 @@ class _GatheringSetupDialog extends StatefulWidget {
 
 class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   late final TextEditingController _mastery;
-  late final TextEditingController _dropRate;
   late final TextEditingController _energy;
   late final TextEditingController _energyRecovery;
+  late GatheringTool _selectedTool;
+  BairogCalculatorSettings? _savedTool;
   late BairogMinigameMode _minigame;
   late BairogHedgehogTier _hedgehog;
   late bool _agris;
@@ -125,7 +132,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   String? _validationMessage;
   final _advanced = ExpansibleController();
   final _advancedKey = GlobalKey();
-  bool _masteryEntered = false, _dropRateEntered = false;
+  bool _masteryEntered = false;
   bool _lastValidity = true;
   BairogCalculatorSettings? _lastEmitted;
 
@@ -133,15 +140,9 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   void initState() {
     super.initState();
     final initial = widget.initial;
+    _readTool(initial);
     _mastery = TextEditingController(
-      text: widget.inline && !widget.statsConfirmed
-          ? ''
-          : _plainNumber(initial.mastery),
-    );
-    _dropRate = TextEditingController(
-      text: widget.inline && !widget.statsConfirmed
-          ? ''
-          : _plainNumber(initial.gatheringDropRatePercent),
+      text: !widget.statsConfirmed ? '' : _plainNumber(initial.mastery),
     );
     _energy = TextEditingController(text: _plainNumber(initial.yourEnergy));
     _energyRecovery = TextEditingController(
@@ -177,7 +178,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
       final confirmedExternally =
           !oldWidget.statsConfirmed &&
           widget.statsConfirmed &&
-          !(_masteryEntered && _dropRateEntered);
+          !_masteryEntered;
       void sync(
         TextEditingController controller,
         num oldValue,
@@ -186,8 +187,8 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
         bool force = false,
       }) {
         if (!widget.statsConfirmed &&
-            ((controller == _mastery && !_masteryEntered) ||
-                (controller == _dropRate && !_dropRateEntered))) {
+            controller == _mastery &&
+            !_masteryEntered) {
           return;
         }
         if (force || (oldValue != newValue && newValue != echoedValue)) {
@@ -202,13 +203,12 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
         _lastEmitted?.mastery,
         force: confirmedExternally,
       );
-      sync(
-        _dropRate,
-        before.gatheringDropRatePercent,
-        next.gatheringDropRatePercent,
-        _lastEmitted?.gatheringDropRatePercent,
-        force: confirmedExternally,
-      );
+      if ((before.tool != next.tool ||
+              before.gatheringDropRatePercent !=
+                  next.gatheringDropRatePercent) &&
+          (_tool != next.tool || _baseRate != next.gatheringDropRatePercent)) {
+        _readTool(next);
+      }
       sync(
         _energy,
         before.yourEnergy,
@@ -244,26 +244,22 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
 
   void _resetFields() {
     final initial = widget.initial;
+    _readTool(initial);
     _mastery.text = widget.statsConfirmed ? _plainNumber(initial.mastery) : '';
-    _dropRate.text = widget.statsConfirmed
-        ? _plainNumber(initial.gatheringDropRatePercent)
-        : '';
     _energy.text = _plainNumber(initial.yourEnergy);
     _energyRecovery.text = _plainNumber(
       initial.naturalEnergyRecoveryPerThreeMinutes,
     );
-    _masteryEntered = _dropRateEntered = false;
+    _masteryEntered = false;
     _lastEmitted = null;
     _syncOptions(initial);
   }
 
-  bool get _untouchedOptional =>
+  bool get _masteryIsOptional =>
       widget.inline &&
       !widget.statsConfirmed &&
       !_masteryEntered &&
-      !_dropRateEntered &&
-      _mastery.text.isEmpty &&
-      _dropRate.text.isEmpty;
+      _mastery.text.isEmpty;
 
   void _reportValidityAfterBuild() {
     final valid = _validDraft != null;
@@ -279,7 +275,6 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   @override
   void dispose() {
     _mastery.dispose();
-    _dropRate.dispose();
     _energy.dispose();
     _energyRecovery.dispose();
     _advanced.dispose();
@@ -291,7 +286,6 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
     setState(() {
       _validationMessage = null;
       if (controller == _mastery) _masteryEntered = true;
-      if (controller == _dropRate) _dropRateEntered = true;
     });
     _previewDraft();
   }
@@ -317,25 +311,40 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
       _lastEmitted = draft;
       widget.onStatsChanged?.call(
         draft,
-        widget.statsConfirmed || (_masteryEntered && _dropRateEntered),
+        widget.statsConfirmed || _masteryEntered,
       );
     }
   }
 
+  // Older profiles can contain an exact manual total or a tool plus extra gear.
+  // Keep that reading until the player explicitly chooses a tool preset.
+  void _readTool(BairogCalculatorSettings settings) {
+    final custom =
+        settings.tool == GatheringTool.manual ||
+        settings.gatheringDropRatePercent != settings.tool.bonus;
+    _savedTool = custom ? settings : null;
+    _selectedTool = custom ? GatheringTool.manual : settings.tool;
+  }
+
+  GatheringTool get _tool =>
+      _selectedTool == GatheringTool.manual ? _savedTool!.tool : _selectedTool;
+  double get _baseRate => _selectedTool == GatheringTool.manual
+      ? _savedTool!.gatheringDropRatePercent
+      : _selectedTool.bonus.toDouble();
+
+  void _selectTool(GatheringTool next) {
+    if (next != _selectedTool) _updateDraft(() => _selectedTool = next);
+  }
+
   BairogCalculatorSettings? get _validDraft {
-    final mastery = _untouchedOptional
+    final mastery = _masteryIsOptional
         ? widget.initial.mastery
         : parseWholeQuantity(_mastery.text.trim());
-    final dropRate = _untouchedOptional
-        ? widget.initial.gatheringDropRatePercent
-        : _double(_dropRate.text);
     final energy = _double(_energy.text);
     final recovery = _double(_energyRecovery.text);
     if (mastery == null ||
         mastery < 0 ||
         mastery > 3000 ||
-        dropRate == null ||
-        dropRate < 0 ||
         energy == null ||
         energy < 0 ||
         recovery == null ||
@@ -344,7 +353,8 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
     }
     return widget.initial.copyWith(
       mastery: mastery,
-      gatheringDropRatePercent: dropRate,
+      gatheringDropRatePercent: _baseRate,
+      tool: _tool,
       minigameMode: _minigame,
       hedgehogTier: _hedgehog,
       agrisEnabled: _agris,
@@ -386,7 +396,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
               Flexible(
                 child: SingleChildScrollView(
                   key: const ValueKey('gathering-setup-scroll'),
-                  padding: const EdgeInsets.fromLTRB(24, 20, 24, 24),
+                  padding: const EdgeInsets.fromLTRB(24, 14, 24, 16),
                   child: Column(
                     key: const ValueKey('gathering-setup-single-column'),
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -468,10 +478,10 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('Include your gear, artifacts and crystals.'),
+                    Text('Use your Gathering Mastery with your tool equipped.'),
                     SizedBox(height: 10),
                     Text(
-                      'Leave out the buffs and stones selected in Prepare. They are added automatically.',
+                      'Prepare adds the selected tool’s drop bonus and your selected buffs automatically.',
                     ),
                   ],
                 ),
@@ -551,7 +561,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   );
 
   Widget _dialogHeader() => Padding(
-    padding: const EdgeInsets.fromLTRB(24, 20, 16, 18),
+    padding: const EdgeInsets.fromLTRB(24, 18, 16, 16),
     child: Row(
       children: [
         const GameIcon('assets/icons/items/735353.webp', size: 42, grade: 3),
@@ -580,45 +590,150 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
           padding: EdgeInsets.only(bottom: 12),
           child: GatheringStoneStatReview(),
         ),
-      if (!widget.inline)
-        Text(
-          'Include gear, artifacts and crystals.\nLeave out selected buffs and stones.',
-          key: ValueKey('gathering-base-stats-note'),
-          style: TextStyle(
-            fontSize: 14,
-            color: context.gatheringColors.muted,
-            height: 1.45,
-          ),
-        ),
-      if (!widget.inline) const SizedBox(height: 20),
-      _compactFields(
+      _fieldLabel('Gathering tool'),
+      const SizedBox(height: 6),
+      Wrap(
+        key: const ValueKey('gathering-tool-picker'),
+        spacing: 4,
+        runSpacing: 4,
         children: [
-          _numberField(
+          _toolIcon(GatheringTool.basic),
+          for (final tool in GatheringTool.values)
+            if (tool != GatheringTool.basic &&
+                (tool != GatheringTool.manual || _savedTool != null))
+              _toolIcon(tool),
+        ],
+      ),
+      const SizedBox(height: 16),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: SizedBox(
+          width: MediaQuery.textScalerOf(context).scale(112),
+          child: _numberField(
             key: widget.inline
                 ? 'inline-stats-mastery'
                 : 'gathering-setup-mastery',
             controller: _mastery,
-            label: 'Base mastery',
-            hint: widget.inline && !widget.statsConfirmed
-                ? 'Example: ${widget.initial.mastery}'
-                : '0–3000',
+            label: 'Mastery',
+            hint: '0–3.000',
             integer: true,
           ),
-          _numberField(
-            key: widget.inline
-                ? 'inline-stats-drop-rate'
-                : 'gathering-setup-gdr',
-            controller: _dropRate,
-            label: 'Base drop rate %',
-            help: _dropRateHelpButton(),
-            hint: widget.inline && !widget.statsConfirmed
-                ? 'Example: ${_plainNumber(widget.initial.gatheringDropRatePercent)}'
-                : '0',
-          ),
-        ],
+        ),
       ),
+      const SizedBox(height: 6),
+      Text(
+        'With your tool equipped, copy your mastery from P → Life Skill → Gathering before using buffs.',
+        key: const ValueKey('gathering-base-stats-note'),
+        style: TextStyle(color: context.gatheringColors.muted),
+      ),
+      if (_selectedTool == GatheringTool.manual)
+        Text(
+          'Saved drop bonus ${_plainNumber(_baseRate)}%',
+          key: const ValueKey('saved-drop-bonus'),
+          style: TextStyle(color: context.gatheringColors.muted),
+        ),
+      if (_tool.fixedChance)
+        const Text(
+          'This tool sets the drop chance. Quantities use a base-yield estimate.',
+        ),
+      if (!widget.inline)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _fieldLabel('Drop bonus'),
+              Text(
+                '${_plainNumber(_baseRate + widget.selectedDropBonus)}%',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  color: context.gatheringColors.accent,
+                ),
+              ),
+              if (widget.selectedDropBonus != 0)
+                Text(
+                  'including ${numberText(widget.selectedDropBonus)}% from ${widget.preparationLabel}',
+                ),
+            ],
+          ),
+        ),
     ],
   );
+
+  Widget _toolIcon(GatheringTool tool) {
+    final (label, art, grade) = switch (tool) {
+      GatheringTool.basic => ('Basic', 'hoe', 0),
+      GatheringTool.manos => ('Manos', 'manos_hoe', 4),
+      GatheringTool.dostter => ('Dostter', 'steel_hoe', 2),
+      GatheringTool.loggia => ('Loggia', 'steel_hoe', 1),
+      GatheringTool.leight => ('Leight', 'steel_hoe', 3),
+      GatheringTool.stella => ('Stella', 'stella_hoe', 3),
+      GatheringTool.magic => ('Magic', 'magic_hoe', 3),
+      GatheringTool.demihar => ('Demihar', 'magic_hoe', 3),
+      GatheringTool.manual => ('Saved', '', 0),
+    };
+    final selected = _selectedTool == tool;
+    final colors = context.gatheringColors;
+    final description = tool == GatheringTool.manual
+        ? '${_savedTool!.tool.label} · ${_plainNumber(_savedTool!.gatheringDropRatePercent)}% saved bonus'
+        : '$label · +${tool.bonus}% gathering drop rate';
+    return Semantics(
+      button: true,
+      selected: selected,
+      enabled: widget.enabled,
+      label: description,
+      child: Tooltip(
+        message: description,
+        excludeFromSemantics: true,
+        child: InkWell(
+          key: ValueKey('gathering-tool-${tool.name}'),
+          borderRadius: BorderRadius.circular(8),
+          onTap: widget.enabled ? () => _selectTool(tool) : null,
+          child: ExcludeSemantics(
+            child: Container(
+              constraints: BoxConstraints(
+                minWidth: MediaQuery.textScalerOf(context).scale(54),
+              ),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+              decoration: BoxDecoration(
+                color: selected ? context.glass.accentSelectionSoft : null,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: selected ? colors.accent : Colors.transparent,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (art.isNotEmpty)
+                    GameIcon(
+                      'assets/icons/tools/$art.webp',
+                      size: 36,
+                      grade: grade,
+                    )
+                  else
+                    SizedBox.square(
+                      dimension: 36,
+                      child: Icon(Icons.tune, color: colors.muted),
+                    ),
+                  const SizedBox(height: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? colors.ink : colors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   Widget _advancedOptions() => Theme(
     data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
@@ -898,7 +1013,6 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
     required String label,
     required String hint,
     bool integer = false,
-    Widget? help,
   }) => TextField(
     key: ValueKey(key),
     controller: controller,
@@ -917,7 +1031,6 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
     decoration: InputDecoration(
       labelText: label,
       hintText: hint,
-      suffixIcon: help,
       labelStyle: Theme.of(context).textTheme.bodyMedium?.copyWith(
         fontSize: 14,
         color: context.gatheringColors.muted,
@@ -934,57 +1047,6 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
       errorMaxLines: 2,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-    ),
-  );
-
-  Widget _dropRateHelpButton() => Tooltip(
-    key: const ValueKey('gathering-drop-rate-help-hover'),
-    message:
-        'Use “Additional Drop Rate (excluding Mastery)”.\n\n'
-        'Leave out bonuses selected in Prepare.',
-    constraints: const BoxConstraints(maxWidth: 340),
-    textAlign: TextAlign.left,
-    child: GatheringQuietIconButton(
-      key: const ValueKey('gathering-drop-rate-help'),
-      visualDensity: VisualDensity.compact,
-      onPressed: () => showDialog<void>(
-        context: context,
-        builder: (context) => AlertDialog(
-          key: const ValueKey('gathering-drop-rate-help-dialog'),
-          title: const Text('Gathering Drop Rate'),
-          scrollable: true,
-          content: const Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Open Gathering details for your tool.'),
-              SizedBox(height: 12),
-              Text(
-                'Use “Additional Drop Rate (excluding Mastery)”, not “Basic Resource Drop Rate”.',
-              ),
-              SizedBox(height: 12),
-              Text(
-                'Subtract bonuses already active in-game if you also select them in Prepare. Prepare adds them back.',
-              ),
-              SizedBox(height: 12),
-              Text('52% with a selected +10% bonus: enter 42%.'),
-              SizedBox(height: 12),
-              Text('Gathering level is already reflected in Mastery.'),
-            ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Close'),
-            ),
-          ],
-        ),
-      ),
-      icon: Icon(
-        Icons.info_outline_rounded,
-        size: 18,
-        color: context.gatheringColors.muted,
-      ),
     ),
   );
 
@@ -1163,19 +1225,11 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
 
   void _apply() {
     final mastery = parseWholeQuantity(_mastery.text.trim());
-    final dropRate = _double(_dropRate.text);
     final energy = _double(_energy.text);
     final recovery = _double(_energyRecovery.text);
     if (mastery == null || mastery < 0 || mastery > 3000) {
       setState(
         () => _validationMessage = 'Mastery must be between 0 and 3.000.',
-      );
-      return;
-    }
-    if (dropRate == null || dropRate < 0) {
-      setState(
-        () => _validationMessage =
-            'Gathering Item Drop Rate must be zero or higher.',
       );
       return;
     }
@@ -1189,8 +1243,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   }
 
   String? _fieldError(TextEditingController controller) {
-    if (_untouchedOptional &&
-        (controller == _mastery || controller == _dropRate)) {
+    if (_masteryIsOptional && controller == _mastery) {
       return null;
     }
     if (controller == _mastery) {

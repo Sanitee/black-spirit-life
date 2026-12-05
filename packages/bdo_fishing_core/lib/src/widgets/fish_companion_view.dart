@@ -171,6 +171,7 @@ class FishCompanionView extends StatefulWidget {
   const FishCompanionView({
     required this.runtimeHost,
     this.appearance,
+    this.loadingArtwork,
     this.onPageStatusChanged,
     this.pageReadinessOverride,
     super.key,
@@ -178,6 +179,7 @@ class FishCompanionView extends StatefulWidget {
 
   final FishCompanionRuntimeHost runtimeHost;
   final Map<String, String>? appearance;
+  final Widget? loadingArtwork;
   final ValueChanged<FishCompanionPageStatus>? onPageStatusChanged;
   final FishCompanionPageReadinessOverride? pageReadinessOverride;
 
@@ -544,11 +546,17 @@ class _FishCompanionViewState extends State<FishCompanionView>
 
   @override
   Widget build(BuildContext context) {
-    if (_suspended) return const _FishCompanionStarting(closing: true);
+    if (_suspended) {
+      return _FishCompanionStarting(
+        closing: true,
+        artwork: widget.loadingArtwork,
+      );
+    }
     final controller = _controller;
     if (controller != null) {
       return FishCompanionPageSurface(
         pageStatus: _pageStatus,
+        loadingArtwork: widget.loadingArtwork,
         content: ColoredBox(
           color: Theme.of(context).scaffoldBackgroundColor,
           child: Webview(
@@ -562,7 +570,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
     if (_error != null) {
       return _FishCompanionUnavailable(onRetry: _retry, error: _error!);
     }
-    return const _FishCompanionStarting();
+    return _FishCompanionStarting(artwork: widget.loadingArtwork);
   }
 }
 
@@ -575,11 +583,13 @@ class FishCompanionPageSurface extends StatelessWidget {
   const FishCompanionPageSurface({
     required this.pageStatus,
     required this.content,
+    this.loadingArtwork,
     super.key,
   });
 
   final FishCompanionPageStatus pageStatus;
   final Widget content;
+  final Widget? loadingArtwork;
 
   @override
   Widget build(BuildContext context) {
@@ -588,174 +598,43 @@ class FishCompanionPageSurface extends StatelessWidget {
       children: <Widget>[
         content,
         if (pageStatus == FishCompanionPageStatus.starting)
-          const Positioned.fill(
-            child: AbsorbPointer(child: _FishCompanionStarting()),
+          Positioned.fill(
+            child: AbsorbPointer(
+              child: _FishCompanionStarting(artwork: loadingArtwork),
+            ),
           ),
       ],
     );
   }
 }
 
-class _FishCompanionStarting extends StatefulWidget {
-  const _FishCompanionStarting({this.closing = false});
+class _FishCompanionStarting extends StatelessWidget {
+  const _FishCompanionStarting({this.artwork, this.closing = false});
 
+  final Widget? artwork;
   final bool closing;
 
   @override
-  State<_FishCompanionStarting> createState() => _FishCompanionStartingState();
-}
-
-class _FishCompanionStartingState extends State<_FishCompanionStarting>
-    with SingleTickerProviderStateMixin {
-  AnimationController? _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    if (!_isFlutterTest) {
-      _controller = AnimationController(
-        vsync: this,
-        duration: const Duration(milliseconds: 2200),
-      );
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _syncMotion();
-  }
-
-  @override
-  void didUpdateWidget(_FishCompanionStarting oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.closing != widget.closing) _syncMotion();
-  }
-
-  void _syncMotion() {
-    final controller = _controller;
-    if (controller == null) return;
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduceMotion || widget.closing) {
-      controller
-        ..stop()
-        ..value = 0.18;
-    } else if (!controller.isAnimating) {
-      controller.repeat(reverse: true);
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller?.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final label = widget.closing ? 'Closing Fish Map…' : 'Opening Fish Map…';
-    const art = Image(
-      key: Key('fish-companion-loading-app-icon'),
-      image: AssetImage(
-        'assets/fish_companion/static/black-spirit-life.png',
-        package: 'bdo_fishing_core',
-      ),
-      width: 96,
-      height: 96,
-      filterQuality: FilterQuality.high,
-    );
-    final glow = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: RadialGradient(
-          colors: [
-            Theme.of(context).colorScheme.primary.withAlpha(75),
-            Colors.transparent,
-          ],
-        ),
-      ),
-    );
+    final label = closing ? 'Closing Fish Map…' : 'Opening Fish Map…';
     return ColoredBox(
       color: Theme.of(context).scaffoldBackgroundColor,
-      child: Center(
-        child: Semantics(
-          key: const Key('fish-companion-loading-semantics'),
-          excludeSemantics: true,
-          liveRegion: true,
-          label: label,
-          child: RepaintBoundary(
-            key: ValueKey(
-              widget.closing
-                  ? 'fish-companion-closing'
-                  : 'fish-companion-starting',
-            ),
-            child: SizedBox.square(
-              dimension: 132,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Positioned.fill(
-                    child: _controller == null || widget.closing
-                        ? glow
-                        : AnimatedBuilder(
-                            animation: _controller!,
-                            child: glow,
-                            builder: (_, child) => Transform.scale(
-                              scale:
-                                  .91 +
-                                  .18 *
-                                      Curves.easeInOut.transform(
-                                        _controller!.value,
-                                      ),
-                              child: child,
-                            ),
-                          ),
-                  ),
-                  CustomPaint(
-                    foregroundPainter: widget.closing || _controller == null
-                        ? null
-                        : _EmblemGlint(_controller!),
-                    child: art,
-                  ),
-                ],
-              ),
-            ),
+      child: Semantics(
+        key: const Key('fish-companion-loading-semantics'),
+        excludeSemantics: true,
+        liveRegion: true,
+        label: label,
+        child: Center(
+          key: ValueKey(
+            closing ? 'fish-companion-closing' : 'fish-companion-starting',
           ),
+          child: TickerMode.valuesOf(context).enabled
+              ? artwork ?? Text(label)
+              : const SizedBox.shrink(),
         ),
       ),
     );
   }
-}
-
-/// Light travels along the gold rim. The artwork itself stays still.
-class _EmblemGlint extends CustomPainter {
-  _EmblemGlint(this.phase) : super(repaint: phase);
-  final Animation<double> phase;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(2);
-    final x = rect.left + rect.width * phase.value;
-    final band = Rect.fromCenter(
-      center: Offset(x, 0),
-      width: 42,
-      height: size.height,
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(rect, const Radius.circular(18)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.1
-        ..shader = const LinearGradient(
-          colors: [Color(0x00FFE4B1), Color(0xB0FFE4B1), Color(0x00FFE4B1)],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ).createShader(band),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_EmblemGlint old) => old.phase != phase;
 }
 
 class _FishCompanionUnavailable extends StatelessWidget {

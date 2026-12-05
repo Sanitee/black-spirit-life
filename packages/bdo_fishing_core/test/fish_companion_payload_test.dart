@@ -70,12 +70,8 @@ void main() {
     expect(html, contains('id="profileButton"'));
     expect(html, contains('<title>BDO Fish Map</title>'));
     expect(html, contains('<link rel="icon" href="/fishystuff.png">'));
-    expect(
-      html,
-      contains(
-        '<div class="boot-mark"><img src="/black-spirit-life.png" width="96" height="96" alt=""></div>',
-      ),
-    );
+    expect(html, contains('id="bootText"'));
+    expect(html, isNot(contains('/black-spirit-life.png')));
     expect(
       html,
       contains('<strong>Fish Map</strong><small>Fishing atlas</small>'),

@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/features/market/market_spirit_scene.dart';
+import 'package:bdo_craft_planner_flutter/features/fishing/fish_map_workspace.dart';
+import 'package:bdo_fishing_core/bdo_fishing_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -76,6 +78,44 @@ void main() {
       frame.image.dispose();
     });
   }
+
+  testWidgets('Fishing uses the current spirit on entry and while closing', (
+    tester,
+  ) async {
+    final selection = ValueNotifier(MarketLoadingSpirit.blossom);
+    final runtime = FishCompanionRuntimeHost.withStarter(
+      (_) => throw StateError('Unexpected service launch'),
+    );
+    addTearDown(selection.dispose);
+    addTearDown(runtime.shutdown);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: LoadingSpiritScope(
+          selection: selection,
+          child: FishMapWorkspace(runtimeHost: runtime),
+        ),
+      ),
+    );
+    expect(find.byKey(const Key('fish-companion-starting')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assets/scenes/market-courier.webp')),
+      findsOneWidget,
+    );
+    await runtime.freezeAndFlushForApplicationExit();
+    await tester.pump();
+    expect(find.byKey(const Key('fish-companion-closing')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('assets/scenes/market-courier.webp')),
+      findsOneWidget,
+    );
+    selection.value = MarketLoadingSpirit.smoke;
+    await tester.pump();
+    expect(
+      find.byKey(const ValueKey('assets/scenes/market-smoke.webp')),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('the scene fits small windows and follows reduced motion', (
     tester,

@@ -44,15 +44,37 @@ void main() {
       expect(preparation.buffIds, isEmpty);
       expect(preparation.petIds, isEmpty);
       expect(preparation.baseSettings.mastery, 2000);
-      expect(preparation.baseSettings.gatheringDropRatePercent, 60);
+      expect(preparation.baseSettings.gatheringDropRatePercent, 0);
+      expect(preparation.baseSettings.tool, GatheringTool.basic);
       expect(
         preparation.effectiveSettings(catalog).toJson(),
-        const BairogCalculatorSettings(enabledExpenseItemIds: {}).toJson(),
+        const BairogCalculatorSettings(
+          tool: GatheringTool.basic,
+          gatheringDropRatePercent: 0,
+          enabledExpenseItemIds: {},
+        ).toJson(),
       );
       expect(preparation.baseSettings.enabledExpenseItemIds, isEmpty);
       expect(preparation.hasSameValuesAs(GatheringPreparation()), isTrue);
     },
   );
+
+  test('Only a new profile receives the Basic default', () {
+    for (final confirmed in [false, true]) {
+      final saved = GatheringPreparation(
+        baseSettings: const BairogCalculatorSettings(
+          gatheringDropRatePercent: 60,
+        ),
+        statsConfirmed: confirmed,
+      );
+      final restored = GatheringPreparation.fromPreferences({
+        gatheringPreparationPreferenceKey: saved.toJson(),
+      });
+      expect(restored.hasSameValuesAs(saved), isTrue);
+      expect(restored.baseSettings.tool, GatheringTool.manual);
+      expect(restored.baseSettings.gatheringDropRatePercent, 60);
+    }
+  });
 
   test('legacy inputs remain exact, unconfirmed, and are not buffed twice', () {
     final preparation = GatheringPreparation.fromPreferences({

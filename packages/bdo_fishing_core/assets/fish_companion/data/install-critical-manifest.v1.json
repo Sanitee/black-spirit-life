@@ -8,18 +8,18 @@
     },
     {
       "path": "static/app.css",
-      "byteCount": 325586,
-      "sha256": "0db62eb947911cd533ab4ec7970522d29ceb40a7a297a035abb7a2ac5866c366"
+      "byteCount": 343156,
+      "sha256": "bb8a9b9adf71bfeb93ea7fcd9c28c87f2fbf74b7c524e77dd239c8c6e3c9b3aa"
     },
     {
       "path": "static/app.js",
-      "byteCount": 393799,
-      "sha256": "0691d61c9a96aab90c844095acd0e3f759aea94cc34aee29f7a378faec257c59"
+      "byteCount": 395512,
+      "sha256": "976625c8269214cefa84bad804db61933b65776a437e51972ca3e6112c318ba1"
     },
     {
       "path": "static/index.html",
-      "byteCount": 55009,
-      "sha256": "3f17301b15c66d170581044dd63131d12a8f93dc154e564221b8d699483ecef5"
+      "byteCount": 54922,
+      "sha256": "a2fedf84b805b9d4c2f35ace826b125ef1b81809f34c781a269ed38f5f319f93"
     },
     {
       "path": "static/fishing-grades.png",

@@ -74,6 +74,13 @@ void main() {
             gatheringPreparationPreferenceKey: profile.toJson(),
         };
 
+  Future<void> chooseManos(WidgetTester tester) async {
+    final option = find.byKey(const ValueKey('gathering-tool-manos'));
+    await tester.ensureVisible(option);
+    await tester.tap(option);
+    await tester.pumpAndSettle();
+  }
+
   Future<void> open(
     WidgetTester tester,
     _InlineMemoryStore store, {
@@ -186,7 +193,6 @@ void main() {
         before,
       );
       await enter(tester, 'mastery', '1775');
-      await enter(tester, 'drop-rate', '40');
       expect(panel(tester).statsConfirmed, isTrue);
       expect(panel(tester).requiresStoneStatReview, isFalse);
       expect(panel(tester).effectiveSettings.mastery, 1800);
@@ -213,58 +219,66 @@ void main() {
       );
       await open(tester, store);
       expect(input(tester, 'mastery'), '1.723');
-      expect(
-        double.parse(input(tester, 'drop-rate').replaceAll(',', '.')),
-        43.5,
-      );
+      expect(find.textContaining('Saved drop bonus 43,5%'), findsOneWidget);
       expect(
         store.writes,
         0,
         reason: 'Showing saved values must not confirm or rewrite them.',
       );
       await enter(tester, 'mastery', '1850');
-      await enter(tester, 'drop-rate', '47.5');
       expect(stored(store).baseSettings.mastery, 1850);
-      expect(stored(store).baseSettings.gatheringDropRatePercent, 47.5);
+      expect(stored(store).baseSettings.gatheringDropRatePercent, 43.5);
       final restored = store.reload();
       await tester.pumpWidget(const SizedBox.shrink());
       await open(tester, restored);
       expect(input(tester, 'mastery'), '1.850');
-      expect(
-        double.parse(input(tester, 'drop-rate').replaceAll(',', '.')),
-        47.5,
-      );
+      expect(find.textContaining('Saved drop bonus 43,5%'), findsOneWidget);
       expect(panel(tester).statsConfirmed, isTrue);
       expect(restored.writes, 0);
     },
   );
 
-  testWidgets(
-    'untouched examples stay optional and both explicit fields are required to confirm',
-    (tester) async {
-      final store = newStore();
-      await open(tester, store);
-      expect(input(tester, 'mastery'), isEmpty);
-      expect(input(tester, 'drop-rate'), isEmpty);
-      expect(panel(tester).statsConfirmed, isFalse);
-      expect(store.writes, 0);
-      expectActionsEnabled(tester, true);
-      await enter(tester, 'mastery', '1650');
-      expect(panel(tester).statsConfirmed, isFalse);
-      expect(
-        stored(store).baseSettings.mastery,
-        2000,
-        reason: 'A partial pair is not a complete persisted base-stat edit.',
-      );
-      expect(stored(store).baseSettings.gatheringDropRatePercent, 60);
-      expectActionsEnabled(tester, false);
-      await enter(tester, 'drop-rate', '25');
-      expect(panel(tester).statsConfirmed, isTrue);
-      expect(stored(store).baseSettings.mastery, 1650);
-      expect(stored(store).baseSettings.gatheringDropRatePercent, 25);
-      expectActionsEnabled(tester, true);
-    },
-  );
+  testWidgets('Mastery alone confirms a new Basic setup with zero extra gear', (
+    tester,
+  ) async {
+    final store = newStore();
+    await open(tester, store);
+    expect(input(tester, 'mastery'), isEmpty);
+    expect(field('drop-rate'), findsNothing);
+    expect(panel(tester).statsConfirmed, isFalse);
+    expect(store.writes, 0);
+    expectActionsEnabled(tester, true);
+    await enter(tester, 'mastery', '1650');
+    expect(panel(tester).statsConfirmed, isTrue);
+    expect(stored(store).baseSettings.mastery, 1650);
+    expect(stored(store).baseSettings.tool, GatheringTool.basic);
+    expect(stored(store).baseSettings.gatheringDropRatePercent, 0);
+    expectActionsEnabled(tester, true);
+    await chooseManos(tester);
+    expect(panel(tester).statsConfirmed, isTrue);
+    expect(stored(store).baseSettings.mastery, 1650);
+    expect(stored(store).baseSettings.gatheringDropRatePercent, 30);
+    expectActionsEnabled(tester, true);
+  });
+
+  testWidgets('A new player can select a tool before looking up mastery', (
+    tester,
+  ) async {
+    final store = newStore();
+    await open(tester, store);
+    final manos = find.byKey(const ValueKey('gathering-tool-manos'));
+    await tester.ensureVisible(manos);
+    await tester.tap(manos);
+    await tester.pumpAndSettle();
+    expect(stored(store).baseSettings.tool, GatheringTool.manos);
+    expect(stored(store).baseSettings.gatheringDropRatePercent, 30);
+    expect(stored(store).statsConfirmed, isFalse);
+    expect(input(tester, 'mastery'), isEmpty);
+    expectActionsEnabled(tester, true);
+    await enter(tester, 'mastery', '700');
+    expect(stored(store).statsConfirmed, isTrue);
+    expect(stored(store).baseSettings.gatheringDropRatePercent, 30);
+  });
 
   testWidgets(
     'invalid and partial values block actions without coercion or losing raw text',
@@ -289,16 +303,16 @@ void main() {
       await tester.pumpAndSettle();
       expect(
         input(tester, 'mastery'),
-        '3001',
+        '3.001',
         reason: 'A buff rebuild must not overwrite the visible invalid draft.',
       );
       expect(stored(store).baseSettings.mastery, 1234);
       expect(stored(store).baseSettings.gatheringDropRatePercent, 20);
       await enter(tester, 'mastery', '1400');
-      await enter(tester, 'drop-rate', '2..5');
+      await enter(tester, 'mastery', '2..5');
       expectActionsEnabled(tester, false);
       expect(stored(store).baseSettings.gatheringDropRatePercent, 20);
-      expect(input(tester, 'drop-rate'), '2..5');
+      expect(input(tester, 'mastery'), '2..5');
       final reset = find.byKey(const ValueKey('inline-stats-reset'));
       expect(panel(tester).statsEnabled, isTrue);
       expect(tester.widget<IconButton>(reset).onPressed, isNotNull);
@@ -306,7 +320,7 @@ void main() {
       await tester.tap(reset);
       await tester.pumpAndSettle();
       expect(input(tester, 'mastery'), '1.400');
-      expect(double.parse(input(tester, 'drop-rate')), 20);
+      expect(find.textContaining('Saved drop bonus 20%'), findsOneWidget);
       expectActionsEnabled(tester, true);
     },
   );
@@ -339,9 +353,9 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('workflow-prepare')));
       await tester.pumpAndSettle();
       await enter(tester, 'mastery', '1800');
-      await enter(tester, 'drop-rate', '35');
+      await chooseManos(tester);
       expect(guide(tester).bairogSettings.mastery, 1800);
-      expect(guide(tester).bairogSettings.gatheringDropRatePercent, 35);
+      expect(guide(tester).bairogSettings.gatheringDropRatePercent, 30);
       expect(
         tester.state(find.byType(FieldGuide, skipOffstage: false)),
         same(guideState),
@@ -369,6 +383,34 @@ void main() {
     },
   );
 
+  testWidgets('Manos tool and selected buffs are added once across reload', (
+    tester,
+  ) async {
+    final store = newStore(
+      profile: GatheringPreparation(
+        baseSettings: const BairogCalculatorSettings(
+          mastery: 1000,
+          gatheringDropRatePercent: 47.5,
+        ),
+        buffIds: {'buff-890', 'buff-yawning-hedgehog'},
+        statsConfirmed: true,
+      ),
+    );
+    await open(tester, store);
+    final manos = find.byKey(const ValueKey('gathering-tool-manos'));
+    await tester.ensureVisible(manos);
+    await tester.tap(manos);
+    await tester.pumpAndSettle();
+    expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 40);
+    expect(panel(tester).baseSettings.gatheringDropRatePercent, 30);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await open(tester, store);
+    expect(panel(tester).baseSettings.tool, GatheringTool.manos);
+    expect(field('drop-rate'), findsNothing);
+    expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 40);
+    expect(panel(tester).effectiveSettings.mastery, 1075);
+  });
+
   testWidgets(
     'inline base edits and selected buffs add once before and after reload',
     (tester) async {
@@ -388,12 +430,11 @@ void main() {
       expect(panel(tester).effectiveSettings.mastery, 1075);
       expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 15);
       await enter(tester, 'mastery', '1200');
-      await enter(tester, 'drop-rate', '7');
       expect(panel(tester).effectiveSettings.mastery, 1275);
-      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 17);
+      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 15);
       panel(tester).onToggleBuff(buff('buff-9691'));
       await tester.pumpAndSettle();
-      expect(input(tester, 'mastery'), '1200');
+      expect(input(tester, 'mastery'), '1.200');
       expect(panel(tester).effectiveSettings.mastery, 1300);
       expect(stored(store).baseSettings.mastery, 1200);
       final restored = store.reload();
@@ -401,7 +442,7 @@ void main() {
       await open(tester, restored);
       expect(input(tester, 'mastery'), '1.200');
       expect(panel(tester).effectiveSettings.mastery, 1300);
-      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 17);
+      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 15);
     },
   );
 
@@ -469,9 +510,9 @@ void main() {
       await tester.pumpAndSettle();
       expect(input(tester, 'mastery'), '1.000');
       await enter(tester, 'mastery', '1300');
-      await enter(tester, 'drop-rate', '25');
+      await chooseManos(tester);
       expect(panel(tester).effectiveSettings.mastery, 1317);
-      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 29);
+      expect(panel(tester).effectiveSettings.gatheringDropRatePercent, 34);
       tester
           .widget<TextButton>(find.byKey(const ValueKey('record-results')))
           .onPressed!();

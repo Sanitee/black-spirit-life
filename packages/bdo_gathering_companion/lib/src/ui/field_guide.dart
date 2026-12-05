@@ -2147,7 +2147,7 @@ class _FieldGuideState extends State<FieldGuide> {
         }
       }
       if (settings.includeChest || settings.includeChestX10) {
-        final mastery = bairogBonusesForMastery(settings.mastery);
+        final mastery = settings.lootMastery;
         final rareRateFactor =
             1 +
             mastery.rareRatePercent / 100 +

@@ -686,35 +686,28 @@ void main() {
         expect(prepRect.left, greaterThanOrEqualTo(0));
         expect(prepRect.right, lessThanOrEqualTo(scenario.size.width));
         expect(find.byKey(const ValueKey('preparation-stats')), findsOneWidget);
-        for (final entry in {
-          'inline-stats-mastery': '1.735',
-          'inline-stats-drop-rate': '47,25',
-        }.entries) {
-          final field = find.byKey(ValueKey(entry.key));
-          final input = tester.widget<TextField>(field);
-          expect(
-            input.controller!.text,
-            scenario.confirmedStats ? entry.value : '',
-          );
-          if (!scenario.confirmedStats) {
-            expect(input.decoration!.hintText, startsWith('Example: '));
-          }
-          final bounds = tester.getRect(field);
-          _expectFiniteRect(bounds);
-          expect(bounds.left, greaterThanOrEqualTo(prepRect.left));
-          expect(bounds.right, lessThanOrEqualTo(prepRect.right));
-          for (final label
-              in find
-                  .descendant(of: field, matching: find.byType(Text))
-                  .evaluate()) {
-            final paragraph = label.findRenderObject();
-            if (paragraph is RenderParagraph) {
-              expect(
-                paragraph.didExceedMaxLines,
-                isFalse,
-                reason: '${entry.key} keeps its complete label visible.',
-              );
-            }
+        expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
+        final field = find.byKey(const ValueKey('inline-stats-mastery'));
+        final input = tester.widget<TextField>(field);
+        expect(input.controller!.text, scenario.confirmedStats ? '1.735' : '');
+        if (!scenario.confirmedStats) {
+          expect(input.decoration!.hintText, '0–3.000');
+        }
+        final bounds = tester.getRect(field);
+        _expectFiniteRect(bounds);
+        expect(bounds.left, greaterThanOrEqualTo(prepRect.left));
+        expect(bounds.right, lessThanOrEqualTo(prepRect.right));
+        for (final label
+            in find
+                .descendant(of: field, matching: find.byType(Text))
+                .evaluate()) {
+          final paragraph = label.findRenderObject();
+          if (paragraph is RenderParagraph) {
+            expect(
+              paragraph.didExceedMaxLines,
+              isFalse,
+              reason: 'Mastery keeps its complete label visible.',
+            );
           }
         }
         expect(

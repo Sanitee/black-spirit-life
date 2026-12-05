@@ -4,6 +4,46 @@ import '../../domain/state/planner_state.dart';
 import '../../visual/components/retained_asset_image.dart';
 import '../../visual/foundations/theme_spec.dart';
 
+/// Shares the saved animation with loading surfaces in the active workspace.
+class LoadingSpiritScope
+    extends InheritedNotifier<ValueNotifier<MarketLoadingSpirit>> {
+  const LoadingSpiritScope({
+    required ValueNotifier<MarketLoadingSpirit> selection,
+    required super.child,
+    super.key,
+  }) : super(notifier: selection);
+
+  static MarketLoadingSpirit of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<LoadingSpiritScope>()
+          ?.notifier
+          ?.value ??
+      MarketLoadingSpirit.defaultValue;
+}
+
+class ApplicationLoadingSpirit extends StatelessWidget {
+  const ApplicationLoadingSpirit({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final spirit = LoadingSpiritScope.of(context);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: MarketSpiritScene(
+          spirit: spirit,
+          openingFrame: AssetImage(
+            spirit == MarketLoadingSpirit.smoke
+                ? 'assets/scenes/market-smoke-opening.webp'
+                : 'assets/scenes/market-courier-rest.webp',
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Plays a loading scene and follows the system motion preference.
 class MarketSpiritScene extends StatelessWidget {
   const MarketSpiritScene({

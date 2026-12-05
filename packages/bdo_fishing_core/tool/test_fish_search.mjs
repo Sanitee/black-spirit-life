@@ -304,6 +304,107 @@ try {
       check(`${kind} dialog fits and Cancel remains reachable at ${zoom*100}%`);
     }
   }
+  await page.evaluate(() => { document.documentElement.style.zoom = 1; });
+  await page.setViewportSize({width:1400,height:900});
+  await page.clock.setFixedTime(new Date(2026, 11, 5, 12));
+  const calendarSessions = await page.evaluate(() => {
+    const fish = state.fish.slice(0,6).map((item,i) => ({
+      itemId:item.itemId, name:item.name, grade:item.grade, count:6-i, unitPrice:1000
+    }));
+    function sale(id, date, amount, count = 4) {
+      return {id, locationName:"Velia Beach", items:fish.slice(0,count),
+        sale:{soldAt:date+"T12:00:00", finalAmount:amount,
+          details:{routes:Object.fromEntries(fish.map(item => [item.itemId,{percentage:125}]))}}};
+    }
+    return [sale("oct","2026-10-31",100), sale("nov","2026-11-29",200),
+      sale("dec-a","2026-12-01",300,6), sale("dec-b","2026-12-01",400,1),
+      sale("jan","2027-01-01",500)];
+  });
+  await page.route('**/api/sessions', route => route.fulfill({json:calendarSessions}));
+  await page.evaluate(() => {
+    state.calendarView="month";
+    state.calendarDay=new Date(2026,10,29,12);
+    document.documentElement.dataset.bslAppearance="dark";
+  });
+  await page.locator('[data-page="calendar"]').click();
+  const day = key => page.locator('[data-calendar-day="'+key+'"]');
+  const totals = page.locator('#calendarTotals');
+  assert.equal(await day('2026-10-31').locator('.calendar-day-received').innerText(),'100');
+  assert.equal(await day('2026-12-01').locator('.calendar-day-received').innerText(),'700');
+  assert.equal(await day('2026-12-02').locator('.calendar-day-received').count(),0);
+  assert.equal(await totals.locator('.calendar-month-count strong').innerText(),'1');
+  assert.match(await totals.locator('.calendar-amount').innerText(),/200/);
+  const details = page.locator('.calendar-detail');
+  for (const selector of ['.calendar-detail','.calendar-detail-header']) {
+    assert(await page.locator(selector).evaluate(el => {
+      const style=getComputedStyle(el);
+      return style.backgroundImage==='none' && style.backgroundColor==='rgba(0, 0, 0, 0)'
+        && style.boxShadow==='none' && style.borderTopWidth==='0px';
+    }),selector);
+  }
+  async function checkGrid(count) {
+    const rows = await details.locator('.calendar-fish-summary').first().locator('.calendar-fish')
+      .evaluateAll(items => items.map(el => Math.round(el.getBoundingClientRect().top)));
+    assert.equal(rows.length,count);
+    for (let i=0;i<count;i+=2) {
+      assert.equal(rows[i],rows[i+1]);
+      if (i) assert(rows[i]>rows[i-1]);
+    }
+  }
+  const shade = key => day(key).evaluate(el => {
+    const {backgroundColor, backgroundImage, color} = getComputedStyle(el);
+    return {fill: backgroundImage === 'none' ? backgroundColor : backgroundImage, color};
+  });
+  const october = await shade('2026-10-31');
+  const november = await shade('2026-11-02');
+  assert.notEqual(october.fill, november.fill);
+  assert.notEqual(october.color, november.color);
+  assert.deepEqual(await shade('2026-12-01'), october);
+  const tileBox = await details.locator('.calendar-date-tile').boundingBox();
+  const monthBox = await page.locator('.calendar-month').boundingBox();
+  const tileGap = tileBox.x - (monthBox.x + monthBox.width);
+  assert(tileGap > 0 && tileGap < 110, 'Selected date sits near the grid');
+  const fishBox = await details.locator('.calendar-fish img').first().boundingBox();
+  assert(fishBox.width >= 56 && fishBox.height === fishBox.width);
+  await checkGrid(4);
+  assert.equal(await details.locator('.calendar-fish-percent').first().innerText(),'125%');
+  await page.screenshot({path:path.join(evidence,'calendar-month-preview.png')});
+  // Change Appearance while the calendar remains mounted, including an adjacent-month Today.
+  const calendarColors = await page.evaluate(() => {
+    const root = document.documentElement;
+    const saved = root.style.cssText;
+    try {
+      root.style.setProperty('--teal', '#137256');
+      root.style.setProperty('--host-on-primary', '#ffffff');
+      root.style.setProperty('--gold-soft', '#85d6ba');
+      root.style.setProperty('--host-trim', '#46675d');
+      const today = document.querySelector('.calendar-day[aria-current="date"]');
+      return [
+        getComputedStyle(today.querySelector('strong')).backgroundColor,
+        getComputedStyle(today.querySelector('strong')).color,
+        getComputedStyle(today.querySelector('small')).color,
+        getComputedStyle(document.querySelector('.calendar-view-switch')).borderTopColor,
+      ];
+    } finally {
+      root.style.cssText = saved;
+    }
+  });
+  assert.deepEqual(calendarColors, [
+    'rgb(19, 114, 86)', 'rgb(255, 255, 255)', 'rgb(133, 214, 186)', 'rgb(70, 103, 93)',
+  ]);
+  await day('2026-12-01').click();
+  assert.equal(await page.locator('#calendarMonthTitle').innerText(),'December 2026');
+  assert.equal(await details.locator('[data-calendar-sale]').count(),2);
+  assert.equal(await day('2026-11-30').locator('.calendar-day-received').count(),0);
+  assert.equal(await day('2027-01-01').locator('.calendar-day-received').innerText(),'500');
+  assert.match(await totals.locator('.calendar-amount').innerText(),/700/);
+  // Both Dec 1 sales occurred at the same time and retain their original order.
+  await page.setViewportSize({width:720,height:540});
+  await checkGrid(6);
+  await page.locator('[data-calendar-view="week"]').click();
+  assert.equal(await totals.locator('.calendar-month-count strong').innerText(),'2');
+  await checkGrid(6);
+  check('Calendar previews show adjacent-month sales, preserve month totals and lay out day and week fish in two columns');
   assert.deepEqual(report.errors, []);
   report.passed = true;
 } finally {

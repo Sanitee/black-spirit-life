@@ -330,7 +330,7 @@ void main() {
       await tester.tap(all);
       await tester.pumpAndSettle();
       expect(tester.widget<TextField>(mastery).controller, same(controller));
-      expect(controller.text, '1801');
+      expect(controller.text, '1.801');
       expect(key.currentState!.profile.baseSettings.mastery, 1801);
       expect(tester.takeException(), isNull);
     },
@@ -402,7 +402,9 @@ void main() {
             .data,
         '${numberText(effective.gatheringDropRatePercent)}% Drop rate',
       );
-      await tester.tap(find.byKey(const ValueKey('preparation-kit-buff-791')));
+      final kitBuff = find.byKey(const ValueKey('preparation-kit-buff-791'));
+      await tester.ensureVisible(kitBuff);
+      await tester.tap(kitBuff);
       await tester.pumpAndSettle();
       expect(key.currentState!.profile.buffIds, isNot(contains('buff-791')));
       expect(find.text('Apply setup'), findsNothing);
@@ -410,7 +412,7 @@ void main() {
     },
   );
 
-  testWidgets('Unconfirmed stats are blank and focus never accepts examples', (
+  testWidgets('Focusing mastery preserves an unconfirmed saved bonus', (
     tester,
   ) async {
     final key = await open(tester, confirmed: false);
@@ -425,10 +427,9 @@ void main() {
       find.byKey(const ValueKey('preparation-effective-mastery')),
       findsNothing,
     );
-    final drop = find.byKey(const ValueKey('inline-stats-drop-rate'));
-    expect(tester.widget<TextField>(drop).controller!.text, isEmpty);
-    expect(tester.widget<TextField>(drop).decoration!.hintText, 'Example: 40');
-    await tester.tap(drop);
+    expect(find.textContaining('Saved drop bonus 40%'), findsOneWidget);
+    expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('inline-stats-mastery')));
     await tester.pumpAndSettle();
     expect(key.currentState!.edits, 0);
     expect(key.currentState!.statsValid, isTrue);
@@ -436,59 +437,49 @@ void main() {
     expect(find.text('Enter stats'), findsNothing);
   });
 
-  testWidgets(
-    'Both explicit base values save immediately and keep raw typing',
-    (tester) async {
-      final key = await open(tester, confirmed: false);
-      final mastery = find.byKey(const ValueKey('inline-stats-mastery'));
-      final drop = find.byKey(const ValueKey('inline-stats-drop-rate'));
-      await tester.enterText(mastery, '1850');
-      await tester.pumpAndSettle();
-      expect(key.currentState!.statsValid, isFalse);
-      expect(key.currentState!.edits, 0);
-      await tester.enterText(drop, '040,50');
-      await tester.pumpAndSettle();
-      expect(key.currentState!.profile.statsConfirmed, isTrue);
-      expect(key.currentState!.profile.baseSettings.mastery, 1850);
-      expect(
-        key.currentState!.profile.baseSettings.gatheringDropRatePercent,
-        40.5,
-      );
-      expect(key.currentState!.statsValid, isTrue);
-      expect(key.currentState!.edits, 1);
-      expect(tester.widget<TextField>(drop).controller!.text, '040,50');
-      await tester.enterText(mastery, '1900');
-      await tester.pumpAndSettle();
-      expect(key.currentState!.profile.baseSettings.mastery, 1900);
-      expect(key.currentState!.edits, 2);
-    },
-  );
+  testWidgets('Mastery and tool changes save immediately', (tester) async {
+    final key = await open(tester, confirmed: false);
+    final mastery = find.byKey(const ValueKey('inline-stats-mastery'));
+    await tester.enterText(mastery, '1850');
+    await tester.pumpAndSettle();
+    expect(key.currentState!.statsValid, isTrue);
+    expect(key.currentState!.edits, 1);
+    await tester.tap(find.byKey(const ValueKey('gathering-tool-manos')));
+    await tester.pumpAndSettle();
+    expect(key.currentState!.profile.statsConfirmed, isTrue);
+    expect(key.currentState!.profile.baseSettings.mastery, 1850);
+    expect(key.currentState!.profile.baseSettings.gatheringDropRatePercent, 30);
+    expect(key.currentState!.statsValid, isTrue);
+    expect(key.currentState!.edits, 2);
+    expect(find.byKey(const ValueKey('edit-drop-bonus')), findsNothing);
+    await tester.enterText(mastery, '1900');
+    await tester.pumpAndSettle();
+    expect(key.currentState!.profile.baseSettings.mastery, 1900);
+    expect(key.currentState!.edits, 3);
+  });
 
   for (final reducedMotion in [false, true]) {
     testWidgets(
       'Effective totals pulse without touching input; reduced motion $reducedMotion',
       (tester) async {
         final key = await open(tester, disableAnimations: reducedMotion);
-        final input = find.byKey(const ValueKey('inline-stats-drop-rate'));
+        final input = find.byKey(const ValueKey('inline-stats-mastery'));
         final controller = tester.widget<TextField>(input).controller!;
         expect(
           find.ancestor(of: input, matching: find.byType(ValueChangePulse)),
           findsNothing,
         );
-        await tester.enterText(input, '47.25');
+        await tester.enterText(input, '1955');
         await tester.pump();
         final output = find.byKey(
-          const ValueKey('preparation-effective-drop-rate'),
+          const ValueKey('preparation-effective-mastery'),
         );
         final pulse = find.ancestor(
           of: output,
           matching: find.byType(ValueChangePulse),
         );
-        expect(tester.widget<ValueChangePulse>(pulse).value, 47.25);
-        expect(
-          tester.widget<Text>(output).data,
-          '${numberText(47.25)}% Drop rate',
-        );
+        expect(tester.widget<ValueChangePulse>(pulse).value, 1955);
+        expect(tester.widget<Text>(output).data, '${numberText(1955)} Mastery');
         double backgroundAlpha() =>
             (tester
                         .widget<DecoratedBox>(
@@ -505,23 +496,20 @@ void main() {
         await tester.pump(const Duration(milliseconds: 700));
         expect(backgroundAlpha(), 0);
         expect(tester.widget<TextField>(input).controller, same(controller));
-        expect(controller.text, '47.25');
+        expect(controller.text, '1.955');
         await tester.enterText(input, '-1');
         await tester.pump();
         expect(key.currentState!.statsValid, isFalse);
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('inline-stats-reset')),
+        );
         await tester.tap(find.byKey(const ValueKey('inline-stats-reset')));
         await tester.pumpAndSettle();
-        expect(controller.text, '47,25');
-        expect(
-          tester.widget<Text>(output).data,
-          '${numberText(47.25)}% Drop rate',
-        );
-        expect(tester.widget<ValueChangePulse>(pulse).value, 47.25);
+        expect(controller.text, '1.955');
+        expect(tester.widget<Text>(output).data, '${numberText(1955)} Mastery');
+        expect(tester.widget<ValueChangePulse>(pulse).value, 1955);
         expect(backgroundAlpha(), 0);
-        expect(
-          key.currentState!.profile.baseSettings.gatheringDropRatePercent,
-          47.25,
-        );
+        expect(key.currentState!.profile.baseSettings.mastery, 1955);
         expect(tester.takeException(), isNull);
       },
     );
@@ -531,7 +519,7 @@ void main() {
     tester,
   ) async {
     final key = await open(tester);
-    final drop = find.byKey(const ValueKey('inline-stats-drop-rate'));
+    final drop = find.byKey(const ValueKey('inline-stats-mastery'));
     final controller = tester.widget<TextField>(drop).controller!;
     for (final invalid in ['-1', '1..2', 'Infinity', '1e309', 'NaN', '']) {
       await tester.enterText(drop, invalid);
@@ -550,9 +538,12 @@ void main() {
     expect(controller.text, '3..7');
     expect(controller.selection.baseOffset, 2);
     expect(key.currentState!.statsValid, isFalse);
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('inline-stats-reset')),
+    );
     await tester.tap(find.byKey(const ValueKey('inline-stats-reset')));
     await tester.pumpAndSettle();
-    expect(controller.text, '40');
+    expect(controller.text, '1.800');
     expect(key.currentState!.statsValid, isTrue);
     expect(key.currentState!.edits, 0);
     expect(key.currentState!.profile.buffIds, {'buff-yawning-hedgehog'});
@@ -670,7 +661,7 @@ void main() {
     );
     expect(
       tester.getSize(find.byKey(const ValueKey('inline-stats-mastery'))).width,
-      245,
+      112,
     );
     await tester.tap(find.byKey(const ValueKey('inline-stats-info')));
     await tester.pumpAndSettle();
@@ -681,12 +672,12 @@ void main() {
       findsNothing,
     );
     expect(
-      find.text('Include your gear, artifacts and crystals.'),
+      find.text('Use your Gathering Mastery with your tool equipped.'),
       findsOneWidget,
     );
     expect(
       find.text(
-        'Leave out the buffs and stones selected in Prepare. They are added automatically.',
+        'Prepare adds the selected tool’s drop bonus and your selected buffs automatically.',
       ),
       findsOneWidget,
     );
@@ -707,8 +698,7 @@ void main() {
       );
     });
     await tester.pumpAndSettle();
-    final drop = find.byKey(const ValueKey('inline-stats-drop-rate'));
-    expect(tester.widget<TextField>(drop).controller!.text, '47,25');
+    expect(find.textContaining('Saved drop bonus 47,25%'), findsOneWidget);
     await tester.tap(
       find.descendant(
         of: find.byKey(const ValueKey('inline-stats-advanced')),
@@ -725,7 +715,7 @@ void main() {
       47.25,
     );
     expect(key.currentState!.profile.baseSettings.yourEnergy, 500.125);
-    expect(tester.widget<TextField>(drop).controller!.text, '47,25');
+    expect(find.textContaining('Saved drop bonus 47,25%'), findsOneWidget);
   });
 
   testWidgets('Base stats information is scrollable at420px and200percent', (

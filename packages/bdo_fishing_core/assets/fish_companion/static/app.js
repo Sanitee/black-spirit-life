@@ -5191,6 +5191,7 @@ function saleOffersFor(session, origin = sessionOriginWorld(session)) {
     ?? (sale?.destination ? [{name:sale.destination,distance:sale.distanceBonusPercent}] : []);
   const current = tradeDestinations().map(destination => ({
     name: destination.name,
+    world: destination.world,
     distance: distanceBonusBetween(origin, destination),
     common:destination.common,
   })).sort((a,b) => Number(b.common) - Number(a.common) || (b.distance ?? -1) - (a.distance ?? -1));
@@ -5201,6 +5202,7 @@ function saleOffersFor(session, origin = sessionOriginWorld(session)) {
     const historicalDistance = finiteNumberOrNull(trader.distance);
     byName.set(trader.name, {
       ...trader,
+      world: byName.get(trader.name)?.world,
       distance: byName.get(trader.name)?.distance ?? (historicalDistance > 0 ? historicalDistance : null),
     });
   }
@@ -5466,6 +5468,7 @@ function changeSaleOrigin(key) {
   if (!session || !planner.originChoices || planner.saving) return;
   const place = planner.originChoices.flatMap(group => group.places).find(entry => entry.key === key);
   planner.manualOrigin = place?.key || "";
+  planner.travelOrigin = place?.world ?? null;
   try {
     if (place) window.localStorage?.setItem(saleOriginStorageKey(session), place.key);
     else window.localStorage?.removeItem(saleOriginStorageKey(session));
@@ -5508,6 +5511,7 @@ function openSalePlanner(id) {
   const local = localDateTimeInput(soldAt);
   state.salePlanner = {
     sessionId: String(session.id),
+    travelOrigin: mapped || chosen?.world || null,
     originChoices,
     manualOrigin: chosen?.key || "",
     availableOffers,
@@ -5588,40 +5592,82 @@ function saleCandidateRoutes(item) {
   }
   // Saved sales retain their own prices, even after the active round is reset.
   const saved = planner.picks.get(key);
-  if (saved?.percentage != null && !routes.some(route => saleRouteKey(route) === saleRouteKey(saved))) routes.push(saved);
+  if (saved?.percentage != null && (!saved.channel || saved.channel.region === planner.market?.region)
+      && !routes.some(route => saleRouteKey(route) === saleRouteKey(saved))) {
+    const records = saved.channel && planner.market?.records?.get(saleMarketGroup(saved.channel));
+    const superseded = records?.some(record => record.channel === saved.channel.channel &&
+      record.trader.toLowerCase() === saved.trader.toLowerCase() && String(record.itemId) === key);
+    if (!superseded) routes.push(saved);
+  }
   const active = planner.planMarket || saleMarketKey(saleMarket(planner.market));
   return routes.sort((a,b) => (saleRouteAmount(item,b) ?? -1) - (saleRouteAmount(item,a) ?? -1)
     || Number(saleMarketKey(b.channel) === active) - Number(saleMarketKey(a.channel) === active)
     || a.trader.localeCompare(b.trader) || (a.channel?.channel ?? 0) - (b.channel?.channel ?? 0));
 }
 
+function convenientSaleStops(routes, planner) {
+  const remaining = new Set(routes.keys()), visited = new Set(), assignedChannel = new Map();
+  const places = new Map(planner.availableOffers.map(offer => [offer.name, offer.world]));
+  let position = planner.travelOrigin, currentChannel = null;
+  while (remaining.size) {
+    const stops = new Map(), channels = new Map();
+    for (const key of remaining) {
+      for (const {route, amount} of routes.get(key)) {
+        const channel = saleMarketKey(route.channel), id = saleRouteKey(route);
+        if (!channels.has(channel)) channels.set(channel, new Set());
+        channels.get(channel).add(key);
+        if (!stops.has(id)) {
+          const world = places.get(route.trader);
+          const travel = position && world ? Math.hypot(position.x-world.x, position.z-world.z) : null;
+          stops.set(id, {id, channel, world, travel, fish:new Map(), total:0});
+        }
+        const stop = stops.get(id);
+        if (!stop.fish.has(key)) {
+          stop.fish.set(key, route);
+          stop.total += amount;
+        }
+      }
+    }
+    const candidates = [...stops.values()];
+    const useTravel = candidates.every(stop => stop.travel != null);
+    candidates.sort((a,b) => Number(b.channel === currentChannel) - Number(a.channel === currentChannel)
+      || channels.get(b.channel).size - channels.get(a.channel).size
+      || b.fish.size - a.fish.size
+      || (useTravel ? a.travel - b.travel : 0)
+      || b.total - a.total
+      || Number(b.channel === planner.planMarket) - Number(a.channel === planner.planMarket)
+      || a.id.localeCompare(b.id));
+    const stop = candidates[0];
+    visited.add(stop.id);
+    currentChannel = stop.channel;
+    position = stop.world;
+    for (const key of stop.fish.keys()) {
+      remaining.delete(key);
+      assignedChannel.set(key, stop.channel);
+    }
+  }
+  return {visited, assignedChannel};
+}
+
 function applySalePlan(items) {
   const planner = state.salePlanner;
   if (planner.planMode === "manual") return;
-  const routes = new Map(items.map(item => [saleItemKey(item),saleCandidateRoutes(item).filter(route => saleRouteAmount(item,route) != null)]));
-  let common = null;
-  if (planner.planMode === "convenient") {
-    const markets = new Map([...routes.values()].flat().map(route => [saleMarketKey(route.channel),route.channel]));
-    const candidates = [...markets].map(([key,channel]) => {
-      const picks = items.map(item => routes.get(saleItemKey(item)).find(route => saleMarketKey(route.channel) === key));
-      return {key,channel,picks,total:picks.every(Boolean) ? picks.reduce((sum,route,i) => sum + saleRouteAmount(items[i],route),0) : null};
-    }).filter(candidate => candidate.total != null).sort((a,b) => b.total-a.total
-      || Number(b.key === planner.planMarket) - Number(a.key === planner.planMarket)
-      || a.key.localeCompare(b.key));
-    common = candidates[0];
-  }
-  planner.planFallback = planner.planMode === "convenient" && !common;
-  planner.planExceptions = 0;
-  items.forEach((item,index) => {
-    const key = saleItemKey(item), best = routes.get(key)[0];
-    let choice = best;
-    if (common) {
-      const same = common.picks[index];
-      if (saleRouteAmount(item,same) >= saleRouteAmount(item,best) * .85) choice = same;
-      else planner.planExceptions++;
+  const convenient = planner.planMode === "convenient", routes = new Map();
+  for (const item of items) {
+    const offers = saleCandidateRoutes(item).map(route => ({route, amount:saleRouteAmount(item, route)}))
+      .filter(offer => offer.amount != null);
+    if (offers.length) {
+      const minimum = offers[0].amount * .85;
+      routes.set(saleItemKey(item), convenient ? offers.filter(offer => offer.amount >= minimum) : offers);
     }
-    if (choice) planner.picks.set(key,choice); else planner.picks.delete(key);
-  });
+  }
+  const stops = convenient ? convenientSaleStops(routes, planner) : null;
+  planner.picks.clear();
+  for (const [key, offers] of routes) {
+    const choice = stops ? offers.find(({route}) => saleMarketKey(route.channel) === stops.assignedChannel.get(key)
+      && stops.visited.has(saleRouteKey(route))) : offers[0];
+    planner.picks.set(key, choice.route);
+  }
 }
 
 function saleAmounts(session, items) {
@@ -6226,8 +6272,7 @@ function renderSaleRouteChoices(items) {
   if (all) all.textContent = planner.showAllOffers ? "Hide offers" : "All offers";
   const note = $(".sale-plan-note",els.saleTraders);
   if (note) note.textContent = planner.planMode === "convenient"
-    ? planner.planFallback ? "No fully checked channel. Using the best entered offers."
-      : `One channel, unless a fish loses over 15%.${planner.planExceptions ? ` ${planner.planExceptions} ${planner.planExceptions === 1 ? "exception" : "exceptions"}.` : ""}`
+    ? "Groups nearby sales on one channel when possible. Up to 15% less per fish."
     : planner.planMode === "profit" ? "Most money for each fish" : "Choose where to sell each fish";
   const summaries = $$("[data-route-summary]",els.saleOffers);
   const optionLists = $$("[data-route-options]",els.saleOffers);
@@ -6500,7 +6545,7 @@ function renderSalesCalendar() {
     const outside = !weekly && date.getMonth() !== first.getMonth();
     const active = key === selectedKey;
     const isToday = key === todayKey;
-    const sales = outside ? [] : byDay.get(key) || [];
+    const sales = byDay.get(key) || [];
     const total = calendarSaleTotal(sales);
     const descriptions = [calendarDayLabel.format(date)];
     if (sales.length) descriptions.push(`${number(total)} silver`);
@@ -7563,7 +7608,7 @@ async function initialize() {
   } catch (error) {
     els.boot.removeAttribute("aria-label");
     els.bootText.textContent = `Could not open the fishing data: ${error.message}`;
-    els.bootText.style.color = "#ff9caf";
+    els.bootText.style.color = "var(--fish-danger)";
   }
 }
 

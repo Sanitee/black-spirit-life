@@ -659,10 +659,30 @@ const bairogEnergyExpenses = <BairogEnergyExpense>[
   ),
 ];
 
+/// Tool family for the gathering activity being estimated. Equipped tool
+/// mastery is already included in the player's in-game mastery reading.
+enum GatheringTool {
+  manos('Manos', 30),
+  dostter('Dostter’s Steel', 30),
+  loggia('Loggia', 30),
+  leight('Leight’s', 30),
+  stella('Stella’s', 30),
+  magic('Magic', 80, fixedChance: true),
+  demihar('Demihar', 80, fixedChance: true),
+  basic('Tool with no drop bonus', 0),
+  manual('Saved', 0);
+
+  const GatheringTool(this.label, this.bonus, {this.fixedChance = false});
+  final String label;
+  final int bonus;
+  final bool fixedChance;
+}
+
 class BairogCalculatorSettings {
   const BairogCalculatorSettings({
     this.mastery = 2000,
     this.gatheringDropRatePercent = 60,
+    this.tool = GatheringTool.manual,
     this.minigameMode = BairogMinigameMode.normal,
     this.hedgehogTier = BairogHedgehogTier.none,
     this.agrisEnabled = false,
@@ -686,7 +706,18 @@ class BairogCalculatorSettings {
   static const schemaVersion = 2;
 
   final int mastery;
+
+  /// Total additional drop rate including the tool (and buffs on an effective
+  /// snapshot). Keeping the legacy total makes old setups directly usable.
   final double gatheringDropRatePercent;
+  final GatheringTool tool;
+  double get rateBeyondTool =>
+      math.max(0, gatheringDropRatePercent - tool.bonus);
+
+  // The fixed chance replaces mastery drop chance. Use base quantities for
+  // these estimates as the item tooltip does not specify a quantity bonus.
+  BairogMasteryBonuses get lootMastery =>
+      bairogBonusesForMastery(tool.fixedChance ? 0 : mastery);
   final BairogMinigameMode minigameMode;
   final BairogHedgehogTier hedgehogTier;
   final bool agrisEnabled;
@@ -749,6 +780,11 @@ class BairogCalculatorSettings {
     final mastery = _asInt(json['mastery'], fallback: 2000).clamp(0, 3000);
     return BairogCalculatorSettings(
       mastery: mastery,
+      tool:
+          GatheringTool.values
+              .where((tool) => tool.name == json['gatheringTool'])
+              .firstOrNull ??
+          GatheringTool.manual,
       gatheringDropRatePercent: _finiteNonNegative(
         json['additionalDroprateBonus'] ?? json['gatheringDropRatePercent'],
         60,
@@ -789,6 +825,7 @@ class BairogCalculatorSettings {
   Map<String, dynamic> toJson() => <String, dynamic>{
     'schemaVersion': schemaVersion,
     'mastery': mastery.clamp(0, 3000),
+    if (tool != GatheringTool.manual) 'gatheringTool': tool.name,
     'additionalDroprateBonus': _validNonNegative(gatheringDropRatePercent, 60),
     'minigameMode': minigameMode.storageValue,
     'hedgehogTier': hedgehogTier.storageValue,
@@ -838,6 +875,7 @@ class BairogCalculatorSettings {
   BairogCalculatorSettings copyWith({
     int? mastery,
     double? gatheringDropRatePercent,
+    GatheringTool? tool,
     BairogMinigameMode? minigameMode,
     BairogHedgehogTier? hedgehogTier,
     bool? agrisEnabled,
@@ -858,6 +896,7 @@ class BairogCalculatorSettings {
     Map<int, double>? customItemPrices,
   }) => BairogCalculatorSettings(
     mastery: mastery ?? this.mastery,
+    tool: tool ?? this.tool,
     gatheringDropRatePercent:
         gatheringDropRatePercent ?? this.gatheringDropRatePercent,
     minigameMode: minigameMode ?? this.minigameMode,
@@ -1368,7 +1407,7 @@ class BairogCalculator {
   }) {
     final route = data.rotationsById[routeId];
     if (route == null) throw ArgumentError.value(routeId, 'routeId');
-    final mastery = bairogBonusesForMastery(settings.mastery);
+    final mastery = settings.lootMastery;
     final ratios = route.typeRatios.isEmpty
         ? <BairogGatheringTypeRatio>[
             BairogGatheringTypeRatio(

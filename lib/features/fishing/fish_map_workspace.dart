@@ -2,6 +2,7 @@ import 'package:bdo_fishing_core/bdo_fishing_core.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../visual/foundations/theme_spec.dart';
+import '../market/market_spirit_scene.dart';
 
 /// The accepted standalone Fish Companion beneath the shared application tabs.
 class FishMapWorkspace extends StatelessWidget {
@@ -22,6 +23,7 @@ class FishMapWorkspace extends StatelessWidget {
     return FishCompanionView(
       appearance: theme == null ? null : fishAppearanceForTheme(theme),
       runtimeHost: runtimeHost,
+      loadingArtwork: const ApplicationLoadingSpirit(),
       onPageStatusChanged: onPageStatusChanged,
       pageReadinessOverride: pageReadinessOverride,
     );
@@ -54,6 +56,9 @@ Map<String, String> fishAppearanceForTheme(ThemeSpec theme) {
     '--teal': css(p.primary),
     '--teal-dark': css(p.surfaceInset),
     '--host-trim': css(p.trim),
+    '--host-success': css(p.success),
+    '--host-warning': css(p.warning),
+    '--host-danger': css(p.danger),
     '--host-on-primary': css(
       p.primary.computeLuminance() > .179
           ? const Color(0xff000000)

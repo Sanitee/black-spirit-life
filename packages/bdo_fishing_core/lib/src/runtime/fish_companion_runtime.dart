@@ -13,7 +13,7 @@ const int fishCompanionFirstPort = 8765;
 const int fishCompanionLastPort = 8795;
 
 const String fishCompanionAcceptedPayloadVersion =
-    '1dad7e0987bf08b4851ea08c0e3ee57e7355a007a36e06bbeaf4db880a562ae8:'
+    '6a733bcfc81a74ecf1fadc4b29f55874ddafe96e70f702e9aa211d34f6c2cb2a:'
     '2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c';
 
 /// The credited, noncommercial public release includes the reviewed reference

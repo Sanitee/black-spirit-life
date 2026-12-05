@@ -35,6 +35,7 @@ import '../../features/editor/editor.dart';
 import '../../features/gathering/gathering_workspace.dart';
 import '../../features/gathering/shared_gathering_market_loader.dart';
 import '../../features/inventory/inventory.dart';
+import '../../features/market/market_spirit_scene.dart';
 import '../../features/market/market_workspace.dart';
 import '../../features/opportunities/opportunities_controller.dart';
 import '../../features/opportunities/opportunities_item_actions.dart';
@@ -1005,7 +1006,10 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
                                   key: ApplicationWorkspace
                                       .fishMapContentClipKey,
                                   clipBehavior: Clip.hardEdge,
-                                  child: widget.fishMapWorkspace,
+                                  child: LoadingSpiritScope(
+                                    selection: _controller.marketLoadingSpirit,
+                                    child: widget.fishMapWorkspace,
+                                  ),
                                 ),
                               ),
                             if (_marketVisited)

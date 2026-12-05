@@ -81,6 +81,42 @@ void main() {
     expect(restored.toJson(), settings.toJson());
   });
 
+  test(
+    'Legacy totals and tool families survive a round trip and project the intended yield',
+    () {
+      final old = BairogCalculatorSettings.fromJson({
+        'additionalDroprateBonus': 46.5,
+      });
+      expect(old.tool, GatheringTool.manual);
+      expect(old.rateBeyondTool, 46.5);
+      final unknown = BairogCalculatorSettings.fromJson({
+        ...old.toJson(),
+        'gatheringTool': 'unknown',
+      });
+      expect(unknown.hasSameValuesAs(old), isTrue);
+      for (final tool in GatheringTool.values) {
+        final setup = old.copyWith(
+          tool: tool,
+          gatheringDropRatePercent: tool.bonus + 4.5,
+        );
+        final stored = BairogCalculatorSettings.fromJson(setup.toJson());
+        expect(stored.tool, tool);
+        expect(stored.rateBeyondTool, 4.5);
+        final reference = old.copyWith(
+          gatheringDropRatePercent: tool.bonus + 4.5,
+          mastery: tool.fixedChance ? 0 : old.mastery,
+        );
+        final expected = calculator.projectRoute(
+          routeId: 17,
+          settings: reference,
+        );
+        final actual = calculator.projectRoute(routeId: 17, settings: stored);
+        expect(actual.itemTypeAmountsPerHour, expected.itemTypeAmountsPerHour);
+        expect(actual.chestsPerHour, expected.chestsPerHour);
+      }
+    },
+  );
+
   group(
     'Bairog route fixtures with reviewed Evergreen and energy corrections',
     () {

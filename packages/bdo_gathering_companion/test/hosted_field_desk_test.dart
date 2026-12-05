@@ -486,10 +486,7 @@ void main() {
       final mapState = tester.state(find.byType(FieldGuide));
       await tester.tap(find.byKey(const ValueKey('open-gathering-setup')));
       await tester.pumpAndSettle();
-      expect(
-        find.textContaining('Leave out selected buffs and stones'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('copy your mastery'), findsOneWidget);
       await tester.enterText(
         find.byKey(const ValueKey('gathering-setup-mastery')),
         '2000',
