@@ -465,6 +465,20 @@ void _expectColumns(WidgetTester tester) {
   expect(queue.right, lessThan(need.left));
   expect(queue.top, lessThan(need.bottom));
   expect(need.top, lessThan(queue.bottom));
+  final sidebar = _paintRect(
+    tester,
+    find.byKey(WorkspaceShellKeys.sidebarMaterial),
+  );
+  expect(
+    queue.bottom,
+    closeTo(sidebar.bottom, 0.01),
+    reason: 'Craft Queue bottom edge',
+  );
+  expect(
+    need.bottom,
+    closeTo(sidebar.bottom, 0.01),
+    reason: 'Need First bottom edge',
+  );
 }
 
 Map<String, double> _qualityWidths(WidgetTester tester) => {

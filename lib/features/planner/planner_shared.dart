@@ -973,6 +973,9 @@ class _PlannerTextFieldState extends State<PlannerTextField> {
       : widget._buildField(context, _textScroll, widget.focusNode, 1);
 }
 
+// The workspace supplies the bottom margin for both scrolling columns.
+const _planColumnPadding = EdgeInsets.fromLTRB(12, 12, 12, 0);
+
 class PlannerPlanColumns extends StatefulWidget {
   const PlannerPlanColumns({
     required this.controller,
@@ -1687,7 +1690,7 @@ class _QueuePanelState extends State<_QueuePanel> {
       child: AppSurface(
         role: AppSurfaceRole.layout,
         semanticLabel: title,
-        padding: const EdgeInsets.all(12),
+        padding: _planColumnPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -4771,7 +4774,7 @@ class _NeedPanel extends StatelessWidget {
       child: AppSurface(
         role: AppSurfaceRole.layout,
         semanticLabel: title,
-        padding: const EdgeInsets.all(12),
+        padding: _planColumnPadding,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
