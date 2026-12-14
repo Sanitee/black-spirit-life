@@ -48,6 +48,43 @@ class Ingredient {
   final List<String> options;
   final String? substituteGroup;
   final Map<String, double> substituteRatios;
+
+  double ratioFor(String itemName) {
+    final exact = substituteRatios[itemName];
+    if (exact != null && exact.isFinite && exact > 0) return exact;
+    final key = itemName.trim().toLowerCase();
+    for (final entry in substituteRatios.entries) {
+      if (entry.key.trim().toLowerCase() == key &&
+          entry.value.isFinite &&
+          entry.value > 0) {
+        return entry.value;
+      }
+    }
+    return 1;
+  }
+
+  /// Whole pieces for one attempt. Round after applying both substitutions,
+  /// before multiplying by the number of crafts.
+  double unitsPerCraft(
+    String itemName, {
+    String? qualityName,
+    double qualityValue = 1,
+  }) {
+    if (qualityName != null &&
+        options.any(
+          (name) => name.toLowerCase() == qualityName.toLowerCase(),
+        )) {
+      return unitsPerCraft(qualityName);
+    }
+    final units = quantity * ratioFor(itemName) / qualityValue;
+    if (!units.isFinite || units <= 0) return 0;
+    final lower = units.floorToDouble();
+    // A stored ratio can be a repeating decimal (e.g. 1 / 7).
+    if (lower > 0 && units - lower <= units * 2.220446049250313e-16) {
+      return lower;
+    }
+    return units.ceilToDouble();
+  }
 }
 
 /// One complete, correlated way to produce a recipe's output.

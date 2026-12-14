@@ -137,6 +137,19 @@ class BdoRecipeWorkerAllocator {
             );
       }).toSet();
     }
+    // Reserve each shared output across the slots that can use it in
+    // proportion to their physical requirements. One Wheat from a node can
+    // supply either a fixed Wheat slot or a flexible grain slot, only once.
+    final physicalDemand = <String, double>{};
+    for (final demand in this.demands) {
+      for (final resource in demand.resourceUnits.entries) {
+        physicalDemand.update(
+          resource.key,
+          (v) => v + demand.quantity / resource.value,
+          ifAbsent: () => demand.quantity / resource.value,
+        );
+      }
+    }
     final initial = _paths(const {});
     for (final node in data.workerNodes.where((n) => n.isProductionNode)) {
       final base = economics.productionNodesById[node.id];
@@ -154,9 +167,12 @@ class BdoRecipeWorkerAllocator {
         for (final output in node.outputs) {
           final itemId = output.gameItemId;
           if (itemId == null || !seen.add(itemId)) continue;
+          final units = demand.resourceUnits[output.resourceId];
+          final yield = base.standardYields[itemId] ?? 0;
+          if (units == null || !yield.isFinite || yield <= 0) continue;
+          (_sources[node.id] ??= {}).add(output.resourceId);
           quantity +=
-              (base.standardYields[itemId] ?? 0) *
-              (demand.resourceUnits[output.resourceId] ?? 0);
+              yield * (demand.quantity / physicalDemand[output.resourceId]!);
         }
         final rate = quantity / base.baseWorkload;
         if (rate.isFinite && rate > 0) values[demand.id] = rate;
@@ -170,6 +186,7 @@ class BdoRecipeWorkerAllocator {
   final Set<String> roots;
   final Map<String, int> costs;
   final Map<String, Map<String, double>> rates = {};
+  final Map<String, Set<String>> _sources = {};
   final Map<String, Set<String>> _eligibleRoots = {};
   static const _pathService = BdoProductionNodePathCostService();
   Map<String, BdoProductionNodePathResult> _paths(Set<String> current) {
@@ -206,8 +223,73 @@ class BdoRecipeWorkerAllocator {
     rates: rates,
     costs: costs,
   );
-  int available(String id) =>
-      rates.values.where((r) => (r[id] ?? 0) > 0).length;
+  Iterable<String> _sitesFor(
+    Iterable<String> sites,
+    String id,
+    String? resourceId,
+  ) => sites.where(
+    (node) =>
+        (rates[node]?[id] ?? 0) > 0 &&
+        (resourceId == null || (_sources[node]?.contains(resourceId) ?? false)),
+  );
+
+  Iterable<String> sourceNodeIds(String id, {String? resourceId}) =>
+      _sitesFor(rates.keys, id, resourceId);
+
+  int available(String id, {String? resourceId}) =>
+      sourceNodeIds(id, resourceId: resourceId).length;
+  int selected(BdoRecipeWorkerPlan plan, String id, {String? resourceId}) =>
+      _sitesFor(plan.paths.keys, id, resourceId).length;
+
+  /// A click buys one more production site. Rank by the CP still needed
+  /// from this plan; equally cheap sites compete on recipe-adjusted output.
+  /// Every group and material sees the same paths and remaining budget.
+  Map<(String, String?), BdoRecipeWorkerPlan> cheapestAdditions(
+    BdoRecipeWorkerPlan plan,
+  ) {
+    final best = <(String, String?), BdoProductionNodePath>{};
+    final paths = _paths(plan.nodeIds);
+    for (final node in rates.keys.toList()..sort()) {
+      if (plan.paths.containsKey(node)) continue;
+      final path = paths[node]?.minimumIncrementalPath;
+      if (path == null || path.incrementalContributionPoints > plan.remaining) {
+        continue;
+      }
+      for (final demand in demands) {
+        final output = rates[node]?[demand.id];
+        if (output == null) continue;
+        final scopes = <String?>[
+          null,
+          for (final r in _sources[node]!)
+            if (demand.resourceUnits.containsKey(r)) r,
+        ];
+        for (final resource in scopes) {
+          final key = (demand.id, resource);
+          final old = best[key];
+          if (old == null ||
+              path.incrementalContributionPoints <
+                  old.incrementalContributionPoints ||
+              (path.incrementalContributionPoints ==
+                      old.incrementalContributionPoints &&
+                  output > rates[old.targetNodeId]![demand.id]!)) {
+            best[key] = path;
+          }
+        }
+      }
+    }
+    // A site may win several rows. They share the same next plan.
+    final byNode = <String, BdoRecipeWorkerPlan>{};
+    return {
+      for (final e in best.entries)
+        e.key: byNode.putIfAbsent(
+          e.value.targetNodeId,
+          () => _plan(plan.budget, {
+            ...plan.paths,
+            e.value.targetNodeId: e.value,
+          }),
+        ),
+    };
+  }
 
   BdoRecipeWorkerPlan allocate(
     int budget, {
@@ -243,14 +325,20 @@ class BdoRecipeWorkerAllocator {
   BdoRecipeWorkerPlan? add(
     BdoRecipeWorkerPlan plan, {
     String? demandId,
+    String? resourceId,
     Set<String>? automaticDemandIds,
   }) {
+    if (demandId != null && automaticDemandIds == null) {
+      return cheapestAdditions(plan)[(demandId, resourceId)];
+    }
     final paths = _paths(plan.nodeIds);
     BdoProductionNodePath? best;
     var bestScore = -1.0;
     var bestBottleneck = double.infinity;
     for (final id in rates.keys.toList()..sort()) {
       if (plan.paths.containsKey(id) ||
+          (resourceId != null &&
+              !(_sources[id]?.contains(resourceId) ?? false)) ||
           (automaticDemandIds != null &&
               !automaticDemandIds.any((d) => (rates[id]?[d] ?? 0) > 0)) ||
           (demandId != null && (rates[id]?[demandId] ?? 0) <= 0)) {
@@ -296,10 +384,14 @@ class BdoRecipeWorkerAllocator {
     return next;
   }
 
-  BdoRecipeWorkerPlan? remove(BdoRecipeWorkerPlan plan, String demandId) {
+  BdoRecipeWorkerPlan? remove(
+    BdoRecipeWorkerPlan plan,
+    String demandId, {
+    String? resourceId,
+  }) {
     BdoRecipeWorkerPlan? best;
     List<double>? bestCoverage;
-    for (final id in plan.nodesFor(demandId)) {
+    for (final id in _sitesFor(plan.nodesFor(demandId), demandId, resourceId)) {
       final next = _plan(plan.budget, {...plan.paths}..remove(id));
       final coverage =
           demands.where((d) => available(d.id) > 0).map(next.coverage).toList()

@@ -190,7 +190,8 @@ void main() {
         find.byKey(const ValueKey<String>('planner-afk-needed-attempts')),
         findsOneWidget,
       );
-      expect(find.text('crafts in this batch'), findsOneWidget);
+      expect(find.text('crafts in this batch'), findsNothing);
+      expect(find.text('Max weight'), findsOneWidget);
       expect(find.text('Done'), findsOneWidget);
       expect(tester.takeException(), isNull);
       await _disposeWidgetHarness(tester, harness);

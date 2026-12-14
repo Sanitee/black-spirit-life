@@ -497,10 +497,7 @@ final class _PlannerContext {
         items[parentName]?.type.trim().toLowerCase() == 'processing';
     final picks = <_IngredientPick>[];
     for (final base in bases) {
-      final perCraft = _nonNegative(
-        ingredient.quantity * _substituteRatio(ingredient, base),
-      );
-      final quantity = perCraft * multiplier;
+      final quantity = ingredient.unitsPerCraft(base) * multiplier;
       void add(String name, String grade, double amount) {
         if (grade != 'normal' &&
             (_isTemporarilyArchived(name) ||
@@ -537,7 +534,12 @@ final class _PlannerContext {
         add(
           alternative.name,
           alternative.grade,
-          alternative.requiredQuantityFor(perCraft) * multiplier,
+          ingredient.unitsPerCraft(
+                base,
+                qualityName: alternative.name,
+                qualityValue: alternative.ratio,
+              ) *
+              multiplier,
         );
       }
     }
@@ -634,11 +636,6 @@ final class _PlannerContext {
       options.add(option);
     }
     return options;
-  }
-
-  double _substituteRatio(Ingredient ingredient, String name) {
-    final value = _numberFor(ingredient.substituteRatios, name, fallback: 1);
-    return value < 0.0001 ? 0.0001 : value;
   }
 
   double _outputPerCraft(Recipe recipe) =>

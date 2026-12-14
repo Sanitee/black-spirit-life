@@ -34,7 +34,7 @@ void main() {
       hash(baseline),
       // Approved Beta includes the Selling dialog and its anchored dropdowns.
       // Browser captures cover normal/enlarged geometry and retained actions.
-      '1b797d5741261af27dfe0706325aa1de77bbdaf182ad46e7336a98d729ca544d',
+      '4e92291f2edb1aef6435ac3356c736629d6c1ad0e1a237800330dcfdacd69312',
     );
 
     // Presentation additions cannot move controls, change hit targets, clamp
@@ -101,14 +101,18 @@ void main() {
         hash(
           html.replaceAll('codex-depth-instruments-2', 'codex-field-desk-1'),
         ),
-        // Approved fish-first default and retained area-ranking options.
-        'd1ecdf53aad36a660b0bbe639f327dbd3391b72ede4c980b921951c8d5c8c4ed',
+        // Keep the calendar overlay separate from the base fishing styles.
+        '7bdf14a1c0da1cb64ef2a00233290343e154d3b275346fc8e7aabd25ef40fdc9',
       );
       expect(
         hash(script.replaceAll('\r\n', '\n')),
-        // Includes expandable fish locations and source-area highlights.
-        'b9c8c06b97eaa04f0c082c00495ed2a440e950f58d2c9cfaf65d71a7e4c705ca',
+        // Calendar render and successful session loads notify Fish Enjoyers.
+        'd01e54eeef9ef5c48b94c22c13b5f87333224b1ab27eae86a7dac1ee6c8196c9',
       );
+      expect(html, contains('/fish-enjoyers.js'));
+      expect(html, contains('/fish-enjoyers.css'));
+      expect(script, contains('window.FishEnjoyers?.sessionsLoaded()'));
+      expect(script, contains('window.FishEnjoyers?.draw(entries)'));
       expect(html, contains('aria-label="Hide towns and cities"'));
       expect(html, contains('<h2 id="saleTitle">Selling</h2>'));
       expect(html, contains('Record estimated sale'));

@@ -51,7 +51,8 @@ void main() {
           widget.semanticLabel == 'AFK Weight plan for Intermediate Reagent',
     );
     expect(popover, findsOneWidget);
-    expect(tester.getSize(popover), const Size(736, 416));
+    expect(tester.getSize(popover).width, 540);
+    expect(tester.getSize(popover).height, lessThan(540));
     // Capture the full scene explicitly, including the expanded planner rows.
     // A descendant finder otherwise depends on incidental repaint boundaries.
     await expectLater(

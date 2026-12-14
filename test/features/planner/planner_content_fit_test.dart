@@ -39,25 +39,9 @@ void main() {
           final step = controller.plan.value.steps.first;
           final bodyWidth = tester.getSize(find.byType(PlannerView)).width;
           final fraction = spec.usesDenseSplitLayout ? .48 : .54;
-          final summaryWidth = tester
-              .getSize(
-                find.byKey(ValueKey('planner-step-summary:${step.name}')),
-              )
-              .width;
-          final fields = [
-            for (final label in ['Craft', 'Results', 'Need'])
-              tester
-                  .getSize(
-                    find.byKey(
-                      ValueKey('planner-craft-field:${step.name}:$label'),
-                    ),
-                  )
-                  .width,
-          ];
-          final fullSummary = fields.reduce((a, b) => a + b) + 16;
           expect(
-            thresholds,
-            _containsNear(bodyWidth + (fullSummary - summaryWidth) / fraction),
+            find.byKey(ValueKey('planner-step-summary:${step.name}')),
+            findsOneWidget,
           );
           final rowFinder = find.byType(PlannerIngredientRowLayout).first;
           final row = tester.widget<PlannerIngredientRowLayout>(rowFinder);
@@ -97,50 +81,21 @@ void main() {
               _containsNear(bodyWidth + (qualityAt - rowWidth) / fraction),
             );
           }
-          if (textScale <= 1.3) {
-            expect(
-              thresholds,
-              _containsNear(bodyWidth + (330 - rowWidth) / fraction),
-            );
-          }
-          final needFinder = find.byType(PlannerNeedQuantities).first;
-          final need = tester.widget<PlannerNeedQuantities>(needFinder);
-          final needWidth = tester.getSize(needFinder).width;
-          final needFraction = spec.usesDenseSplitLayout ? .52 : .46;
-          final needQuantityWrap = find.descendant(
-            of: needFinder,
-            matching: find.byWidgetPredicate(
-              (widget) => widget is Wrap && widget.spacing == 16,
+          expect(
+            thresholds,
+            _containsNear(
+              bodyWidth + (350 * textScale - 8 - rowWidth) / fraction,
             ),
           );
-          final needPairWidths = [
-            for (final pair in tester.widget<Wrap>(needQuantityWrap).children)
-              tester.getSize(find.byWidget(pair)).width,
-          ];
-          final needFullWidth = needPairWidths.reduce((a, b) => a + b) + 32;
-          final sideBySide = 60 + textScale * 350;
-          final stackedNeedWidth = needFullWidth + 60;
-          if (stackedNeedWidth < sideBySide) {
-            expect(
-              thresholds,
-              _containsNear(
-                bodyWidth + (stackedNeedWidth - needWidth) / needFraction,
-              ),
-            );
-          }
-          final inlineNeedWidth =
-              needFullWidth +
-              60 +
-              16 +
-              tester.getSize(find.byWidget(need.actions)).width;
-          if (inlineNeedWidth >= sideBySide) {
-            expect(
-              thresholds,
-              _containsNear(
-                bodyWidth + (inlineNeedWidth - needWidth) / needFraction,
-              ),
-            );
-          }
+          final needFinder = find.byType(PlannerNeedQuantities).first;
+          final needWidth = tester.getSize(needFinder).width;
+          final needFraction = spec.usesDenseSplitLayout ? .52 : .46;
+          expect(
+            thresholds,
+            _containsNear(
+              bodyWidth + (60 + textScale * 350 - needWidth) / needFraction,
+            ),
+          );
           expect(thresholds, orderedEquals([...thresholds]..sort()));
           expect(thresholds.toSet(), hasLength(thresholds.length));
           expect(
@@ -155,7 +110,7 @@ void main() {
   }
 
   testWidgets(
-    'unmounted later steps contribute without plan or state mutation',
+    'unmounted batch summary does not affect Compact geometry or state',
     (tester) async {
       final harness = PlannerTestHarness();
       addTearDown(harness.controller.dispose);
@@ -199,7 +154,7 @@ void main() {
           },
         ),
       );
-      expect(all.toSet().difference(firstOnly.toSet()), isNotEmpty);
+      expect(all, orderedEquals(firstOnly));
       expect(find.byType(PlannerCraftQuantities), findsNothing);
       expect(controller.plan.value, same(plan));
       expect(controller.state.value, same(state));

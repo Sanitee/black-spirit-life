@@ -101,7 +101,19 @@ void main() {
         expect(before.height, lessThan(330));
         expect(before.left, isNot(16));
         expect(before.top, 16);
-        expect(before.right, closeTo(viewport.width - 88, 1));
+        expect(
+          before.left,
+          tester
+                  .getRect(
+                    find.byKey(const ValueKey('resource-map-field-desk')),
+                  )
+                  .right +
+              16,
+        );
+        expect(
+          camera.worldToScreen(vendor.location.mapPoint, viewport).dx,
+          greaterThan(before.right),
+        );
         expect(before.bottom, lessThanOrEqualTo(viewport.height - 12));
         expect(
           tester
@@ -235,7 +247,7 @@ void main() {
       );
       _expectReadableVendorChoice(tester, choice);
       await tester.tap(choice);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       final inspector = find.byKey(const ValueKey('resource-map-atlas-dock'));
       expect(inspector, findsOneWidget);
@@ -243,7 +255,13 @@ void main() {
       expect(panelRect.left, isNot(16));
       expect(panelRect.right, lessThanOrEqualTo(viewport.width - 12));
       expect(panelRect.bottom, lessThanOrEqualTo(viewport.height - 12));
-      expect(panelRect.right, closeTo(viewport.width - 88, 1));
+      expect(
+        panelRect.left,
+        tester
+                .getRect(find.byKey(const ValueKey('resource-map-field-desk')))
+                .right +
+            16,
+      );
       expect(panelRect.height, greaterThan(500));
       expect(panelRect.top, greaterThanOrEqualTo(0));
       expect(panelRect.bottom, lessThanOrEqualTo(viewport.height));
@@ -382,7 +400,7 @@ void main() {
       );
       _expectReadableVendorChoice(tester, choice);
       await tester.tap(choice);
-      await tester.pump();
+      await tester.pumpAndSettle();
 
       final inspector = find.byKey(const ValueKey('resource-map-atlas-dock'));
       expect(inspector, findsOneWidget);

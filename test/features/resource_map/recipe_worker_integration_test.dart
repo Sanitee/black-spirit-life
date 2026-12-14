@@ -15,6 +15,7 @@ import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:bdo_map_core/src/widgets/map_canvas.dart';
 import 'package:bdo_map_core/src/widgets/town_shop_lodging_dialog.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -33,6 +34,84 @@ class _MemoryStore extends SessionStore {
 }
 
 void main() {
+  testWidgets(
+    'Plan glass fades to clear terrain even when hover adds a layer',
+    (tester) async {
+      const capture = ValueKey('glass-capture');
+      final hover = ValueNotifier(false);
+      addTearDown(hover.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ResourceMapChromeTheme(
+            data: ResourceMapChromeThemeData.glassDock.withUiOpacity(.6),
+            child: Center(
+              child: RepaintBoundary(
+                key: capture,
+                child: SizedBox(
+                  width: 160,
+                  height: 360,
+                  child: Stack(
+                    children: [
+                      const Positioned.fill(
+                        child: ColoredBox(color: Colors.white),
+                      ),
+                      ResourceMapGlassPane(
+                        sidebarFade: true,
+                        child: MouseRegion(
+                          onEnter: (_) => hover.value = true,
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable: hover,
+                            builder: (context, hovered, _) => Opacity(
+                              opacity: hovered ? .9 : 1,
+                              child: ResourceMapGlassPane.navigationViewport(
+                                context,
+                                sideInset: 0,
+                                child: const SizedBox(width: 160, height: 100),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final surface = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(capture),
+      );
+      Future<List<int>?> sample() => tester.runAsync(() async {
+        final image = await surface.toImage();
+        final bytes = await image.toByteData();
+        image.dispose();
+        // Red channel down the middle, from under the content to bare terrain.
+        return [
+          for (final y in [90, 160, 220, 310])
+            bytes!.getUint8((y * 160 + 80) * 4),
+        ];
+      });
+      final before = (await sample())!;
+      expect(before[0], lessThan(before[1]));
+      expect(before[1], lessThan(before[2]));
+      expect(before[2], lessThanOrEqualTo(before.last));
+      expect(before.last, 255);
+      final mouse = await tester.createGesture(
+        kind: ui.PointerDeviceKind.mouse,
+      );
+      await mouse.addPointer();
+      await mouse.moveTo(
+        tester.getTopLeft(find.byKey(capture)) + const Offset(80, 50),
+      );
+      await tester.pumpAndSettle();
+      expect(hover.value, isTrue);
+      expect(await sample(), before);
+      await mouse.removePointer();
+    },
+  );
+
   testWidgets(
     'Plan uses supplied artwork, hides hosted status and draws its shared CP network',
     (tester) async {
@@ -77,6 +156,7 @@ void main() {
               tileHttpClient: client,
               showSourceNotice: false,
               recipeWorkerPlan: c.plan?.network,
+              recipeWorkerPreviewNodeId: c.previewNodeId,
               recipePlanArtwork: const SizedBox(
                 key: ValueKey('test-harmony-artwork'),
                 width: 30,
@@ -114,16 +194,120 @@ void main() {
       await tester.tap(
         find.byKey(const ValueKey('resource-map-home-worker-income')),
       );
-      await tester.pump(const Duration(milliseconds: 700));
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey('recipe-workers-budget')),
         findsOneWidget,
       );
       expect(find.text('Worker income').hitTestable(), findsNothing);
+      final task = find.byKey(const ValueKey('resource-map-atlas-dock'));
+      expect(tester.getSize(task).width, 388);
+      expect(find.text('Gathering checklist'), findsNothing);
+      final settings = find.byKey(
+        const ValueKey('resource-map-worker-settings'),
+      );
+      final back = find.byKey(const ValueKey('resource-map-task-back'));
+      expect(tester.getCenter(settings).dy, tester.getCenter(back).dy);
+      expect(
+        tester.getRect(task).right - tester.getRect(settings).right,
+        lessThan(12),
+      );
+      expect(
+        tester
+            .widgetList<ResourceMapGlassPane>(
+              find.descendant(
+                of: task,
+                matching: find.byType(ResourceMapGlassPane),
+              ),
+            )
+            .where((pane) => pane.sidebarFade && !pane.docked),
+        hasLength(1),
+      );
       final canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       expect(canvas.nodeNetworkChangeKinds.keys.toSet(), c.plan!.nodeIds);
       expect(canvas.nodeNetworkEdgeChanges, isNotEmpty);
-      expect(find.text('Nodes'), findsOneWidget);
+      final source = find.byKey(const ValueKey('worker-source-label-A/null'));
+      // Open the list from its eastern end so proximity and alphabetic order differ.
+      final cameraSize = tester.getSize(find.byType(BdoMapCanvas));
+      canvas.cameraController.showPoint(
+        const BdoWorldPoint(70000, 10000),
+        viewport: cameraSize,
+        zoom: 8,
+      );
+      await tester.ensureVisible(source);
+      await tester.tap(source);
+      await tester.pumpAndSettle();
+      expect(c.previewNodeId, 'A5');
+      final visited = <String>{};
+      final selectedSites = {...c.plan!.paths.keys};
+      final cameraCenters = <double>{};
+      final next = find.byKey(const ValueKey('recipe-worker-next-source'));
+      for (var index = 0; index < c.available('A'); index++) {
+        final preview = c.sourcePreview('A', null)!;
+        expect(preview.number, index + 1);
+        expect(visited.add(preview.node.id), isTrue);
+        final map = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
+        expect(map.workerNodes.map((n) => n.id), contains(preview.node.id));
+        expect(map.emphasizedNodeIds, {preview.node.id});
+        expect(map.cameraController.camera.zoom, closeTo(8.3, .001));
+        expect(cameraCenters.add(map.cameraController.camera.center.x), isTrue);
+        final mapBounds = tester.getRect(find.byType(BdoMapCanvas));
+        final screenPoint =
+            mapBounds.topLeft +
+            map.cameraController.worldToScreen(
+              preview.node.location.mapPoint,
+              mapBounds.size,
+            );
+        expect(mapBounds.contains(screenPoint), isTrue);
+        expect(
+          tester.getRect(find.byType(RecipeWorkerPanel)).contains(screenPoint),
+          isFalse,
+        );
+        expect(c.plan!.paths.keys.toSet(), selectedSites);
+        await tester.ensureVisible(next);
+        await tester.tap(next);
+        await tester.pumpAndSettle();
+      }
+      expect(visited.toList(), ['A5', 'A4', 'A3', 'A2', 'A1', 'A0']);
+      expect(visited.difference(selectedSites), isNotEmpty);
+      expect(c.previewNodeId, visited.first);
+      final camera = canvas.cameraController;
+      final size = tester.getSize(find.byType(BdoMapCanvas));
+      camera.showPoint(
+        const BdoWorldPoint(50000, 50000),
+        viewport: size,
+        zoom: 4,
+      );
+      final farmName = find.byKey(
+        ValueKey('recipe-worker-focus-${c.previewNodeId}'),
+      );
+      await tester.ensureVisible(farmName);
+      await tester.tap(farmName);
+      await tester.pumpAndSettle();
+      expect(c.previewNodeId, visited.first);
+      expect(camera.camera.zoom, closeTo(8.3, .001));
+      expect(c.plan!.paths.keys.toSet(), selectedSites);
+      camera.zoomAround(
+        zoom: 8.8,
+        anchor: size.center(Offset.zero),
+        viewport: size,
+      );
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(camera.camera.zoom, closeTo(8.8, .001));
+      expect(c.previewNodeId, isNot(visited.first));
+      await tester.ensureVisible(source);
+      await tester.tap(source);
+      await tester.pumpAndSettle();
+      expect(c.previewNodeId, isNull);
+      expect(
+        tester
+            .widget<BdoMapCanvas>(find.byType(BdoMapCanvas))
+            .emphasizedNodeIds,
+        isEmpty,
+      );
+      expect(find.text('Nodes'), findsNothing);
+      expect(find.text('CP left'), findsOneWidget);
       expect(findActionHint('Worker settings'), findsOneWidget);
       expect(find.text('Specific items'), findsNothing);
       await tester.tap(findActionHint('Worker settings'));

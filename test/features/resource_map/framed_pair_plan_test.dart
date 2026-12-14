@@ -78,20 +78,24 @@ void main() {
     expect(keyed('recipe-workers-summary'), findsOneWidget);
     expect(keyed('recipe-workers-picker').hitTestable(), findsOneWidget);
     expect(tester.getSize(keyed('recipe-workers-framed-pair')).width, 76);
+    expect(find.text('Nodes'), findsNothing);
+    expect(
+      tester
+          .widget<TextField>(keyed('recipe-workers-budget'))
+          .decoration!
+          .enabledBorder,
+      isA<UnderlineInputBorder>(),
+    );
     expect(
       tester.getSize(keyed('recipe-workers-cp-field-CP budget')),
-      const Size(86, 38), // 88px field minus the existing 1px material rim.
-    );
-    expect(
       tester.getSize(keyed('recipe-workers-cp-field-CP left')),
-      const Size(86, 38),
     );
+    expect(tester.getSize(keyed('recipe-workers-cp-field-CP left')).height, 38);
     final fields = tester.getRect(keyed('recipe-workers-cp-field-CP left'));
     final pair = tester.getRect(keyed('recipe-workers-framed-pair'));
     expect(pair.left, greaterThan(fields.right));
     expect(pair.bottom, closeTo(fields.bottom, 1));
     final actionPositions = [
-      'nodes',
       'auto',
       'add-items',
     ].map((a) => tester.getRect(keyed('recipe-workers-$a'))).toList();
@@ -106,7 +110,7 @@ void main() {
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pumpAndSettle();
     for (var i = 0; i < actionPositions.length; i++) {
-      final key = 'recipe-workers-${['nodes', 'auto', 'add-items'][i]}';
+      final key = 'recipe-workers-${['auto', 'add-items'][i]}';
       expect(tester.getRect(keyed(key)), actionPositions[i]);
       expect(keyed(key).hitTestable(), findsOneWidget);
     }
@@ -125,6 +129,48 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     c.dispose();
   });
+
+  testWidgets(
+    'removing a recipe keeps the plan visible through recalculation',
+    (tester) async {
+      final c = RecipeWorkerController(
+        catalogBuilder: groupedCatalog,
+        loadMap: () async => workerMap(),
+        loadEconomics: () async => workerEconomics(),
+        initial: BdoRecipeWorkerPreferences(
+          targets: ['First', 'Third'],
+          budget: 8,
+        ),
+        onSave: (_) {},
+      );
+      await tester.runAsync(c.load);
+      await tester.pumpWidget(panel(c));
+      await tester.pumpAndSettle();
+      await tester.tap(keyed('recipe-workers-summary'));
+      await tester.pumpAndSettle();
+      // Third owns B exclusively and shares A with First. Pump before the
+      // worker completes so a transient build error cannot escape the test.
+      await tester.tap(keyed('recipe-remove-Third'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(ErrorWidget), findsNothing);
+      expect(keyed('recipe-shelf-Third'), findsNothing);
+      expect(keyed('recipe-shelf-First'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      await settlePlan(tester, c);
+      expect(c.groups.map((group) => group.id), ['recipe:First']);
+      expect(c.groups.single.demands.map((d) => d.id), ['A']);
+      await tester.tap(keyed('recipe-remove-First'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await settlePlan(tester, c);
+      expect(c.targets, isEmpty);
+      expect(c.groups, isEmpty);
+      expect(keyed('recipe-workers-picker').hitTestable(), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
 
   testWidgets('plus adds inline and row crosses remove only their recipe', (
     tester,

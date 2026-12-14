@@ -94,15 +94,9 @@ void main() {
           );
           await tester.ensureVisible(summary);
           await tester.pumpAndSettle();
-          final massLabel = find.descendant(
-            of: summary,
-            matching: find.textContaining('Mass batches'),
-          );
-          expect(massLabel, sample.$4 == 1 ? findsNothing : findsOneWidget);
-          expect(
-            find.descendant(of: summary, matching: find.text('Results')),
-            findsOneWidget,
-          );
+          final message = tester.widget<Tooltip>(summary).message!;
+          expect(message.contains('Mass batches'), sample.$4 > 1);
+          expect(message, contains('Results 100'));
           expect(tester.takeException(), isNull);
           await capture(
             tester,

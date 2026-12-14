@@ -64,11 +64,14 @@ void main() {
     () {
       expect(spot.region, 'Edania');
       expect(spot.nodeName, 'Whispering Memorial');
-      expect(spot.mapped, isFalse);
-      expect(spot.x, isNull);
-      expect(spot.z, isNull);
-      expect(spot.mapPrecision, 'unmapped');
-      expect(spot.mapNote, contains('exact map coordinates are not verified'));
+      final landmark = catalog.mapNodes.singleWhere(
+        (node) => node.id == '2101',
+      );
+      expect(spot.mapped, isTrue);
+      expect(spot.x, landmark.x);
+      expect(spot.z, landmark.z);
+      expect(spot.mapPrecision, 'landmark');
+      expect(spot.mapNote, contains('Whispering Memorial'));
       final video = spot.media.singleWhere(
         (media) => YouTubeVideo.parse(media.url)?.id == 'LuQYJzrKojE',
       );
@@ -212,7 +215,7 @@ void main() {
 
   for (final scale in [1.0, 2.0]) {
     testWidgets(
-      'unmapped Thuja guide displays real reference without a false map at $scale text',
+      'Thuja guide shows its landmark and keeps the creator reference at $scale text',
       (tester) async {
         tester.view.devicePixelRatio = 1;
         tester.view.physicalSize = Size(scale == 1 ? 1500 : 1000, 1000);
@@ -245,11 +248,8 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.byType(SpotMap), findsNothing);
-        expect(
-          find.byKey(const ValueKey('unmapped-spot-guide-notes')),
-          findsOneWidget,
-        );
+        expect(find.byType(SpotMap), findsOneWidget);
+        expect(find.byKey(const ValueKey('spot-guide-notes')), findsOneWidget);
         expect(find.text('Route tips'), findsOneWidget);
         expect(find.textContaining('two channels'), findsNothing);
         expect(
@@ -300,9 +300,7 @@ void main() {
             capture.dispose();
           });
         }
-        final routeTips = find.byKey(
-          const ValueKey('unmapped-spot-guide-notes'),
-        );
+        final routeTips = find.byKey(const ValueKey('spot-guide-notes'));
         await tester.ensureVisible(routeTips);
         await tester.tap(find.text('Route tips'));
         await tester.pumpAndSettle();

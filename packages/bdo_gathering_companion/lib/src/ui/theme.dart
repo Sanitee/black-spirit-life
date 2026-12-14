@@ -1260,11 +1260,14 @@ class _GlassControlState extends State<GlassControl> {
     if (widget.mapRow && GatheringMapFrame.maybeOf(context) != null) {
       final colors = glass.colors;
       return Material(
-        color: Color.lerp(
-          colors.surface,
-          selected ? colors.accent : colors.canvasDeep,
-          selected ? .18 : .15,
-        )!.withValues(alpha: (.18 + .78 * glass.opacityPercent / 100)),
+        color:
+            Color.lerp(
+              colors.surface,
+              selected ? colors.accent : colors.canvasDeep,
+              selected ? .18 : .15,
+            )!.withValues(
+              alpha: (selected ? .68 : .44) * glass.opacityPercent / 100,
+            ),
         shape: RoundedRectangleBorder(
           borderRadius: borderRadius,
           side: BorderSide(color: selected ? colors.accent : glass.line),
@@ -2114,7 +2117,10 @@ Widget companionBackdropBuilder(BuildContext context, Widget? child) =>
         fit: StackFit.expand,
         children: [
           const CompanionBackdrop(child: SizedBox.expand()),
-          if (child != null) Positioned.fill(child: child),
+          if (child != null)
+            Positioned.fill(
+              child: TooltipVisibility(visible: false, child: child),
+            ),
         ],
       ),
     );

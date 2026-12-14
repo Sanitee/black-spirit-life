@@ -8,6 +8,7 @@
   <link rel="icon" href="/fishystuff.png">
   <link rel="stylesheet" href="/app.css?v=codex-depth-instruments-2">
   <link rel="stylesheet" href="/game-pins.css?v=1">
+  <link rel="stylesheet" href="/fish-enjoyers.css">
 </head>
 <body>
   <div id="boot" class="boot" role="status" aria-label="Opening Fish Map" aria-live="polite">
@@ -17,7 +18,7 @@
   <div id="app" class="app is-hidden">
     <header class="app-header">
       <div class="brand-cluster">
-        <a class="brand-icon-link" href="https://fishystuff.fish/map/" target="_blank" rel="noopener noreferrer" aria-label="Open FishyStuff fishing map source" title="FishyStuff">
+        <a class="brand-icon-link" href="https://fishystuff.fish/map/" target="_blank" rel="noopener noreferrer" aria-label="Open FishyStuff fishing map source">
           <img src="/fishystuff.png" alt="">
         </a>
         <button class="brand" data-go="map" aria-label="Open fish map">
@@ -64,10 +65,10 @@
           <div class="map-finder-heading">
             <h1 class="map-finder-title">Find a spot</h1>
           <div class="method-switch" data-method-switch="map" aria-label="Fishing method">
-            <button class="method-button is-active" data-method="rod" type="button" title="Fishing" aria-label="Fishing" aria-pressed="true">
+            <button class="method-button is-active" data-method="rod" type="button" aria-label="Fishing" aria-pressed="true">
               <img src="/icon/16141.webp" alt="">
             </button>
-            <button class="method-button" data-method="harpoon" type="button" title="Harpooning" aria-label="Harpooning" aria-pressed="false">
+            <button class="method-button" data-method="harpoon" type="button" aria-label="Harpooning" aria-pressed="false">
               <img src="/icon/16154.webp" alt="">
             </button>
           </div>
@@ -89,31 +90,31 @@
           <div class="map-grade-filter" role="group" aria-label="Fish grade">
             <div class="map-grade-heading"><span>Fish grade</span><button type="button" data-map-grade-clear aria-pressed="true" aria-label="Show all fish grades">All</button></div>
             <div class="map-grade-buttons">
-              <button type="button" data-map-grade="grade-general" aria-label="Green fish" aria-pressed="false" title="Green fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
-              <button type="button" data-map-grade="grade-high-quality" aria-label="Blue fish" aria-pressed="false" title="Blue fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
-              <button type="button" data-map-grade="grade-rare" aria-label="Yellow fish" aria-pressed="false" title="Yellow fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
-              <button type="button" data-map-grade="grade-prize" aria-label="Red fish" aria-pressed="false" title="Red fish"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-general" aria-label="Green fish" aria-pressed="false"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-high-quality" aria-label="Blue fish" aria-pressed="false"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-rare" aria-label="Yellow fish" aria-pressed="false"><span class="map-fish-glyph" aria-hidden="true"></span></button>
+              <button type="button" data-map-grade="grade-prize" aria-label="Red fish" aria-pressed="false"><span class="map-fish-glyph" aria-hidden="true"></span></button>
             </div>
           </div>
           <div class="filter-grid">
-            <label><span class="filter-label-row"><span>Sort by</span><small id="mapRankExperimental" class="experimental-pill" hidden>Experimental</small></span><select id="mapRank"><optgroup label="Fish"><option value="fish-name">Fish name</option><option value="fish-value">Fish value</option></optgroup><optgroup label="Compare areas"><option value="red" title="Number of different red fish listed">Number of red fish</option><option value="value" title="Highest listed base fish value, not expected profit">Highest fish value</option><option value="consistent" title="Experimental modeled 25th percentile across 100 source-profile catches">Consistent money</option><option value="name">Area name</option></optgroup></select></label>
+            <label><span class="filter-label-row"><span>Sort by</span><small id="mapRankExperimental" class="experimental-pill" hidden>Experimental</small></span><select id="mapRank"><optgroup label="Fish"><option value="fish-name">Fish name</option><option value="fish-value">Fish value</option></optgroup><optgroup label="Compare areas"><option value="red" aria-description="Number of different red fish listed">Number of red fish</option><option value="value" aria-description="Highest listed base fish value, not expected profit">Highest fish value</option><option value="consistent" aria-description="Experimental modeled 25th percentile across 100 source-profile catches">Consistent money</option><option value="name">Area name</option></optgroup></select></label>
             <label><span>Water type</span><select id="mapDepth"><option value="all">Any</option><option value="inland">Inland</option><option value="coast">Coastal</option><option value="open-sea">Open sea</option><option value="depth-1">Depth 1</option><option value="depth-2">Depth 2</option><option value="depth-3">Depth 3</option><option value="depth-4">Depth 4</option><option value="depth-5">Depth 5</option></select></label>
           </div>
-          <p id="mapMoneyExplainer" class="map-money-explainer" title="Modeled from source-supplied loot weights and the source-selected calculator profile. Trade bonuses, resources and catch speed are excluded." hidden>100 catches · source profile · data may be incomplete</p>
+          <p id="mapMoneyExplainer" class="map-money-explainer" aria-description="Modeled from source-supplied loot weights and the source-selected calculator profile. Trade bonuses, resources and catch speed are excluded." hidden>100 catches · source profile · data may be incomplete</p>
 
-          <label class="check-row" title="Source omissions are possible; this does not prove relics cannot drop."><input id="mapNoRelic" type="checkbox"><span class="check-box"></span><span>No relics listed</span></label>
+          <label class="check-row" aria-description="Source omissions are possible; this does not prove relics cannot drop."><input id="mapNoRelic" type="checkbox"><span class="check-box"></span><span>No relics listed</span></label>
           </div>
           </details>
             <span id="mapResultCount" class="result-count">Loading fishing spots…</span>
             <button id="mapResetFilters" class="quiet-button" type="button">Reset filters</button>
           </div>
           <div id="mapResults" class="map-results" aria-live="polite"></div>
-          <label class="ui-opacity-control" for="uiOpacity" title="Adjust panel opacity">
+          <label class="ui-opacity-control" for="uiOpacity" aria-description="Adjust panel opacity">
             <span>Opacity</span>
             <input id="uiOpacity" type="range" min="0" max="100" step="1" value="60" aria-label="Panel opacity" aria-valuetext="60% opacity">
             <output id="uiOpacityValue" for="uiOpacity">60%</output>
           </label>
-          <div class="source-status-data" hidden aria-hidden="true"><p id="mapAccuracyNote">Community tables may be incomplete.</p><p id="sourceState" title="Fishing table source status"><span>Connecting</span></p></div>
+          <div class="source-status-data" hidden aria-hidden="true"><p id="mapAccuracyNote">Community tables may be incomplete.</p><p id="sourceState" aria-description="Fishing table source status"><span>Connecting</span></p></div>
         </aside>
 
         <div class="map-stage">
@@ -206,7 +207,7 @@
                   <input id="haulSpot" role="combobox" aria-label="Fishing location" aria-autocomplete="list" aria-haspopup="listbox" aria-controls="haulLocationSuggestions" aria-expanded="false" placeholder="Type a node or fishing spot" autocomplete="off" required>
                   <div id="haulLocationSuggestions" class="location-suggestions is-hidden" role="listbox" aria-label="Fishing location suggestions"></div>
                 </div>
-                <button id="haulMapButton" type="button" class="location-choose-map" title="Choose the exact fishing point on the map">
+                <button id="haulMapButton" type="button" class="location-choose-map" aria-description="Choose the exact fishing point on the map">
                   <svg class="location-pin-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Choose on map</span>
                 </button>
               </div>
@@ -231,16 +232,16 @@
             <div id="rodGear" class="gear-block">
               <span class="field-label">Rod</span>
               <div class="gear-options">
-                <button type="button" class="gear-option is-active" data-equipment="Balenos Rod" aria-pressed="true" title="Balenos Fishing Rod"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16162.webp" alt=""></span><span>Balenos</span></button>
-                <button type="button" class="gear-option" data-equipment="Triple-Float Rod" aria-pressed="false" title="Triple-Float Fishing Rod"><span class="gear-icon grade-frame grade-rare"><img src="/icon/16153.webp" alt=""></span><span>Triple-Float</span></button>
+                <button type="button" class="gear-option is-active" data-equipment="Balenos Rod" aria-pressed="true" aria-label="Balenos Fishing Rod"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16162.webp" alt=""></span><span>Balenos</span></button>
+                <button type="button" class="gear-option" data-equipment="Triple-Float Rod" aria-pressed="false" aria-label="Triple-Float Fishing Rod"><span class="gear-icon grade-frame grade-rare"><img src="/icon/16153.webp" alt=""></span><span>Triple-Float</span></button>
               </div>
             </div>
             <div id="harpoonGear" class="gear-block is-hidden">
               <span class="field-label">Harpoon</span>
               <div class="gear-options three">
-                <button type="button" class="gear-option is-active" data-equipment="Thin Harpoon" aria-pressed="true" title="Thin Harpoon"><span class="gear-icon grade-frame grade-general"><img src="/icon/16154.webp" alt=""></span><span>Thin</span></button>
-                <button type="button" class="gear-option" data-equipment="Thick Harpoon" aria-pressed="false" title="Thick Harpoon"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16155.webp" alt=""></span><span>Thick</span></button>
-                <button type="button" class="gear-option" data-equipment="Manos Harpoon" aria-pressed="false" title="Manos Harpoon"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16478.webp" alt=""></span><span>Manos</span></button>
+                <button type="button" class="gear-option is-active" data-equipment="Thin Harpoon" aria-pressed="true" aria-label="Thin Harpoon"><span class="gear-icon grade-frame grade-general"><img src="/icon/16154.webp" alt=""></span><span>Thin</span></button>
+                <button type="button" class="gear-option" data-equipment="Thick Harpoon" aria-pressed="false" aria-label="Thick Harpoon"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16155.webp" alt=""></span><span>Thick</span></button>
+                <button type="button" class="gear-option" data-equipment="Manos Harpoon" aria-pressed="false" aria-label="Manos Harpoon"><span class="gear-icon grade-frame grade-high-quality"><img src="/icon/16478.webp" alt=""></span><span>Manos</span></button>
               </div>
             </div>
 
@@ -250,7 +251,7 @@
             </div>
 
             <div class="form-row time-choice-row">
-              <div class="form-field discard-field"><span class="haul-discard-label">Discard</span><div class="discard-grade-buttons" role="group" aria-label="Discard fish"><button type="button" data-discard-keep="all" data-discard-grade="none" aria-label="Keep all fish" title="Keep all fish" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6m0-6-6 6"/></svg></button><button type="button" data-discard-keep="green" data-discard-grade="white" aria-label="Discard white fish" title="Discard white fish" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="blue" data-discard-grade="green" aria-label="Discard green and below" title="Discard green and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="yellow" data-discard-grade="blue" aria-label="Discard blue and below" title="Discard blue and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="red" data-discard-grade="yellow" aria-label="Discard yellow and below" title="Discard yellow and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button></div><small class="haul-discard-summary" role="status" aria-live="polite">Keep all fish</small><select id="haulKeep" hidden aria-hidden="true" tabindex="-1"><option value="">Not recorded</option><option value="all">All fish</option><option value="green">Green grade</option><option value="blue">Blue grade</option><option value="yellow">Yellow grade</option><option value="red">Red grade</option></select></div>
+              <div class="form-field discard-field"><span class="haul-discard-label">Discard</span><div class="discard-grade-buttons" role="group" aria-label="Discard fish"><button type="button" data-discard-keep="all" data-discard-grade="none" aria-label="Keep all fish" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="m9 9 6 6m0-6-6 6"/></svg></button><button type="button" data-discard-keep="green" data-discard-grade="white" aria-label="Discard white fish" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="blue" data-discard-grade="green" aria-label="Discard green and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="yellow" data-discard-grade="blue" aria-label="Discard blue and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button><button type="button" data-discard-keep="red" data-discard-grade="yellow" aria-label="Discard yellow and below" aria-pressed="false"><span class="discard-fish-glyph" aria-hidden="true"></span></button></div><small class="haul-discard-summary" role="status" aria-live="polite">Keep all fish</small><select id="haulKeep" hidden aria-hidden="true" tabindex="-1"><option value="">Not recorded</option><option value="all">All fish</option><option value="green">Green grade</option><option value="blue">Blue grade</option><option value="yellow">Yellow grade</option><option value="red">Red grade</option></select></div>
               <div class="form-field"><span>Time fished <em>optional</em></span>
                 <input id="haulTimeMode" type="hidden" value="duration">
                 <div class="time-mode-switch" role="group" aria-label="How to enter time fished">
@@ -364,7 +365,7 @@
 
 
           <div class="surface scan-card">
-            <div class="section-title" title="Use overlapping screenshots when the tank scrolls"><span>2</span><div><strong>Scan the Fish Tank</strong></div></div>
+            <div class="section-title" aria-description="Use overlapping screenshots when the tank scrolls"><span>2</span><div><strong>Scan the Fish Tank</strong></div></div>
             <label id="dropZone" class="drop-zone">
               <input id="tankFiles" type="file" accept="image/png,image/jpeg,image/webp" multiple>
               <div class="drop-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 7 8h4v6h2V8h4l-5-5ZM5 13v6h14v-6h2v8H3v-8h2Z"/></svg></div>
@@ -378,11 +379,11 @@
                 Recognize fish
               </button>
             </div>
-            <p class="privacy-note" title="Processed in memory and discarded after recognition.">Local recognition</p>
+            <p class="privacy-note" aria-description="Processed in memory and discarded after recognition.">Local recognition</p>
           </div>
 
           <div id="reviewCard" class="surface review-card">
-            <div class="section-title" title="Nothing is saved until you confirm"><span>3</span><div><strong>Review & save</strong></div></div>
+            <div class="section-title" aria-description="Nothing is saved until you confirm"><span>3</span><div><strong>Review & save</strong></div></div>
             <div id="reviewEmpty" class="empty-state compact">
               <div class="empty-stack"><span></span><span></span><span></span></div>
               <strong>Ready for your catch</strong>
@@ -429,7 +430,7 @@
       <section id="page-stats" class="page content-page" aria-label="Personal fishing statistics">
         <div class="desktop-content">
         <div class="content-heading stats-heading">
-          <div title="Averages use retained fish, whether a tank was full or not."><p class="eyebrow">Your waters</p><h1>Fishing statistics</h1></div>
+          <div aria-description="Averages use retained fish, whether a tank was full or not."><p class="eyebrow">Your waters</p><h1>Fishing statistics</h1></div>
           <div class="method-switch" data-method-switch="stats" aria-label="Statistics fishing method">
             <button class="method-button is-active" data-method="rod"><img src="/icon/16141.webp" alt=""><span>Fishing</span></button>
             <button class="method-button" data-method="harpoon"><img src="/icon/16154.webp" alt=""><span>Harpooning</span></button>
@@ -608,5 +609,6 @@
 
   <script src="/app.js?v=1.0.54"></script>
   <script src="/game-pins.js?v=1"></script>
+  <script src="/fish-enjoyers.js"></script>
 </body>
 </html>

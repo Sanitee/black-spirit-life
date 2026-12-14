@@ -98,7 +98,7 @@
       listing=result;chosen=null;name=result.suggestedName || "Fish spot";
       closePopup(false);
       if(!result.slots.length){popup("No saved pins",'<p class="gp-message">Save a favorite in BDO first, then try again.</p><div class="gp-actions"><button type="button" class="gp-primary" data-gp="reload">Try again</button></div>');return;}
-      slots.innerHTML=result.slots.map(slot=>`<button type="button" data-game-slot="${slot.id}" title="${esc(slot.name)}" aria-pressed="false">${esc(slot.name || "Unnamed")}</button>`).join("");slots.hidden=false;trigger.setAttribute("aria-expanded","true");
+      slots.innerHTML=result.slots.map(slot=>`<button type="button" data-game-slot="${slot.id}" aria-pressed="false">${esc(slot.name || "Unnamed")}</button>`).join("");slots.hidden=false;trigger.setAttribute("aria-expanded","true");
       if(result.canChooseOther){const other=document.createElement("button");other.type="button";other.className="game-pin-account";other.dataset.gp="other-pins";other.textContent="Other pins";slots.append(other);}
       if(result.canRestore){const undo=document.createElement("button");undo.type="button";undo.className="game-pin-undo";undo.dataset.gp="ask-restore";undo.textContent="Undo last pin";slots.append(undo);}
       slots.querySelector("button")?.focus();
@@ -122,7 +122,7 @@
     try{
       const result=await native("save",{accountId:listing.accountId,revision:listing.revision,slotId:chosen.id,name:name.trim()});if(!current(id))return;
       busy=false;listing.revision=result.revision;listing.canRestore=result.canRestore;
-      const slot=listing.slots.find(s=>s.id===chosen.id);slot.name=name.trim();const button=slots.querySelector(`[data-game-slot="${chosen.id}"]`);if(button){button.textContent=slot.name;button.title=slot.name;}
+      const slot=listing.slots.find(s=>s.id===chosen.id);slot.name=name.trim();const button=slots.querySelector(`[data-game-slot="${chosen.id}"]`);if(button)button.textContent=slot.name;
       popup("Pin saved",'<div class="gp-actions"><button type="button" class="gp-cancel" data-gp="restore">Undo</button><button type="button" class="gp-primary" data-gp="cancel">Done</button></div>',".gp-primary");
     }catch(error){if(current(id))errorView(error,"save");}
   }

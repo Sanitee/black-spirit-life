@@ -1323,10 +1323,11 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
 
   void _toggleStep(PlanStep step, int index) {
     final expanded = _stepExpanded(step, index);
-    if (expanded &&
-        index == 0 &&
-        !_containsFolded(widget.controller.expandedSteps.value, step.name)) {
+    if (expanded && index == 0) {
       setState(() => _openChoiceAnchor = 'collapsed:${step.name}');
+      if (_containsFolded(widget.controller.expandedSteps.value, step.name)) {
+        widget.controller.toggleIngredients(step.name);
+      }
       return;
     }
     if (_openChoiceAnchor == 'collapsed:${step.name}') {
@@ -2072,7 +2073,12 @@ class _QueueStepCard extends StatelessWidget {
     final showTotalIngredients = recipe?.type == 'processing';
     final outputNote = recipe == null ? null : reviewedRecipeYieldNote(recipe);
     final ownedLayout = PlannerQuantityLayout.of(context);
-    final cardInset = denseLayout ? 10.0 : 14.0;
+    final compact = ownedLayout;
+    final cardInset = compact
+        ? 8.0
+        : denseLayout
+        ? 10.0
+        : 14.0;
     final variants = hasVariants
         ? RecipeVariantSelector(
             recipe: recipe!,
@@ -2122,6 +2128,105 @@ class _QueueStepCard extends StatelessWidget {
         : 'Craft ${formatQuantity(step.count)} | '
               'Results in ${formatQuantity(step.produced, fractionDigits: 0)} | '
               'Need ${formatQuantity(step.demand)}';
+    final details = Column(
+      key: ValueKey('planner-queue-details:${step.name}'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: <Widget>[
+        if (primaryTitleChoice != null || processingChoice != null)
+          _CopyAndSwapName(
+            onCopy: externalActions.copyName,
+            swapKey: PlannerActionKeys.row('P12', titleAnchor!),
+            nameKey: PlannerActionKeys.row('P10', step.name),
+            name: step.name,
+            fontSize: denseLayout ? 18 : 19,
+            isShowing: titleChooserOpen,
+            semanticLabel: primaryTitleChoice == null
+                ? 'Choose how to get ${step.name}'
+                : titleChoices.length > 1
+                ? 'Choose recipe substitutions affecting '
+                      '${step.name}; ${titleChoices.length} '
+                      'choices; '
+                      '${titleChooserOpen ? 'open' : 'closed'}'
+                : null,
+            onToggle: () =>
+                onChoiceAnchorChanged(titleChooserOpen ? null : titleAnchor),
+          )
+        else
+          _CopyNameButton(
+            key: PlannerActionKeys.row('P10', step.name),
+            name: step.name,
+            fontSize: denseLayout ? 18 : 19,
+            semanticPrefix: 'Copy queue item',
+            onCopy: externalActions.copyName,
+          ),
+        SizedBox(
+          height: compact
+              ? 4
+              : denseLayout
+              ? 8
+              : 10,
+        ),
+        if (ownedLayout && variants != null)
+          variants
+        else if (qualityTitleChoices.isEmpty)
+          _MethodPill(recipe: recipe)
+        else
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _MethodPill(recipe: recipe),
+              for (final choice in qualityTitleChoices)
+                _QualitySwatches(
+                  controller: controller,
+                  parentName: choice.source.parentName,
+                  ingredientName: choice.source.original,
+                  baseName: choice.source.baseName,
+                  selectedGrade: choice.source.grade,
+                  keyScope: 'queue-title:',
+                ),
+            ],
+          ),
+        if (hasVariants && !ownedLayout) ...<Widget>[
+          SizedBox(height: denseLayout ? 12 : 14),
+          variants!,
+        ],
+        if (routeSelection != null && routeSelection.hasComparison) ...<Widget>[
+          const SizedBox(height: 6),
+          RecipeRouteCostComparison(
+            vendorHintFor: (name) => npcVendorHint(controller, name),
+            selection: routeSelection,
+            itemIconBuilder: (name, size) =>
+                PlannerItemIcon(controller: controller, name: name, size: size),
+          ),
+        ],
+        if (!ownedLayout) ...[
+          SizedBox(height: denseLayout ? 10 : 12),
+          Text(
+            summary,
+            key: ValueKey<String>('planner-step-summary:${step.name}'),
+            style: spec.typography.meta.copyWith(
+              color: denseLayout
+                  ? spec.palette.textMuted
+                  : const Color(0xFFC0D5CE),
+              fontSize: denseLayout ? 13 : 14,
+              fontWeight: FontWeight.w600,
+              fontStyle: denseLayout ? FontStyle.normal : null,
+              height: denseLayout ? 1.15 : null,
+            ),
+          ),
+        ],
+        if (outputNote != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            outputNote,
+            key: ValueKey('planner-output-note:${step.name}'),
+            style: spec.typography.meta.copyWith(color: spec.palette.textMuted),
+          ),
+        ],
+      ],
+    );
     return AppInteractionFrame(
       selected: expanded && !completed,
       radius: 8,
@@ -2139,13 +2244,14 @@ class _QueueStepCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Padding(
+            Container(
+              decoration: compact ? _recipeHeaderFinish(spec.palette) : null,
               padding: ownedLayout
                   ? EdgeInsets.fromLTRB(
                       cardInset,
                       cardInset,
                       cardInset,
-                      expanded ? 0 : cardInset,
+                      expanded ? 6 : cardInset,
                     )
                   : EdgeInsets.zero,
               child: Column(
@@ -2208,138 +2314,12 @@ class _QueueStepCard extends StatelessWidget {
                                 ),
                               SizedBox(width: denseLayout ? 9 : 12),
                               Expanded(
-                                child: Column(
-                                  key: ValueKey(
-                                    'planner-queue-details:${step.name}',
-                                  ),
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: <Widget>[
-                                    if (primaryTitleChoice != null ||
-                                        processingChoice != null)
-                                      _CopyAndSwapName(
-                                        onCopy: externalActions.copyName,
-                                        swapKey: PlannerActionKeys.row(
-                                          'P12',
-                                          titleAnchor!,
-                                        ),
-                                        nameKey: PlannerActionKeys.row(
-                                          'P10',
-                                          step.name,
-                                        ),
-                                        name: step.name,
-                                        fontSize: denseLayout ? 18 : 19,
-                                        isShowing: titleChooserOpen,
-                                        semanticLabel:
-                                            primaryTitleChoice == null
-                                            ? 'Choose how to get ${step.name}'
-                                            : titleChoices.length > 1
-                                            ? 'Choose recipe substitutions affecting '
-                                                  '${step.name}; ${titleChoices.length} '
-                                                  'choices; '
-                                                  '${titleChooserOpen ? 'open' : 'closed'}'
-                                            : null,
-                                        onToggle: () => onChoiceAnchorChanged(
-                                          titleChooserOpen ? null : titleAnchor,
-                                        ),
+                                child: ownedLayout
+                                    ? PlannerCraftQuantities(
+                                        step: step,
+                                        child: details,
                                       )
-                                    else
-                                      _CopyNameButton(
-                                        key: PlannerActionKeys.row(
-                                          'P10',
-                                          step.name,
-                                        ),
-                                        name: step.name,
-                                        fontSize: denseLayout ? 18 : 19,
-                                        semanticPrefix: 'Copy queue item',
-                                        onCopy: externalActions.copyName,
-                                      ),
-                                    SizedBox(height: denseLayout ? 8 : 10),
-                                    if (ownedLayout && variants != null)
-                                      variants
-                                    else if (qualityTitleChoices.isEmpty)
-                                      _MethodPill(recipe: recipe)
-                                    else
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 6,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          _MethodPill(recipe: recipe),
-                                          for (final choice
-                                              in qualityTitleChoices)
-                                            _QualitySwatches(
-                                              controller: controller,
-                                              parentName:
-                                                  choice.source.parentName,
-                                              ingredientName:
-                                                  choice.source.original,
-                                              baseName: choice.source.baseName,
-                                              selectedGrade:
-                                                  choice.source.grade,
-                                              keyScope: 'queue-title:',
-                                            ),
-                                        ],
-                                      ),
-                                    if (ownedLayout) ...[
-                                      const SizedBox(height: 12),
-                                      PlannerCraftQuantities(step: step),
-                                    ],
-                                    if (hasVariants &&
-                                        !ownedLayout) ...<Widget>[
-                                      SizedBox(height: denseLayout ? 12 : 14),
-                                      variants!,
-                                    ],
-                                    if (routeSelection != null &&
-                                        routeSelection
-                                            .hasComparison) ...<Widget>[
-                                      const SizedBox(height: 6),
-                                      RecipeRouteCostComparison(
-                                        vendorHintFor: (name) =>
-                                            npcVendorHint(controller, name),
-                                        selection: routeSelection,
-                                        itemIconBuilder: (name, size) =>
-                                            PlannerItemIcon(
-                                              controller: controller,
-                                              name: name,
-                                              size: size,
-                                            ),
-                                      ),
-                                    ],
-                                    if (!ownedLayout) ...[
-                                      SizedBox(height: denseLayout ? 10 : 12),
-                                      Text(
-                                        summary,
-                                        key: ValueKey<String>(
-                                          'planner-step-summary:${step.name}',
-                                        ),
-                                        style: spec.typography.meta.copyWith(
-                                          color: denseLayout
-                                              ? spec.palette.textMuted
-                                              : const Color(0xFFC0D5CE),
-                                          fontSize: denseLayout ? 13 : 14,
-                                          fontWeight: FontWeight.w600,
-                                          fontStyle: denseLayout
-                                              ? FontStyle.normal
-                                              : null,
-                                          height: denseLayout ? 1.15 : null,
-                                        ),
-                                      ),
-                                    ],
-                                    if (outputNote != null) ...[
-                                      const SizedBox(height: 6),
-                                      Text(
-                                        outputNote,
-                                        key: ValueKey(
-                                          'planner-output-note:${step.name}',
-                                        ),
-                                        style: spec.typography.meta.copyWith(
-                                          color: spec.palette.textMuted,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
+                                    : details,
                               ),
                             ],
                           ),
@@ -2385,12 +2365,95 @@ class _QueueStepCard extends StatelessWidget {
                             ),
                     ),
                   ],
-                  SizedBox(height: denseLayout ? 13 : 16),
+                  SizedBox(
+                    height: compact
+                        ? 8
+                        : denseLayout
+                        ? 13
+                        : 16,
+                  ),
                   LayoutBuilder(
                     builder: (context, constraints) {
                       final showAfkLabel =
                           constraints.maxWidth >= 330 &&
                           MediaQuery.textScalerOf(context).scale(1) <= 1.3;
+                      final weight = recipe == null
+                          ? null
+                          : _AfkLoadPopover(
+                              controller: controller,
+                              step: step,
+                              recipe: recipe,
+                              sessionTargetName: sessionTargetName,
+                              sessionTargetAmount: sessionTargetAmount,
+                              bonusPlan: bonusPlan,
+                              externalActions: externalActions,
+                              showLabel: showAfkLabel,
+                              compact: compact,
+                            );
+                      if (compact) {
+                        final actions = Wrap(
+                          spacing: 8,
+                          runSpacing: 2,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            CompactPlannerAction(
+                              key: PlannerActionKeys.row('P09', step.name),
+                              label: 'Ingredients',
+                              icon: Icon(
+                                expanded
+                                    ? Icons.keyboard_arrow_down_rounded
+                                    : Icons.keyboard_arrow_right_rounded,
+                                size: 18,
+                              ),
+                              expanded: expanded,
+                              onPressed: onToggleExpanded,
+                            ),
+                            ?weight,
+                          ],
+                        );
+                        if (!expanded) return actions;
+                        final heading = Padding(
+                          // Ingredient totals reserve the corner blossom at the card's right edge.
+                          padding: EdgeInsets.only(
+                            right:
+                                (spec.isSakuraNightGarden
+                                    ? SakuraQueueCornerAsset
+                                              .authoredSize
+                                              .width -
+                                          8
+                                    : 18) +
+                                12 -
+                                cardInset,
+                          ),
+                          child: Text(
+                            'Batch total',
+                            style: spec.typography.body.copyWith(
+                              fontSize: 13,
+                              color: spec.palette.textMuted,
+                            ),
+                          ),
+                        );
+                        if (constraints.maxWidth <
+                            MediaQuery.textScalerOf(context).scale(350)) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              actions,
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: heading,
+                              ),
+                            ],
+                          );
+                        }
+                        return Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Expanded(child: actions),
+                            heading,
+                          ],
+                        );
+                      }
                       return Row(
                         children: <Widget>[
                           Flexible(
@@ -2400,18 +2463,9 @@ class _QueueStepCard extends StatelessWidget {
                               onPressed: onToggleExpanded,
                             ),
                           ),
-                          if (recipe != null) ...<Widget>[
+                          if (weight != null) ...<Widget>[
                             const SizedBox(width: 12),
-                            _AfkLoadPopover(
-                              controller: controller,
-                              step: step,
-                              recipe: recipe,
-                              sessionTargetName: sessionTargetName,
-                              sessionTargetAmount: sessionTargetAmount,
-                              bonusPlan: bonusPlan,
-                              externalActions: externalActions,
-                              showLabel: showAfkLabel,
-                            ),
+                            weight,
                           ],
                         ],
                       );
@@ -2427,7 +2481,7 @@ class _QueueStepCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
-                  SizedBox(height: denseLayout ? 13 : 16),
+                  if (!compact) SizedBox(height: denseLayout ? 13 : 16),
                   for (
                     var ingredientIndex = 0;
                     ingredientIndex < step.ingredients.length;
@@ -2437,13 +2491,16 @@ class _QueueStepCard extends StatelessWidget {
                       key: ValueKey(
                         'planner-ingredient-band:${step.name}:$ingredientIndex',
                       ),
-                      index: ingredientIndex,
                       last: ingredientIndex == step.ingredients.length - 1,
+                      alternate: ingredientIndex.isOdd,
                       child: _PlannerChoiceFeedback(
                         name: step.ingredients[ingredientIndex].baseName,
                         child: _IngredientRow(
                           controller: controller,
                           ingredient: step.ingredients[ingredientIndex],
+                          editableTarget: compact && !bonusPlan && !completed
+                              ? sessionTargetName
+                              : null,
                           externalActions: externalActions,
                           openChoiceAnchor: openChoiceAnchor,
                           onSubstituteSelected: onSubstituteSelected,
@@ -2461,18 +2518,34 @@ class _QueueStepCard extends StatelessWidget {
   }
 }
 
+BoxDecoration _recipeHeaderFinish(ThemePalette palette) => BoxDecoration(
+  gradient: LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color.alphaBlend(
+        palette.specular.withAlpha(29),
+        palette.surfaceRaised.withAlpha(225),
+      ),
+      palette.surfaceRaised.withAlpha(124),
+      palette.surface.withAlpha(40),
+    ],
+  ),
+  border: Border(bottom: BorderSide(color: palette.trimBright.withAlpha(104))),
+);
+
 /// Full-width alternating rows are part of the queue card, not nested cards.
 /// Other shared callers (including Bonus) retain their existing spacing.
 class _QueueIngredientBand extends StatelessWidget {
   const _QueueIngredientBand({
-    required this.index,
     required this.last,
+    required this.alternate,
     required this.child,
     super.key,
   });
 
-  final int index;
   final bool last;
+  final bool alternate;
   final Widget child;
 
   @override
@@ -2485,23 +2558,18 @@ class _QueueIngredientBand extends StatelessWidget {
         child: child,
       );
     }
-    final base = spec.palette.surface;
-    final light = base.computeLuminance() > .35;
-    final stripe = Color.alphaBlend(
-      spec.palette.primary.withValues(alpha: light ? .13 : .20),
-      base,
-    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: index.isEven ? stripe : base,
-        borderRadius: last
-            ? BorderRadius.vertical(
-                bottom: Radius.circular(spec.geometry.cardRadius),
-              )
-            : BorderRadius.zero,
+        color: alternate
+            ? spec.palette.surfaceInset.withAlpha(92)
+            : Color.alphaBlend(
+                spec.palette.specular.withAlpha(14),
+                spec.palette.surfaceRaised.withAlpha(145),
+              ),
+        border: Border(top: BorderSide(color: spec.palette.trim.withAlpha(52))),
       ),
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: dense ? 10 : 14, vertical: 7),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 1),
         child: child,
       ),
     );
@@ -2571,6 +2639,7 @@ class _AfkLoadPopover extends StatelessWidget {
     required this.bonusPlan,
     required this.externalActions,
     required this.showLabel,
+    required this.compact,
   });
 
   final ModeFeatureController controller;
@@ -2581,6 +2650,7 @@ class _AfkLoadPopover extends StatelessWidget {
   final bool bonusPlan;
   final PlannerExternalActions externalActions;
   final bool showLabel;
+  final bool compact;
 
   @override
   Widget build(
@@ -2592,7 +2662,11 @@ class _AfkLoadPopover extends StatelessWidget {
       final height = denseLayout ? 36.0 : 38.0;
       return AnchoredPopover(
         overlayId: 'afk-load:${controller.mode.key}:${step.name}',
-        preferredWidth: 736,
+        preferredWidthBuilder: (context) => profile.isConfigured
+            ? MediaQuery.textScalerOf(
+                context,
+              ).scale(540).clamp(540.0, 800.0).toDouble()
+            : 376,
         maximumHeight: 680,
         margin: 22,
         gap: 12,
@@ -2615,47 +2689,61 @@ class _AfkLoadPopover extends StatelessWidget {
                 onClose: close,
               ),
             ),
-        anchorBuilder: (context, toggle, isShowing) => SizedBox(
-          width: showLabel ? null : height,
-          height: height,
-          child: AppButton(
-            key: ValueKey<String>(
-              'planner-afk-load:${controller.mode.key}:${step.name}',
-            ),
-            role: AppButtonRole.secondary,
-            selected: isShowing,
-            minimumSize: Size(0, height),
-            padding: showLabel
-                ? EdgeInsets.symmetric(
-                    horizontal: denseLayout ? 10 : 12,
-                    vertical: 5,
-                  )
-                : EdgeInsets.zero,
-            semanticLabel:
-                'AFK Weight for ${step.name}, '
-                '${isShowing ? 'open' : 'closed'}',
-            tooltip: 'Plan ingredients around your character weight',
-            onPressed: toggle,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ProfileIcon(
-                  artwork: ProfileArtwork.weight,
-                  size: showLabel ? 19 : 22,
+        anchorBuilder: (context, toggle, isShowing) => compact
+            ? CompactPlannerAction(
+                key: ValueKey(
+                  'planner-afk-load:${controller.mode.key}:${step.name}',
                 ),
-                if (showLabel) ...<Widget>[
-                  const SizedBox(width: 6),
-                  const Text(
-                    'AFK Weight',
-                    maxLines: 1,
-                    softWrap: false,
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                label: 'AFK Weight',
+                icon: const ProfileIcon(
+                  artwork: ProfileArtwork.weight,
+                  size: 17,
+                ),
+                tooltip: 'Plan a batch for your carry weight',
+                expanded: isShowing,
+                onPressed: toggle,
+              )
+            : SizedBox(
+                width: showLabel ? null : height,
+                height: height,
+                child: AppButton(
+                  key: ValueKey<String>(
+                    'planner-afk-load:${controller.mode.key}:${step.name}',
                   ),
-                ],
-              ],
-            ),
-          ),
-        ),
+                  role: AppButtonRole.secondary,
+                  selected: isShowing,
+                  minimumSize: Size(0, height),
+                  padding: showLabel
+                      ? EdgeInsets.symmetric(
+                          horizontal: denseLayout ? 10 : 12,
+                          vertical: 5,
+                        )
+                      : EdgeInsets.zero,
+                  semanticLabel:
+                      'AFK Weight for ${step.name}, '
+                      '${isShowing ? 'open' : 'closed'}',
+                  tooltip: 'Plan ingredients around your character weight',
+                  onPressed: toggle,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      ProfileIcon(
+                        artwork: ProfileArtwork.weight,
+                        size: showLabel ? 19 : 22,
+                      ),
+                      if (showLabel) ...<Widget>[
+                        const SizedBox(width: 6),
+                        const Text(
+                          'AFK Weight',
+                          maxLines: 1,
+                          softWrap: false,
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
       );
     },
   );
@@ -2803,78 +2891,77 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) => AppSurface(
-        role: AppSurfaceRole.popup,
-        padding: EdgeInsets.zero,
-        clipBehavior: Clip.antiAlias,
-        semanticLabel: 'AFK Weight plan for ${recipe.name}',
-        child: ValueListenableBuilder<ModeState>(
-          valueListenable: controller.contentState,
-          builder: (context, state, _) {
-            final initialSession = _calculate(completedAttempts: 0);
-            final progress = _progress(
-              attemptsPerRound: initialSession.maxAttemptsPerLoad,
-            );
-            final session = _calculate(
-              completedAttempts: progress.completedAttempts,
-            );
-            final showModes =
-                profile.isConfigured &&
-                session.maximumCapacity.available &&
-                session.maxAttemptsPerLoad > 0;
-            if (showModes && !session.complete && session.loadCount > 0) {
-              final availableHeight = constraints.hasBoundedHeight
-                  ? constraints.maxHeight
-                  : 680.0;
-              return _splitPlan(
-                context,
-                session,
-                progress,
-                availableHeight: availableHeight,
-              );
-            }
+    final theme = context.visualTheme;
+    final popup = AppSurface(
+      role: AppSurfaceRole.popup,
+      padding: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      semanticLabel: 'AFK Weight plan for ${recipe.name}',
+      child: ValueListenableBuilder<ModeState>(
+        valueListenable: controller.contentState,
+        builder: (context, state, _) {
+          final initialSession = _calculate(completedAttempts: 0);
+          final progress = _progress(
+            attemptsPerRound: initialSession.maxAttemptsPerLoad,
+          );
+          final session = _calculate(
+            completedAttempts: progress.completedAttempts,
+          );
+          final showModes =
+              profile.isConfigured &&
+              session.maximumCapacity.available &&
+              session.maxAttemptsPerLoad > 0;
+          if (showModes && !session.complete && session.loadCount > 0) {
+            return _splitPlan(context, session, progress);
+          }
 
-            final body = !profile.isConfigured
-                ? _unconfigured(context)
-                : !showModes
-                ? _unavailable(context, session.maximumCapacity)
-                : _needed(context, session, progress);
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-                  child: _header(context),
-                ),
-                const SizedBox(height: 11),
-                Flexible(
-                  fit: FlexFit.loose,
-                  child: SingleChildScrollView(
-                    key: ValueKey<String>(
-                      'planner-afk-scroll:${_mode.name}:'
-                      '${session.completedAttempts}:${session.complete}',
-                    ),
-                    primary: false,
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: body,
+          final body = !profile.isConfigured
+              ? _unconfigured(context)
+              : !showModes
+              ? _unavailable(context, session.maximumCapacity)
+              : _needed(context, session, progress);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+                child: _header(context, showSettings: showModes),
+              ),
+              const SizedBox(height: 11),
+              Flexible(
+                fit: FlexFit.loose,
+                child: SingleChildScrollView(
+                  key: ValueKey<String>(
+                    'planner-afk-scroll:${_mode.name}:'
+                    '${session.completedAttempts}:${session.complete}',
                   ),
+                  primary: false,
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+                  child: body,
                 ),
-              ],
-            );
-          },
-        ),
+              ),
+            ],
+          );
+        },
       ),
+    );
+    if (!theme.isStandard) return popup;
+    // Keep numbers on the queue behind the glass from showing through the table.
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: theme.palette.surfaceInset,
+        borderRadius: BorderRadius.circular(theme.geometry.panelRadius),
+      ),
+      child: popup,
     );
   }
 
   Widget _splitPlan(
     BuildContext context,
     AfkWeightSessionPlan session,
-    AfkCraftProgress? progress, {
-    required double availableHeight,
-  }) {
+    AfkCraftProgress? progress,
+  ) {
     final needed = _mode == _AfkLoadMode.needed;
     final completed = progress?.completedAttempts ?? 0;
     final total = session.requestedAttempts;
@@ -2895,126 +2982,134 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         ? 0
         : (total + session.maxAttemptsPerLoad - 1) ~/
               session.maxAttemptsPerLoad;
-    final startWeight = needed ? load.startLoadLt : capacity.startLoadLt;
-    final expectedOutput = needed
-        ? load.expectedOutputStack
-        : capacity.expectedOutputStack;
     final perAttemptQuantities = _perAttemptQuantities();
-    final visibleRows = stacks.length.clamp(2, 6);
-    final textScale = MediaQuery.textScalerOf(context).scale(1);
-    final scalingReserve = ((textScale - 1).clamp(0.0, 1.0)) * 260.0;
-    final desiredHeight = 414.0 + (visibleRows - 2) * 62.0 + scalingReserve;
-    final maxHeight = availableHeight.isFinite && availableHeight > 0
-        ? availableHeight
-        : 680.0;
-    final height = desiredHeight.clamp(0.0, maxHeight).toDouble();
     final spec = context.visualTheme;
-    final divider = spec.palette.trim.withAlpha(100);
-
-    return SizedBox(
-      key: const ValueKey<String>('planner-afk-split'),
-      height: height,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          SizedBox(
-            width: 270,
-            child: DecoratedBox(
-              key: const ValueKey<String>('planner-afk-dashboard'),
-              decoration: BoxDecoration(
-                color: spec.palette.surfaceRaised.withAlpha(188),
-                border: Border(right: BorderSide(color: divider)),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    key: const ValueKey<String>('planner-afk-dashboard-scroll'),
-                    primary: false,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minHeight: constraints.maxHeight,
-                      ),
-                      child: IntrinsicHeight(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            _splitRecipeHeader(context),
-                            const SizedBox(height: 20),
-                            _modeSelector(),
-                            const SizedBox(height: 16),
-                            Expanded(
-                              child: _splitDashboardSummary(
-                                context,
-                                needed: needed,
-                                crafts: crafts,
-                                completed: completed,
-                                total: total,
-                                massCycles: massCycles,
-                              ),
-                            ),
-                            _splitWeightSummary(
-                              context,
-                              startWeight: startWeight,
-                              expectedOutput: expectedOutput,
-                              conservative: capacity.usesConservativeOutput,
-                            ),
-                          ],
-                        ),
+    final formattedCrafts = formatQuantity(crafts.toDouble());
+    final count = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '×$formattedCrafts',
+          semanticsLabel: '$formattedCrafts crafts in this batch',
+          key: ValueKey(
+            needed
+                ? 'planner-afk-needed-attempts'
+                : 'planner-afk-safe-attempts',
+          ),
+          style: spec.typography.display.copyWith(fontSize: 24, height: 1.1),
+        ),
+        if (massCycles > 0)
+          Text(
+            '${formatQuantity(massCycles.toDouble())} mass cycles at x${step.batchSize}',
+          ),
+      ],
+    );
+    return Column(
+      key: const ValueKey('planner-afk-split'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          decoration: _recipeHeaderFinish(spec.palette),
+          padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
+          child: Row(
+            children: [
+              Expanded(child: _splitRecipeHeader(context)),
+              const SizedBox(width: 8),
+              ..._headerActions(),
+            ],
+          ),
+        ),
+        Flexible(
+          child: SingleChildScrollView(
+            primary: false,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  key: const ValueKey('planner-afk-dashboard'),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(
+                        color: spec.palette.trim.withAlpha(96),
                       ),
                     ),
                   ),
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.spaceBetween,
+                    overflowAlignment: OverflowBarAlignment.start,
+                    spacing: 12,
+                    overflowSpacing: 8,
+                    children: [count, _modeSelector()],
+                  ),
                 ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: DecoratedBox(
-              key: const ValueKey<String>('planner-afk-items-pane'),
-              decoration: BoxDecoration(
-                color: spec.palette.surfaceInset.withAlpha(118),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(18),
-                child: Column(
+                const SizedBox(height: 12),
+                Column(
+                  key: const ValueKey('planner-afk-items-pane'),
                   crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    _splitItemsHeader(
-                      context,
-                      title: needed
+                  children: [
+                    Text(
+                      needed
                           ? 'Batch ${load.number} / $totalBatches'
                           : 'Estimated batch',
+                      key: const ValueKey('planner-afk-round-label'),
+                      style: spec.typography.section.copyWith(fontSize: 19),
                     ),
-                    const SizedBox(height: 8),
-                    _splitColumnLabels(context, totalHeading: 'BATCH TOTAL'),
-                    const SizedBox(height: 6),
-                    Expanded(
-                      child: SingleChildScrollView(
-                        key: ValueKey<String>(
-                          'planner-afk-item-list:${_mode.name}:${load.number}',
+                    if (needed) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        '${formatQuantity(completed.toDouble())} of ${formatQuantity(total.toDouble())} complete',
+                        key: const ValueKey('planner-afk-progress-copy'),
+                        style: spec.typography.meta.copyWith(
+                          color: spec.palette.textMuted,
                         ),
-                        primary: false,
-                        child: Column(
+                      ),
+                      const SizedBox(height: 5),
+                      _AfkSessionProgress(completed: completed, total: total),
+                    ],
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final stacked =
+                            constraints.maxWidth <
+                            MediaQuery.textScalerOf(context).scale(340);
+                        return Column(
+                          key: ValueKey(
+                            'planner-afk-item-list:${_mode.name}:${load.number}',
+                          ),
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            for (final stack in stacks)
+                            if (!stacked) ...[
+                              _splitColumnLabels(
+                                context,
+                                totalHeading: 'BATCH TOTAL',
+                              ),
+                              const SizedBox(height: 5),
+                            ],
+                            for (final (index, stack) in stacks.indexed)
                               _afkIngredientRow(
                                 context,
                                 stack,
                                 perAttemptQuantities,
+                                stacked: stacked,
+                                alternate: index.isOdd,
                                 totalLabel: needed
                                     ? 'for this batch'
                                     : 'in estimated batch',
                               ),
                           ],
-                        ),
-                      ),
+                        );
+                      },
                     ),
                     if (needed) ...[
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 4),
                       _actualOutputRow(context, load),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     _splitFooter(
                       needed: needed,
                       load: load,
@@ -3022,11 +3117,11 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                     ),
                   ],
                 ),
-              ),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -3036,13 +3131,11 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
       key: const ValueKey<String>('planner-afk-drag-region'),
       child: Row(
         children: <Widget>[
-          PlannerItemIcon(controller: controller, name: recipe.name, size: 58),
+          PlannerItemIcon(controller: controller, name: recipe.name, size: 50),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               itemDisplayName(recipe.name),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
               style: spec.typography.section.copyWith(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -3055,250 +3148,34 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     );
   }
 
-  Widget _splitDashboardSummary(
-    BuildContext context, {
-    required bool needed,
-    required int crafts,
-    required int completed,
-    required int total,
-    required int massCycles,
-  }) {
-    final spec = context.visualTheme;
-    final fraction = needed
-        ? total <= 0
-              ? 0.0
-              : (completed / total).clamp(0.0, 1.0)
-        : 1.0;
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: <Widget>[
-        DecoratedBox(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(color: spec.palette.trim.withAlpha(74)),
-            ),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  formatQuantity(crafts.toDouble()),
-                  key: ValueKey<String>(
-                    needed
-                        ? 'planner-afk-needed-attempts'
-                        : 'planner-afk-safe-attempts',
-                  ),
-                  style: spec.typography.display.copyWith(
-                    fontSize: 25,
-                    fontWeight: FontWeight.w700,
-                    height: 1,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'crafts in this batch',
-                  style: spec.typography.body.copyWith(
-                    color: spec.palette.textMuted,
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (massCycles > 0) ...<Widget>[
-                  const SizedBox(height: 3),
-                  Text(
-                    '${formatQuantity(massCycles.toDouble())} mass cycles '
-                    'at x${step.batchSize}',
-                    style: spec.typography.meta.copyWith(
-                      color: spec.palette.textMuted,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Row(
-              children: <Widget>[
-                Expanded(
-                  child: Text(
-                    needed
-                        ? '${formatQuantity(completed.toDouble())} of '
-                              '${formatQuantity(total.toDouble())} complete'
-                        : 'One full batch',
-                    key: const ValueKey<String>('planner-afk-progress-copy'),
-                    style: spec.typography.meta.copyWith(
-                      color: spec.palette.textMuted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                if (needed)
-                  Text(
-                    '${(fraction * 100).round()}%',
-                    key: const ValueKey<String>('planner-afk-progress-percent'),
-                    style: spec.typography.meta.copyWith(
-                      color: spec.palette.textMuted,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 7),
-            _AfkSessionProgress(
-              completed: needed ? completed : 1,
-              total: needed ? total : 1,
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _splitWeightSummary(
-    BuildContext context, {
-    required double startWeight,
-    required AfkLoadStack? expectedOutput,
-    required bool conservative,
-  }) {
-    final spec = context.visualTheme;
-    Widget metric(String label, String value, String key) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Text(
-              label,
-              style: spec.typography.meta.copyWith(fontSize: 12),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Text(
-              value,
-              key: ValueKey<String>(key),
-              textAlign: TextAlign.right,
-              style: spec.typography.body.copyWith(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    return AppSurface(
-      role: AppSurfaceRole.row,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          metric(
-            'Ingredients',
-            '${formatQuantity(startWeight)} LT',
-            'planner-afk-total-weight',
-          ),
-          AppTooltip(
-            message: expectedOutput == null
-                ? 'No supported average is available for this recipe.'
-                : 'About ${formatQuantity(expectedOutput.quantity.toDouble())} '
-                      '${expectedOutput.itemName}. Main output only; extra drops '
-                      'and current carried weight are not included.',
-            child: metric(
-              'Expected finish',
-              expectedOutput == null
-                  ? '—'
-                  : '≈ ${formatQuantity(expectedOutput.loadLt)} LT',
-              'planner-afk-expected-weight',
-            ),
-          ),
-          metric(
-            'Keep free',
-            '${formatQuantity(profile.safetyBufferLt)} LT',
-            'planner-afk-reserved-weight',
-          ),
-          const SizedBox(height: 4),
-          AppTooltip(
-            message: conservative
-                ? 'The batch uses a conservative main-output allowance because '
-                      'output data is incomplete. Higher-grade results and '
-                      'byproducts are not included; Keep free provides headroom, '
-                      'not a guarantee. Expected finish is the main-item average.'
-                : 'Recipe-average estimate, not a guaranteed maximum. '
-                      'Ingredients are consumed as output accumulates. '
-                      'Keep free is deducted once for variation and extra drops. '
-                      'Your current carried weight is already allowed for.',
-            child: Text(
-              conservative
-                  ? 'Conservative · extra drops unknown'
-                  : 'Estimate · extra drops not included',
-              key: const ValueKey<String>('planner-afk-estimate-note'),
-              style: spec.typography.meta.copyWith(
-                color: spec.palette.textMuted,
-                fontSize: 11,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _splitItemsHeader(BuildContext context, {required String title}) {
-    final spec = context.visualTheme;
-    return Row(
-      children: <Widget>[
-        Expanded(
-          child: AnchoredPopoverDragRegion(
-            child: Text(
-              title,
-              key: const ValueKey<String>('planner-afk-round-label'),
-              style: spec.typography.section.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        AppButton(
-          key: const ValueKey<String>('planner-afk-edit-profile'),
-          role: AppButtonRole.icon,
-          minimumSize: const Size(46, 40),
-          padding: EdgeInsets.zero,
-          tooltip: 'Edit weight settings',
-          semanticLabel: 'Edit AFK weight settings',
-          onPressed: externalActions.openAfkWeightSettings == null
-              ? null
-              : () {
-                  onClose();
-                  externalActions.openAfkWeightSettings!();
-                },
-          child: const Icon(Icons.tune_rounded, size: 18),
-        ),
-        const SizedBox(width: 6),
-        AppButton(
-          key: const ValueKey<String>('planner-afk-close'),
-          role: AppButtonRole.icon,
-          minimumSize: const Size(46, 40),
-          padding: EdgeInsets.zero,
-          tooltip: 'Close',
-          semanticLabel: 'Close AFK Weight for ${recipe.name}',
-          onPressed: onClose,
-          child: const Icon(Icons.close_rounded, size: 20),
-        ),
-      ],
-    );
-  }
+  List<Widget> _headerActions() => [
+    AppButton(
+      key: const ValueKey<String>('planner-afk-edit-profile'),
+      role: AppButtonRole.icon,
+      minimumSize: const Size(46, 40),
+      padding: EdgeInsets.zero,
+      tooltip: 'Edit weight settings',
+      semanticLabel: 'Edit AFK weight settings',
+      onPressed: externalActions.openAfkWeightSettings == null
+          ? null
+          : () {
+              onClose();
+              externalActions.openAfkWeightSettings!();
+            },
+      child: const Icon(Icons.tune_rounded, size: 18),
+    ),
+    const SizedBox(width: 6),
+    AppButton(
+      key: const ValueKey<String>('planner-afk-close'),
+      role: AppButtonRole.icon,
+      minimumSize: const Size(46, 40),
+      padding: EdgeInsets.zero,
+      tooltip: 'Close',
+      semanticLabel: 'Close AFK Weight for ${recipe.name}',
+      onPressed: onClose,
+      child: const Icon(Icons.close_rounded, size: 20),
+    ),
+  ];
 
   Widget _splitColumnLabels(
     BuildContext context, {
@@ -3307,8 +3184,8 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     final spec = context.visualTheme;
     final style = spec.typography.label.copyWith(
       color: spec.palette.textMuted,
-      fontSize: 11,
-      fontWeight: FontWeight.w800,
+      fontSize: 12,
+      fontWeight: FontWeight.w700,
       letterSpacing: .35,
     );
     return Padding(
@@ -3317,12 +3194,12 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         children: <Widget>[
           Expanded(child: Text('ITEM', style: style)),
           SizedBox(
-            width: 62,
+            width: MediaQuery.textScalerOf(context).scale(56),
             child: Text('EACH', textAlign: TextAlign.right, style: style),
           ),
           const SizedBox(width: 10),
           SizedBox(
-            width: 100,
+            width: MediaQuery.textScalerOf(context).scale(94),
             child: Text(totalHeading, textAlign: TextAlign.right, style: style),
           ),
         ],
@@ -3386,29 +3263,27 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                 : null,
           ),
         ],
-        SizedBox(
-          width: 132,
-          child: AppButton(
-            key: const ValueKey<String>('planner-afk-complete-round'),
-            role: AppButtonRole.primary,
-            minimumSize: const Size(132, 46),
-            semanticLabel: !needed
-                ? 'Close maximum weight plan'
-                : load.isFinal
-                ? 'Finish this AFK Weight plan'
-                : 'Mark this batch complete and show the next batch',
-            onPressed: !needed ? onClose : () => _completeLoad(load),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(finalAction ? 'Done' : 'Next'),
-                const SizedBox(width: 7),
-                Icon(
-                  finalAction ? Icons.check_rounded : Icons.arrow_forward,
-                  size: 18,
-                ),
-              ],
-            ),
+        AppButton(
+          key: const ValueKey<String>('planner-afk-complete-round'),
+          role: AppButtonRole.primary,
+          minimumSize: const Size(100, 40),
+          semanticLabel: !needed
+              ? 'Close maximum weight plan'
+              : load.isFinal
+              ? 'Finish this AFK Weight plan'
+              : 'Mark this batch complete and show the next batch',
+          onPressed: !needed ? onClose : () => _completeLoad(load),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              Text(finalAction ? 'Done' : 'Next'),
+              const SizedBox(width: 7),
+              Icon(
+                finalAction ? Icons.check_rounded : Icons.arrow_forward,
+                size: 18,
+              ),
+            ],
           ),
         ),
       ],
@@ -3421,17 +3296,31 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
       .body
       .copyWith(fontSize: 16, height: 1.2, fontWeight: FontWeight.w600);
 
-  Widget _batchBand(BuildContext context, {required Widget child, Key? key}) =>
-      Container(
-        key: key,
-        constraints: const BoxConstraints(minHeight: 54),
-        color: Color.alphaBlend(
-          context.visualTheme.palette.primary.withAlpha(16),
-          context.visualTheme.palette.surfaceRaised.withAlpha(160),
+  Widget _batchBand(
+    BuildContext context, {
+    required Widget child,
+    bool alternate = false,
+    Key? key,
+  }) {
+    final palette = context.visualTheme.palette;
+    return Container(
+      key: key,
+      constraints: const BoxConstraints(minHeight: 54),
+      decoration: BoxDecoration(
+        color: alternate
+            ? palette.surfaceInset.withAlpha(100)
+            : Color.alphaBlend(
+                palette.specular.withAlpha(18),
+                palette.surfaceRaised.withAlpha(184),
+              ),
+        border: Border(
+          top: BorderSide(color: palette.trimBright.withAlpha(66)),
         ),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        child: child,
-      );
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      child: child,
+    );
+  }
 
   Widget _actualOutputRow(BuildContext context, AfkWeightSessionLoad load) {
     final spec = context.visualTheme;
@@ -3529,7 +3418,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     );
   }
 
-  Widget _header(BuildContext context) {
+  Widget _header(BuildContext context, {required bool showSettings}) {
     final spec = context.visualTheme;
     return Row(
       children: <Widget>[
@@ -3545,34 +3434,48 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
                 ),
                 const SizedBox(width: 11),
                 Expanded(
-                  child: Text(
-                    itemDisplayName(recipe.name),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: spec.typography.body.copyWith(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'AFK Weight',
+                        style: spec.typography.meta.copyWith(
+                          color: spec.palette.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        itemDisplayName(recipe.name),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: spec.typography.body.copyWith(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(width: 8),
-        AppButton.icon(
-          key: const ValueKey<String>('planner-afk-edit-profile'),
-          icon: const Icon(Icons.tune_rounded, size: 18),
-          tooltip: 'Edit weight settings',
-          semanticLabel: 'Edit AFK weight settings',
-          onPressed: externalActions.openAfkWeightSettings == null
-              ? null
-              : () {
-                  onClose();
-                  externalActions.openAfkWeightSettings!();
-                },
-        ),
+        if (showSettings) ...[
+          const SizedBox(width: 8),
+          AppButton.icon(
+            key: const ValueKey<String>('planner-afk-edit-profile'),
+            icon: const Icon(Icons.tune_rounded, size: 18),
+            tooltip: 'Edit weight settings',
+            semanticLabel: 'Edit AFK weight settings',
+            onPressed: externalActions.openAfkWeightSettings == null
+                ? null
+                : () {
+                    onClose();
+                    externalActions.openAfkWeightSettings!();
+                  },
+          ),
+        ],
         const SizedBox(width: 5),
         AppButton.icon(
           key: const ValueKey<String>('planner-afk-close'),
@@ -3623,71 +3526,75 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     BuildContext context,
     AfkLoadStack stack,
     Map<String, double> quantities, {
+    required bool stacked,
+    required bool alternate,
     required String totalLabel,
   }) {
     final spec = context.visualTheme;
-    final perAttempt = _perAttemptFor(stack, quantities);
+    final each = formatQuantity(_perAttemptFor(stack, quantities));
+    final total = formatQuantity(stack.quantity.toDouble());
+    final name = Text(
+      stack.itemName,
+      style: spec.typography.body.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    Widget number(String text, String key) => Text(
+      text,
+      key: ValueKey('planner-afk-$key:${stack.itemName}'),
+      textAlign: TextAlign.end,
+      style: _batchQuantityStyle(context).copyWith(
+        color: key == 'total' ? spec.palette.text : spec.palette.textMuted,
+        fontWeight: key == 'total' ? FontWeight.w700 : FontWeight.w500,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
     return Semantics(
-      label:
-          '${stack.itemName}, ${formatQuantity(perAttempt)} per craft, '
-          '${formatQuantity(stack.quantity.toDouble())} $totalLabel',
+      label: '${stack.itemName}, $each per craft, $total $totalLabel',
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 54),
-          child: _batchBand(
-            context,
-            key: ValueKey('planner-afk-ingredient-band:${stack.itemName}'),
-            child: Row(
-              children: <Widget>[
-                PlannerItemIcon(
-                  controller: controller,
-                  name: stack.itemName,
-                  size: 36,
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    stack.itemName,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: spec.typography.body.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      height: 1.18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 62,
-                  child: Text(
-                    formatQuantity(perAttempt),
-                    key: ValueKey<String>(
-                      'planner-afk-per-craft:${stack.itemName}',
-                    ),
-                    maxLines: 1,
-                    textAlign: TextAlign.right,
-                    style: _batchQuantityStyle(context),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                SizedBox(
-                  width: 100,
-                  child: Text(
-                    formatQuantity(stack.quantity.toDouble()),
-                    key: ValueKey<String>(
-                      'planner-afk-total:${stack.itemName}',
-                    ),
-                    maxLines: 1,
-                    textAlign: TextAlign.right,
-                    style: _batchQuantityStyle(context),
-                  ),
-                ),
-              ],
+      child: _batchBand(
+        context,
+        key: ValueKey('planner-afk-ingredient-band:${stack.itemName}'),
+        alternate: alternate,
+        child: Row(
+          children: [
+            PlannerItemIcon(
+              controller: controller,
+              name: stack.itemName,
+              size: 40,
             ),
-          ),
+            const SizedBox(width: 10),
+            if (stacked)
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    name,
+                    Wrap(
+                      spacing: 12,
+                      children: [
+                        number('$each each', 'per-craft'),
+                        number('$total total', 'total'),
+                      ],
+                    ),
+                  ],
+                ),
+              )
+            else ...[
+              Expanded(child: name),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(56),
+                child: number(each, 'per-craft'),
+              ),
+              const SizedBox(width: 10),
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(94),
+                child: number(total, 'total'),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -3704,10 +3611,10 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         tooltip: 'Only the items still needed',
       ),
       _modeButton(
-        label: 'Max',
+        label: 'Max weight',
         key: const ValueKey<String>('planner-afk-mode-maximum'),
         mode: _AfkLoadMode.maximum,
-        tooltip: 'Estimated batch with your Keep free reserve',
+        tooltip: 'Largest batch that fits your available carry weight',
       ),
     ],
   );
@@ -3721,6 +3628,9 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     final selected = _mode == mode;
     return AppButton(
       key: key,
+      role: context.visualTheme.isIlluminatedLedger
+          ? AppButtonRole.optionPill
+          : AppButtonRole.modeSelector,
       selected: selected,
       minimumSize: const Size(0, 34),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
@@ -3739,10 +3649,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
             child: Text(
               label,
               textAlign: TextAlign.center,
-              style: context.visualTheme.typography.body.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
           ),
         ],
@@ -3753,10 +3660,10 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
   Widget _unconfigured(BuildContext context) {
     final spec = context.visualTheme;
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
-          'Add your character weight in Craft Profile to calculate each batch.',
+          'Set your carry weight to see how many crafts fit in one batch.',
           style: spec.typography.body.copyWith(
             color: spec.palette.textMuted,
             height: 1.35,
@@ -3764,10 +3671,11 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
         ),
         const SizedBox(height: 12),
         AppButton.label(
-          'Open weight settings',
+          'Set carry weight',
           key: const ValueKey<String>('planner-afk-open-settings'),
           role: AppButtonRole.primary,
-          minimumSize: const Size(0, 40),
+          minimumSize: const Size(0, 36),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           onPressed: externalActions.openAfkWeightSettings == null
               ? null
               : () {
@@ -3786,7 +3694,7 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
       AfkWeightWarning.noUsableCapacity,
     );
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
         Text(
           capacityUnavailable
@@ -4213,10 +4121,12 @@ class _IngredientRow extends StatelessWidget {
     required this.openChoiceAnchor,
     required this.onSubstituteSelected,
     required this.onChoiceAnchorChanged,
+    this.editableTarget,
   });
 
   final ModeFeatureController controller;
   final PlanStepIngredient ingredient;
+  final String? editableTarget;
   final PlannerExternalActions externalActions;
   final String? openChoiceAnchor;
   final void Function(PlanStepIngredient source, String selection)
@@ -4308,6 +4218,14 @@ class _IngredientRow extends StatelessWidget {
               totalRightInset: quantityRightInset,
               showQuantityBadge: !plannerLayout,
               total: batchQuantity,
+              editTotal: editableTarget == null
+                  ? null
+                  : (units) => controller.resizeFromIngredient(
+                      target: editableTarget!,
+                      ingredient: ingredient,
+                      units: units,
+                    ),
+              ingredientName: ingredient.name,
               icon: ItemAcquisitionPopover(
                 controller: controller,
                 name: ingredient.name,
@@ -5147,7 +5065,7 @@ class _CompletedCraftRow extends StatelessWidget {
       container: true,
       label: label,
       button: true,
-      child: IconButton(
+      child: QuietIconButton(
         key: ValueKey('planner-undo-recipe:$name'),
         onPressed: onPressed,
         padding: const EdgeInsets.all(5),

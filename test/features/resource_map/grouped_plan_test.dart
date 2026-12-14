@@ -159,7 +159,7 @@ void main() {
   );
 
   test(
-    'bundled Harmony, Beer and Milk Tea expand independently and share Wheat',
+    'Beer and Milk Tea use their own worker crop options and fund real sites',
     () async {
       final bundle = const BundledCatalogParser().parse(
         File('assets/data/app-data.json').readAsStringSync(),
@@ -201,22 +201,162 @@ void main() {
       addTearDown(c.dispose);
       await c.load();
       expect(c.error, isNull);
-      final shared = c.groups.singleWhere((g) => g.id == 'shared');
-      expect(shared.demands.any((d) => d.name == 'Wheat'), isTrue);
-      expect(c.demands.where((d) => d.name == 'Wheat').length, 1);
-      final wheat =
-          catalog
-              .expand('Beer')
-              .singleWhere((l) => l.name == 'Wheat')
-              .quantity +
-          catalog
-              .expand('Milk Tea')
-              .singleWhere((l) => l.name == 'Wheat')
-              .quantity;
-      expect(c.demands.singleWhere((d) => d.name == 'Wheat').quantity, wheat);
+      final grain = c.groups
+          .singleWhere((g) => g.title == 'Beer')
+          .demands
+          .single;
+      final flour = c.groups
+          .singleWhere((g) => g.title == 'Milk Tea')
+          .demands
+          .singleWhere((d) => d.resourceUnits.containsKey('item:7001'));
+      expect(flour.resourceUnits.keys, containsAll(grain.resourceUnits.keys));
+      expect(
+        flour.resourceUnits.keys,
+        contains('item:7014'),
+      ); // Special Sweet Potato for flour.
+      expect(grain.resourceUnits['item:7014'], 5);
+      expect(grain.name, 'Grain');
+      expect(
+        grain.resourceUnits.keys.map((id) => c.data!.resourcesById[id]!.name),
+        unorderedEquals([
+          'Wheat',
+          'Potato',
+          'Corn',
+          'Sweet Potato',
+          'Barley',
+          'High-quality Sweet Potato',
+          'Special Sweet Potato',
+        ]),
+      );
+      expect(c.materialChoices(grain).map((r) => r.label), [
+        'Barley',
+        'Corn',
+        'Potato',
+        'Sweet Potato',
+        'Wheat',
+      ]);
+      expect(c.available(grain.id), 15);
+      expect(c.available(grain.id, resourceId: 'item:7004'), 1);
+      expect(grain.resourceUnits['item:7009'], 2.5);
+      expect(grain.resourceUnits['item:7001'], 1);
+      expect(c.available(grain.id), greaterThan(3));
+      expect(
+        grain.quantity,
+        catalog.expand('Beer').singleWhere((l) => l.name == 'Wheat').quantity,
+      );
+      expect(
+        flour.quantity,
+        catalog
+            .expand('Milk Tea')
+            .singleWhere((l) => l.name == 'Wheat')
+            .quantity,
+      );
       expect(c.leaves.any((l) => l.name == 'Bottle of River Water'), isFalse);
       expect(c.demands.any((d) => d.name == 'Mineral Water'), isFalse);
       expect(c.plan!.spent, lessThanOrEqualTo(100));
+      await c.setBudget(600);
+      await c.removeRecipe('Harmony Draught');
+      await c.removeRecipe('Milk Tea');
+      expect(c.demands.single.id, grain.id);
+      final sources = {
+        for (final site in c.plan!.nodesFor(grain.id))
+          for (final output in c.data!.workerNodesById[site]!.outputs)
+            if (grain.resourceUnits.containsKey(output.resourceId))
+              c.data!.resourcesById[output.resourceId]!.name,
+      };
+      expect(
+        sources,
+        containsAll(['Wheat', 'Potato', 'Corn', 'Sweet Potato', 'Barley']),
+      );
+      // Three potato fields near Velia and a fourth near O'draxxia.
+      final velia = c.data!.workerNodesById['1']!.location;
+      final odraxxia = c.data!.workerNodesById['1691']!.location;
+      final savedSites = {...c.plan!.paths.keys};
+      final savedSpent = c.plan!.spent;
+      final visited = [
+        c.visitSource(grain.id, 'item:7003', mapCenter: velia),
+        for (var i = 0; i < 4; i++)
+          c.visitSource(grain.id, 'item:7003', mapCenter: odraxxia),
+      ];
+      expect(visited, ['131', '151', '135', '1708', '131']);
+      c.closeSourcePreview(grain.id, 'item:7003');
+      expect(c.visitSource(grain.id, 'item:7003', mapCenter: odraxxia), '1708');
+      c.closeSourcePreview(grain.id, 'item:7003');
+      // The Grain count tours all crops with the same nearest-site rule.
+      final remaining = {...c.plan!.nodesFor(grain.id)};
+      expect(remaining.length, 15);
+      var lastPoint = velia.mapPoint;
+      while (remaining.isNotEmpty) {
+        final next = c.visitSource(grain.id, null, mapCenter: velia)!;
+        final point = c.data!.workerNodesById[next]!.location.mapPoint;
+        final distance = lastPoint.distanceTo(point);
+        expect(remaining.remove(next), isTrue);
+        for (final id in remaining) {
+          expect(
+            distance,
+            lessThanOrEqualTo(
+              lastPoint.distanceTo(
+                c.data!.workerNodesById[id]!.location.mapPoint,
+              ),
+            ),
+          );
+        }
+        lastPoint = point;
+      }
+      c.closeSourcePreview(grain.id, null);
+      expect(c.plan!.paths.keys.toSet(), savedSites);
+      expect(c.plan!.spent, savedSpent);
+      while (c.canRemove(grain.id)) {
+        await c.adjust(grain.id, add: false);
+      }
+      await c.adjust(grain.id, add: true, resourceId: 'item:7004');
+      expect(c.plan!.paths.keys, ['1205']);
+      expect(c.selected(grain.id), 1);
+      expect(c.canAdd(grain.id, resourceId: 'item:7004'), isFalse);
+      await c.adjust(grain.id, add: false, resourceId: 'item:7004');
+      expect(c.plan!.paths, isEmpty);
+      expect(await c.addItem('item:7003'), isTrue);
+      final picked = c.plan!.paths.keys.single;
+      expect(
+        c.data!.workerNodesById[picked]!.outputs.any(
+          (o) => o.resourceId == 'item:7003',
+        ),
+        isTrue,
+      );
+
+      final node = c.visitSource(grain.id, 'item:7003', mapCenter: velia);
+      c.toggleSourceList(grain.id, 'item:7003');
+      await c.setBudget(590);
+      expect(c.sourcePreview(grain.id, 'item:7003')!.expanded, isTrue);
+      expect(c.previewNodeId, node);
+      await c.select('Fruit Juice');
+      expect(c.sourcePreview(grain.id, 'item:7003'), isNull);
+      expect(c.previewNodeId, isNull);
+      final fruit = c.demands.singleWhere(
+        (d) => d.resourceUnits.containsKey('item:7304'),
+      );
+      final berries = c
+          .materialChoices(fruit)
+          .where((row) => row.label.contains('Strawberry'));
+      expect(berries.map((row) => row.label), ['Strawberry']);
+      expect(c.visitSource(fruit.id, berries.single.resource.id), '1633');
+      expect(
+        c.data!.workerNodesById['1633']!.resourceIds,
+        containsAll(['item:7304', 'item:7321']),
+      );
+
+      await c.select('Elixir of Swiftness');
+      final mushroom = c.demands.singleWhere(
+        (d) => d.resourceUnits.containsKey('item:5408'),
+      );
+      final rows = c.materialChoices(mushroom);
+      final forest = rows.singleWhere((r) => r.resource.id == 'item:5427');
+      final cliff = rows.singleWhere((r) => r.resource.id == 'item:5471');
+      expect(c.available(mushroom.id, resourceId: forest.resource.id), 1);
+      expect(c.available(mushroom.id, resourceId: cliff.resource.id), 1);
+      expect(c.visitSource(mushroom.id, forest.resource.id), '164');
+      expect(c.visitSource(mushroom.id, cliff.resource.id), '1559');
+      expect(rows.any((r) => r.resource.id == 'item:5408'), isTrue);
     },
   );
 }

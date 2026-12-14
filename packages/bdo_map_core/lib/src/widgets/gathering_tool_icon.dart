@@ -214,6 +214,13 @@ BdoGatheringToolSelection resolveBdoGatheringTools(String rawTool) {
       tools: <BdoGatheringToolKind>[BdoGatheringToolKind.huntingMatchlock],
       relation: BdoGatheringToolRelation.single,
     ),
+    'lumbering axe / fluid collector' => const BdoGatheringToolSelection(
+      tools: <BdoGatheringToolKind>[
+        BdoGatheringToolKind.lumberingAxe,
+        BdoGatheringToolKind.fluidCollector,
+      ],
+      relation: BdoGatheringToolRelation.alternative,
+    ),
     'lumbering axe' => const BdoGatheringToolSelection(
       tools: <BdoGatheringToolKind>[BdoGatheringToolKind.lumberingAxe],
       relation: BdoGatheringToolRelation.single,

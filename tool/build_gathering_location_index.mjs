@@ -22,12 +22,14 @@ if (process.argv.includes('--apply-map')) {
     for (const row of review.map[key]) {
       const i = existing.get(row.id);
       if (i === undefined) { existing.set(row.id, map[key].length); map[key].push(row); }
+      else if (key === 'fieldSources' && row.id.startsWith('field-source:reviewed-')) map[key][i].products = row.products;
+      else if (key === 'gatheringPoints' && row.id.startsWith('gathering-point:reviewed:')) map[key][i].resourceIds = row.resourceIds;
       else if (key === 'resources') map[key][i].acquisitionModes = [...new Set([...map[key][i].acquisitionModes, 'fieldGathering'])];
     }
   }
   const provenance = new Set(map.manifest.provenance.map(p => p.id));
   for (const p of review.map.provenance) if (!provenance.has(p.id)) { provenance.add(p.id); map.manifest.provenance.push(p); }
-  map.manifest.datasetVersion = '2026.11.14-reviewed-gathering-locations';
-  map.manifest.generatedAt = '2026-11-14T12:00:00Z';
+  map.manifest.datasetVersion = '2026.12.14-reviewed-gathering-locations';
+  map.manifest.generatedAt = '2026-12-14T12:00:00Z';
   fs.writeFileSync(path, JSON.stringify(map,null,2)+'\n');
 }

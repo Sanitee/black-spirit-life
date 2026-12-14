@@ -548,7 +548,8 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
           final materials = <String, double>{};
           for (final ingredient in r.ingredients) {
             materials[ingredient.name] =
-                (materials[ingredient.name] ?? 0) + ingredient.quantity;
+                (materials[ingredient.name] ?? 0) +
+                ingredient.unitsPerCraft(ingredient.name);
           }
           return (recipe: r, owner: mode, materials: materials);
         });

@@ -105,7 +105,7 @@ void main() {
   );
 
   test(
-    'guide-only mining has no invented coordinates IDs or yield values',
+    'mining guides use temple landmarks and verified products without yields',
     () async {
       for (final id in references.keys.where((id) => id.endsWith('-guide'))) {
         final spot = catalog.spots.singleWhere((spot) => spot.id == id);
@@ -114,11 +114,19 @@ void main() {
         ).singleWhere((spot) => spot['id'] == id);
         expect(spot.region, 'Edania');
         expect(spot.methodIds, ['mining']);
-        expect(spot.nodeName, isEmpty);
-        expect(spot.mapped, isFalse);
-        expect(spot.x, isNull);
-        expect(spot.z, isNull);
-        expect(spot.mapPrecision, 'unmapped');
+        final marble = id == 'edania-marble-bunnygirl-guide';
+        final temple = catalog.mapNodes.singleWhere(
+          (node) => node.id == (marble ? '2108' : '2110'),
+        );
+        expect(spot.nodeName, marble ? 'Magaia Temple' : 'Aresion Temple');
+        expect(spot.mapped, isTrue);
+        expect(spot.x, temple.x);
+        expect(spot.z, temple.z);
+        expect(spot.mapPrecision, 'landmark');
+        expect(
+          spot.materials.map((row) => row['itemId']),
+          marble ? [4016, 767359] : [4017, 4415, 767359],
+        );
         final expectedArtwork = id == 'edania-marble-bunnygirl-guide'
             ? 'assets/icons/items/4016.webp'
             : 'assets/icons/items/4017.webp';
@@ -131,12 +139,10 @@ void main() {
         );
         expect(spot.requirements, isEmpty);
         for (final material in spot.materials) {
-          expect(material['itemId'], isNull);
+          expect(material['methodIds'], ['mining']);
           expect(material.keys, isNot(contains('yieldPerHour')));
         }
         for (final key in [
-          'worldX',
-          'worldZ',
           'profit',
           'silverPerHour',
           'gathersPerHour',
@@ -180,7 +186,7 @@ void main() {
   });
 
   for (final id in references.keys.where((id) => id.endsWith('-guide'))) {
-    testWidgets('$id opens its reference with no map or borrowed earnings', (
+    testWidgets('$id shows its landmark and video without borrowed earnings', (
       tester,
     ) async {
       tester.view.devicePixelRatio = 1;
@@ -203,7 +209,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(SpotMap), findsNothing);
+      expect(find.byType(SpotMap), findsOneWidget);
       final gallery = tester.widget<SpotMediaGallery>(
         find.byKey(ValueKey('guide-media-$id')),
       );

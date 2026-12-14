@@ -919,6 +919,52 @@ _curatedInfo = <String, RecipeBookItemInfo>{
     cooldown: '10 sec',
     stackNote: 'Only the last perfume effect applies.',
   ),
+  'secret book of florin': _buffInfo(
+    title: 'Secret Book of Florin',
+    kind: 'Book',
+    summary: 'A temporary life-skill buff.',
+    effects: <String>['Life Skill Mastery +100', 'Life EXP +20%'],
+    duration: '60 min',
+    cooldown: '60 min',
+  ),
+  "mercenary's life (60 min)": _buffInfo(
+    title: "Mercenary's Life (60 min)",
+    kind: 'Scroll',
+    summary: 'Daily Challenge scroll. Combine three to make the 150% version.',
+    effects: <String>['Life EXP +50%'],
+    duration: '60 min',
+    cooldown: '60 min',
+    stackNote: "Only one Mercenary's Life buff applies at a time.",
+  ),
+  "mercenary's life (60 min) · 150%": _buffInfo(
+    title: "Mercenary's Life (60 min) · 150%",
+    kind: 'Scroll',
+    summary: 'Made from identical 50% Mercenary’s Life scrolls.',
+    effects: <String>['Life EXP +150%'],
+    duration: '60 min',
+    cooldown: '60 min',
+    stackNote: "Only one Mercenary's Life buff applies at a time.",
+  ),
+  'verdure draught': _buffInfo(
+    title: 'Verdure Draught',
+    kind: 'Draught',
+    summary: 'A temporary draught buff.',
+    effects: <String>[
+      'Alchemy/Cooking Time -1 sec',
+      'Life EXP +20%',
+      'Processing Success Rate +20%',
+      'Gathering Speed +3',
+      'Fishing Speed +3',
+      'Movement Speed +3',
+      'Weight Limit +200 LT',
+    ],
+    duration: '20 min',
+    cooldown: '10 sec',
+  ),
+  'blessing of mystic beasts - life skill mastery': _mysticBeastsInfo(
+    title: 'Blessing of Mystic Beasts - Life Skill Mastery',
+    effect: 'Life Skill Mastery +100',
+  ),
   'blessing of mystic beasts - all ap': _mysticBeastsInfo(
     title: 'Blessing of Mystic Beasts - All AP',
     effect: 'All AP +15',
@@ -1359,7 +1405,7 @@ RecipeBookItemInfo _exactBuffHoverInfo(
       if (_buffKind(foldedName, '') == 'Perfume')
         'Only the last perfume effect applies.',
       if (foldedName.startsWith('blessing of mystic beasts'))
-        'Does not stack with other residence furniture buffs.',
+        'Only the most recent Blessing or residence furniture buff applies.',
     ],
   );
 }
@@ -1805,7 +1851,7 @@ String _compactIngredient(Ingredient ingredient) {
     ...ingredient.options,
     ...ingredient.substituteRatios.keys,
   }.where((candidate) => !_sameName(candidate, ingredient.name));
-  return '${_compactQuantity(ingredient.quantity)} ${ingredient.name}'
+  return '${_compactQuantity(ingredient.unitsPerCraft(ingredient.name))} ${ingredient.name}'
       '${alternatives.isEmpty ? '' : ' (or substitute)'}';
 }
 

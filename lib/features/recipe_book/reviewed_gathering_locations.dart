@@ -291,7 +291,7 @@ const reviewedGatheringLocations = <int, ({List<String> names, Map<String, Strin
     names: ["Caphras Essence"],
     replacements: {
       "Rare drop by lumbering Caphras Trees or collecting their sap":
-          "Rare drop by lumbering Caphras Trees or collecting their sap · near Ancient Ruins",
+          "Chop or collect sap from Spirit-laden Caphras Trees in Edania for a chance at Caphras Essence.",
     },
   ),
   4724: (
@@ -305,7 +305,7 @@ const reviewedGatheringLocations = <int, ({List<String> names, Map<String, Strin
     names: ["Caphras Tree Sap"],
     replacements: {
       "Collect from Caphras Tree (Fluid Collector)":
-          "Collect from Caphras Tree (Fluid Collector) · near Ancient Ruins",
+          "Collect sap from Spirit-laden Caphras Trees in Edania with a Fluid Collector.",
     },
   ),
   4624: (
@@ -1143,7 +1143,7 @@ const reviewedGatheringLocations = <int, ({List<String> names, Map<String, Strin
     names: ["Milk"],
     replacements: {
       "Gather · Milk cows (10 Energy per try)":
-          "Milk cows at Falres Dirt Farm, north of Calpheon (10 Energy per try).",
+          "Milk cows at Falres Dairy Farm, north of Calpheon (10 Energy per try).",
     },
   ),
   5007: (
@@ -1504,7 +1504,7 @@ const reviewedGatheringLocations = <int, ({List<String> names, Map<String, Strin
     names: ["Rusalka's Coral"],
     replacements: {
       "Gather after defeating Coral Stoneback Crabs in Edania.":
-          "Gather after defeating Coral Stoneback Crabs in Edania · near Stillcoral Grove",
+          "Edania · Mine ordinary Coral Stoneback Crabs near Stillcoral Grove, hunt wild crabs, or find Sensitive Coral Stoneback Crabs in the Outer Edania sniper hunting area.",
     },
   ),
   4454: (

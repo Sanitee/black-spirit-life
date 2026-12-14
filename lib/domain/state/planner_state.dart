@@ -98,6 +98,28 @@ class AfkWeightProfile {
     return remaining.isFinite && remaining > 0 ? remaining : 0;
   }
 
+  /// Shopping uses normal weight. Feathery Steps only affects AFK batches.
+  int? itemsThatFit(double? unitWeightLt) {
+    if (!isConfigured ||
+        unitWeightLt == null ||
+        !unitWeightLt.isFinite ||
+        unitWeightLt <= 0) {
+      return null;
+    }
+    final room = maximumWeightLt - currentCarriedWeightLt - safetyBufferLt;
+    if (!room.isFinite || room <= 0) return 0;
+    final units = room / unitWeightLt;
+    if (!units.isFinite || units > 9007199254740991) return null;
+    final next = units.ceil();
+    // Decimal LT values can put an exact fit just below an integer in binary.
+    final roundingErrorLt = maximumWeightLt * 4.440892098500626e-16;
+    if (next - units < 0.000001 &&
+        next * unitWeightLt - room <= roundingErrorLt) {
+      return next;
+    }
+    return units.floor();
+  }
+
   JsonMap toJson() => {
     'maximumWeightLt': maximumWeightLt,
     'currentCarriedWeightLt': currentCarriedWeightLt,

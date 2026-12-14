@@ -39,20 +39,154 @@ void main() {
     }
   });
 
+  test(
+    'all six Mystic Beasts scrolls keep their four exact Simple Alchemy formulas',
+    () {
+      final catalog = const BundledCatalogParser().parse(source);
+      final items = catalog.processing.items;
+      const stones = {
+        'All AP': 'Lightstone of Fire: Rage',
+        'Accuracy': 'Lightstone of Fire: Marked',
+        'Damage Reduction': 'Lightstone of Earth: Iron Wall',
+        'Evasion': 'Lightstone of Earth: Waves',
+        'Max HP': 'Lightstone of Wind: Heart',
+        'Life Skill Mastery': 'Imperfect Lightstone of Flora',
+      };
+      for (final entry in stones.entries) {
+        final recipe = items['Blessing of Mystic Beasts - ${entry.key}']!;
+        expect(recipe.variants, hasLength(4));
+        for (final multiplier in [1, 10]) {
+          for (final route in ['parchment', 'supreme-hide']) {
+            final variant = recipe.variantForRouteAndBatch(route, multiplier)!;
+            final qty = multiplier * 10;
+            expect(variant.outputMinimum, qty);
+            expect(variant.outputMaximum, qty);
+            expect(
+              processingOutputPerCraft(
+                recipe: recipe.resolveVariant(variant.id),
+              ),
+              qty,
+            );
+            expect(
+              {for (final i in variant.ingredients) i.name: i.quantity},
+              {
+                entry.value: 1,
+                'Remnants of Mystic Beasts': qty,
+                if (route == 'parchment')
+                  'Mystical Parchment': qty
+                else
+                  'Supreme Hide': qty * 10,
+                'Magical Lightstone Crystal': multiplier == 1 ? 350 : 3600,
+                if (multiplier == 10) 'Black Stone Powder': 1,
+              },
+              reason: '${recipe.name} / ${variant.id}',
+            );
+          }
+        }
+      }
+    },
+  );
+
+  test(
+    'prepared life buffs keep their distinct ingredients, tiers and bulk catalysts',
+    () {
+      final recipes = const BundledCatalogParser()
+          .parse(source)
+          .processing
+          .items;
+      final florin = recipes['Secret Book of Florin']!;
+      final mercenary = recipes["Mercenary's Life (60 min) · 150%"]!;
+      final verdure = recipes['Verdure Draught']!;
+      for (final (recipe, routes, catalyst) in [
+        (
+          florin,
+          {
+            'liana': {'Floramos Petal': 1, "Liana's Catalyst": 1},
+            'ludowig': {
+              'Floramos Petal': 1,
+              "Ludowig's Catalyst": 1,
+              'Item Collection Increase Scroll': 1,
+            },
+            'petals': {
+              'Floramos Petal': 15,
+              'Item Collection Increase Scroll': 1,
+            },
+          },
+          'Black Stone Powder',
+        ),
+        (
+          mercenary,
+          {
+            'standard': {"Mercenary's Life (60 min)": 3},
+          },
+          'Black Stone Powder',
+        ),
+        (
+          verdure,
+          {
+            'standard': {
+              "Worker's Elixir": 3,
+              'Elixir of Time': 3,
+              'Elixir of Swiftness': 3,
+              'Tears of the Falling Moon': 1,
+            },
+            'mixed-swiftness': {
+              '[Mix] Time-Training Elixir': 1,
+              '[Mix] Swiftness-Wind-Spell Elixir': 1,
+              'Tears of the Falling Moon': 1,
+            },
+            'mixed-defense': {
+              '[Mix] Time-Training Elixir': 1,
+              '[Mix] Thorn-Defense Elixir': 1,
+              'Tears of the Falling Moon': 1,
+            },
+          },
+          "Ibellab's Essence",
+        ),
+      ]) {
+        expect(recipe.variants.length, routes.length * 2);
+        for (final entry in routes.entries) {
+          for (final batch in [1, 10]) {
+            final variant = recipe.variantForRouteAndBatch(entry.key, batch)!;
+            expect(variant.outputMinimum, batch);
+            expect(variant.outputMaximum, batch);
+            expect(
+              {for (final i in variant.ingredients) i.name: i.quantity},
+              {
+                for (final row in entry.value.entries)
+                  row.key: row.value * batch,
+                if (batch == 10) catalyst: 1,
+              },
+              reason: '${recipe.name}/${variant.id}',
+            );
+          }
+        }
+      }
+      for (final row in verdure.ingredients.take(3)) {
+        expect(row.options, hasLength(2));
+        expect(
+          row.substituteRatios[row.options.last],
+          closeTo(1 / 3, 0.000001),
+        );
+      }
+    },
+  );
+
   test('loads the complete approved production catalog', () {
     final catalog = const BundledCatalogParser().parse(source);
 
     expect(catalog.sourceByteCount, productionCatalogByteCount);
     expect(catalog.sourceSha256, productionCatalogSha256);
-    expect(catalog.totalItemCount, 1690);
-    expect(catalog.totalCraftableCount, 962);
-    expect(catalog.totalIngredientRowCount, 2864);
+    expect(catalog.totalItemCount, 1694);
+    expect(catalog.totalCraftableCount, 966);
+    expect(catalog.totalIngredientRowCount, 2875);
     expect(catalog.collisions, hasLength(20));
     // Includes the exact bound Khan's Dim Magic artwork added after the shared
     // exchange-art pass, without making that quest item marketable.
     expect(catalog.alchemy.iconDataUris.length, 569);
     expect(catalog.cooking.iconDataUris.length, 731);
-    expect(catalog.processing.iconDataUris.length, 3583);
+    expect(catalog.processing.iconDataUris.length, 3586);
+    expect(catalog.processing.iconDataUris['Bamboo Sprout'], isNotEmpty);
     for (final mode in CraftMode.values) {
       expect(
         catalog.forMode(mode).iconDataUris["Khan's Dim Magic"],
@@ -102,8 +236,8 @@ void main() {
         catalog.supportingData['itemWeightIds'] as Map<String, Object?>;
     final itemWeightsLtById =
         catalog.supportingData['itemWeightsLtById'] as Map<String, Object?>;
-    expect(itemWeightIds, hasLength(1760));
-    expect(itemWeightsLtById, hasLength(1759));
+    expect(itemWeightIds, hasLength(1770));
+    expect(itemWeightsLtById, hasLength(1769));
     expect(itemWeightIds["Khan's Dim Magic"], '45517');
     expect(itemWeightsLtById['45517'], 0.1);
     expect(itemWeightIds['Insectivore Plant Root'], '5443');
@@ -163,7 +297,7 @@ void main() {
       RecipeRole.manualConversion,
     );
     // Six WON routes are random JIN/BON/WON attempts, not guaranteed production.
-    expect(catalog.processing.plannerCraftableCount, 622);
+    expect(catalog.processing.plannerCraftableCount, 626);
     final endtimes =
         catalog.processing.items['Crystallized Energy of Endtimes'];
     expect(endtimes?.marketId, '821252');
@@ -1277,7 +1411,7 @@ void main() {
           .map((entry) => entry.key)
           .toSet();
 
-      expect(actualBatchOutputs, hasLength(136));
+      expect(actualBatchOutputs, hasLength(140));
       expect(actualBatchOutputs, _supportedBatchOutputNames);
 
       final rawRoot = jsonDecode(source) as Map<String, dynamic>;
@@ -1597,6 +1731,10 @@ const _supportedBatchOutputNames = <String>{
   'Highly Concentrated Grain Juice',
   'Refined Grain Juice',
   'Blessing of Mystic Beasts - All AP',
+  'Blessing of Mystic Beasts - Life Skill Mastery',
+  'Secret Book of Florin',
+  "Mercenary's Life (60 min) · 150%",
+  'Verdure Draught',
   'Blessing of Mystic Beasts - Accuracy',
   'Blessing of Mystic Beasts - Max HP',
   'Blessing of Mystic Beasts - Damage Reduction',

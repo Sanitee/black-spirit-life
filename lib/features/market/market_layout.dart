@@ -754,7 +754,7 @@ extension _MarketLayout on _MarketWorkspaceState {
                   ),
                 ),
               ),
-              IconButton(
+              QuietIconButton(
                 icon: const Icon(Icons.close, size: 20),
                 tooltip: 'Close details',
                 onPressed: () => _selectCard(row['id'] as String),
@@ -1628,7 +1628,7 @@ extension _MarketLayout on _MarketWorkspaceState {
             ]),
           ),
           const SizedBox(width: 12),
-          Tooltip(
+          AppTooltip(
             message: 'Use inventory · Buy only what’s missing for one craft',
             child: PlannerLightButton(
               key: const ValueKey('market-use-inventory'),

@@ -80,25 +80,37 @@ class GatheringWorkspace extends StatelessWidget {
     final ornament = mapHeaderOrnament(theme);
     return GatheringMapFrame(
       ornament: ornament,
-      dock: (opacity, menu, footer) => ResourceMapChromeTheme(
+      dock: (opacity, menu, tools, footer) => ResourceMapChromeTheme(
         data: colors.withUiOpacity(opacity),
         child: ResourceMapFieldDesk(
           title: 'Gathering Map',
           headerOrnament: ornament,
+          navigation: menu,
+          tools: tools,
           controls: footer,
-          navigation: LayoutBuilder(
-            builder: (context, bounds) => !bounds.hasBoundedHeight
-                ? menu
-                : ResourceMapGlassPane.navigationViewport(
-                    context,
-                    sideInset: ResourceMapFieldDesk.sideInset,
-                    child: SingleChildScrollView(
-                      primary: false,
-                      key: const ValueKey('gathering-field-rail-scroll'),
-                      child: menu,
-                    ),
-                  ),
+        ),
+      ),
+      zoomRail: (opacity, zoom, min, max, onZoom, onReset, overview) =>
+          ResourceMapChromeTheme(
+            data: colors.withUiOpacity(opacity),
+            child: MapZoomRail(
+              value: zoom,
+              min: min,
+              max: max,
+              onZoomChanged: onZoom,
+              onReset: onReset,
+              resetLabel: overview
+                  ? 'Show all matching spots'
+                  : 'Recenter spot',
+            ),
           ),
+      finder: (opacity, content) => ResourceMapChromeTheme(
+        data: colors.withUiOpacity(opacity),
+        child: ResourceMapGlassPane(
+          key: const ValueKey('gathering-spots-glass'),
+          sidebarFade: true,
+          radius: 14,
+          child: content,
         ),
       ),
       pane: (opacity, radius, content) => ResourceMapChromeTheme(

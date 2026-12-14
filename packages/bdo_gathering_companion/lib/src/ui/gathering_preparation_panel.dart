@@ -606,10 +606,27 @@ class _GatheringPreparationPanelState extends State<GatheringPreparationPanel> {
             ),
             if (description != null) ...[
               const SizedBox(width: 7),
-              Tooltip(
-                message: description,
-                triggerMode: TooltipTriggerMode.tap,
-                child: Icon(
+              GatheringQuietIconButton(
+                tooltip: title,
+                constraints: const BoxConstraints.tightFor(
+                  width: 24,
+                  height: 24,
+                ),
+                padding: EdgeInsets.zero,
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (context) => AlertDialog(
+                    title: Text(title),
+                    content: Text(description),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(context),
+                        child: const Text("Close"),
+                      ),
+                    ],
+                  ),
+                ),
+                icon: Icon(
                   Icons.info_outline,
                   size: 17,
                   color: context.gatheringColors.muted,

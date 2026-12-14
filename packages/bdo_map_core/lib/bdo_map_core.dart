@@ -54,3 +54,6 @@ export 'src/widgets/setup_screenshot_import_dialog.dart';
 export 'src/widgets/search_clear.dart';
 export 'src/widgets/resource_map_field_desk.dart' show ResourceMapFieldDesk;
 export 'src/widgets/resource_map_glass_pane.dart' show ResourceMapGlassPane;
+export 'src/widgets/resource_map_zoom_dock.dart' show MapZoomRail;
+export 'src/widgets/worker_activity_style.dart'
+    show BdoNodeTypeImage, bdoWorkerActivitySourceIconType;

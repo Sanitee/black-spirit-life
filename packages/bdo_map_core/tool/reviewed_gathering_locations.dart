@@ -25,6 +25,17 @@ void applyReviewedGatheringLocations(
       if (index == null) {
         positions[row['id'] as String] = rows.length;
         rows.add(row);
+      } else if (key != 'resources' &&
+          (row['id'] as String).startsWith(
+            key == 'fieldSources'
+                ? 'field-source:reviewed-'
+                : 'gathering-point:reviewed:',
+          )) {
+        // Only refresh our own reviewed product links. Coordinates stay put.
+        final original = Map<String, Object?>.from(rows[index] as Map);
+        final links = key == 'fieldSources' ? 'products' : 'resourceIds';
+        original[links] = row[links];
+        rows[index] = original;
       } else if (key == 'resources') {
         final original = Map<String, Object?>.from(rows[index] as Map);
         original['acquisitionModes'] = <Object?>{
@@ -41,6 +52,6 @@ void applyReviewedGatheringLocations(
   for (final p in additions['provenance'] as List) {
     if (ids.add(p['id'])) provenance.add(p);
   }
-  manifest['datasetVersion'] = '2026.11.14-reviewed-gathering-locations';
-  manifest['generatedAt'] = '2026-11-14T12:00:00Z';
+  manifest['datasetVersion'] = '2026.12.14-reviewed-gathering-locations';
+  manifest['generatedAt'] = '2026-12-14T12:00:00Z';
 }

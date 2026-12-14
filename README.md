@@ -27,7 +27,9 @@ The installer is unsigned, so Windows may show an unfamiliar-publisher warning. 
 
 ## Your saves
 
-Saves stay on your PC, outside the app folder. Change their location in **Craft Planner → Craft Profile**. A new install starts empty unless it finds your existing save. No creator saves or accounts are included.
+Your journal and settings stay on your PC, outside the app folder. Change their location in **Craft Planner → Craft Profile**. A new install starts empty unless it finds your existing save. No creator saves or accounts are included.
+
+**Fish Enjoyers** is optional. Inviting or joining creates an anonymous Supabase account. Once connected, friends can see your daily fishing silver from that day on. Fish and locations stay private. Hiding a name only changes your view. Use × to stop sharing. If you lose your local sign-in, pair again.
 
 ## Help and credits
 

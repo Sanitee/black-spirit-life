@@ -133,6 +133,32 @@ class BdoMapCameraController extends ChangeNotifier {
     double insetRight = 0,
     double insetBottom = 0,
   }) {
+    setCamera(
+      cameraForBounds(
+        bounds,
+        viewport: viewport,
+        padding: padding,
+        maximumZoom: maximumZoom,
+        insetLeft: insetLeft,
+        insetTop: insetTop,
+        insetRight: insetRight,
+        insetBottom: insetBottom,
+      ),
+      viewport,
+    );
+  }
+
+  /// Resolve the destination without publishing an intermediate camera change.
+  BdoMapCamera cameraForBounds(
+    BdoMapBounds bounds, {
+    required Size viewport,
+    double padding = 80,
+    double maximumZoom = 6.4,
+    double insetLeft = 0,
+    double insetTop = 0,
+    double insetRight = 0,
+    double insetBottom = 0,
+  }) {
     assert(padding >= 0);
     assert(insetLeft >= 0);
     assert(insetTop >= 0);
@@ -165,7 +191,7 @@ class BdoMapCameraController extends ChangeNotifier {
       insetTop + padding + usableHeight / 2,
     );
     final viewportCenter = Offset(viewport.width / 2, viewport.height / 2);
-    setCamera(
+    return _clamp(
       BdoMapCamera(
         center: BdoMapPoint(
           bounds.center.x - (targetCenter.dx - viewportCenter.dx) / scale,

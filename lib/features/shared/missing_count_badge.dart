@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/opportunities/opportunity_card_reading.dart';
+import '../../visual/components/app_tooltip.dart';
 import '../../visual/visual.dart';
 import '../opportunities/opportunity_craft_card_material.dart';
 
@@ -34,7 +35,7 @@ class MissingIngredientMark extends StatelessWidget {
       theme,
       OpportunityStockTone.outOfStock,
     ).badgeInk;
-    return Tooltip(
+    return AppTooltip(
       message: hint,
       child: DecoratedBox(
         decoration: BoxDecoration(

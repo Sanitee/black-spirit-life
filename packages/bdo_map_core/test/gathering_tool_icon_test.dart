@@ -24,6 +24,13 @@ void main() {
             tools: <BdoGatheringToolKind>[BdoGatheringToolKind.milking],
             relation: BdoGatheringToolRelation.single,
           ),
+          'Bare Hands / Hoe': (
+            tools: <BdoGatheringToolKind>[
+              BdoGatheringToolKind.bareHands,
+              BdoGatheringToolKind.hoe,
+            ],
+            relation: BdoGatheringToolRelation.alternative,
+          ),
           'Bare hands / Hoe': (
             tools: <BdoGatheringToolKind>[
               BdoGatheringToolKind.bareHands,
@@ -66,6 +73,13 @@ void main() {
               BdoGatheringToolKind.butcherKnife,
             ],
             relation: BdoGatheringToolRelation.requiredTogether,
+          ),
+          'Lumbering Axe / Fluid Collector': (
+            tools: <BdoGatheringToolKind>[
+              BdoGatheringToolKind.lumberingAxe,
+              BdoGatheringToolKind.fluidCollector,
+            ],
+            relation: BdoGatheringToolRelation.alternative,
           ),
           'Lumbering Axe': (
             tools: <BdoGatheringToolKind>[BdoGatheringToolKind.lumberingAxe],
@@ -121,6 +135,7 @@ void main() {
       final actualTools = dataset!.fieldSources
           .expand((source) => source.products)
           .map((product) => product.tool)
+          .where((tool) => tool.isNotEmpty)
           .toSet();
 
       expect(actualTools, unorderedEquals(currentToolValues.keys));
@@ -132,6 +147,32 @@ void main() {
         );
       }
     });
+
+    test(
+      'only recover tools from specific instructions when the assignment is missing',
+      () {
+        String tool(String instruction, [String assigned = '']) =>
+            BdoFieldProduct.fromJson({
+              'resourceId': 'example',
+              'method': 'Gathering',
+              'instruction': instruction,
+              'tool': assigned,
+            }).tool;
+
+        expect(
+          tool('Gather · Mushrooms (hands or hoe; depends on Gathering level)'),
+          'Bare Hands or Hoe',
+        );
+        expect(
+          tool('Gather · Chop Ash trees (chance) · near Velia'),
+          'Lumbering Axe',
+        );
+        expect(tool('Gather · Underwater corals (hoe)'), 'Hoe');
+        expect(tool('Gather · Apple Tree (by hand)'), 'Bare Hands');
+        expect(tool('Gather · near Mine Road'), isEmpty);
+        expect(tool('Mining', 'Hoe'), 'Hoe');
+      },
+    );
 
     test('keeps alternatives distinct from tools required together', () {
       final alternative = resolveBdoGatheringTools('Bare hands / Hoe');

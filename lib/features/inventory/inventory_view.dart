@@ -11,6 +11,7 @@ import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/transactions/state_transactions.dart';
 import '../../visual/visual.dart';
+import '../shared/open_item_search.dart';
 import 'inventory_action_keys.dart';
 import 'inventory_contracts.dart';
 import 'inventory_item_row.dart';
@@ -763,89 +764,87 @@ class _InventoryViewState extends State<InventoryView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          SectionHeader(title: 'Inventory'),
-          const SizedBox(height: 10),
+          SectionHeader(
+            title: 'Inventory',
+            prioritizeTitle: true,
+            trailing: actionButtons.isEmpty
+                ? null
+                : Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ...actionButtons,
+                      if (_screenshotBusy)
+                        const SizedBox.square(
+                          dimension: 20,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            semanticsLabel: 'Reading screenshot',
+                          ),
+                        ),
+                    ],
+                  ),
+          ),
+          const SizedBox(height: 14),
           LayoutBuilder(
             builder: (context, constraints) {
-              final largeText = MediaQuery.textScalerOf(context).scale(14) > 20;
-              final search = ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 360),
-                child: AppTextField(
-                  key: InventoryActionKeys.i01,
-                  controller: _searchText,
-                  focusNode: _searchFocus,
-                  semanticLabel: 'Search inventory items',
-                  hintText: 'Search items',
-                  suffixIcon: AppSearchClear(
-                    controller: _searchText,
-                    semanticLabel: 'Clear inventory search',
-                    onClear: _clearSearch,
-                  ),
-                  onChanged: _onSearchChanged,
-                  onSubmitted: _commitSearch,
-                ),
+              const gap = 24.0;
+              final filtersWidth = InventoryDisplayFilter.values.fold<double>(
+                7.0 * (InventoryDisplayFilter.values.length - 1),
+                (width, filter) => width + _displayFilterWidth(context, filter),
               );
-              final actions = Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                alignment: WrapAlignment.end,
+              final besideFilters = constraints.maxWidth - filtersWidth - gap;
+              final minSearch = MediaQuery.textScalerOf(context).scale(200);
+              final searchWidth = besideFilters >= minSearch
+                  ? besideFilters.clamp(minSearch, minSearch + 100)
+                  : constraints.maxWidth.clamp(0.0, minSearch + 100);
+              return Wrap(
+                spacing: gap,
+                runSpacing: 10,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  ...actionButtons,
-                  if (_screenshotBusy)
-                    Semantics(
-                      liveRegion: true,
-                      label: 'Reading screenshot',
-                      child: Container(
-                        padding: const EdgeInsets.all(8),
-                        child: const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                children: [
+                  SizedBox(
+                    width: searchWidth,
+                    child: Semantics(
+                      label: 'Search inventory items',
+                      child: OpenItemSearch(
+                        key: InventoryActionKeys.i01,
+                        controller: _searchText,
+                        focusNode: _searchFocus,
+                        hint: 'Search items',
+                        showIdleUnderline: true,
+                        fontSize: 18,
+                        fontWeight: FontWeight.w500,
+                        onChanged: _onSearchChanged,
+                        submit: _commitSearch,
+                        clearButton: AppSearchClear(
+                          controller: _searchText,
+                          semanticLabel: 'Clear inventory search',
+                          onClear: _clearSearch,
                         ),
                       ),
                     ),
-                ],
-              );
-              if (largeText || constraints.maxWidth < 760) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: <Widget>[
-                    SizedBox(width: double.infinity, child: search),
-                    const SizedBox(height: 9),
-                    Align(alignment: Alignment.centerRight, child: actions),
-                  ],
-                );
-              }
-              return Row(
-                children: <Widget>[
-                  Expanded(
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: search,
-                    ),
                   ),
-                  const SizedBox(width: 12),
-                  Align(alignment: Alignment.centerRight, child: actions),
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: <Widget>[
+                      for (final filter in InventoryDisplayFilter.values)
+                        SizedBox(
+                          width: _displayFilterWidth(context, filter),
+                          child: AppChoiceChip(
+                            key: InventoryActionKeys.filter(filter.name),
+                            label: filter.label,
+                            selected: _session.displayFilters.contains(filter),
+                            onSelected: (_) => _toggleDisplayFilter(filter),
+                          ),
+                        ),
+                    ],
+                  ),
                 ],
               );
             },
-          ),
-          const SizedBox(height: 9),
-          Wrap(
-            spacing: 7,
-            runSpacing: 7,
-            children: <Widget>[
-              for (final filter in InventoryDisplayFilter.values)
-                SizedBox(
-                  width: _displayFilterWidth(context, filter),
-                  child: AppChoiceChip(
-                    key: InventoryActionKeys.filter(filter.name),
-                    label: filter.label,
-                    selected: _session.displayFilters.contains(filter),
-                    onSelected: (_) => _toggleDisplayFilter(filter),
-                  ),
-                ),
-            ],
           ),
           if (_status != null || _session.undo != null) ...<Widget>[
             const SizedBox(height: 8),
@@ -975,7 +974,7 @@ class _InventoryViewState extends State<InventoryView> {
                 final rowStart = row * columnCount;
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: row == gridRowCount - 1 ? 10 : 6,
+                    bottom: row == gridRowCount - 1 ? 32 : 6,
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1944,7 +1943,7 @@ class _InventorySectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(2, 10, 2, 7),
+      padding: const EdgeInsets.fromLTRB(2, 12, 2, 34),
       child: Row(
         children: <Widget>[
           Text(
@@ -1987,7 +1986,7 @@ class _InventorySubsectionHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(3, 3, 3, 6),
+      padding: const EdgeInsets.fromLTRB(3, 4, 3, 8),
       child: Row(
         children: <Widget>[
           Text(

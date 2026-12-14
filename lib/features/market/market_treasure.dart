@@ -20,8 +20,7 @@ class _TreasureRecipe {
             isTemporarilyArchivedItem(n, itemId: items[n]?.marketId)) {
           continue;
         }
-        final units = quantity * (ingredient?.substituteRatios[n] ?? 1);
-        amounts[n] = units.ceil();
+        amounts[n] = ingredient?.unitsPerCraft(n).toInt() ?? quantity;
         if (ingredient == null || recipeHasAuthoritativeQualityVariants(name)) {
           continue;
         }
@@ -38,8 +37,12 @@ class _TreasureRecipe {
               )) {
             continue;
           }
-          amounts[grade] = alternative
-              .requiredQuantityFor(units.toDouble())
+          amounts[grade] = ingredient
+              .unitsPerCraft(
+                n,
+                qualityName: grade,
+                qualityValue: alternative.ratio,
+              )
               .toInt();
         }
       }
@@ -373,7 +376,7 @@ extension _TreasureCrafts on _MarketWorkspaceState {
   Widget _choice(String label, bool active, VoidCallback action, Widget icon) =>
       Semantics(
         toggled: active,
-        child: Tooltip(
+        child: AppTooltip(
           message: label,
           child: quietChoice(
             active: active,
@@ -619,7 +622,7 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                           ),
                           const SizedBox(width: 6),
                           Expanded(
-                            child: Tooltip(
+                            child: AppTooltip(
                               message:
                                   'Residence · Treasure drop: ${r.skill} ${r.level}+',
                               child: Text(
@@ -635,7 +638,7 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                     ],
                   ),
                 ),
-                IconButton(
+                QuietIconButton(
                   tooltip: 'Close recipe',
                   icon: const Icon(Icons.close, size: 18),
                   onPressed: () => _updateDetail(() {
@@ -914,7 +917,7 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                               ],
                             ),
                           ),
-                          IconButton(
+                          QuietIconButton(
                             tooltip: 'Close bowl recipe',
                             icon: const Icon(Icons.close, size: 20),
                             onPressed: () => Navigator.of(dialogContext).pop(),
@@ -971,7 +974,7 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                             children: [
                               for (var i = 0; i < rewards.length; i++) ...[
                                 if (i > 0) const Text('+'),
-                                Tooltip(
+                                AppTooltip(
                                   message: rewards[i].$1,
                                   child: _treasureArt(rewards[i].$1, 36),
                                 ),

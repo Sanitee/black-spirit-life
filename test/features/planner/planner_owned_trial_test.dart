@@ -9,8 +9,6 @@ import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state_json_codec.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
-import 'package:bdo_craft_planner_flutter/features/shared/inventory_count_badge.dart';
-import 'package:bdo_craft_planner_flutter/features/shared/missing_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -34,9 +32,6 @@ Finder _amount(String name) =>
     find.byKey(ValueKey('planner-inventory-amount-$name'));
 Finder _editor(String name) =>
     find.byKey(ValueKey('planner-inventory-editor-$name'));
-Finder _craftQuantity(String name, String label) =>
-    find.byKey(ValueKey('planner-craft-quantity:$name:$label'));
-
 void main() {
   if (_capture) setUpAll(_loadCaptureFonts);
 
@@ -539,10 +534,7 @@ void main() {
 
 void _expectInlineQueueActions(WidgetTester tester, Finder owned) {
   final bounds = find.byKey(const ValueKey('planner-queue-header'));
-  final header = find.descendant(
-    of: bounds,
-    matching: find.byType(SectionHeader),
-  );
+  final header = bounds;
   expect(header, findsOneWidget);
   expect(tester.widget<SectionHeader>(header).meta, isNull);
   final title = find.descendant(
@@ -694,11 +686,12 @@ void _expectQueueGeometryAndQuantities(WidgetTester tester, PlanStep step) {
   expect(amount, findsOneWidget);
   final iconBounds = tester.getRect(icon);
   final titleBounds = tester.getRect(title);
-  expect(
-    (titleBounds.top - iconBounds.top).abs(),
-    lessThanOrEqualTo(4),
-    reason: '${step.name}: title starts alongside the top of its item icon',
-  );
+  expect(titleBounds.left, greaterThan(iconBounds.right));
+  final heading = tester
+      .getRect(find.byKey(ValueKey('planner-queue-heading:${step.name}')))
+      .inflate(1);
+  expect(heading.contains(titleBounds.center), isTrue);
+  expect(heading.contains(iconBounds.center), isTrue);
   final footer = tester.getRect(
     find.byKey(ValueKey('planner-inventory-footer-${step.name}')),
   );
@@ -706,44 +699,15 @@ void _expectQueueGeometryAndQuantities(WidgetTester tester, PlanStep step) {
   expect(footer.left, closeTo(iconBounds.left, .1));
   expect(footer.width, closeTo(iconBounds.width, .1));
   expect(tester.getRect(amount).top, greaterThanOrEqualTo(iconBounds.bottom));
-  for (final entry in {
-    'Craft': step.count,
-    'Results': step.produced,
-    'Need': step.demand,
-  }.entries) {
-    expect(
-      tester.widget<Text>(_craftQuantity(step.name, entry.key)).data,
-      formatQuantity(
-        entry.value,
-        fractionDigits: entry.key == 'Results' ? 0 : null,
-      ),
-    );
-  }
-  final header = tester.getRect(
-    find.byKey(ValueKey('planner-queue-heading:${step.name}')),
+  final summary = tester.widget<Tooltip>(
+    find.byKey(ValueKey('planner-step-summary:${step.name}')),
   );
-  final fields = [
-    for (final label in ['Craft', 'Results', 'Need'])
-      tester.getRect(
-        find.byKey(ValueKey('planner-craft-field:${step.name}:$label')),
-      ),
-  ];
-  for (var index = 0; index < fields.length; index++) {
-    final field = fields[index];
-    expect(field.left, greaterThanOrEqualTo(header.left));
-    expect(field.right, lessThanOrEqualTo(header.right));
-    expect(field.top, greaterThanOrEqualTo(titleBounds.bottom));
-    expect(field.bottom, lessThanOrEqualTo(header.bottom));
-    if (index == 0) continue;
-    final previous = fields[index - 1];
-    if (field.top >= previous.bottom) {
-      // A compact header wraps whole quantity groups on narrow layouts.
-      expect(field.top - previous.bottom, greaterThanOrEqualTo(5.9));
-    } else {
-      // Approved quantity ribbons have 8px between their whole backed groups.
-      expect(field.left - previous.right, closeTo(8, .1));
-    }
-  }
+  expect(summary.message, contains('Craft ${formatQuantity(step.count)}'));
+  expect(
+    summary.message,
+    contains('Results ${formatQuantity(step.produced, fractionDigits: 0)}'),
+  );
+  expect(summary.message, contains('Need ${formatQuantity(step.demand)}'));
 }
 
 void _expectAvailableNonMarketRow(
@@ -781,16 +745,10 @@ void _expectAvailableNonMarketRow(
     (tester.widget<DecoratedBox>(edge).decoration as BoxDecoration).color,
     spec.plannerAvailableAccent,
   );
-  for (final badgeType in [
-    NeedCountBadge,
-    InventoryCountBadge,
-    MissingCountBadge,
-  ]) {
-    expect(
-      find.descendant(of: row, matching: find.byType(badgeType)),
-      findsOneWidget,
-    );
-  }
+  expect(
+    find.descendant(of: row, matching: find.textContaining('Missing ')),
+    findsOneWidget,
+  );
 }
 
 Future<void> _setInventory(

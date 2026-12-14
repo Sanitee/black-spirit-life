@@ -6,6 +6,85 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  testWidgets(
+    'carry count follows typing and profile changes without submitting',
+    (tester) async {
+      await _pump(tester, width: 1000);
+      final field = find.descendant(
+        of: find.byKey(const ValueKey('profile-carry-item-weight')),
+        matching: find.byType(TextField),
+      );
+      for (final (input, expected) in [
+        ('0,10', '14.500 items'),
+        ('0.25', '5.800 items'),
+        ('1450', '1 item'),
+        ('1451', '0 items'),
+        ('0', '—'),
+        ('abc', '—'),
+        ('', '—'),
+      ]) {
+        await tester.enterText(field, input);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget, reason: input);
+      }
+      await tester.enterText(field, '0,1');
+      await _pump(
+        tester,
+        width: 320,
+        textScale: 2,
+        profile: AfkWeightProfile(
+          maximumWeightLt: 100,
+          currentCarriedWeightLt: 90,
+          safetyBufferLt: 5,
+          featheryStepsLevel: 1,
+        ),
+      );
+      expect(find.text('50 items'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _pump(tester, width: 320, profile: AfkWeightProfile());
+      expect(find.text('—'), findsOneWidget);
+    },
+  );
+
+  test('Feathery Steps changes AFK room but leaves shopping unchanged', () {
+    for (var rank = 0; rank <= 5; rank++) {
+      final profile = AfkWeightProfile(
+        maximumWeightLt: 4124,
+        currentCarriedWeightLt: 178,
+        safetyBufferLt: 20,
+        featheryStepsLevel: rank,
+      );
+      expect(profile.itemsThatFit(.1), 39260);
+      expect(profile.safeLimitLt, closeTo(3926 + 4124 * .05 * rank, 1e-8));
+    }
+    final full = AfkWeightProfile(
+      maximumWeightLt: 100,
+      currentCarriedWeightLt: 85,
+      safetyBufferLt: 20,
+      featheryStepsLevel: 5,
+    );
+    expect(full.itemsThatFit(.1), 0);
+    expect(full.safeLimitLt, 20);
+  });
+
+  test('carry calculator rounds down except for exact decimal fits', () {
+    AfkWeightProfile room(double maximum) =>
+        AfkWeightProfile(maximumWeightLt: maximum, safetyBufferLt: 0);
+    expect(room(.3).itemsThatFit(.1), 3);
+    expect(room(.299999).itemsThatFit(.1), 2);
+    expect(room(1).itemsThatFit(.3), 3);
+    expect(
+      AfkWeightProfile(
+        maximumWeightLt: 10,
+        safetyBufferLt: 12,
+      ).itemsThatFit(.1),
+      0,
+    );
+    for (final invalid in [null, 0.0, -1.0, double.nan, double.infinity]) {
+      expect(room(10).itemsThatFit(invalid), isNull);
+    }
+  });
+
   testWidgets('inlays align to equal input tracks and the rank control row', (
     tester,
   ) async {

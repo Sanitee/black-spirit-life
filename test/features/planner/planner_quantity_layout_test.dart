@@ -12,9 +12,7 @@ import 'package:bdo_craft_planner_flutter/domain/state/planner_state_json_codec.
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_quantity_layout.dart';
-import 'package:bdo_craft_planner_flutter/features/shared/inventory_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/market_count_badges.dart';
-import 'package:bdo_craft_planner_flutter/features/shared/missing_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/npc_source_marker.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/workshop_presentation.dart';
@@ -195,24 +193,13 @@ void main() {
         );
         final summary = _summary(step.name);
         _expectSummary(tester, step);
-        final fields = [
-          for (final label in ['Craft', 'Results', 'Need'])
-            tester.getRect(
-              find.byKey(ValueKey('planner-craft-field:${step.name}:$label')),
-            ),
-        ];
-        expect(fields[1].top, closeTo(fields[0].top, .01));
-        expect(fields[2].top, closeTo(fields[0].top, .01));
-        expect(fields[1].left - fields[0].right, closeTo(8, .01));
-        expect(fields[2].left - fields[1].right, closeTo(8, .01));
-        final method = find.descendant(
-          of: header,
-          matching: find.text('Residence Alchemy'),
+        expect(
+          find.descendant(of: header, matching: find.text('Craft')),
+          findsNothing,
         );
         expect(
-          tester.getRect(summary).top - tester.getRect(method).bottom,
-          // The 12 px gap starts after the pill, whose text inset is themed.
-          inInclusiveRange(12, 18),
+          find.descendant(of: header, matching: find.text('Residence Alchemy')),
+          findsOneWidget,
         );
         final divider = find
             .descendant(of: card, matching: find.byType(WorkshopSectionRule))
@@ -485,11 +472,8 @@ void main() {
       expect(step.batchCount, 343);
       _expectSummary(tester, step, processing: true);
       expect(
-        find.descendant(
-          of: _summary(step.name),
-          matching: find.text('Mass batches 343 ×40'),
-        ),
-        findsOneWidget,
+        tester.widget<Tooltip>(_summary(step.name)).message,
+        contains('Mass batches 343 ×40'),
       );
       _expectNoBroadRedesign();
       expect(tester.takeException(), isNull);
@@ -1094,39 +1078,19 @@ void _expectSummary(
     find.descendant(of: header, matching: _summary(step.name)),
     findsOneWidget,
   );
-  final bounds = tester.getRect(header);
-  for (final entry in {
-    'Craft': step.count,
-    'Results': step.produced,
-    'Need': step.demand,
-  }.entries) {
-    final finder = find.byKey(
-      ValueKey('planner-craft-quantity:${step.name}:${entry.key}'),
-    );
-    expect(
-      tester.widget<Text>(finder).data,
-      formatQuantity(
-        entry.value,
-        fractionDigits: entry.key == 'Results' ? 0 : null,
-      ),
-    );
-    expect(tester.widget<Text>(finder).style?.fontSize, 16);
-    expect(tester.widget<Text>(finder).style?.fontWeight, FontWeight.w700);
-    final valueBounds = tester.getRect(finder);
-    expect(valueBounds.left, greaterThanOrEqualTo(bounds.left));
-    expect(valueBounds.right, lessThanOrEqualTo(bounds.right + .01));
-    expect(valueBounds.top, greaterThanOrEqualTo(bounds.top));
-    expect(valueBounds.bottom, lessThanOrEqualTo(bounds.bottom + .01));
-  }
+  final details = tester.widget<Tooltip>(_summary(step.name)).message!;
+  expect(details, contains('Craft ${formatQuantity(step.count)}'));
+  expect(
+    details,
+    contains('Results ${formatQuantity(step.produced, fractionDigits: 0)}'),
+  );
+  expect(details, contains('Need ${formatQuantity(step.demand)}'));
   if (step.batchSize > 1) {
     expect(
-      find.descendant(
-        of: _summary(step.name),
-        matching: find.text(
-          'Mass batches ${formatQuantity(step.batchCount)} ×${step.batchSize}',
-        ),
+      details,
+      contains(
+        'Mass batches ${formatQuantity(step.batchCount)} ×${step.batchSize}',
       ),
-      findsOneWidget,
     );
   }
 }
@@ -1238,13 +1202,15 @@ void _expectVisibleNeedRowsEmphasizeMissing(WidgetTester tester) {
     final root = find.byKey(widget.key!);
     if (!tester.getRect(root).overlaps(viewport)) continue;
     visibleRows += 1;
-    final need = tester.getRect(_needQuantity(widget.stableId, 'Need'));
-    final have = tester.getRect(_needQuantity(widget.stableId, 'Have'));
-    final missing = tester.getRect(_needQuantity(widget.stableId, 'Missing'));
-    expect(have.top, greaterThanOrEqualTo(need.top - 1));
-    expect(missing.top, greaterThanOrEqualTo(need.top - 2));
-    expect(need.overlaps(have), isFalse);
-    expect(have.overlaps(missing), isFalse);
+    final missing = _needQuantity(widget.stableId, 'Missing');
+    expect(
+      tester.widget<Text>(missing).data,
+      'Missing ${formatCompactQuantity(widget.missing)}',
+    );
+    expect(
+      tester.getRect(root).inflate(1).contains(tester.getCenter(missing)),
+      isTrue,
+    );
   }
   expect(visibleRows, greaterThan(0));
 }
@@ -1257,44 +1223,22 @@ void _expectNeedQuantities(
   final root = find.byKey(ValueKey('planner-need-quantities:${row.key}'));
   expect(root, findsOneWidget);
   final rootBounds = tester.getRect(root);
-  final bounds = <Rect>[];
-  for (final entry in {
-    'Need': row.need,
-    'Have': row.have,
-    'Missing': row.missing,
-  }.entries) {
-    final finder = _needQuantity(row.key, entry.key);
-    final badge = tester.widget(finder);
-    if (entry.key == 'Have') {
-      expect((badge as InventoryCountBadge).owned, entry.value);
-      expect(
-        badge.semanticLabel,
-        'Inventory counted for this plan: ${formatQuantity(entry.value)}',
-      );
-    } else if (entry.key == 'Need') {
-      expect((badge as NeedCountBadge).value, entry.value);
-    } else {
-      expect((badge as MissingCountBadge).missing, entry.value);
-    }
-    final text = tester.widget<Text>(
-      find.descendant(of: finder, matching: find.byType(Text)).first,
-    );
-    expect(
-      text.data,
-      '${entry.key == 'Have' ? '' : '${entry.key} '}${formatCompactQuantity(entry.value)}',
-    );
-    expect(text.style?.fontSize, 14);
-    expect(text.style?.fontWeight, FontWeight.w500);
-    final valueBounds = tester.getRect(finder);
-    expect(valueBounds.left, greaterThanOrEqualTo(rootBounds.left));
-    expect(valueBounds.right, lessThanOrEqualTo(rootBounds.right + 0.01));
-    expect(valueBounds.top, greaterThanOrEqualTo(rootBounds.top));
-    expect(valueBounds.bottom, lessThanOrEqualTo(rootBounds.bottom + 0.01));
-    for (final previous in bounds) {
-      expect(previous.overlaps(valueBounds), isFalse);
-    }
-    bounds.add(valueBounds);
-  }
+  final missing = _needQuantity(row.key, 'Missing');
+  expect(
+    tester.widget<Text>(missing).data,
+    'Missing ${formatCompactQuantity(row.missing)}',
+  );
+  expect(tester.widget<Text>(missing).style!.fontSize, 15);
+  expect(
+    rootBounds.inflate(1).contains(tester.getRect(missing).bottomRight),
+    isTrue,
+  );
+  expect(
+    find.byTooltip(
+      'Needed ${formatQuantity(row.need)} · In inventory ${formatQuantity(row.have)} · Missing ${formatQuantity(row.missing)}',
+    ),
+    findsOneWidget,
+  );
 }
 
 Future<void> _loadCaptureFonts() async {

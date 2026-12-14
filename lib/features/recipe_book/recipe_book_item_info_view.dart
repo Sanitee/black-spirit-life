@@ -78,15 +78,18 @@ class RecipeBookItemInfoHover extends StatelessWidget {
   Widget build(BuildContext context) {
     final itemMode = mode ?? controller.modeController.mode;
     if (info != null && !info!.hasBody) return child;
-    return _RecipeBookItemInfoTooltip(
-      controller: controller,
-      name: name,
-      mode: itemMode,
-      info: info,
-      referenceIcon: referenceIcon,
-      interactivePreview: interactivePreview,
-      triggerMode: TooltipTriggerMode.manual,
-      child: child,
+    return TooltipVisibility(
+      visible: true,
+      child: _RecipeBookItemInfoTooltip(
+        controller: controller,
+        name: name,
+        mode: itemMode,
+        info: info,
+        referenceIcon: referenceIcon,
+        interactivePreview: interactivePreview,
+        triggerMode: TooltipTriggerMode.manual,
+        child: child,
+      ),
     );
   }
 }
@@ -935,15 +938,8 @@ List<_FormulaAlternative> _formulaAlternatives(
         !seen.add(identity)) {
       continue;
     }
-    var ratio = 1.0;
-    for (final entry in ingredient.substituteRatios.entries) {
-      if (entry.key.trim().toLowerCase() == identity && entry.value > 0) {
-        ratio = entry.value;
-        break;
-      }
-    }
     result.add(
-      _FormulaAlternative(name: name, quantity: ingredient.quantity * ratio),
+      _FormulaAlternative(name: name, quantity: ingredient.unitsPerCraft(name)),
     );
   }
   return result;

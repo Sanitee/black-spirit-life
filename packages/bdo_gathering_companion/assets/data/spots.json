@@ -1,7 +1,7 @@
 {
   "version": 1,
-  "datasetVersion": "2026-09-14-luneye-hunting-references-v13",
-  "reviewedAt": "2026-09-14",
+  "datasetVersion": "2026-12-14-gathering-areas",
+  "reviewedAt": "2026-12-14",
   "regionScope": "PC NA/EU; some official English mechanics are mirrored by other regional sites.",
   "orderingNote": "Beginner convenience first, then specialist and advanced travel. This is an editorial starter list, not a profit or popularity ranking.",
   "mapNotice": "Pins are named landmarks or documented area focuses. Use in-game navigation and linked guides for the final approach. No exact spawn coverage or traced rotations are claimed.",
@@ -81,6 +81,13 @@
       "hint": "Snipe sensitive animals, then butcher",
       "secondaryToolIcon": "assets/icons/tools/butcher_knife.webp",
       "secondaryToolItemId": 16117
+    },
+    {
+      "id": "milking",
+      "label": "Milking",
+      "icon": "assets/icons/items/9065.webp",
+      "activity": "gathering",
+      "hint": "Milk from dairy cows"
     }
   ],
   "spots": [
@@ -2502,10 +2509,13 @@
       ],
       "directions": [
         "Travel to Stillcoral Grove and find the rock-covered crabs west of the grove.",
-        "Defeat ordinary Coral Stoneback Crabs with your normal weapon, then mine their bodies."
+        "Defeat ordinary Coral Stoneback Crabs with your normal weapon, then mine their bodies.",
+        "For the Sensitive variant, search for Sensitive Coral Stoneback Crab under Sniper hunting."
       ],
       "requirements": [],
-      "tips": [],
+      "tips": [
+        "Some crabs moved in December 2026. The Sensitive Coral Stoneback Crab has its own sniper hunting guide."
+      ],
       "mapNodeId": "2021",
       "mapAnchorName": "Stillcoral Grove",
       "worldX": 498217,
@@ -2521,7 +2531,8 @@
         "https://vortexgaming.io/en/postdetail/532246",
         "https://www.youtube.com/watch?v=QsqkO9L4u10",
         "https://www.youtube.com/watch?v=QPrEGZgeK60",
-        "https://www.youtube.com/watch?v=2t_T_bNVvs8"
+        "https://www.youtube.com/watch?v=2t_T_bNVvs8",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931"
       ],
       "guideLinks": [
         {
@@ -3274,7 +3285,8 @@
       ],
       "directions": [
         "Follow the road toward the Garden of Immortality in northern Edania.",
-        "Look for Spirit-laden Caphras Trees; ordinary Caphras Trees do not give sap."
+        "Look for Spirit-laden Caphras Trees; ordinary Caphras Trees do not give sap.",
+        "For sap and Caphras Essence, look for Spirit-laden Caphras Trees. Regular trees provide wood."
       ],
       "requirements": [],
       "tips": [],
@@ -7222,7 +7234,8 @@
       ],
       "directions": [
         "From Tenebraum Castle, head to the northwest shoreline.",
-        "Find the matchlock hunting crabs in the highlighted coastal area of the official map."
+        "Find the matchlock hunting crabs in the highlighted coastal area of the official map.",
+        "For the Sensitive variant, search for Sensitive Coral Stoneback Crab under Sniper hunting."
       ],
       "requirements": [],
       "tips": [],
@@ -7238,7 +7251,8 @@
         "https://bdocodex.com/us/npc/28667/",
         "https://s1.pearlcdn.com/TR/Upload/News/13caaf63bca20260225150332108.png",
         "https://www.youtube.com/watch?v=TmJ7dbagRmE",
-        "https://www.youtube.com/watch?v=hH384Srp89A"
+        "https://www.youtube.com/watch?v=hH384Srp89A",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931"
       ],
       "guideLinks": [
         {
@@ -8925,8 +8939,8 @@
       "difficulty": "Intermediate",
       "summary": "Recorded during the minigame event.",
       "icon": "assets/icons/items/5020.webp",
-      "mapPrecision": "unmapped",
-      "mapNote": "Near Whispering Memorial, Edania. Follow the creator's route image; exact map coordinates are not verified.",
+      "mapPrecision": "landmark",
+      "mapNote": "Whispering Memorial is the landmark. Follow the route image to the Thuja trees.",
       "directions": [
         "00:00 — Guide and location in Edania.",
         "00:47 — The gathering rotation."
@@ -9064,7 +9078,12 @@
         "https://www.youtube.com/watch?v=LuQYJzrKojE",
         "https://www.youtube.com/watch?v=JPVgR5G2eg4"
       ],
-      "reviewedAt": "2026-09-12"
+      "reviewedAt": "2026-09-12",
+      "mapNodeId": "2101",
+      "mapAnchorName": "Whispering Memorial",
+      "worldX": 1039504.3125,
+      "worldZ": 647882.75,
+      "mapSourceUrl": "https://bdocodex.com/us/node/2101/"
     },
     {
       "id": "edania-marble-bunnygirl-guide",
@@ -9076,7 +9095,7 @@
       ],
       "priority": 179,
       "difficulty": "",
-      "summary": "bunnygirl's route guide.",
+      "summary": "Look for Marble around Magaia Temple. The pin marks the temple.",
       "icon": "assets/icons/items/4016.webp",
       "iconProvenance": {
         "itemName": "Rough Marble",
@@ -9085,9 +9104,11 @@
         "sha256": "f34de6b43f48aee469f19c1c50b4248d157db55202a7c6a6f371e2c8d7ecb94d",
         "representation": "Marble product artwork; extracted unchanged"
       },
-      "mapPrecision": "unmapped",
-      "mapNote": "Use the linked video for the route; exact map coordinates are not verified.",
-      "directions": [],
+      "mapPrecision": "landmark",
+      "mapNote": "Look for Marble around Magaia Temple. The pin marks the temple.",
+      "directions": [
+        "Look for Marble around Magaia Temple. The pin marks the temple."
+      ],
       "requirements": [],
       "tips": [
         "bunnygirl recommends Pegasus and Lahn for travelling between the mining clusters.",
@@ -9096,15 +9117,28 @@
       ],
       "materials": [
         {
-          "name": "Marble",
+          "itemId": 4016,
+          "name": "Rough Marble",
           "icon": "assets/icons/items/4016.webp",
           "methodIds": [
             "mining"
           ],
           "sourceUrls": [
-            "https://www.youtube.com/watch?v=6V_VpzpLnCk"
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+            "https://bdocodex.com/us/item/4016/"
+          ]
+        },
+        {
+          "itemId": 767359,
+          "name": "Margahan's Fragment",
+          "icon": "assets/icons/items/767359.webp",
+          "methodIds": [
+            "mining"
           ],
-          "review": "Creator-described target material. No unverified item ID or measured yield is assigned."
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+            "https://bdocodex.com/us/item/767359/"
+          ]
         }
       ],
       "guideLinks": [
@@ -9141,9 +9175,17 @@
         }
       ],
       "sourceUrls": [
-        "https://www.youtube.com/watch?v=6V_VpzpLnCk"
+        "https://www.youtube.com/watch?v=6V_VpzpLnCk",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+        "https://orbit-games.com/en/black-desert-en/life-skill-bdo/gathering-bdo-en/where-to-gather-marble-in-bdo-best-spots-and-routes/"
       ],
-      "reviewedAt": "2026-09-12"
+      "reviewedAt": "2026-09-12",
+      "nodeName": "Magaia Temple",
+      "mapNodeId": "2108",
+      "mapAnchorName": "Magaia Temple",
+      "worldX": 957164.2500000002,
+      "worldZ": 703567.75,
+      "mapSourceUrl": "https://bdocodex.com/us/node/2108/"
     },
     {
       "id": "edania-basalt-magnetite-bunnygirl-guide",
@@ -9155,7 +9197,7 @@
       ],
       "priority": 180,
       "difficulty": "",
-      "summary": "bunnygirl's route guide.",
+      "summary": "Look for Basalt above Aresion Temple. The pin marks the temple.",
       "icon": "assets/icons/items/4017.webp",
       "iconProvenance": {
         "itemName": "Magnetite Ore",
@@ -9164,9 +9206,11 @@
         "sha256": "b0394fb318630fcb7359f76c6adb40fc82394e4d8b54ba40492b43927f2a14a8",
         "representation": "Magnetite product represents this combined mining guide; extracted unchanged"
       },
-      "mapPrecision": "unmapped",
-      "mapNote": "Use the linked video for the route; exact map coordinates are not verified.",
-      "directions": [],
+      "mapPrecision": "landmark",
+      "mapNote": "Look for Basalt above Aresion Temple. The pin marks the temple.",
+      "directions": [
+        "Look for Basalt above Aresion Temple. The pin marks the temple."
+      ],
       "requirements": [],
       "tips": [
         "bunnygirl recommends Pegasus for travelling between the mining clusters.",
@@ -9175,15 +9219,40 @@
       ],
       "materials": [
         {
-          "name": "Basalt / Magnetite",
+          "itemId": 4017,
+          "name": "Magnetite Ore",
           "icon": "assets/icons/items/4017.webp",
           "methodIds": [
             "mining"
           ],
           "sourceUrls": [
-            "https://www.youtube.com/watch?v=mHd91cpqw8o"
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+            "https://bdocodex.com/us/item/4017/"
+          ]
+        },
+        {
+          "itemId": 4415,
+          "name": "Olivine Ore",
+          "icon": "assets/icons/items/4415.webp",
+          "methodIds": [
+            "mining"
           ],
-          "review": "Creator-described gathering targets. No unverified item ID or measured yield is assigned."
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+            "https://bdocodex.com/us/item/4415/"
+          ]
+        },
+        {
+          "itemId": 767359,
+          "name": "Margahan's Fragment",
+          "icon": "assets/icons/items/767359.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+            "https://bdocodex.com/us/item/767359/"
+          ]
         }
       ],
       "guideLinks": [
@@ -9220,9 +9289,1258 @@
         }
       ],
       "sourceUrls": [
-        "https://www.youtube.com/watch?v=mHd91cpqw8o"
+        "https://www.youtube.com/watch?v=mHd91cpqw8o",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
+        "https://orbit-games.com/en/black-desert-en/life-skill-bdo/gathering-bdo-en/where-to-gather-magnetite-in-bdo/"
       ],
-      "reviewedAt": "2026-09-12"
+      "reviewedAt": "2026-09-12",
+      "nodeName": "Aresion Temple",
+      "mapNodeId": "2110",
+      "mapAnchorName": "Aresion Temple",
+      "worldX": 866354.6875,
+      "worldZ": 779999.1249999999,
+      "mapSourceUrl": "https://bdocodex.com/us/node/2110/"
+    },
+    {
+      "id": "edania-sensitive-coral-crab",
+      "name": "Outer Edania · Sensitive Coral Stoneback Crab · Sniper hunting",
+      "displayName": "Sensitive Coral Stoneback Crab",
+      "region": "Edania",
+      "nodeName": "Outer Edania",
+      "methodIds": [
+        "sniper"
+      ],
+      "priority": 181,
+      "difficulty": "",
+      "summary": "Sniper hunting for Rusalka's Coral in Outer Edania. Use the area map in Directions.",
+      "icon": "assets/icons/spots/coral_stoneback_crab.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Open the December 10 area map for the Sensitive variant. Stillcoral Grove's mining pins mark ordinary crabs. Some ordinary crabs have moved.",
+      "directions": [
+        "Open the December 10 area map for the Sensitive variant. Stillcoral Grove's mining pins mark ordinary crabs. Some ordinary crabs have moved."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 821255,
+          "name": "Rusalka's Coral",
+          "icon": "assets/icons/items/821255.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/821255/"
+          ]
+        },
+        {
+          "itemId": 25227,
+          "name": "[Manor] Stuffed Coral Stoneback Crab",
+          "icon": "assets/icons/items/25227.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/25227/"
+          ]
+        },
+        {
+          "itemId": 6501,
+          "name": "Coral Piece",
+          "icon": "assets/icons/items/6501.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/6501/"
+          ]
+        },
+        {
+          "itemId": 4201,
+          "name": "Silver Ore",
+          "icon": "assets/icons/items/4201.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/4201/"
+          ]
+        },
+        {
+          "itemId": 767257,
+          "name": "Breath of the Endtimes",
+          "icon": "assets/icons/items/767257.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/767257/"
+          ]
+        },
+        {
+          "itemId": 5000,
+          "name": "Black Gem",
+          "icon": "assets/icons/items/5000.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/5000/"
+          ]
+        },
+        {
+          "itemId": 4998,
+          "name": "Sharp Black Crystal Shard",
+          "icon": "assets/icons/items/4998.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/4998/"
+          ]
+        },
+        {
+          "itemId": 721003,
+          "name": "Caphras Stone",
+          "icon": "assets/icons/items/721003.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/721003/"
+          ]
+        },
+        {
+          "itemId": 6185,
+          "name": "Fire Horn",
+          "icon": "assets/icons/items/6185.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/6185/"
+          ]
+        },
+        {
+          "itemId": 9799,
+          "name": "Wildspark",
+          "icon": "assets/icons/items/9799.webp",
+          "methodIds": [
+            "sniper"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+            "https://bdocodex.com/us/item/9799/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Sensitive crab area map",
+          "url": "https://bdx.gg/news/patch/2026-12-10/monster-77.webp",
+          "type": "guide"
+        },
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://bdx.gg/news/patch/2026-12-10/monster-77.webp",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10931"
+      ],
+      "media": []
+    },
+    {
+      "id": "terminus-khalk-gargoyle",
+      "name": "Terminus · Khalk & Gargoyles · Inner Edania · Voidekaia · Despair-Consumed Khalk · Despair-Consumed Gargoyle",
+      "displayName": "Khalk & Gargoyles",
+      "region": "Edania",
+      "nodeName": "Event Horizon",
+      "methodIds": [
+        "hunting"
+      ],
+      "priority": 182,
+      "difficulty": "",
+      "summary": "Both targets give Khalk Blood. Only Khalk can give Tainted Khalk Fluid.",
+      "icon": "assets/icons/items/6360.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "In Terminus, look for violet thornwoods around Voidekaia. Event Horizon marks the Throne of Voidekaia area.",
+      "directions": [
+        "In Terminus, look for violet thornwoods around Voidekaia. Event Horizon marks the Throne of Voidekaia area."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 6360,
+          "name": "Khalk Blood",
+          "icon": "assets/icons/items/6360.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/6360/"
+          ]
+        },
+        {
+          "itemId": 821472,
+          "name": "Tainted Khalk Fluid",
+          "icon": "assets/icons/items/821472.png",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/821472/"
+          ],
+          "conditionalNote": "Despair-Consumed Khalk only."
+        },
+        {
+          "itemId": 767257,
+          "name": "Breath of the Endtimes",
+          "icon": "assets/icons/items/767257.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/767257/"
+          ]
+        },
+        {
+          "itemId": 9799,
+          "name": "Wildspark",
+          "icon": "assets/icons/items/9799.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/9799/"
+          ]
+        },
+        {
+          "itemId": 4998,
+          "name": "Sharp Black Crystal Shard",
+          "icon": "assets/icons/items/4998.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/4998/"
+          ]
+        },
+        {
+          "itemId": 721003,
+          "name": "Caphras Stone",
+          "icon": "assets/icons/items/721003.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/721003/"
+          ]
+        },
+        {
+          "itemId": 4999,
+          "name": "Black Gem Fragment",
+          "icon": "assets/icons/items/4999.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/4999/"
+          ]
+        },
+        {
+          "itemId": 50806,
+          "name": "Spirit Pouch of Ferocious Beast",
+          "icon": "assets/icons/items/50806.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/50806/"
+          ]
+        },
+        {
+          "itemId": 3042,
+          "name": "Khalk's Wings",
+          "icon": "assets/icons/items/3042.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/3042/"
+          ],
+          "conditionalNote": "Despair-Consumed Khalk only."
+        },
+        {
+          "itemId": 9736,
+          "name": "Fugitive Khalk's Skin",
+          "icon": "assets/icons/items/9736.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/9736/"
+          ],
+          "conditionalNote": "Despair-Consumed Khalk only."
+        },
+        {
+          "itemId": 9735,
+          "name": "Fugitive Khalk's Horn",
+          "icon": "assets/icons/items/9735.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/9735/"
+          ],
+          "conditionalNote": "Despair-Consumed Khalk only."
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10780",
+        "https://bdocodex.com/us/npc/47800/"
+      ],
+      "media": [],
+      "mapNodeId": "2112",
+      "mapAnchorName": "Event Horizon",
+      "worldX": 845405.5,
+      "worldZ": 653904.125,
+      "mapSourceUrl": "https://bdocodex.com/us/node/2112/"
+    },
+    {
+      "id": "donghae-truffle-caves",
+      "name": "Donghae · Five hidden caves · Truffle caves",
+      "displayName": "Five hidden caves",
+      "region": "Land of the Morning Light",
+      "nodeName": "Donghae",
+      "methodIds": [
+        "hoe",
+        "mining"
+      ],
+      "priority": 183,
+      "difficulty": "",
+      "summary": "Truffle Mushroom, Everlasting Herb and Platinum Ore occur across five caves in Donghae.",
+      "icon": "assets/icons/items/5420.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Open the five cave maps for the entrances. Resource Map marks individual plants and deposits, including underground points.",
+      "directions": [
+        "Open the five cave maps for the entrances. Resource Map marks individual plants and deposits, including underground points."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 5420,
+          "name": "Truffle Mushroom",
+          "icon": "assets/icons/items/5420.webp",
+          "methodIds": [
+            "hoe"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7460",
+            "https://bdocodex.com/us/item/5420/"
+          ]
+        },
+        {
+          "itemId": 5406,
+          "name": "Everlasting Herb",
+          "icon": "assets/icons/items/5406.webp",
+          "methodIds": [
+            "hoe"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7460",
+            "https://bdocodex.com/us/item/5406/"
+          ]
+        },
+        {
+          "itemId": 4203,
+          "name": "Platinum Ore",
+          "icon": "assets/icons/items/4203.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7460",
+            "https://bdocodex.com/us/item/4203/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Five Donghae cave maps",
+          "url": "https://grumpygreen.cricket/truffle-mushroom/",
+          "type": "guide"
+        },
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7460",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://grumpygreen.cricket/truffle-mushroom/",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7460"
+      ],
+      "media": []
+    },
+    {
+      "id": "morning-light-truffles",
+      "name": "Hwanghae · Truffle Mushrooms",
+      "displayName": "Truffle Mushrooms",
+      "region": "Land of the Morning Light",
+      "nodeName": "Dume Ridges",
+      "methodIds": [
+        "hoe"
+      ],
+      "priority": 184,
+      "difficulty": "",
+      "summary": "Look for truffles near Dume Ridges and Hwasun Valley.",
+      "icon": "assets/icons/items/5420.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "Dume Ridges is a landmark. Search Resource Map for Truffle Mushroom to see the individual recorded gathering points.",
+      "directions": [
+        "Dume Ridges is a landmark. Search Resource Map for Truffle Mushroom to see the individual recorded gathering points."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 5420,
+          "name": "Truffle Mushroom",
+          "icon": "assets/icons/items/5420.webp",
+          "methodIds": [
+            "hoe"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7506",
+            "https://bdocodex.com/us/item/5420/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7506",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7506"
+      ],
+      "media": [],
+      "mapNodeId": "1868",
+      "mapAnchorName": "Dume Ridges",
+      "worldX": -1437560,
+      "worldZ": 1139360,
+      "mapSourceUrl": "https://bdocodex.com/us/node/1868/"
+    },
+    {
+      "id": "edania-enslar-sheep",
+      "name": "Outer Edania · Enslar Mountain Sheep",
+      "displayName": "Enslar Mountain Sheep",
+      "region": "Edania",
+      "nodeName": "Outer Edania",
+      "methodIds": [
+        "butcher",
+        "fluid",
+        "tanning"
+      ],
+      "priority": 185,
+      "difficulty": "",
+      "summary": "Ordinary gathering in Outer Edania. For hunting, look for Cliffside Mountain Sheep.",
+      "icon": "assets/icons/items/7902.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Look for Enslar Mountain Sheep. The patch confirms the region and materials without an exact gathering route.",
+      "directions": [
+        "Look for Enslar Mountain Sheep. The patch confirms the region and materials without an exact gathering route."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 7902,
+          "name": "Lamb Meat",
+          "icon": "assets/icons/items/7902.webp",
+          "methodIds": [
+            "butcher"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/7902/"
+          ]
+        },
+        {
+          "itemId": 6202,
+          "name": "Sheep Blood",
+          "icon": "assets/icons/items/6202.webp",
+          "methodIds": [
+            "fluid"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6202/"
+          ]
+        },
+        {
+          "itemId": 6002,
+          "name": "Sheep Hide",
+          "icon": "assets/icons/items/6002.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6002/"
+          ]
+        },
+        {
+          "itemId": 6151,
+          "name": "Soft Hide",
+          "icon": "assets/icons/items/6151.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6151/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972"
+      ],
+      "media": []
+    },
+    {
+      "id": "edania-caphras-snake",
+      "name": "Outer Edania · Caphras Snake",
+      "displayName": "Caphras Snake",
+      "region": "Edania",
+      "nodeName": "Outer Edania",
+      "methodIds": [
+        "butcher",
+        "fluid",
+        "tanning"
+      ],
+      "priority": 186,
+      "difficulty": "",
+      "summary": "Ordinary gathering in Outer Edania. For hunting, look for Golden Leaf Snake.",
+      "icon": "assets/icons/items/7922.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Look for Caphras Snakes. The patch confirms the region and materials without an exact gathering route.",
+      "directions": [
+        "Look for Caphras Snakes. The patch confirms the region and materials without an exact gathering route."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 7922,
+          "name": "Snake Meat",
+          "icon": "assets/icons/items/7922.webp",
+          "methodIds": [
+            "butcher"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/7922/"
+          ]
+        },
+        {
+          "itemId": 6222,
+          "name": "Cobra Blood",
+          "icon": "assets/icons/items/6222.webp",
+          "methodIds": [
+            "fluid"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6222/"
+          ]
+        },
+        {
+          "itemId": 6019,
+          "name": "Snake Skin",
+          "icon": "assets/icons/items/6019.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6019/"
+          ]
+        },
+        {
+          "itemId": 6156,
+          "name": "Fancy Reptile Skin",
+          "icon": "assets/icons/items/6156.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+            "https://bdocodex.com/us/item/6156/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8972"
+      ],
+      "media": []
+    },
+    {
+      "id": "valencia-female-elephant",
+      "name": "Ancado Coast · Valencia Female Elephant",
+      "displayName": "Valencia Female Elephant",
+      "region": "Valencia",
+      "nodeName": "Ancado Coast",
+      "methodIds": [
+        "tanning",
+        "hunting"
+      ],
+      "priority": 187,
+      "difficulty": "",
+      "summary": "Tanning for Elephant Hide or hunting for Broken Ivory.",
+      "icon": "assets/icons/items/6026.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "Look near Ancado Coast and Rakshan Observatory in northern Valencia. The pin marks the coast.",
+      "directions": [
+        "Look near Ancado Coast and Rakshan Observatory in northern Valencia. The pin marks the coast."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 6026,
+          "name": "Elephant Hide",
+          "icon": "assets/icons/items/6026.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10064",
+            "https://bdocodex.com/us/item/6026/"
+          ]
+        },
+        {
+          "itemId": 44236,
+          "name": "Broken Ivory",
+          "icon": "assets/icons/items/44236.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10064",
+            "https://bdocodex.com/us/item/44236/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10064",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10064"
+      ],
+      "media": [],
+      "mapNodeId": "1375",
+      "mapAnchorName": "Ancado Coast",
+      "worldX": 891216,
+      "worldZ": 353626,
+      "mapSourceUrl": "https://bdocodex.com/us/node/1375/"
+    },
+    {
+      "id": "kamasylvia-wild-feather-wolves",
+      "name": "Acher Guard Post · Feather Wolf & Phnyl · Wild Feather Wolf · Wild Phnyl",
+      "displayName": "Feather Wolf & Phnyl",
+      "region": "Kamasylvia",
+      "nodeName": "Acher Guard Post",
+      "methodIds": [
+        "hunting"
+      ],
+      "priority": 188,
+      "difficulty": "",
+      "summary": "Wild Feather Wolves and Phnyl in Kamasylvia.",
+      "icon": "assets/icons/items/6021.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "Look between Acher Guard Post and Yianaros's Field for the wild hunting targets.",
+      "directions": [
+        "Look between Acher Guard Post and Yianaros's Field for the wild hunting targets."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 6021,
+          "name": "Feather Wolf Hide",
+          "icon": "assets/icons/items/6021.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8591",
+            "https://bdocodex.com/us/item/6021/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8591",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8591",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=9683",
+        "https://bdocodex.com/us/npc/27641/",
+        "https://bdocodex.com/us/npc/27646/"
+      ],
+      "media": [],
+      "mapNodeId": "1617",
+      "mapAnchorName": "Acher Guard Post",
+      "worldX": -512100.05999999994,
+      "worldZ": -222848.56,
+      "mapSourceUrl": "https://bdocodex.com/us/node/1617/"
+    },
+    {
+      "id": "winter-wildlife",
+      "name": "Eilton · Snowfield Yak & winter wildlife · Frost Wolf · Snow Leopard · Winter Bear · Snowfield Markhor · Snowfield Ili Pika · Black Snowfield Yak",
+      "displayName": "Snowfield Yak & winter wildlife",
+      "region": "Mountain of Eternal Winter",
+      "nodeName": "Eilton",
+      "methodIds": [
+        "hunting"
+      ],
+      "priority": 189,
+      "difficulty": "",
+      "summary": "Snowfield Yak, Frost Wolf, Winter Bear and Snow Leopard in the Mountain of Eternal Winter.",
+      "icon": "assets/icons/items/7954.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "Use Eilton as a starting point. The regional guide has separate maps for the animals.",
+      "directions": [
+        "Use Eilton as a starting point. The regional guide has separate maps for the animals."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 7954,
+          "name": "Yak Meat",
+          "icon": "assets/icons/items/7954.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7842",
+            "https://bdocodex.com/us/item/7954/"
+          ],
+          "conditionalNote": "From yaks."
+        },
+        {
+          "itemId": 6038,
+          "name": "Snow Leopard Hide",
+          "icon": "assets/icons/items/6038.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7842",
+            "https://bdocodex.com/us/item/6038/"
+          ],
+          "conditionalNote": "From Snow Leopards."
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Winter wildlife maps",
+          "url": "https://grumpygreen.cricket/wild-winter/",
+          "type": "guide"
+        },
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7842",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://grumpygreen.cricket/wild-winter/",
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7842"
+      ],
+      "media": [],
+      "mapNodeId": "1750",
+      "mapAnchorName": "Eilton",
+      "worldX": 169797.99999999994,
+      "worldZ": -398358.0000000002,
+      "mapSourceUrl": "https://bdocodex.com/us/node/1750/"
+    },
+    {
+      "id": "lakiaro-roots",
+      "name": "Kamasylvia & Drieghan · Lakiaro",
+      "displayName": "Lakiaro",
+      "region": "Kamasylvia & Drieghan",
+      "nodeName": "Kamasylvia & Drieghan",
+      "methodIds": [
+        "hoe"
+      ],
+      "priority": 190,
+      "difficulty": "",
+      "summary": "Gather Lakiaro roots in Kamasylvia and Drieghan. Open the sacks for a chance at Energy of Lakiaro.",
+      "icon": "assets/icons/items/42497.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Lakiaro can appear again nearby after gathering. Locations vary.",
+      "directions": [
+        "Lakiaro can appear again nearby after gathering. Locations vary."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 42497,
+          "name": "Energy of Lakiaro",
+          "icon": "assets/icons/items/42497.webp",
+          "methodIds": [
+            "hoe"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7625",
+            "https://bdocodex.com/us/item/42497/"
+          ],
+          "conditionalNote": "From opening Lakiaro Sacks."
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7625",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7625"
+      ],
+      "media": []
+    },
+    {
+      "id": "narcion-rawr-rawr",
+      "name": "Narcion · Rawr-Rawr · World boss",
+      "displayName": "Rawr-Rawr",
+      "region": "O’dyllita",
+      "nodeName": "Narcion",
+      "methodIds": [
+        "hunting"
+      ],
+      "priority": 191,
+      "difficulty": "",
+      "summary": "World boss in Narcion. Check the regional boss schedule.",
+      "icon": "assets/icons/items/820017.webp",
+      "mapPrecision": "landmark",
+      "mapNote": "Use the weekly Rawr-Rawr quest for its reward box. The marker shows Narcion, not an active encounter.",
+      "directions": [
+        "Use the weekly Rawr-Rawr quest for its reward box. The marker shows Narcion, not an active encounter."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 820017,
+          "name": "Rawr-Rawr's Heart",
+          "icon": "assets/icons/items/820017.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+            "https://bdocodex.com/us/item/820017/"
+          ],
+          "conditionalNote": "Chance from the weekly reward box."
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10753"
+      ],
+      "media": [],
+      "mapNodeId": "1695",
+      "mapAnchorName": "Narcion",
+      "worldX": -263900,
+      "worldZ": -594800,
+      "mapSourceUrl": "https://bdocodex.com/us/node/1695/"
+    },
+    {
+      "id": "ocean-blue-whale",
+      "name": "Open sea · Blue Whale",
+      "displayName": "Blue Whale",
+      "region": "Ocean",
+      "nodeName": "Open sea",
+      "methodIds": [
+        "hunting"
+      ],
+      "priority": 192,
+      "difficulty": "",
+      "summary": "Blue Whales travel at sea. Look for an in-game sighting.",
+      "icon": "assets/icons/items/9726.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Whales move. A fixed pin would not track their current location.",
+      "directions": [
+        "Whales move. A fixed pin would not track their current location."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 9726,
+          "name": "Blue Whale Meat",
+          "icon": "assets/icons/items/9726.webp",
+          "methodIds": [
+            "hunting"
+          ],
+          "sourceUrls": [
+            "https://bdoatlas.com/patch-notes/2026-10-22/",
+            "https://bdocodex.com/us/item/9726/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://bdoatlas.com/patch-notes/2026-10-22/",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://bdoatlas.com/patch-notes/2026-10-22/"
+      ],
+      "media": []
+    },
+    {
+      "id": "coastal-shellfish",
+      "name": "Shore and shallows · Shellfish & Clam",
+      "displayName": "Shellfish & Clam",
+      "region": "Coast",
+      "nodeName": "Shore and shallows",
+      "methodIds": [
+        "hoe"
+      ],
+      "priority": 193,
+      "difficulty": "",
+      "summary": "Gather shellfish or clams with a hoe for a chance at Shellfish.",
+      "icon": "assets/icons/items/8215.webp",
+      "mapPrecision": "unmapped",
+      "mapNote": "Search Resource Map for Shellfish to see recorded coastal locations.",
+      "directions": [
+        "Search Resource Map for Shellfish to see recorded coastal locations."
+      ],
+      "requirements": [],
+      "tips": [],
+      "materials": [
+        {
+          "itemId": 8215,
+          "name": "Shellfish",
+          "icon": "assets/icons/items/8215.webp",
+          "methodIds": [
+            "hoe"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8129",
+            "https://bdocodex.com/us/item/8215/"
+          ]
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Patch notes",
+          "url": "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8129",
+          "type": "guide"
+        }
+      ],
+      "sourceUrls": [
+        "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=8129"
+      ],
+      "media": []
+    },
+    {
+      "id": "dairy-cow-65",
+      "name": "Wale Farm · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Wale Farm",
+      "region": "Balenos",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 200,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "65",
+      "mapAnchorName": "Wale Farm",
+      "worldX": -144297.99999999994,
+      "worldZ": 139534,
+      "mapPrecision": "landmark",
+      "mapNote": "Look north of Olvia near Wale Farm. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "dairy-cow-661",
+      "name": "Falres Dairy Farm · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Falres Dairy Farm",
+      "region": "Calpheon",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 201,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "661",
+      "mapAnchorName": "Falres Dairy Farm",
+      "worldX": -199146.99999999994,
+      "worldZ": -62634.899999999834,
+      "mapPrecision": "landmark",
+      "mapNote": "Look east of Calpheon City at Falres Dairy Farm. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "dairy-cow-663",
+      "name": "Bain Farmland · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Bain Farmland",
+      "region": "Calpheon",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 202,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "663",
+      "mapAnchorName": "Bain Farmland",
+      "worldX": -248852.00000000006,
+      "worldZ": -137604.99999999994,
+      "mapPrecision": "landmark",
+      "mapNote": "Look south of Calpheon City at Bain Farmland. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "dairy-cow-1158",
+      "name": "Stonetail Horse Ranch · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Stonetail Horse Ranch",
+      "region": "Mediah",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 203,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "1158",
+      "mapAnchorName": "Stonetail Horse Ranch",
+      "worldX": 221906.00000000012,
+      "worldZ": 1072.6299999998446,
+      "mapPrecision": "landmark",
+      "mapNote": "Look southwest of Stonetail Horse Ranch, north of Tarif. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "dairy-cow-1623",
+      "name": "Grána Dairy Farm · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Grána Dairy Farm",
+      "region": "Kamasylvia",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 204,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "1623",
+      "mapAnchorName": "Grána Dairy Farm",
+      "worldX": -512507.30999999994,
+      "worldZ": -455101.9400000001,
+      "mapPrecision": "landmark",
+      "mapNote": "Look for the dairy farm west of Grána. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "dairy-cow-1650",
+      "name": "Duvencrune Farmland · Dairy cows",
+      "displayName": "Dairy cows",
+      "nodeName": "Duvencrune Farmland",
+      "region": "Drieghan",
+      "methodIds": [
+        "milking"
+      ],
+      "priority": 205,
+      "difficulty": "Beginner",
+      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "materials": [
+        {
+          "itemId": 9065,
+          "name": "Milk",
+          "icon": "assets/icons/items/9065.webp",
+          "methodIds": [
+            "milking"
+          ],
+          "sourceUrls": [
+            "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+            "https://grumpygreen.cricket/milk/"
+          ]
+        }
+      ],
+      "mapNodeId": "1650",
+      "mapAnchorName": "Duvencrune Farmland",
+      "worldX": -73500,
+      "worldZ": -418200,
+      "mapPrecision": "landmark",
+      "mapNote": "Look southwest of Duvencrune at Duvencrune Farmland. The marker shows the area.",
+      "sourceUrls": [
+        "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
+        "https://grumpygreen.cricket/milk/"
+      ],
+      "icon": "assets/icons/items/9065.webp"
     }
   ],
   "commonLoot": [

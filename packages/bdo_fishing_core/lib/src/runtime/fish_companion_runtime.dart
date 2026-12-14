@@ -13,7 +13,7 @@ const int fishCompanionFirstPort = 8765;
 const int fishCompanionLastPort = 8795;
 
 const String fishCompanionAcceptedPayloadVersion =
-    '6a733bcfc81a74ecf1fadc4b29f55874ddafe96e70f702e9aa211d34f6c2cb2a:'
+    'cc715f1c40b0e8532867db0e77b8f5485056b41a0de0ff51be6982c33226d7de:'
     '2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c';
 
 /// The credited, noncommercial public release includes the reviewed reference
@@ -51,6 +51,8 @@ const List<String> _requiredImmutableCriticalPaths = <String>[
   'static/fishing-grades.png',
   'static/game-pins.js',
   'static/game-pins.css',
+  'static/fish-enjoyers.js',
+  'static/fish-enjoyers.css',
   'static/game-pin-points.json',
   'static/sale-spots.json',
   'runtime/fish_companion_service.exe',

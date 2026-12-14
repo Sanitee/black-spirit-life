@@ -12,21 +12,31 @@ TextStyle resourceMapNavLettering(Color color, double size) => TextStyle(
   color: color,
 );
 
-/// Docked to the map, with a single frosted surface behind the controls.
+/// Docked map navigation, optionally paired with a separate tools panel.
 class ResourceMapFieldDesk extends StatelessWidget {
   const ResourceMapFieldDesk({
     required this.navigation,
     this.title = 'Resource Map',
     this.onHome,
     this.controls,
+    this.tools,
     this.headerOrnament,
     super.key,
   });
 
   static const double sideInset = 16;
 
+  // Keep the labels legible over snow and sand without darkening the entire pane.
+  static const toolsText = TextStyle(
+    shadows: [
+      Shadow(color: Color(0xE6000000), blurRadius: 2),
+      Shadow(color: Color(0x99000000), blurRadius: 4, offset: Offset(0, 1)),
+    ],
+  );
+
   final Widget navigation;
   final Widget? controls;
+  final Widget? tools;
   final Widget? headerOrnament;
   final String title;
   final VoidCallback? onHome;
@@ -67,6 +77,83 @@ class ResourceMapFieldDesk extends StatelessWidget {
         ),
       ],
     );
+    if (tools case final secondary?) {
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          final scale = MediaQuery.textScalerOf(context).scale(1);
+          final short = bounds.maxHeight < 700 * scale;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: ResourceMapGlassPane(
+                    key: const ValueKey('resource-map-navigation-glass'),
+                    docked: true,
+                    sidebarFade: true,
+                    child: SingleChildScrollView(
+                      primary: false,
+                      key: const ValueKey('resource-map-field-desk-scroll'),
+                      padding: EdgeInsets.fromLTRB(
+                        sideInset,
+                        short ? 12 : 22,
+                        sideInset,
+                        10,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          header,
+                          SizedBox(height: short ? 18 : 45),
+                          navigation,
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxHeight: bounds.maxHeight * .46,
+                  ),
+                  child: ResourceMapGlassPane(
+                    key: const ValueKey('resource-map-tools-glass'),
+                    radius: 14,
+                    topFade: 12,
+                    child: DefaultTextStyle.merge(
+                      style: toolsText,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(12, 1, 12, short ? 6 : 10),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Flexible(
+                              child: SingleChildScrollView(
+                                primary: false,
+                                child: secondary,
+                              ),
+                            ),
+                            if (controls != null) ...[
+                              const SizedBox(height: 6),
+                              controls!,
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      );
+    }
     return ResourceMapGlassPane(
       docked: true,
       child: Padding(

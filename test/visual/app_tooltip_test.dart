@@ -1,5 +1,9 @@
 import 'dart:io';
 
+import 'package:bdo_craft_planner_flutter/domain/planner/planner_models.dart';
+import 'package:bdo_craft_planner_flutter/features/planner/planner_quantity_layout.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/market_refresh_menu.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/npc_source_marker.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:bdo_gathering_companion/src/ui/theme.dart';
@@ -26,6 +30,75 @@ Future<void> hover(WidgetTester tester, Finder target) async {
 }
 
 void main() {
+  testWidgets(
+    'Magical Shard batch figures stay accessible on sustained hover',
+    (tester) async {
+      const details =
+          'Craft 500 · Results 500 · Need 500 · Mass batches 3 ×212';
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        host(
+          PlannerCraftQuantities(
+            step: PlanStep(
+              name: 'Magical Shard',
+              index: 0,
+              count: 500,
+              batchCount: 3,
+              batchSize: 212,
+              produced: 500,
+              demand: 500,
+              net: 0,
+              depth: 0,
+              ingredients: const [],
+            ),
+            child: const Text('Magical Shard'),
+          ),
+        ),
+      );
+      final target = find.text('Magical Shard');
+      await hover(tester, target);
+      await tester.pumpAndSettle();
+      expect(find.text(details), findsNothing);
+      expect(tester.getSemantics(target).getSemanticsData().tooltip, details);
+      semantics.dispose();
+    },
+  );
+
+  testWidgets(
+    'requested market readings and NPC details open over a quiet workspace',
+    (tester) async {
+      const reading = 'Refresh market prices\nLast checked 10.12.2026 · 07:00';
+      const vendor = 'Salt · Velia · 20 silver';
+      await tester.pumpWidget(
+        host(
+          TooltipVisibility(
+            visible: false,
+            child: Row(
+              children: [
+                const NpcSourceMarker(vendorHint: vendor),
+                MarketRefreshMenu(
+                  tooltip: reading,
+                  snapshotTime: () async => null,
+                  onSelected: (_) {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.moveTo(tester.getCenter(find.byType(NpcSourceMarker)));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(vendor), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(find.byType(MarketRefreshMenu)));
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.text(reading), findsOneWidget);
+    },
+  );
   for (final message in <String>[
     'Test update available · 2.5 MB patch',
     'Plan ingredients around your character weight',
@@ -321,6 +394,12 @@ void main() {
     final script = File(
       'packages/bdo_fishing_core/assets/fish_companion/static/app.js',
     ).readAsStringSync();
+    final pins = File(
+      'packages/bdo_fishing_core/assets/fish_companion/static/game-pins.js',
+    ).readAsStringSync();
+    for (final source in [index, script, pins]) {
+      expect(source, isNot(matches(RegExp(r'\stitle="|\.title\s*=(?!=)'))));
+    }
     for (final marker in <String>[
       'data-page="map" title=',
       'data-page="capture" title=',

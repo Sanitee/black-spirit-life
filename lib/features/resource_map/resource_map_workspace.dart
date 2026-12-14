@@ -103,7 +103,6 @@ class ResourceMapWorkspace extends StatefulWidget {
     this.onRefreshMarketEvidence,
     this.gatherChecklistBridge,
     this.recipeWorkers,
-    this.onOpenRecipeGathering,
     super.key,
   });
 
@@ -124,7 +123,6 @@ class ResourceMapWorkspace extends StatefulWidget {
   final BdoMarketEvidenceRefresh? onRefreshMarketEvidence;
   final PlannerGatherChecklistBridge? gatherChecklistBridge;
   final RecipeWorkerController? recipeWorkers;
-  final VoidCallback? onOpenRecipeGathering;
 
   @override
   State<ResourceMapWorkspace> createState() => _ResourceMapWorkspaceState();
@@ -308,6 +306,8 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                                   ),
                               recipeWorkerPlan:
                                   widget.recipeWorkers?.plan?.network,
+                              recipeWorkerPreviewNodeId:
+                                  widget.recipeWorkers?.previewNodeId,
                               recipeWorkerTitle:
                                   widget.recipeWorkers?.pageTitle,
                               recipePlanArtwork: widget.recipeWorkers == null
@@ -328,7 +328,6 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                                       hosted: true,
                                       onSetup: setup,
                                       onNode: node,
-                                      onGathering: widget.onOpenRecipeGathering,
                                       artwork: (name, size) => ModeItemIcon(
                                         controller: modeController,
                                         name: name,

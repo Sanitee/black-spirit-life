@@ -549,6 +549,8 @@ process.stdout.write(JSON.stringify(profileFormValues()));
         'static/fishing-grades.png',
         'static/game-pins.js',
         'static/game-pins.css',
+        'static/fish-enjoyers.js',
+        'static/fish-enjoyers.css',
         'static/game-pin-points.json',
         'static/sale-spots.json',
         'runtime/fish_companion_service.exe',

@@ -30,6 +30,154 @@
       "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/00760005.webp",
       "sha256": "e53e2507d1ddfa538aa46fb9be247d174ba26a2145845a8c4df395a544921459",
       "byteLength": 2536
+    },
+    {
+      "itemId": 767359,
+      "name": "Margahan's Fragment",
+      "icon": "assets/icons/items/767359.webp",
+      "clientIcon": "New_Icon/03_ETC/00767359.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/00767359.webp",
+      "sha256": "67d982538041428344d905d436bec549e0651ed5fb6301d11184252694370eae",
+      "byteLength": 2642,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 4415,
+      "name": "Olivine Ore",
+      "icon": "assets/icons/items/4415.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00004415.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00004415.webp",
+      "sha256": "31729680f8d6dd020cdece6bb80af9c7a7fa5dd9fd3de7dd1f10949fa1222cfc",
+      "byteLength": 2576,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 6360,
+      "name": "Khalk Blood",
+      "icon": "assets/icons/items/6360.webp",
+      "extractedFrom": "assets/data/app-data.json#itemIconArtwork.khalk blood",
+      "sha256": "6ca423fb88fc4b362ab6a8a4c2a2ea9cad5f973ec31c1712cb3bee029fc863de",
+      "byteLength": 2376,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 821472,
+      "name": "Tainted Khalk Fluid",
+      "icon": "assets/icons/items/821472.png",
+      "extractedFrom": "assets/data/app-data.json#itemIconArtwork.tainted khalk fluid",
+      "sha256": "c201d8ecb402fd1396356c978dce896173f5b3d01d3df04d2237c9b1ed563a71",
+      "byteLength": 3966,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 50806,
+      "name": "Spirit Pouch of Ferocious Beast",
+      "icon": "assets/icons/items/50806.webp",
+      "clientIcon": "New_Icon/03_ETC/09_PetItem/00050806.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/09_petitem/00050806.webp",
+      "sha256": "f7d375b2d469a7c0bfbc4a749a4efc261abe74d217f54d709205d4ec8b64791d",
+      "byteLength": 2628,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 3042,
+      "name": "Khalk's Wings",
+      "icon": "assets/icons/items/3042.webp",
+      "clientIcon": "New_Icon/03_ETC/06_Housing/InHouse_Z_Booty_Boss_Calk_01.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/06_housing/inhouse_z_booty_boss_calk_01.webp",
+      "sha256": "6197f72dabe2a518440e00b9920b33c9ee7643ae459bcff1f1d8f348a570a316",
+      "byteLength": 9324,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 9736,
+      "name": "Fugitive Khalk's Skin",
+      "icon": "assets/icons/items/9736.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00009736.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00009736.webp",
+      "sha256": "11b2c92ac5f1b2c6c300944e524e6d2d94f2ad627be872dd66bbceba4e491b1c",
+      "byteLength": 2380,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 9735,
+      "name": "Fugitive Khalk's Horn",
+      "icon": "assets/icons/items/9735.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00009735.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00009735.webp",
+      "sha256": "8ad3058497686889b8673a9ed2c812123c0cb569e34ac2c917455f6cd4024aba",
+      "byteLength": 2424,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 6156,
+      "name": "Fancy Reptile Skin",
+      "icon": "assets/icons/items/6156.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00006156.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00006156.webp",
+      "sha256": "f6dfb500220ab257d1fb0deeead5ac79fce3742007e3d0ac777d8c6107e1d364",
+      "byteLength": 2568,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 6021,
+      "name": "Feather Wolf Hide",
+      "icon": "assets/icons/items/6021.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00006014.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00006014.webp",
+      "sha256": "1021beb49f4203208f59e9978de7314ebb419d931b2daa83a020ceaec479c671",
+      "byteLength": 2438,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 6038,
+      "name": "Snow Leopard Hide",
+      "icon": "assets/icons/items/6038.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00006038.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00006038.webp",
+      "sha256": "916b221adad6b716d43f3bc5b36934f03ce0b0c4661e07856675205baf48263d",
+      "byteLength": 2818,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 42497,
+      "name": "Energy of Lakiaro",
+      "icon": "assets/icons/items/42497.webp",
+      "clientIcon": "New_Icon/03_ETC/03_Quest_Item/00042497.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/03_quest_item/00042497.webp",
+      "sha256": "03cb15e8ced6586aea060114bb023ef463781aedfb7ca849f73395b60d24b93a",
+      "byteLength": 2610,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 820017,
+      "name": "Rawr-Rawr's Heart",
+      "icon": "assets/icons/items/820017.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/000820017.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/000820017.webp",
+      "sha256": "ebd8d96a3a4b1c8bd7e2cb8835e79e75636418956ac811cb448ac35716a870cb",
+      "byteLength": 2816,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 9726,
+      "name": "Blue Whale Meat",
+      "icon": "assets/icons/items/9726.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00009726.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00009726.webp",
+      "sha256": "784e11714d41a145f341a0d7e8b29cac003171bf395b8cb69dcfb83aa12943ff",
+      "byteLength": 2432,
+      "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 8215,
+      "name": "Shellfish",
+      "icon": "assets/icons/items/8215.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00008215.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00008215.webp",
+      "sha256": "d2bbe3b57d858956ed2515f593504f66adb02546ff176f7eff54bde63890bf6a",
+      "byteLength": 2290,
+      "reviewedAt": "2026-12-14"
     }
   ]
 }

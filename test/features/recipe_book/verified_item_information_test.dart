@@ -1789,6 +1789,34 @@ void main() {
   );
 
   test(
+    'the mastery scroll shows the same identity and buff in Prepare and the Recipe Book',
+    () {
+      final data =
+          jsonDecode(
+                File(
+                  'packages/bdo_gathering_companion/assets/data/buffs.json',
+                ).readAsStringSync(),
+              )
+              as Map<String, Object?>;
+      final buffs = (data['buffs'] as List<Object?>)
+          .cast<Map<String, Object?>>();
+      final scroll = buffs.singleWhere((row) => row['itemId'] == 790781);
+      final name = scroll['name'] as String;
+      expect(scroll['exclusiveGroup'], 'furniture');
+      expect(scroll['effects'], {'lifeMastery': 100});
+      expect(scroll['durationMinutes'], 60);
+      expect(catalog.processing.items[name]!.marketId, '790781');
+      for (final book in books.values) {
+        final details = book.itemInfoFor(name)!;
+        expect(details.effects, contains('Life Skill Mastery +100'));
+        expect(details.notes.join(' '), contains('10 sec'));
+        expect(details.notes.join(' '), contains('furniture'));
+        expect(details.acquisitionFormulas.length, 4);
+      }
+    },
+  );
+
+  test(
     'life-skill draughts are not mislabeled combat and Stonetail is food',
     () {
       for (final book in books.values) {

@@ -271,7 +271,11 @@ void main() {
                             price: id == '4998' ? 4800000 : 100000,
                             stock: id == '4998' ? 0 : 12594,
                             preorders: includePreorders
-                                ? (id == '4998' ? 84 : 0)
+                                ? (id == '4998'
+                                      ? 84
+                                      : id == '7922'
+                                      ? 51
+                                      : 0)
                                 : null,
                             fetchedAt: DateTime.now().toUtc(),
                           ),
@@ -326,6 +330,14 @@ void main() {
             expect(
               find.descendant(of: row, matching: find.byType(FittedBox)),
               findsNothing,
+            );
+            final stocked = find.descendant(
+              of: card,
+              matching: k('$mode-contribution-row-7922'),
+            );
+            expect(
+              find.descendant(of: stocked, matching: find.text('Orders 51')),
+              findsOneWidget,
             );
             await capture(tester, 'gathering-$mode-${spec.id}-$scale');
             final info = k('$mode-calculation-info-48');

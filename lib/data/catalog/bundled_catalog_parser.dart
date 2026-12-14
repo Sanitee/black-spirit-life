@@ -7,8 +7,8 @@ import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
 
 const productionCatalogSha256 =
-    'c83c0884e455e2f42872cd10b28060d9a6278fa6324fecbfea32d9333135b84e';
-const productionCatalogByteCount = 31581986;
+    'a59291e8baa534666d500ac395af71af831567de40092fa5885a4c8a9927380e';
+const productionCatalogByteCount = 31624742;
 
 class CatalogFormatException implements Exception {
   const CatalogFormatException(this.message);
@@ -375,11 +375,11 @@ class BundledCatalogParser {
       'cooking items': 610,
       'cooking craftable': 172,
       'cooking ingredients': 658,
-      'processing items': 713,
-      'processing craftable': 677,
-      'processing ingredients': 1734,
-      'total items': 1690,
-      'total ingredients': 2864,
+      'processing items': 717,
+      'processing craftable': 681,
+      'processing ingredients': 1745,
+      'total items': 1694,
+      'total ingredients': 2875,
       'case collisions': 20,
     };
     for (final entry in expected.entries) {

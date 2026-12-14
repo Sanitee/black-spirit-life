@@ -14,7 +14,10 @@ List<List<_FormulaAlternative>> _qualityChoiceRows(
   final recipes = book.modeController.owner.modes[mode]!.recipes;
   final rows = <List<_FormulaAlternative>>[];
   final bases = [
-    _FormulaAlternative(name: ingredient.name, quantity: ingredient.quantity),
+    _FormulaAlternative(
+      name: ingredient.name,
+      quantity: ingredient.unitsPerCraft(ingredient.name),
+    ),
     ..._formulaAlternatives(ingredient, recipes: recipes),
   ];
   final seen = <String>{};
@@ -39,7 +42,11 @@ List<List<_FormulaAlternative>> _qualityChoiceRows(
         explicit ??
             _FormulaAlternative(
               name: quality.name,
-              quantity: quality.requiredQuantityFor(base.quantity),
+              quantity: ingredient.unitsPerCraft(
+                base.name,
+                qualityName: quality.name,
+                qualityValue: quality.ratio,
+              ),
             ),
       );
       hasQuality = true;

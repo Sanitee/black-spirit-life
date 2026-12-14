@@ -9,12 +9,21 @@ class ResourceMapGlassPane extends StatelessWidget {
     required this.child,
     this.radius = 12,
     this.docked = false,
+    this.sidebarFade = false,
+    this.topFade = 0,
     this.tint,
     super.key,
-  });
+  }) : assert(topFade >= 0),
+       assert(topFade == 0 || !sidebarFade);
   final Widget child;
   final double radius;
   final bool docked;
+
+  /// Uses the sidebar tint and its clear space beneath scrollable rows.
+  final bool sidebarFade;
+
+  /// Fade above the controls of a separate tools panel, in logical pixels.
+  final double topFade;
   final Color? tint;
 
   static Widget navigationViewport(
@@ -37,33 +46,46 @@ class ResourceMapGlassPane extends StatelessWidget {
     if (ResourceMapReadingPlane.contains(context)) return child;
     final chrome = context.mapChrome;
     final opacity = chrome.uiOpacity;
+    final content = Material(
+      type: MaterialType.transparency,
+      child: docked && !sidebarFade && topFade == 0
+          ? _DockGlassScope(opacity: opacity, child: child)
+          : child,
+    );
+    // A town under the clear part of the lower fade should still be visible
+    // and clickable. Reserve only the controls as a reading plane.
+    final footer = topFade > 0;
     final surface = BackdropFilter(
       filter: ui.ImageFilter.blur(sigmaX: 6, sigmaY: 6),
       enabled: opacity > 0 && opacity < 1,
       child: CustomPaint(
+        willChange: footer,
         painter: _MapGlassPaint(
           tint: tint ?? chrome.chromeBase,
           light: Color.lerp(Colors.white, chrome.finishAccent, .22)!,
           opacity: opacity,
           docked: docked,
+          topFade: topFade,
+          sidebarFade: docked || sidebarFade || footer,
           radius: radius,
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: docked
-              ? _DockGlassScope(opacity: opacity, child: child)
-              : child,
-        ),
+        child: sidebarFade
+            ? _OpenGlassEdge(opacity: opacity, child: content)
+            : footer
+            ? Padding(
+                padding: EdgeInsets.only(top: topFade),
+                child: ResourceMapReadingPlane(child: content),
+              )
+            : content,
       ),
     );
-    return ResourceMapReadingPlane(
-      child: docked
-          ? ClipRect(child: surface)
-          : ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: surface,
-            ),
-    );
+    final clipped = docked
+        ? ClipRect(child: surface)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: surface,
+          );
+    return footer ? clipped : ResourceMapReadingPlane(child: clipped);
   }
 }
 
@@ -76,6 +98,8 @@ class _MapGlassPaint extends CustomPainter {
     required this.opacity,
     required this.radius,
     required this.docked,
+    required this.sidebarFade,
+    required this.topFade,
   });
 
   final Color tint;
@@ -83,25 +107,35 @@ class _MapGlassPaint extends CustomPainter {
   final double opacity;
   final double radius;
   final bool docked;
+  final bool sidebarFade;
+  final double topFade;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (opacity == 0 || size.isEmpty) return;
+    final footer = topFade > 0;
+    // At full opacity the backdrop filter is off. Isolate the fade so that
+    // dstOut cannot erase the map underneath the dock.
+    if (footer && opacity == 1) canvas.saveLayer(Offset.zero & size, Paint());
     final bounds = Offset.zero & size;
     // Let more terrain through the body of the glass at intermediate settings.
     // The highlights add their own opacity, particularly near the edges.
     // Give floating controls enough contrast over pale sand and snow.
-    final fill = docked ? opacity * opacity : opacity * (.75 + .25 * opacity);
+    final fill = sidebarFade
+        ? opacity * opacity
+        : opacity * (.75 + .25 * opacity);
     // Ease the tint away beneath the controls. Keep the fully opaque setting
     // solid and retain a little more tint under text on floating panels.
     final fade = ((1 - opacity) / .4).clamp(0.0, 1.0);
     // Short controls have little glass behind their glyphs over bright terrain.
-    final taper = docked ? .78 : (.18 + .38 * (size.height / 420).clamp(0, 1));
+    final taper = sidebarFade
+        ? .78
+        : (.18 + .38 * (size.height / 420).clamp(0, 1));
     final lowerFill = fill * (1 - fade * taper);
     final brush = Paint()
       ..shader = ui.Gradient.linear(
-        Offset.zero,
-        Offset(0, size.height),
+        footer ? bounds.bottomLeft : bounds.topLeft,
+        footer ? bounds.topLeft : bounds.bottomLeft,
         [
           tint.withValues(alpha: fill),
           tint.withValues(alpha: fill),
@@ -110,6 +144,8 @@ class _MapGlassPaint extends CustomPainter {
         const [0, .28, 1],
       );
     canvas.drawRect(bounds, brush);
+    // The title catches the light. The tools sit in the quieter end of the glass.
+    final shine = footer ? opacity * .48 : opacity;
     final reflected = Color.lerp(light, const Color(0xFFB7C7DA), .35)!;
     // Use pane width for the angle of incidence. Stretching a diagonal
     // gradient to screen height makes its reflections look horizontal.
@@ -118,19 +154,19 @@ class _MapGlassPaint extends CustomPainter {
       Offset(-.2 * span, size.height * .38 - span * .9),
       Offset(.85 * span, size.height * .38 + span * .95),
       [
-        reflected.withValues(alpha: .12 * opacity),
-        reflected.withValues(alpha: .08 * opacity),
-        light.withValues(alpha: .24 * opacity),
-        light.withValues(alpha: .27 * opacity),
-        reflected.withValues(alpha: .07 * opacity),
-        reflected.withValues(alpha: .12 * opacity),
-        reflected.withValues(alpha: .015 * opacity),
+        reflected.withValues(alpha: .12 * shine),
+        reflected.withValues(alpha: .08 * shine),
+        light.withValues(alpha: .24 * shine),
+        light.withValues(alpha: .27 * shine),
+        reflected.withValues(alpha: .07 * shine),
+        reflected.withValues(alpha: .12 * shine),
+        reflected.withValues(alpha: .015 * shine),
       ],
       const [0, .18, .45, .55, .66, .72, 1],
     );
     canvas.drawRect(bounds, brush);
     brush.shader = ui.Gradient.radial(Offset(0, -span * .2), span * 1.65, [
-      light.withValues(alpha: .25 * opacity),
+      light.withValues(alpha: .25 * shine),
       light.withValues(alpha: 0),
     ]);
     canvas.drawRect(bounds, brush);
@@ -138,18 +174,20 @@ class _MapGlassPaint extends CustomPainter {
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
       colors: [
-        light.withValues(alpha: .72 * opacity),
-        light.withValues(alpha: .20 * opacity),
-        light.withValues(alpha: .46 * opacity),
-        light.withValues(alpha: .14 * opacity),
-        light.withValues(alpha: .09 * opacity),
+        light.withValues(alpha: .72 * shine),
+        light.withValues(alpha: .20 * shine),
+        light.withValues(alpha: .46 * shine),
+        light.withValues(alpha: .14 * shine),
+        light.withValues(alpha: .09 * shine),
       ],
       stops: const [0, .18, .35, .76, 1],
     );
     brush.shader = edge.createShader(bounds);
     if (docked) {
       canvas.drawRect(Rect.fromLTWH(size.width - 1, 0, 1, size.height), brush);
-      canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 1), brush);
+      if (!footer) {
+        canvas.drawRect(Rect.fromLTWH(0, 0, size.width, 1), brush);
+      }
     } else {
       brush
         ..style = PaintingStyle.stroke
@@ -158,6 +196,11 @@ class _MapGlassPaint extends CustomPainter {
         RRect.fromRectAndRadius(bounds.deflate(.5), Radius.circular(radius)),
         brush,
       );
+    }
+    if (footer) {
+      final band = Rect.fromLTWH(0, 0, size.width, topFade);
+      _fadeGlass(canvas, band, band.bottomLeft, band.topLeft);
+      if (opacity == 1) canvas.restore();
     }
   }
 
@@ -170,7 +213,92 @@ class _MapGlassPaint extends CustomPainter {
       light != old.light ||
       opacity != old.opacity ||
       radius != old.radius ||
-      docked != old.docked;
+      docked != old.docked ||
+      topFade != old.topFade ||
+      sidebarFade != old.sidebarFade;
+}
+
+// Erase the filtered backdrop as well as its tint. Painting before the controls
+// keeps the lettering and icons crisp when the glass fades into the map.
+void _fadeGlass(Canvas canvas, Rect bounds, Offset from, Offset to) {
+  final mask = Paint()
+    ..blendMode = BlendMode.dstOut
+    ..shader = ui.Gradient.linear(
+      from,
+      to,
+      const [
+        Color(0x00FFFFFF),
+        Color(0x28FFFFFF),
+        Color(0x80FFFFFF),
+        Color(0xD7FFFFFF),
+        Color(0xFFFFFFFF),
+      ],
+      const [0, .25, .5, .75, 1],
+    );
+  canvas.drawRect(bounds, mask);
+}
+
+/// A panel without a footer can end just below the last visible row.
+/// Keep the mask directly under the backdrop filter, outside the Material,
+/// scroll viewport and any composited layers created by hover effects.
+class _OpenGlassEdge extends SingleChildRenderObjectWidget {
+  const _OpenGlassEdge({required this.opacity, required super.child});
+  final double opacity;
+
+  @override
+  _RenderOpenGlassEdge createRenderObject(BuildContext context) =>
+      _RenderOpenGlassEdge(opacity);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderOpenGlassEdge renderObject,
+  ) {
+    renderObject.opacity = opacity;
+  }
+}
+
+class _RenderOpenGlassEdge extends RenderProxyBox {
+  _RenderOpenGlassEdge(this._opacity);
+  double _opacity;
+
+  set opacity(double value) {
+    if (_opacity == value) return;
+    _opacity = value;
+    markNeedsLayout();
+  }
+
+  Size _withFade(Size content, BoxConstraints constraints) {
+    final extra = _opacity > 0 && _opacity < 1 ? 146.0 : 0.0;
+    return constraints.constrain(Size(content.width, content.height + extra));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      _withFade(child!.getDryLayout(constraints), constraints);
+
+  @override
+  void performLayout() {
+    child!.layout(constraints, parentUsesSize: true);
+    size = _withFade(child!.size, constraints);
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final start = child!.size.height;
+    if (size.height > start && _opacity > 0 && _opacity < 1) {
+      final bounds = Rect.fromLTWH(
+        offset.dx,
+        offset.dy + start,
+        size.width,
+        size.height - start,
+      );
+      _fadeGlass(context.canvas, bounds, bounds.topLeft, bounds.bottomLeft);
+      // A cached transparent picture cannot erase the live filtered terrain.
+      context.setWillChangeHint();
+    }
+    super.paint(context, offset);
+  }
 }
 
 class _DockGlassScope extends InheritedWidget {

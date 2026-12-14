@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
+import 'app_tooltip.dart';
 import 'app_vector_glyph.dart';
 
 /// Shared mouse/keyboard clear control. Never adds a hover popup.
@@ -34,7 +35,7 @@ class AppSearchClear extends StatelessWidget {
                       container: true,
                       label: semanticLabel,
                       button: true,
-                      child: IconButton(
+                      child: QuietIconButton(
                         constraints: const BoxConstraints.tightFor(
                           width: 28,
                           height: 28,

@@ -22,7 +22,6 @@ import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/market/market_price_gateway.dart';
 import '../../domain/market/market_price_models.dart';
-import '../../domain/models/catalog_models.dart' show Recipe;
 import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/reviewed_acquisition_choices.dart';
 import '../../domain/state/planner_state.dart';
@@ -468,18 +467,10 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
     _resourceMapController = BdoResourceMapController();
     _resourceMapDatasetCache = ResourceMapDatasetCache();
     _recipeWorkers = RecipeWorkerController(
-      catalogBuilder: () {
-        final recipes = <String, Recipe>{};
-        for (final mode in _controller.modes.values) {
-          for (final recipe in mode.recipes.values) {
-            if (recipe.isCraftable ||
-                recipes[recipe.name]?.isCraftable != true) {
-              recipes[recipe.name] = recipe;
-            }
-          }
-        }
-        return RecipeWorkerCatalog(recipes, _controller.plannerRules);
-      },
+      catalogBuilder: () => RecipeWorkerCatalog.fromModes({
+        for (final entry in _controller.modes.entries)
+          entry.key.key: entry.value.recipes,
+      }, _controller.plannerRules),
       loadMap: _resourceMapDatasetCache.load,
       loadEconomics: BdoWorkerEconomicsLoader.loadBundled,
       initial:
@@ -1235,10 +1226,6 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       configuration: widget.resourceMapConfiguration,
       gatherChecklistBridge: _gatherChecklistBridge,
       recipeWorkers: _recipeWorkers,
-      onOpenRecipeGathering: () {
-        _jumpToTopWorkspace(_TopWorkspaceDestination.gathering);
-        _recipeChecklist.open();
-      },
       controller: _resourceMapController,
       datasetCache: _resourceMapDatasetCache,
       screenshotPicker: _pickResourceMapScreenshot,
@@ -2608,11 +2595,17 @@ class _WorkspaceNavigation extends StatelessWidget {
           onPressed: () => onChanged(_TopWorkspaceDestination.planner),
         ),
         AppTitleTab(
-          tabKey: const ValueKey<String>('top-workspace-tab-opportunities'),
-          artworkAssetPath: 'assets/opportunities/items/66771.webp',
-          label: 'Exchanges',
-          selected: active == _TopWorkspaceDestination.opportunities,
-          onPressed: () => onChanged(_TopWorkspaceDestination.opportunities),
+          tabKey: const ValueKey<String>("top-workspace-tab-market"),
+          artwork: AvailabilityGameIcon(
+            artwork: AvailabilityArtwork.stock,
+            size: 26,
+            color: active == _TopWorkspaceDestination.market
+                ? context.visualTheme.palette.primaryBright
+                : context.visualTheme.palette.textMuted,
+          ),
+          label: "Market",
+          selected: active == _TopWorkspaceDestination.market,
+          onPressed: () => onChanged(_TopWorkspaceDestination.market),
         ),
         AppTitleTab(
           tabKey: resourceMapKey,
@@ -2646,17 +2639,11 @@ class _WorkspaceNavigation extends StatelessWidget {
           onPressed: () => onChanged(_TopWorkspaceDestination.fishMap),
         ),
         AppTitleTab(
-          tabKey: const ValueKey<String>("top-workspace-tab-market"),
-          artwork: AvailabilityGameIcon(
-            artwork: AvailabilityArtwork.stock,
-            size: 26,
-            color: active == _TopWorkspaceDestination.market
-                ? context.visualTheme.palette.primaryBright
-                : context.visualTheme.palette.textMuted,
-          ),
-          label: "Market",
-          selected: active == _TopWorkspaceDestination.market,
-          onPressed: () => onChanged(_TopWorkspaceDestination.market),
+          tabKey: const ValueKey<String>('top-workspace-tab-opportunities'),
+          artworkAssetPath: 'assets/opportunities/items/66771.webp',
+          label: 'Exchanges',
+          selected: active == _TopWorkspaceDestination.opportunities,
+          onPressed: () => onChanged(_TopWorkspaceDestination.opportunities),
         ),
       ],
     );

@@ -116,6 +116,10 @@ class ProfileAfkControls extends StatelessWidget {
               width: wide ? summaryWidth : constraints.maxWidth,
               child: _WeightSummary(profile: profile, allowHorizontal: !wide),
             ),
+            SizedBox(
+              width: constraints.maxWidth,
+              child: _CarryCalculator(profile: profile),
+            ),
           ],
         );
       },
@@ -269,6 +273,93 @@ class ProfileAfkControls extends StatelessWidget {
       ),
     ],
   );
+}
+
+class _CarryCalculator extends StatefulWidget {
+  const _CarryCalculator({required this.profile});
+
+  final AfkWeightProfile profile;
+
+  @override
+  State<_CarryCalculator> createState() => _CarryCalculatorState();
+}
+
+class _CarryCalculatorState extends State<_CarryCalculator> {
+  double? _itemWeight;
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.profile.itemsThatFit(_itemWeight);
+    final value = count == null
+        ? '—'
+        : '${formatQuantity(count.toDouble())} ${count == 1 ? 'item' : 'items'}';
+    return Container(
+      padding: const EdgeInsets.only(top: 14),
+      decoration: BoxDecoration(
+        border: Border(
+          top: BorderSide(
+            color: context.visualTheme.palette.trim.withAlpha(96),
+          ),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'How much can I carry?',
+            style: ProfileTypography.group(context),
+          ),
+          const SizedBox(height: 8),
+          Text('Weight per item', style: ProfileTypography.label(context)),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 16,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: MediaQuery.textScalerOf(context).scale(142),
+                child: AppTextField(
+                  key: const ValueKey('profile-carry-item-weight'),
+                  semanticLabel: 'Weight per item in LT',
+                  hintText: '0,10',
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  minimumHeight: 44,
+                  suffixIcon: Align(
+                    widthFactor: 1,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 10),
+                      child: Text('LT', style: ProfileTypography.label(context)),
+                    ),
+                  ),
+                  textStyle: ProfileTypography.input(context),
+                  onChanged: (text) =>
+                      setState(() => _itemWeight = parsePlannerNumber(text)),
+                ),
+              ),
+              Semantics(
+                liveRegion: true,
+                label: count == null ? 'Carry quantity unavailable' : value,
+                excludeSemantics: true,
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 150),
+                  child: Text(
+                    value,
+                    key: ValueKey(value),
+                    style: ProfileTypography.result(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _WeightSummary extends StatelessWidget {

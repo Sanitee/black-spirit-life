@@ -60,36 +60,106 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Estimated batch'), findsOneWidget);
-        expect(find.text('Expected finish'), findsOneWidget);
-        expect(value(tester, 'planner-afk-reserved-weight'), '100 LT');
-        expect(value(tester, 'planner-afk-expected-weight'), startsWith('≈ '));
+        expect(find.text('Expected finish'), findsNothing);
+        expect(find.text('Keep free'), findsNothing);
         if (mode == CraftMode.processing) {
-          expect(value(tester, 'planner-afk-total-weight'), '1.929,1 LT');
-          expect(value(tester, 'planner-afk-safe-attempts'), '19.291');
-          expect(value(tester, 'planner-afk-expected-weight'), '≈ 4.822,8 LT');
-          expect(
-            value(tester, 'planner-afk-estimate-note'),
-            startsWith('Estimate'),
-          );
-        } else {
-          expect(
-            value(tester, 'planner-afk-estimate-note'),
-            startsWith('Conservative'),
-          );
+          expect(value(tester, 'planner-afk-safe-attempts'), '×19.291');
         }
         final inventory = controller.active.state.value.inventory;
         await capture(tester, mode.key);
         await tester.tap(find.byKey(const ValueKey('planner-afk-mode-needed')));
         await tester.pumpAndSettle();
-        expect(value(tester, 'planner-afk-reserved-weight'), '100 LT');
+        expect(
+          find.byKey(const ValueKey('planner-afk-reserved-weight')),
+          findsNothing,
+        );
+        await capture(tester, '${mode.key}-needed');
         await tester.tap(find.byKey(const ValueKey('planner-afk-close')));
         await tester.pumpAndSettle();
+        if (mode == CraftMode.alchemy) {
+          final recipe = controller.active.state.value.target;
+          final toggle = find.byKey(ValueKey('P09:$recipe'));
+          final card = find.byWidgetPredicate(
+            (w) => w is AppSurface && w.semanticLabel == '$recipe craft step',
+          );
+          await tester.ensureVisible(toggle);
+          expect(
+            find.descendant(of: card, matching: find.text('Batch total')),
+            findsOneWidget,
+          );
+          await capture(tester, 'craft-queue', region: card);
+          await tester.tap(toggle);
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(of: card, matching: find.text('Batch total')),
+            findsNothing,
+          );
+        }
         expect(controller.active.state.value.inventory, inventory);
         expect(tester.takeException(), isNull);
         await controller.dispose();
       },
     );
   }
+
+  testWidgets(
+    'large text in a narrow batch keeps all ingredients and actions reachable',
+    (tester) async {
+      final controller = await pumpPlan(
+        tester,
+        mode: CraftMode.alchemy,
+        size: const Size(1200, 752),
+        scale: 1.7,
+      );
+      // Keep the desktop queue at its normal size while exercising the same
+      // opened panel inside a small overlay, including a large font setting.
+      final panel = tester.widget(
+        find.byWidgetPredicate(
+          (w) => w.runtimeType.toString() == '_AfkLoadCard',
+        ),
+      );
+      final spec = SakuraNightGardenSpec.theme;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: spec.materialTheme(),
+          home: ThemeSpecScope(
+            spec: spec,
+            child: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.7)),
+              child: Scaffold(
+                body: Align(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(
+                      maxWidth: 400,
+                      maxHeight: 470,
+                    ),
+                    child: panel,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final split = find.byKey(const ValueKey('planner-afk-split'));
+      final done = find.byKey(const ValueKey('planner-afk-complete-round'));
+      expect(tester.getSize(split).width, lessThanOrEqualTo(540));
+      expect(tester.getSize(split).height, lessThanOrEqualTo(640));
+      expect(find.text('1 each'), findsWidgets);
+      final close = find.byKey(const ValueKey('planner-afk-close'));
+      final originalClose = tester.getRect(close);
+      final element = tester.element(done);
+      await Scrollable.of(
+        element,
+      ).position.ensureVisible(element.findRenderObject()!);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(split).contains(tester.getCenter(done)), isTrue);
+      expect(tester.getRect(close), originalClose);
+      expect(tester.takeException(), isNull);
+      await controller.dispose();
+    },
+  );
 
   for (final theme in RetainedThemeRegistry.themes) {
     for (final scale in [1.0, 1.5, 2.0]) {
@@ -111,7 +181,10 @@ void main() {
           find.byKey(const ValueKey('planner-afk-split')),
         );
         final maximum = find.byKey(const ValueKey('planner-afk-mode-maximum'));
-        final label = find.descendant(of: maximum, matching: find.text('Max'));
+        final label = find.descendant(
+          of: maximum,
+          matching: find.text('Max weight'),
+        );
         expect(label, findsOneWidget);
         final buttonRect = tester.getRect(maximum);
         final labelRect = tester.getRect(label);
@@ -127,20 +200,17 @@ void main() {
               .didExceedMaxLines,
           isFalse,
         );
-        final headingCenter = heading.center.dy;
-        for (final key in ['planner-afk-edit-profile', 'planner-afk-close']) {
-          expect(
-            tester.getCenter(find.byKey(ValueKey(key))).dy,
-            closeTo(headingCenter, 1),
-          );
-        }
-        expect(find.text('One full batch'), findsOneWidget);
+        final close = tester.getRect(
+          find.byKey(const ValueKey('planner-afk-close')),
+        );
+        expect(close.bottom, lessThan(heading.top));
+        expect(
+          find.byKey(const ValueKey('planner-afk-estimate-note')),
+          findsNothing,
+        );
         await capture(tester, 'batch-${theme.id}-$scale');
         for (final key in [
-          'planner-afk-progress-copy',
-          'planner-afk-total-weight',
-          'planner-afk-expected-weight',
-          'planner-afk-reserved-weight',
+          'planner-afk-safe-attempts',
           'planner-afk-close',
           'planner-afk-complete-round',
         ]) {
@@ -319,7 +389,7 @@ Future<PlannerApplicationController> pumpPlan(
   return controller;
 }
 
-Future<void> capture(WidgetTester tester, String name) async {
+Future<void> capture(WidgetTester tester, String name, {Finder? region}) async {
   final folder = Platform.environment['BSL_AFK_CAPTURE_DIR'];
   if (folder == null) return;
   for (final element in find.byType(Image).evaluate()) {
@@ -332,7 +402,7 @@ Future<void> capture(WidgetTester tester, String name) async {
     find.byKey(const ValueKey('afk-capture')),
   );
   final rect = tester
-      .getRect(find.byKey(const ValueKey('planner-afk-split')))
+      .getRect(region ?? find.byKey(const ValueKey('planner-afk-split')))
       .shift(-tester.getTopLeft(find.byKey(const ValueKey('afk-capture'))));
   final layer = boundary.debugLayer! as OffsetLayer;
   await tester.runAsync(() async {

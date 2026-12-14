@@ -177,11 +177,12 @@ void main() {
         of: find.byKey(const ValueKey('resource-map-field-desk')),
         matching: find.byType(BackdropFilter),
       );
-      expect(glass, findsOneWidget);
-      expect(
-        tester.getRect(glass),
-        tester.getRect(find.byKey(const ValueKey('resource-map-field-desk'))),
-      );
+      expect(glass, findsNWidgets(2));
+      final navigation = tester.getRect(glass.first);
+      final tools = tester.getRect(glass.last);
+      expect(navigation.bottom, lessThan(tools.top));
+      expect(tools.left, navigation.left + 12);
+      expect(tools.right, navigation.right - 12);
       expect(tester.takeException(), isNull);
       frames.capture('first-settled');
       final settled = frames.byName('first-settled');

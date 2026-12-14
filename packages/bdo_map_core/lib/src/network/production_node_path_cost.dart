@@ -1,6 +1,9 @@
 import 'dart:collection';
 
 import '../model/resource_map_data.dart';
+import 'node_network_models.dart';
+
+part 'material_route_preview.dart';
 
 /// Severity of a production-node path diagnostic.
 enum BdoProductionNodePathDiagnosticSeverity { warning, error }

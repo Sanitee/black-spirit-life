@@ -9,6 +9,7 @@ import 'package:bdo_gathering_companion/domain/models.dart';
 import 'package:bdo_gathering_companion/src/services/gathering_market_service.dart';
 import 'package:bdo_gathering_companion/src/ui/field_guide.dart';
 import 'package:bdo_gathering_companion/src/ui/theme.dart';
+import 'package:bdo_gathering_companion/src/widgets/spot_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +84,78 @@ void main() {
     catalog = await Catalog.load();
     expect(catalog.bairogCalculatorData, isNotNull);
   });
+
+  testWidgets(
+    'search matches materials and places and keeps unranked dairy spots visible',
+    (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(1360, 900);
+      addTearDown(tester.view.reset);
+      await HttpOverrides.runZoned(() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: companionTheme(),
+            home: Scaffold(
+              body: FieldGuide(
+                catalog: catalog,
+                bairogCalculatorData: catalog.bairogCalculatorData,
+                bairogSettings: const BairogCalculatorSettings(),
+                marketOrderBookLoader:
+                    (items, {includePreorders = false}) async => {
+                      for (final id in items.keys)
+                        id: GatheringMarketQuote(
+                          itemId: int.parse(id),
+                          price: 10000,
+                          stock: 3,
+                          preorders: includePreorders ? 4 : null,
+                          fetchedAt: DateTime.now().toUtc(),
+                        ),
+                    },
+                onUse: (_) {},
+              ),
+            ),
+          ),
+        );
+        Finder key(String name) => find.byKey(ValueKey(name));
+        Future<void> search(String query) async {
+          await tester.enterText(key('spot-search'), query);
+          await tester.pumpAndSettle();
+        }
+
+        await tester.pumpAndSettle();
+        for (final name in ['Tiger Blood', 'Bear Blood']) {
+          await search(name);
+          expect(key('spot-card-loml-sniper-preserve'), findsOneWidget);
+          expect(find.text(name), findsWidgets);
+        }
+        await search('grana milk');
+        expect(key('spot-card-dairy-cow-1623'), findsOneWidget);
+        await search('Milk');
+        expect(
+          tester.widget<SpotMap>(find.byType(SpotMap)).spots,
+          hasLength(6),
+        );
+        for (final mode in ['profit', 'demand']) {
+          await tester.tap(key('spot-filter-compact-control'));
+          await tester.pumpAndSettle();
+          await tester.ensureVisible(key('spot-ranking-$mode'));
+          await tester.tap(key('spot-ranking-$mode'));
+          await tester.pumpAndSettle();
+          await tester.tap(key('spot-filter-compact-control'));
+          await tester.pumpAndSettle();
+          await search('Milk');
+          expect(
+            find.text('Matching spots · No hourly estimate'),
+            findsOneWidget,
+          );
+          expect(key('spot-card-dairy-cow-65'), findsOneWidget);
+          await search('Snake Meat');
+          expect(key('spot-route-48'), findsOneWidget);
+        }
+        await tester.pumpWidget(const SizedBox.shrink());
+      }, createHttpClient: (_) => _OfflineTiles._());
+    },
+  );
 
   testWidgets(
     'finder uses unblurred glass and retains its lazy floating list',

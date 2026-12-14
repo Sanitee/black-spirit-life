@@ -33,13 +33,16 @@ void main() {
 
   test('loads the scoped November CP correction over the attributed map', () {
     expect(dataset.manifest.schemaVersion, 1);
-    expect(dataset.manifest.datasetVersion, '2026.11.03-reviewed-map-v12');
+    expect(
+      dataset.manifest.datasetVersion,
+      '2026.12.14-reviewed-gathering-locations',
+    );
     expect(dataset.manifest.provenance, isNotEmpty);
     expect(dataset.workerNodes.length, 1050);
-    expect(dataset.resources.length, 358);
+    expect(dataset.resources.length, 452);
     expect(dataset.gatheringSpots, hasLength(23));
-    expect(dataset.gatheringPoints, hasLength(13315));
-    expect(dataset.fieldSources, hasLength(40));
+    expect(dataset.gatheringPoints, hasLength(21662));
+    expect(dataset.fieldSources, hasLength(173));
     expect(dataset.vendorNpcs, hasLength(266));
     expect(dataset.vendorListings, hasLength(1243));
     expect(
@@ -188,14 +191,87 @@ void main() {
     expect(outside, isEmpty);
   });
 
+  test(
+    'ore deposits resolve to the raw ore and its shard at the same sites',
+    () {
+      final unique = <String>{};
+      for (final (target, ore, shard) in const [
+        (10055, 4203, 4257),
+        (10063, 4201, 4251),
+        (10149, 4008, 4078),
+        (10150, 4009, 4081),
+      ]) {
+        final id = 'field-source:reviewed-gatherable-$target';
+        final points = dataset.gatheringPointsForFieldSource(id);
+        expect(points, hasLength(64));
+        final expected = {'item:$ore', 'item:$shard'};
+        expect(
+          dataset.fieldSourcesById[id]!.products
+              .map((p) => p.resourceId)
+              .toSet(),
+          expected,
+        );
+        for (final point in points) {
+          expect(point.resourceIds.toSet(), expected);
+          expect(unique.add(point.id), isTrue);
+        }
+        for (final resource in expected) {
+          expect(
+            dataset.gatheringPointsForResource(resource),
+            containsAll(points),
+          );
+        }
+      }
+      expect(unique, hasLength(256));
+    },
+  );
+
+  test(
+    'sap and essence use the spirit-laden trees and field materials retain workers',
+    () {
+      for (final key in ['item:5025', 'item:821259']) {
+        final trees = dataset.gatheringPointsForResource(key);
+        expect(trees, hasLength(64));
+        expect(
+          trees.every((p) => p.target == 'Spirit-laden Caphras Tree'),
+          isTrue,
+        );
+      }
+      for (final id in [
+        820102,
+        820101,
+        820108,
+        820110,
+        820113,
+        820107,
+        820136,
+        4204,
+      ]) {
+        expect(dataset.hasWorkerSource('item:$id'), isTrue);
+        expect(dataset.gatheringPointsForResource('item:$id'), hasLength(64));
+      }
+      expect(dataset.gatheringPointsForResource('item:8215'), hasLength(128));
+      for (final id in [820109, 820145]) {
+        expect(dataset.gatheringPointsForResource('item:$id'), hasLength(64));
+      }
+      expect(dataset.gatheringPointsForResource('item:5420'), hasLength(158));
+      expect(
+        dataset
+            .gatheringPointsForResource('item:5420')
+            .where((p) => p.location.z > 900000),
+        hasLength(62),
+      );
+    },
+  );
+
   test('loads the curated resource sections with stable totals', () {
     const expectedCounts = <BdoResourceSection, int>{
-      BdoResourceSection.plantsWood: 123,
-      BdoResourceSection.oresMinerals: 58,
+      BdoResourceSection.plantsWood: 155,
+      BdoResourceSection.oresMinerals: 78,
       BdoResourceSection.meat: 18,
-      BdoResourceSection.bloodHides: 30,
-      BdoResourceSection.mushrooms: 27,
-      BdoResourceSection.seafoodMarine: 57,
+      BdoResourceSection.bloodHides: 56,
+      BdoResourceSection.mushrooms: 39,
+      BdoResourceSection.seafoodMarine: 61,
       BdoResourceSection.other: 45,
     };
 
@@ -294,7 +370,7 @@ void main() {
     );
 
     expect(dataset.hasWorkerSource('item:7003'), isTrue);
-    expect(dataset.hasMappedManualSource('item:7003'), isFalse);
+    expect(dataset.hasMappedManualSource('item:7003'), isTrue);
     expect(dataset.hasWorkerSource('item:7922'), isFalse);
     expect(dataset.hasMappedManualSource('item:7922'), isTrue);
     expect(dataset.hasWorkerSource('item:821255'), isFalse);
@@ -1154,7 +1230,7 @@ void main() {
       ...scorpionMeat,
       ...lambMeat,
     }, hasLength(2200));
-    expect(dataset.gatheringPointsById, hasLength(13315));
+    expect(dataset.gatheringPointsById, hasLength(21662));
     expect(
       dataset.gatheringPoints
           .map(
@@ -1267,6 +1343,10 @@ void main() {
       final resource = dataset.resourcesById[entry.key]!;
       final points = dataset
           .gatheringPointsForResource(entry.key)
+          .where(
+            (point) =>
+                point.provenanceId == 'somethinglovely-mit-gathering-points',
+          )
           .toList(growable: false);
       expect(
         resource.acquisitionModes,
@@ -1597,13 +1677,18 @@ void main() {
       );
     }
 
-    expect(dataset.gatheringPointsForResource('item:4605'), hasLength(3445));
+    expect(dataset.gatheringPointsForResource('item:4605'), hasLength(3573));
     expect(
       dataset
           .fieldSourcesForResource('item:4605')
           .map((source) => source.id)
           .toSet(),
-      <String>{...expectedCounts.keys, 'field-source:thuja-tree'},
+      <String>{
+        ...expectedCounts.keys,
+        'field-source:thuja-tree',
+        'field-source:reviewed-gatherable-10978',
+        'field-source:reviewed-gatherable-10933',
+      },
     );
     expect(
       dataset.fieldSourcesById['field-source:thuja-tree']!.products
@@ -1722,21 +1807,17 @@ void main() {
     expect(everlasting.products.single.resourceId, 'item:5406');
     expect(everlasting.products.single.method, 'Gather');
     expect(everlasting.products.single.tool, 'Bare Hands or Hoe');
-    expect(dataset.gatheringPointsForResource('item:5406'), hasLength(112));
+    expect(dataset.gatheringPointsForResource('item:5406'), hasLength(176));
 
-    for (final excludedResourceId in <String>{
-      'item:5402', // Silver Azalea: vendor/worker alternatives.
-      'item:5007', // Monk's Branch: worker-node output.
-    }) {
+    // The November field review added these alongside their other sources.
+    for (final entry in const {
+      'item:5402': 'Silver Azalea',
+      'item:5007': 'Ash Tree',
+    }.entries) {
+      expect(dataset.gatheringPointsForResource(entry.key), hasLength(64));
       expect(
-        dataset.gatheringPointsForResource(excludedResourceId),
-        isEmpty,
-        reason: excludedResourceId,
-      );
-      expect(
-        dataset.fieldSourcesForResource(excludedResourceId),
-        isEmpty,
-        reason: excludedResourceId,
+        dataset.fieldSourcesForResource(entry.key).single.name,
+        entry.value,
       );
     }
   });
@@ -1959,7 +2040,13 @@ void main() {
     expect(source.category, 'Coastal gathering');
     expect(source.summary, contains('shore and land targets'));
     expect(source.note, contains('separate from nearby Oyster'));
-    expect(source.products, hasLength(9));
+    expect(source.products, hasLength(10));
+    expect(
+      source.products
+          .singleWhere((p) => p.method == 'Sniper hunting')
+          .resourceId,
+      'item:821255',
+    );
     expect(
       source.products
           .where((product) => product.method == 'Defeat and mine')

@@ -459,13 +459,14 @@ void _applyBloodGroupSubstitutes(
 ///
 /// A Worth value says how many units of the group's basic ingredient one unit
 /// replaces. The original ingredient can itself have Worth greater than one,
-/// so the relative amount is:
+/// so an item-specific relative amount is:
 ///
 /// `ceil(recipe quantity * original Worth / selected Worth)`
+/// Ordinary members of a recipe's fruit or blood group use the group quantity.
 ///
 /// The ceiling belongs here, before the planner multiplies by craft count. If
-/// it were applied after multiplication, ten crafts needing seven Wolf Blood
-/// could incorrectly use 35 Flamingo Blood instead of four per craft (40).
+/// an alternative replaces two units and a craft needs five, ten crafts
+/// require thirty of the alternative.
 void _applySubstituteWorthRules(
   Map<String, Recipe> recipes,
   Object? groupsValue,
@@ -545,9 +546,13 @@ void _applySubstituteWorthRules(
         }
         if (explicitRatio != null) continue;
 
-        final requiredPerCraft =
-            (ingredient.quantity * originalWorth / selectedWorth)
-                .ceilToDouble();
+        // The recipe already counts ordinary fruit and blood in interchangeable
+        // units. Pricing or renaming the first option must not rescale the slot.
+        final standardGroup = _ordinaryQuantityGroups.contains(
+          groupByItem[foldedIngredient],
+        );
+        final ratio = standardGroup ? 1.0 : originalWorth / selectedWorth;
+        final requiredPerCraft = (ingredient.quantity * ratio).ceilToDouble();
         ratios[option] = requiredPerCraft / ingredient.quantity;
         ingredientChanged = true;
       }
@@ -627,6 +632,17 @@ void _applySubstituteWorthRules(
     );
   }
 }
+
+// Normal fruit and animal blood groups in the cooking and alchemy recipe
+// catalog. Higher-quality ingredients and exact Processing inputs are separate.
+const _ordinaryQuantityGroups = {
+  'Fruit Group 6007',
+  'Blood Group 1',
+  'Blood Group 2',
+  'Blood Group 3',
+  'Blood Group 4',
+  'Blood Group 5',
+};
 
 void _ensureQualityAlternatives(
   Map<String, Recipe> items,

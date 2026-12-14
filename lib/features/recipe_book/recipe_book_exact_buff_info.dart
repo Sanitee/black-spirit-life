@@ -96,6 +96,12 @@ final Map<String, ExactBuffInfo> exactBuffInfoByName = <String, ExactBuffInfo>{
     duration: '60 min',
     cooldown: '10 sec',
   ),
+  'blessing of mystic beasts - life skill mastery': ExactBuffInfo(
+    title: 'Blessing of Mystic Beasts - Life Skill Mastery',
+    effects: <String>['Life Skill Mastery +100'],
+    duration: '60 min',
+    cooldown: '10 sec',
+  ),
   'blessing of mystic beasts - max hp': ExactBuffInfo(
     title: 'Blessing of Mystic Beasts - Max HP',
     effects: <String>['Max HP +100'],

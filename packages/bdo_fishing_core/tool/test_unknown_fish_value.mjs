@@ -45,7 +45,7 @@ equal('sessionCatches({items:[{itemId:2,count:1,unitPrice:null}]})[0].price',0);
 equal('sessionCatches({items:[{itemId:2,count:1}]})[0].price',999);
 run('renderReview()');
 equal('els.reviewValue.textContent','Unknown');
-equal('els.reviewValue.title','3 fish without prices');
+equal('els.reviewValue.ariaDescription','3 fish without prices');
 equal('els.reviewCount.textContent','5');
 run('renderJournal()');
 includes('els.journalSummary.innerHTML','3 fish without prices');

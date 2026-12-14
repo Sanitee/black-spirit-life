@@ -449,9 +449,9 @@ void main() {
     ]);
     expect(clownBlood.substituteRatios, <String, double>{
       'Wolf Blood': 1,
-      'Flamingo Blood': 0.5,
+      'Flamingo Blood': 1,
       'Rhino Blood': 1,
-      'Cheetah Dragon Blood': 0.5,
+      'Cheetah Dragon Blood': 1,
     });
 
     Ingredient ingredient(String recipeName, String ingredientName) =>
@@ -460,29 +460,26 @@ void main() {
         );
 
     final resistance = ingredient('Elixir of Resistance', 'Wolf Blood');
-    expect(
-      resistance.substituteRatios['Flamingo Blood'],
-      closeTo(4 / 7, 0.0000001),
-    );
+    expect(resistance.substituteRatios['Flamingo Blood'], 1);
     final antidote = ingredient('Antidote Elixir', 'Deer Blood');
-    expect(antidote.substituteRatios['Pig Blood'], 2);
+    expect(antidote.substituteRatios['Pig Blood'], 1);
 
     final energy = ingredient('Elixir of Energy', 'Fox Blood');
     expect(energy.options, contains('Monkey Blood'));
-    expect(energy.substituteRatios['Weasel Blood'], 0.5);
+    expect(energy.substituteRatios['Weasel Blood'], 1);
     expect(energy.substituteRatios['Scorpion Blood'], 1);
 
     final wings = ingredient('Elixir of Wings', 'Troll Blood');
     expect(wings.options, contains('Dinosaur Blood'));
     expect(wings.options, contains('Tiger Blood'));
-    expect(wings.substituteRatios['Bear Blood'], 2);
-    expect(wings.substituteRatios['Tiger Blood'], 2);
+    expect(wings.substituteRatios['Bear Blood'], 1);
+    expect(wings.substituteRatios['Tiger Blood'], 1);
     expect(wings.substituteRatios['Dinosaur Blood'], 1);
 
     final burnRemoval = ingredient('Elixir of Burn Removal', 'Apple');
     expect(burnRemoval.quantity, 2);
     expect(burnRemoval.substituteRatios['Apple'], 1);
-    expect(burnRemoval.substituteRatios['Strawberry'], 0.5);
+    expect(burnRemoval.substituteRatios['Strawberry'], 1);
 
     final selectedResistance = assembly.engine.previewIngredientSelection(
       recipes: recipes,
@@ -502,7 +499,7 @@ void main() {
       rules: assembly.plannerRules(catalog.supportingData),
     );
     expect(selectedResistance.name, 'Flamingo Blood');
-    expect(selectedResistance.need, 4);
+    expect(selectedResistance.need, 7);
   });
 
   test('production catalog keeps the exact newer alchemy formulas', () {

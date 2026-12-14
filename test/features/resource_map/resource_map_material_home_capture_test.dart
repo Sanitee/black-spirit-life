@@ -218,19 +218,16 @@ void main() {
                     .hitTestable(),
                 findsOneWidget,
               );
-              expect(
-                tester
-                    .widget<BackdropFilter>(
-                      find.descendant(
-                        of: find.byKey(
-                          const ValueKey('resource-map-field-desk'),
-                        ),
-                        matching: find.byType(BackdropFilter),
-                      ),
-                    )
-                    .enabled,
-                step.opacity > 0 && step.opacity < 1,
+              final panes = tester.widgetList<BackdropFilter>(
+                find.descendant(
+                  of: find.byKey(const ValueKey('resource-map-field-desk')),
+                  matching: find.byType(BackdropFilter),
+                ),
               );
+              expect(panes, hasLength(2));
+              for (final pane in panes) {
+                expect(pane.enabled, step.opacity > 0 && step.opacity < 1);
+              }
               expect(tester.widget<Slider>(_opacitySlider).value, step.opacity);
               final bounds = _homeBounds(tester);
               _expectStableHomeBounds(bounds, initialBounds);

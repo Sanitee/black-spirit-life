@@ -96,7 +96,7 @@ void main() {
       (i) => i.name == 'Wolf Blood',
     );
     expect(clowns.options, contains('Flamingo Blood'));
-    expect(clowns.substituteRatios['Flamingo Blood'], .5);
+    expect(clowns.substituteRatios['Flamingo Blood'], 1);
   });
 
   test('stale saved Processing choices cannot restore inferred inputs', () {

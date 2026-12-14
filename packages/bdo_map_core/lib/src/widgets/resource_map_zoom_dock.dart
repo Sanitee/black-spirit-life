@@ -21,7 +21,41 @@ class ResourceMapZoomDock extends StatelessWidget {
   static const double sliderExtent = 126;
 
   @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: cameraController,
+    builder: (context, _) => MapZoomRail(
+      value: cameraController.camera.zoom,
+      min: cameraController.minimumZoom,
+      max: cameraController.maximumZoom,
+      onZoomChanged: onZoomChanged,
+      onReset: onShowFullWorld,
+      resetTooltip: 'Show the full world',
+    ),
+  );
+}
+
+/// Shared map controls for workspaces with different camera implementations.
+class MapZoomRail extends StatelessWidget {
+  const MapZoomRail({
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onZoomChanged,
+    required this.onReset,
+    this.resetLabel = 'Show full world',
+    this.resetTooltip,
+    super.key,
+  });
+
+  final double value, min, max;
+  final ValueChanged<double> onZoomChanged;
+  final VoidCallback onReset;
+  final String resetLabel;
+  final String? resetTooltip;
+
+  @override
   Widget build(BuildContext context) {
+    final zoom = value.clamp(min, max);
     final chrome = context.mapChrome;
     final ghost = chrome.variant == ResourceMapChromeThemeVariant.ghostLedger;
     return Semantics(
@@ -32,87 +66,64 @@ class ResourceMapZoomDock extends StatelessWidget {
         key: const ValueKey<String>('resource-map-zoom-dock-surface'),
         radius: ghost ? 8 : 12,
         child: SizedBox(
-          width: controlExtent,
+          width: ResourceMapZoomDock.controlExtent,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: <Widget>[
-              AnimatedBuilder(
-                animation: cameraController,
-                builder: (context, _) {
-                  final zoom = cameraController.camera.zoom
-                      .clamp(
-                        cameraController.minimumZoom,
-                        cameraController.maximumZoom,
-                      )
-                      .toDouble();
-                  return Semantics(
-                    label: 'Map zoom level',
-                    value: zoom.toStringAsFixed(1),
-                    increasedValue: (zoom + .5)
-                        .clamp(
-                          cameraController.minimumZoom,
-                          cameraController.maximumZoom,
-                        )
-                        .toStringAsFixed(1),
-                    decreasedValue: (zoom - .5)
-                        .clamp(
-                          cameraController.minimumZoom,
-                          cameraController.maximumZoom,
-                        )
-                        .toStringAsFixed(1),
-                    child: SizedBox(
-                      width: controlExtent,
-                      height: sliderExtent,
-                      child: RotatedBox(
-                        quarterTurns: 3,
-                        child: SliderTheme(
-                          data: SliderTheme.of(context).copyWith(
-                            trackHeight: 2,
-                            activeTrackColor: chrome.primary,
-                            inactiveTrackColor: chrome.softOutline.withValues(
-                              alpha: .72,
-                            ),
-                            thumbColor: chrome.ink,
-                            overlayColor: chrome.primary.withValues(alpha: .14),
-                            thumbShape: const RoundSliderThumbShape(
-                              enabledThumbRadius: 6,
-                              elevation: 0,
-                              pressedElevation: 0,
-                            ),
-                            overlayShape: const RoundSliderOverlayShape(
-                              overlayRadius: 15,
-                            ),
-                            showValueIndicator: ShowValueIndicator.onDrag,
-                            valueIndicatorColor: chrome.chromeRaised,
-                            valueIndicatorTextStyle: TextStyle(
-                              color: chrome.ink,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          child: Slider(
-                            key: const ValueKey<String>(
-                              'resource-map-zoom-slider',
-                            ),
-                            min: cameraController.minimumZoom,
-                            max: cameraController.maximumZoom,
-                            value: zoom,
-                            label: zoom.toStringAsFixed(1),
-                            onChanged: onZoomChanged,
-                          ),
+              Semantics(
+                label: 'Map zoom level',
+                value: zoom.toStringAsFixed(1),
+                increasedValue: (zoom + .5).clamp(min, max).toStringAsFixed(1),
+                decreasedValue: (zoom - .5).clamp(min, max).toStringAsFixed(1),
+                child: SizedBox(
+                  width: ResourceMapZoomDock.controlExtent,
+                  height: ResourceMapZoomDock.sliderExtent,
+                  child: RotatedBox(
+                    quarterTurns: 3,
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 2,
+                        activeTrackColor: chrome.primary,
+                        inactiveTrackColor: chrome.softOutline.withValues(
+                          alpha: .72,
+                        ),
+                        thumbColor: chrome.ink,
+                        overlayColor: chrome.primary.withValues(alpha: .14),
+                        thumbShape: const RoundSliderThumbShape(
+                          enabledThumbRadius: 6,
+                          elevation: 0,
+                          pressedElevation: 0,
+                        ),
+                        overlayShape: const RoundSliderOverlayShape(
+                          overlayRadius: 15,
+                        ),
+                        showValueIndicator: ShowValueIndicator.onDrag,
+                        valueIndicatorColor: chrome.chromeRaised,
+                        valueIndicatorTextStyle: TextStyle(
+                          color: chrome.ink,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
+                      child: Slider(
+                        key: const ValueKey<String>('resource-map-zoom-slider'),
+                        min: min,
+                        max: max,
+                        value: zoom,
+                        label: zoom.toStringAsFixed(1),
+                        onChanged: onZoomChanged,
+                      ),
                     ),
-                  );
-                },
+                  ),
+                ),
               ),
               const _ZoomDockDivider(),
               _ZoomDockControl(
                 key: const ValueKey<String>('resource-map-full-world'),
                 icon: Icons.public_rounded,
-                tooltip: 'Show the full world',
-                semanticLabel: 'Show full world',
-                onPressed: onShowFullWorld,
+                tooltip: resetTooltip ?? resetLabel,
+                semanticLabel: resetLabel,
+                onPressed: onReset,
               ),
             ],
           ),

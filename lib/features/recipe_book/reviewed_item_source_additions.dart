@@ -7291,6 +7291,11 @@ const _reviewedItemSourceAdditions = <int, ({String name, List<String> aliases, 
     aliases: [],
     lines: ["Central Market · When in stock"],
   ),
+  790781: (
+    name: "Blessing of Mystic Beasts - Life Skill Mastery",
+    aliases: [],
+    lines: ["Central Market · When in stock"],
+  ),
   767969: (
     name: "Blessing of Mystic Beasts - All AP",
     aliases: [],

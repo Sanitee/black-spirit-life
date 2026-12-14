@@ -287,11 +287,28 @@ class Catalog {
   List<Buff> selectedBuffs(Iterable<String> ids) =>
       buffs.where((b) => ids.contains(b.id)).toList();
 
+  late final _itemIndex = {for (final item in items) item.id: item};
+
+  late final _spotsByLoot = _indexMappedLoot();
+
+  Map<String, Spot> _indexMappedLoot() {
+    final results = <String, Spot>{};
+    for (final spot in spots.where((s) => s.mapped)) {
+      for (final method in spot.methodIds) {
+        for (final item in lootForSpot(spot, method)) {
+          results.putIfAbsent(item.name.toLowerCase(), () => spot);
+        }
+      }
+    }
+    return results;
+  }
+
+  Spot? spotForLoot(String name) => _spotsByLoot[name.toLowerCase()];
+
   /// Verified drops for this activity. Group labels without item identities are
   /// deliberately excluded; unexpected drops can still be entered manually.
   List<GameItem> lootForSpot(Spot? spot, String methodId) {
     if (spot == null || !spot.methodIds.contains(methodId)) return const [];
-    final itemIndex = {for (final item in items) item.id: item};
     final result = <String, GameItem>{};
     for (final material in [...spot.materials, ...commonLoot]) {
       if (!strings(material['methodIds']).contains(methodId) ||
@@ -301,7 +318,7 @@ class Catalog {
       final id = textOf(material, 'itemId');
       if (id.isEmpty || result.containsKey(id)) continue;
       final item =
-          itemIndex[id] ??
+          _itemIndex[id] ??
           GameItem({
             'id': id,
             'name': textOf(material, 'name'),

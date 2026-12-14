@@ -73,6 +73,12 @@ void main() {
   test('spot identities use material art or original hunting portraits', () {
     final expected = {
       'stillcoral-rusalka-mining': 'assets/icons/items/821255.webp',
+      'terminus-khalk-gargoyle': 'assets/icons/items/6360.webp',
+      'valencia-female-elephant': 'assets/icons/items/6026.webp',
+      'kamasylvia-wild-feather-wolves': 'assets/icons/items/6021.webp',
+      'winter-wildlife': 'assets/icons/items/7954.webp',
+      'narcion-rawr-rawr': 'assets/icons/items/820017.webp',
+      'ocean-blue-whale': 'assets/icons/items/9726.webp',
       'edania-marble-bunnygirl-guide': 'assets/icons/items/4016.webp',
       'edania-basalt-magnetite-bunnygirl-guide': 'assets/icons/items/4017.webp',
     };
@@ -80,8 +86,7 @@ void main() {
       expect(spot.icon, isNot(contains('/tools/')), reason: spot.id);
       if (expected.containsKey(spot.id)) {
         expect(spot.icon, expected[spot.id]);
-      }
-      if (spot.methodIds.any(['hunting', 'sniper'].contains)) {
+      } else if (spot.methodIds.any(['hunting', 'sniper'].contains)) {
         expect(spot.icon, startsWith('assets/icons/spots/'), reason: spot.id);
       }
     }
@@ -868,16 +873,11 @@ void main() {
         expect(wolf.nodeName, 'Imp Cave');
         for (final spot in catalog.spots) {
           expect(spot.displayName.trim(), isNotEmpty, reason: spot.id);
-          if (const {
-            'edania-marble-bunnygirl-guide',
-            'edania-basalt-magnetite-bunnygirl-guide',
-          }.contains(spot.id)) {
-            // Creator descriptions establish the region, not a named map node.
-            expect(spot.nodeName, isEmpty, reason: spot.id);
-            expect(spot.x, isNull, reason: spot.id);
-            expect(spot.z, isNull, reason: spot.id);
-          } else {
-            expect(spot.nodeName.trim(), isNotEmpty, reason: spot.id);
+          expect(spot.nodeName.trim(), isNotEmpty, reason: spot.id);
+          if (!spot.mapped) {
+            expect(spot.mapPrecision, 'unmapped');
+            expect(spot.x, isNull);
+            expect(spot.z, isNull);
           }
         }
         final animals = objectList(rawSpots['spots'])
@@ -1142,8 +1142,14 @@ void main() {
           paths.add(raw['icon'] as String);
         }
         for (final raw in objectList(rawSpots['methods'])) {
-          expect(raw['toolItemId'], isA<int>());
-          expect(textOf(raw, 'toolName'), isNotEmpty);
+          if (raw['id'] == 'milking') {
+            // Milking is an interaction. Its artwork is the Milk item.
+            expect(raw['toolItemId'], isNull);
+            expect(raw['icon'], 'assets/icons/items/9065.webp');
+          } else {
+            expect(raw['toolItemId'], isA<int>());
+            expect(textOf(raw, 'toolName'), isNotEmpty);
+          }
           paths.add(raw['icon'] as String);
           if (raw['secondaryToolIcon'] case final String path) paths.add(path);
         }

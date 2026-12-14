@@ -126,6 +126,56 @@ void main() {
         find.byKey(const ValueKey('spot-search')),
       );
       final controller = input.controller;
+      final finder = find.byKey(const ValueKey('gathering-spots-glass'));
+      final rail = find.byKey(const ValueKey('resource-map-zoom-slider'));
+      final footer = find.byKey(const ValueKey('resource-map-tools-glass'));
+      expect(finder, findsOneWidget);
+      expect(footer, findsOneWidget);
+      expect(rail, findsOneWidget);
+      final wolf = find.byKey(const ValueKey('spot-card-imp-cave-wolves'));
+      await tester.ensureVisible(wolf);
+      await tester.pumpAndSettle();
+      tester.widget<Slider>(rail).onChanged!(4.25);
+      await tester.pumpAndSettle();
+      final oldZoom = tester.widget<Slider>(rail).value;
+      await tester.tap(wolf);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 180));
+      expect(tester.widget<Slider>(rail).value, inExclusiveRange(oldZoom, 6.1));
+      await tester.pumpAndSettle();
+      expect(tester.state(find.byType(SpotMap).first), same(mapState));
+      expect(
+        find.byKey(const ValueKey('spot-detail-imp-cave-wolves')),
+        findsOneWidget,
+      );
+      expect(tester.widget<Slider>(rail).value, closeTo(6.1, .001));
+      expect(change, findsOneWidget);
+      theme.value = themes['forest']!;
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(rail).value, closeTo(6.1, .001));
+      await tester.tap(change);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Slider>(rail).value, closeTo(oldZoom, .001));
+      expect(wolf, findsOneWidget);
+      expect(controller!.text, 'Wolf');
+      await tester.tap(find.byKey(const ValueKey('close-gathering-spots')));
+      await tester.pumpAndSettle();
+      expect(finder, findsNothing);
+      expect(footer, findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('gathering-toggle-spots')));
+      await tester.pumpAndSettle();
+      expect(finder, findsOneWidget);
+      expect(controller.text, 'Wolf');
+      expect(tester.state(find.byType(SpotMap).first), same(mapState));
+      tester.view.physicalSize = const Size(1100, 540);
+      await tester.pumpAndSettle();
+      final filters = find.byKey(const ValueKey('spot-filter-compact-control'));
+      await tester.tap(filters);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.tap(filters);
+      tester.view.physicalSize = const Size(1563, 950);
+      await tester.pumpAndSettle();
       for (final selected in [
         themes['ledger']!,
         themes['forest']!,

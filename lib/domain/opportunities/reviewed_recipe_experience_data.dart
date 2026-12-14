@@ -4,7 +4,7 @@
 part of 'recipe_experience.dart';
 
 const _reviewedRecipeExperienceReferences = <String, RecipeExperience>{
-  "alchemy|defense elixir|39db8f9acafffd5e625c7114ac1dc2614355c925e9345b7855a92c8eafa0a247":
+  "alchemy|defense elixir|f9f07b7a2a5cd3c348b19f087b23162e921bbc941149fdbf7ab3366d02cb549c":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -36,7 +36,7 @@ const _reviewedRecipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/218/ reviewed=2026-11-02",
       ),
-  "cooking|soft bread|9461f191257cdb1d06944db1acdae42489665ec9358acc04576e45125dd8801d":
+  "cooking|soft bread|07f79c3985cf6a3c422e35956a9239c4632b3d1395f88f25bd6ba9e40db04de0":
       RecipeExperience(
         value: 400.0,
         estimated: false,

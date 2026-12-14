@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
+import 'app_tooltip.dart';
 import 'app_vector_glyph.dart';
 
 /// A compact, visible substitute action shared by item and recipe rows.
@@ -30,7 +31,7 @@ class AppSubstituteButton extends StatelessWidget {
         button: true,
         selected: selected,
         enabled: onPressed != null,
-        child: IconButton(
+        child: QuietIconButton(
           onPressed: onPressed,
           focusNode: focusNode,
           padding: const EdgeInsets.all(6),

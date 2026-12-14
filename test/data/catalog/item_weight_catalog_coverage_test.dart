@@ -65,7 +65,7 @@ void main() {
       // Exact retired-boss/legacy availability gates also remove their exclusive
       // consumers. The complete remaining graph must still have known weights;
       // the historical weight records below must remain present.
-      expect(requiredNames, hasLength(1606));
+      expect(requiredNames, hasLength(1616));
       for (final entry in const {
         'Black Magic Crystal - Harphia': '15628',
         'Black Magic Crystal - Cobelinus': '15629',
@@ -119,8 +119,8 @@ void main() {
       );
       // Insectivore Plant Root and bound Khan's Dim Magic now have their own
       // reviewed identities rather than inferred aliases or missing weights.
-      expect(rules.itemWeightIds, hasLength(1760));
-      expect(rules.itemWeightsLtById, hasLength(1759));
+      expect(rules.itemWeightIds, hasLength(1770));
+      expect(rules.itemWeightsLtById, hasLength(1769));
       expect(rules.itemWeightIdFor("Khan's Dim Magic"), '45517');
       expect(rules.itemWeightLtFor("Khan's Dim Magic"), 0.1);
       for (final entry in const {

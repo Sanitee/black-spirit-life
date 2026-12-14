@@ -37,32 +37,35 @@ class NpcSourceMarker extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => AppTooltip(
-    // Explicitly requested for NPC vendors; all other badges stay quiet.
-    approvedHover: true,
-    waitDuration: const Duration(seconds: 1),
-    exitDuration: Duration.zero,
-    message: vendorHint ?? 'NPC vendor',
-    child: Semantics(
-      label: vendorHint ?? 'Available from an NPC',
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AvailabilityGameIcon(
-            artwork: AvailabilityArtwork.npc,
-            size: 14,
-            color: context.visualTheme.palette.textMuted,
-          ),
-          const SizedBox(width: 4),
-          Text(
-            'NPC',
-            key: textKey,
-            style: _style(context),
-            maxLines: 1,
-            softWrap: false,
-          ),
-        ],
+  Widget build(BuildContext context) => TooltipVisibility(
+    visible: vendorHint != null,
+    child: AppTooltip(
+      // Explicitly requested for NPC vendors; all other badges stay quiet.
+      approvedHover: true,
+      waitDuration: const Duration(seconds: 1),
+      exitDuration: Duration.zero,
+      message: vendorHint ?? 'NPC vendor',
+      child: Semantics(
+        label: vendorHint ?? 'Available from an NPC',
+        excludeSemantics: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AvailabilityGameIcon(
+              artwork: AvailabilityArtwork.npc,
+              size: 14,
+              color: context.visualTheme.palette.textMuted,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              'NPC',
+              key: textKey,
+              style: _style(context),
+              maxLines: 1,
+              softWrap: false,
+            ),
+          ],
+        ),
       ),
     ),
   );

@@ -45,6 +45,46 @@ void main() {
     },
   );
 
+  test(
+    'the complete coral source and tree distinction survive item formatting',
+    () {
+      List<String> notes(String name, String id, String source) =>
+          withPlainItemInformation(
+            RecipeBookItemInfo(
+              title: name,
+              kind: 'Material',
+              summary: '',
+              acquisitionNotes: [if (source.isNotEmpty) source],
+            ),
+            itemId: id,
+          ).acquisitionNotes;
+      for (final source in [
+        'Gather after defeating Coral Stoneback Crabs in Edania.',
+        '',
+      ]) {
+        final result = notes("Rusalka's Coral", '821255', source).join(' ');
+        expect(result, contains('Sensitive Coral Stoneback Crab'));
+        expect(result, contains('sniper hunting'));
+      }
+      expect(
+        notes(
+          'Caphras Tree Sap',
+          '5025',
+          'Collect it from Caphras Tree.',
+        ).join(' '),
+        contains('Spirit-laden'),
+      );
+      expect(
+        notes(
+          'Caphras Essence',
+          '821259',
+          'Obtain it at a low chance by lumbering Caphras Trees or collecting their sap.',
+        ).join(' '),
+        contains('Spirit-laden'),
+      );
+    },
+  );
+
   test('location wording is idempotent and preserves custom instructions', () {
     for (final entry in reviewedGatheringLocations.entries) {
       final row = entry.value;

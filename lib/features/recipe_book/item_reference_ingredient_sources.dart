@@ -16,7 +16,7 @@ List<RecipeBookIngredientChoice> _referenceChoices(
         : [
             _FormulaAlternative(
               name: ingredient.name,
-              quantity: ingredient.quantity,
+              quantity: ingredient.unitsPerCraft(ingredient.name),
             ),
             ..._formulaAlternatives(ingredient, recipes: controller.recipes),
           ];

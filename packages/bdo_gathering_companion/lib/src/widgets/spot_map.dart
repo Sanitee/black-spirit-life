@@ -22,6 +22,7 @@ class SpotMap extends StatefulWidget {
     this.onSelect,
     this.nodes = const [],
     this.overview = false,
+    this.mainlandOverview = false,
     this.onExpand,
     this.preview = false,
     this.viewInsets = EdgeInsets.zero,
@@ -33,6 +34,7 @@ class SpotMap extends StatefulWidget {
   final ValueChanged<Spot>? onSelect;
   final List<WorldNode> nodes;
   final bool overview;
+  final bool mainlandOverview;
   final VoidCallback? onExpand;
 
   /// Passive location artwork for the chosen-spot header. No map controls,
@@ -47,7 +49,49 @@ class SpotMap extends StatefulWidget {
   State<SpotMap> createState() => _SpotMapState();
 }
 
-class _SpotMapState extends State<SpotMap> {
+class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
+  static const _minZoom = -1.0, _maxZoom = 8.2;
+  late final _flight = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 430),
+  )..addListener(_tickFlight);
+  late Offset _fromCenter, _toCenter;
+  late double _fromZoom, _toZoom;
+  (Offset, double, bool)? _returnView;
+
+  bool get _inDesk =>
+      widget.viewInsets.left > 0 &&
+      widget.locationPoints.isEmpty &&
+      !widget.preview &&
+      GatheringMapFrame.maybeOf(context) != null;
+
+  void _tickFlight() {
+    final t = Curves.easeInOutCubic.transform(_flight.value);
+    setState(() {
+      _center = Offset.lerp(_fromCenter, _toCenter, t)!;
+      _zoom = _fromZoom + (_toZoom - _fromZoom) * t;
+    });
+  }
+
+  void _moveTo(Offset center, double zoom, {bool fit = false}) {
+    _flight.stop();
+    _needsFit = false;
+    _autoFit = fit;
+    if (!_inDesk ||
+        _size.isEmpty ||
+        MediaQuery.disableAnimationsOf(context) ||
+        (_center == center && _zoom == zoom)) {
+      _center = center;
+      _zoom = zoom;
+      return;
+    }
+    _fromCenter = _center;
+    _fromZoom = _zoom;
+    _toCenter = center;
+    _toZoom = zoom;
+    _flight.forward(from: 0);
+  }
+
   Offset _center = Offset.zero;
   double _zoom = 3;
   Size _size = Size.zero;
@@ -100,11 +144,31 @@ class _SpotMapState extends State<SpotMap> {
     if (oldWidget.locationPoints != widget.locationPoints) {
       _needsFit = _autoFit = true;
     }
+    final filterChanged =
+        widget.overview &&
+        (oldWidget.mainlandOverview != widget.mainlandOverview ||
+            oldWidget.spots.map((s) => s.id).join('|') !=
+                widget.spots.map((s) => s.id).join('|'));
     if (oldWidget.selected?.id != widget.selected?.id) {
-      _focus();
-    } else if (widget.overview &&
-        oldWidget.spots.map((s) => s.id).join('|') !=
-            widget.spots.map((s) => s.id).join('|')) {
+      final target = widget.selected;
+      final previous = _returnView;
+      if (_inDesk && target != null) {
+        if (oldWidget.overview) _returnView = (_center, _zoom, _autoFit);
+        if (target.mapped) {
+          _moveTo(Offset(target.x!, -target.z!), 6.1);
+        }
+      } else if (_inDesk && previous != null && !filterChanged) {
+        _returnView = null;
+        _moveTo(previous.$1, previous.$2, fit: previous.$3);
+      } else {
+        _returnView = null;
+        _focus();
+      }
+    } else if (widget.viewInsets.left > oldWidget.viewInsets.left &&
+        widget.selected?.mapped == true &&
+        _inDesk) {
+      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), 6.1);
+    } else if (filterChanged) {
       _needsFit = _autoFit = true;
     }
     if (oldWidget.viewInsets != widget.viewInsets && _autoFit) {
@@ -123,8 +187,22 @@ class _SpotMapState extends State<SpotMap> {
     }
   }
 
-  void _fit() {
+  void _fit({bool showAll = false}) {
+    _flight.stop();
     _needsFit = false;
+    if (widget.mainlandOverview && widget.overview && !showAll) {
+      // Match the Resource Map opening camera. Subsequent focus and zoom use
+      // the exposed map beside the dock as their anchor.
+      final scale = math.max(
+        .86,
+        math.min(_size.width / 1566, _size.height / 944),
+      );
+      _zoom = 3.75 + math.log(scale) / math.ln2;
+      _center =
+          const Offset(-178000, 196000) +
+          (_middle - _size.center(Offset.zero)) / _scale;
+      return;
+    }
     final points = widget.locationPoints.isNotEmpty
         ? widget.locationPoints.map((p) => (x: p.x, z: p.z)).toList()
         : widget.spots
@@ -155,7 +233,8 @@ class _SpotMapState extends State<SpotMap> {
   }
 
   void _changeZoom(double next, Offset anchor) {
-    final target = next.clamp(-1.0, 8.2);
+    _flight.stop();
+    final target = next.clamp(_minZoom, _maxZoom);
     if (target == _zoom) return;
     final delta = anchor - _middle,
         world = _center + (anchor - _middle) / _scale;
@@ -169,7 +248,10 @@ class _SpotMapState extends State<SpotMap> {
   void _recenter() => setState(() {
     _failed.clear();
     if (widget.overview || widget.selected == null) {
-      _needsFit = _autoFit = true;
+      _autoFit = true;
+      _fit(showAll: true);
+    } else if (widget.selected!.mapped) {
+      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), 6.1);
     } else {
       _focus();
     }
@@ -235,6 +317,7 @@ class _SpotMapState extends State<SpotMap> {
 
   @override
   void dispose() {
+    _flight.dispose();
     _queue.clear();
     _client.close(force: true);
     super.dispose();
@@ -349,6 +432,7 @@ class _SpotMapState extends State<SpotMap> {
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onPanUpdate: (e) => setState(() {
+              _flight.stop();
               _autoFit = false;
               _center -= e.delta / _scale;
             }),
@@ -382,7 +466,23 @@ class _SpotMapState extends State<SpotMap> {
                       ),
                     ),
                   ),
-                if (!widget.preview)
+                if (_inDesk &&
+                    widget.onExpand == null &&
+                    _usableBounds.height > 212)
+                  Positioned(
+                    top: _usableBounds.top + 16,
+                    right: _size.width - _usableBounds.right + 16,
+                    child: GatheringMapFrame.maybeOf(context)!.zoomRail(
+                      context.glass.opacityPercent / 100,
+                      _zoom,
+                      _minZoom,
+                      _maxZoom,
+                      (value) => _changeZoom(value, _middle),
+                      _recenter,
+                      widget.overview,
+                    ),
+                  )
+                else if (!widget.preview)
                   Positioned(
                     top: _usableBounds.top + 9,
                     right: _size.width - _usableBounds.right + 9,
@@ -445,6 +545,7 @@ class _SpotMapState extends State<SpotMap> {
     final bottomRight =
         _center + (Offset(_size.width, _size.height) - _middle) / _scale;
     final tiles = <Widget>[];
+    final underlay = <String, Widget>{};
     for (
       var x = (topLeft.dx / span).floor();
       x <= (bottomRight.dx / span).floor();
@@ -462,12 +563,41 @@ class _SpotMapState extends State<SpotMap> {
           continue;
         }
         final key = '$level/${x}_$y';
-        needed.add(key);
+        // Reuse loaded terrain while flying. Only request the destination's
+        // tiles, so intermediate zoom levels never queue up ahead of it.
+        if (!_flight.isAnimating) needed.add(key);
         final bytes = _images[key];
-        if (bytes == null) continue;
+        if (bytes == null) {
+          for (var depth = 1; depth <= level; depth++) {
+            final px = x >> depth, py = y >> depth;
+            final parent = '${level - depth}/${px}_$py';
+            final image = _images[parent];
+            if (image == null) continue;
+            final factor = 1 << depth;
+            final p = _screen(px * span * factor, -py * span * factor);
+            underlay.putIfAbsent(
+              parent,
+              () => Positioned(
+                key: ValueKey(parent),
+                left: p.dx,
+                top: p.dy,
+                width: pixels * factor + .5,
+                height: pixels * factor + .5,
+                child: Image.memory(
+                  image,
+                  fit: BoxFit.fill,
+                  errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                ),
+              ),
+            );
+            break;
+          }
+          continue;
+        }
         final p = _screen(x * span, -y * span);
         tiles.add(
           Positioned(
+            key: ValueKey(key),
             left: p.dx,
             top: p.dy,
             width: pixels + .5,
@@ -490,7 +620,7 @@ class _SpotMapState extends State<SpotMap> {
         }
       }
     });
-    return tiles;
+    return [...underlay.values, ...tiles];
   }
 
   List<List<Spot>> _groups() {
@@ -570,9 +700,7 @@ class _SpotMapState extends State<SpotMap> {
               message: node.name,
               child: GestureDetector(
                 onTap: () => setState(() {
-                  _autoFit = false;
-                  _center = Offset(node.x, -node.z);
-                  _zoom = math.max(_zoom, 6.1);
+                  _moveTo(Offset(node.x, -node.z), math.max(_zoom, 6.1));
                 }),
                 child: SizedBox.square(
                   dimension: dimension,

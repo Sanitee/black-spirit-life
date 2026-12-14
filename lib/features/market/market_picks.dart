@@ -432,11 +432,9 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
             final options = <String, double>{};
             for (final item in {ingredient.name, ...ingredient.options}) {
               if (!allowed(item)) continue;
-              final qty =
-                  ingredient.quantity *
-                  (ingredient.substituteRatios[item] ?? 1);
-              if (!qty.isFinite || qty <= 0) continue;
-              options[item] = qty.ceilToDouble();
+              final qty = ingredient.unitsPerCraft(item);
+              if (qty <= 0) continue;
+              options[item] = qty;
               if (mode.type == CraftMode.processing ||
                   recipeHasAuthoritativeQualityVariants(r.name)) {
                 continue;
@@ -446,7 +444,11 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
                 ingredientName: item,
               )) {
                 if (mode.recipes.containsKey(alt.name) && allowed(alt.name)) {
-                  options[alt.name] = alt.requiredQuantityFor(qty);
+                  options[alt.name] = ingredient.unitsPerCraft(
+                    item,
+                    qualityName: alt.name,
+                    qualityValue: alt.ratio,
+                  );
                 }
               }
             }
@@ -2264,7 +2266,7 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
                   ],
                 ),
               ),
-              IconButton(
+              QuietIconButton(
                 tooltip: 'Close details',
                 onPressed: () => setState(() => selected = null),
                 constraints: const BoxConstraints.tightFor(
@@ -2483,7 +2485,7 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
           ),
         ),
       ),
-      builder: (_, controller, _) => IconButton(
+      builder: (_, controller, _) => QuietIconButton(
         tooltip: 'Loading animation',
         icon: const Icon(Icons.settings_outlined, size: 19),
         onPressed: () =>
@@ -2521,7 +2523,7 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
                   ),
                 ),
               ),
-              IconButton(
+              QuietIconButton(
                 tooltip: 'Preview ${spirit.label}',
                 icon: const Icon(Icons.play_arrow_rounded, size: 19),
                 onPressed: () {
@@ -2556,7 +2558,7 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
                 child: Row(
                   children: [
                     Expanded(child: Text(spirit.label, style: titleStyle)),
-                    IconButton(
+                    QuietIconButton(
                       tooltip: 'Close preview',
                       icon: const Icon(Icons.close, size: 20),
                       onPressed: () => Navigator.pop(context),

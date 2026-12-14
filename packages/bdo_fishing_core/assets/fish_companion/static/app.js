@@ -499,7 +499,7 @@ function updateCaptureSetupPreview() {
   els.haulSetupPreview.className = `setup-tool-preview grade-frame ${meta.gradeClass}`;
   const image = $("img", els.haulSetupPreview);
   image.src = `/icon/${meta.icon}.webp`;
-  els.haulSetupPreview.title = equipment || meta.shortLabel;
+  els.haulSetupPreview.ariaDescription = equipment || meta.shortLabel;
 }
 
 function captureSetupLabel(setup) {
@@ -790,7 +790,7 @@ function updateCaptureProfilePreview() {
   els.haulProfilePreview.className = `setup-tool-preview grade-frame ${meta.gradeClass}`;
   const image = $("img", els.haulProfilePreview);
   image.src = `/icon/${meta.icon}.webp`;
-  els.haulProfilePreview.title = equipment || meta.shortLabel;
+  els.haulProfilePreview.ariaDescription = equipment || meta.shortLabel;
 }
 
 function renderCaptureProfileOptions() {
@@ -1325,14 +1325,14 @@ function setSourceState(source = {}) {
     : live ? "Source checked · coverage incomplete" : status === "live-partial" ? "Partially refreshed tables" : "Saved fishing tables";
   $("span:last-child", els.sourceState).textContent = label;
   const revision = source.revision || source.dataRevision || "";
-  els.sourceState.title = [label, source.fetchedAt ? `Checked: ${source.fetchedAt}` : "Check date unavailable", revision,
+  els.sourceState.ariaDescription = [label, source.fetchedAt ? `Checked: ${source.fetchedAt}` : "Check date unavailable", revision,
     source.message, "Community-source freshness does not certify complete current-game coverage."].filter(Boolean).join(" · ");
   if (els.mapAccuracyNote) {
     const gaps = state.data?.accuracyAudit?.unmappedFish || [];
     els.mapAccuracyNote.textContent = gaps.length
       ? `${gaps.length} known fish still lack verified map assignments. Exact boundaries and catch rates are not guaranteed.`
       : "Community tables may be incomplete. Ranking areas are not exact catch positions.";
-    els.mapAccuracyNote.title = gaps.map(item => item.name).join(" · ");
+    els.mapAccuracyNote.ariaDescription = gaps.map(item => item.name).join(" · ");
   }
 }
 
@@ -1361,7 +1361,7 @@ function navigate(page) {
   updateDesktopScaling();
   if (page === "map") {
     window.requestAnimationFrame(() => {
-      if (!state.map.initialized) homeMap();
+      if (!state.map.initialized) homeMap({ mainland: true });
       else { const frame = renderMapVisibleFrame(); clampMap(frame); applyMapTransform(); renderTiles(); }
     });
   }
@@ -2043,7 +2043,6 @@ function bindJournal() {
     const plan = event.target.closest("[data-sale-plan]");
     if (plan && !state.salePlanner.saving) {
       state.salePlanner.planMode = plan.dataset.salePlan;
-      state.salePlanner.planMarket = saleMarketKey(saleMarket(state.salePlanner.market));
       updateSaleDecisionTotals();
     }
     if (event.target.closest("[data-sale-all-offers]") && !state.salePlanner.saving) {
@@ -2233,13 +2232,19 @@ function setSpotDrawerOpen(open) {
   return preserveMapVisibleFrame(() => els.spotDrawer.classList.toggle("is-closed", !shouldOpen));
 }
 
-function homeMap() {
+function homeMap({ mainland = false } = {}) {
   const frame = renderMapVisibleFrame();
-  const scale = Math.min(frame.width / state.map.width, frame.height / state.map.height) * .97;
-  state.map.minScale = Math.max(.01, scale * .98);
+  const overview = Math.min(frame.width / state.map.width, frame.height / state.map.height) * .97;
+  state.map.minScale = Math.max(.01, overview * .98);
+  // Start near Heidel with the Velia coast visible above it. Keep the
+  // whole atlas available via Fit map and manual zooming.
+  const scale = mainland
+    ? Math.min(state.map.maxScale, Math.max(overview, Math.min(frame.width / 4300, frame.height / 3030)))
+    : overview;
   state.map.scale = scale;
-  state.map.offsetX = frame.left + (frame.width - state.map.width * scale) / 2;
-  state.map.offsetY = frame.top + (frame.height - state.map.height * scale) / 2;
+  state.map.offsetX = frame.centerX - state.map.width * (mainland ? .63 : .5) * scale;
+  state.map.offsetY = frame.centerY - state.map.height * (mainland ? .68 : .5) * scale;
+  if (mainland) clampMap(frame);
   state.map.initialized = true;
   applyMapTransform();
   renderTiles(true);
@@ -3239,7 +3244,7 @@ function renderResultPoolRates(zone, method) {
     .map(label => ({ label, rate: resultPoolRate(zone, method, label) }))
     .filter(entry => entry.rate != null);
   if (!rates.length) return "";
-  return `<span class="result-pool-rates" title="Loot-pool chance; this is separate from the fish icon grade">
+  return `<span class="result-pool-rates" aria-description="Loot-pool chance; this is separate from the fish icon grade">
     ${rates.map(entry => `<span class="result-pool-rate ${entry.label.toLowerCase()}"><span>${escapeHtml(entry.label)}</span><i><b style="width:${Math.max(1, Math.min(100, entry.rate))}%"></b></i><strong>${number(entry.rate, 2)}%</strong></span>`).join("")}
   </span>`;
 }
@@ -3550,7 +3555,7 @@ function renderSpotPoints(zones = state.filteredZones) {
     const label = `${zone.name} · ${number(redCount)} red-grade ${redCount === 1 ? "fish" : "fish"} evidenced nearby · ${number(observations)} ranking observations · 500-unit uncertainty`;
     const screenX = state.map.offsetX + Number(point.x) * state.map.scale;
     const screenY = state.map.offsetY + Number(point.y) * state.map.scale;
-    return `<button type="button" class="fishing-spot-point${redClass}${supportClass}" data-rgb="${zone.rgb}" data-cluster-index="${clusterIndex}" data-map-world-x="${Number(point.x)}" data-map-world-y="${Number(point.y)}" style="left:${screenX}px;top:${screenY}px;--spot-delay:-${((index % 19) * .11).toFixed(2)}s" aria-label="${escapeHtml(label)}" title="${escapeHtml(label)}"></button>`;
+    return `<button type="button" class="fishing-spot-point${redClass}${supportClass}" data-rgb="${zone.rgb}" data-cluster-index="${clusterIndex}" data-map-world-x="${Number(point.x)}" data-map-world-y="${Number(point.y)}" style="left:${screenX}px;top:${screenY}px;--spot-delay:-${((index % 19) * .11).toFixed(2)}s" aria-label="${escapeHtml(label)}"></button>`;
   }).join("");
   $$(".fishing-spot-point", els.spotPointLayer).forEach(button => {
     const zone = state.zoneByRgb.get(Number(button.dataset.rgb));
@@ -3819,7 +3824,7 @@ function applyMapFilters() {
       const modelTitle = metric
         ? `${resultContext} · Experimental modeled P${number(metric.consistencyPercentile ?? 25)}: ${number(metric.consistentBaseFishValuePer100)} silver per 100 catches${metric.expectedBaseFishValuePer100 == null ? "" : ` · Expected average: ${number(metric.expectedBaseFishValuePer100)} silver per 100 catches`}${metric.redFishChancePercent == null ? "" : ` · Red fish chance: ${number(metric.redFishChancePercent, 2)}%`} · Deterministic binned distribution${metric.approximationErrorSilver == null ? "" : ` · Approximation within ±${number(metric.approximationErrorSilver)} silver`} · ${profileContext} · Base fish value only${sourceCaveat}`
         : `${resultContext} · Not enough rate data · This table is not scored as zero`;
-      return `<button type="button" class="map-result is-money-model" data-rgb="${zone.rgb}" title="${escapeHtml(modelTitle)}" aria-label="${escapeHtml(`${zone.name} · ${modelTitle}`)}" aria-pressed="false"><span class="result-fish-icon result-method-icon" title="${methodLabel}"><img src="/icon/${iconId}.webp" alt=""></span><strong>${escapeHtml(zone.name)}</strong>${metric ? `<span class="result-money-primary">${silver(metric.consistentBaseFishValuePer100)} / 100 catches</span><span class="result-money-secondary">${metric.redFishChancePercent == null ? "Red chance unavailable" : `${number(metric.redFishChancePercent, 2)}% red fish`}</span>` : `<span class="result-money-primary is-unavailable">Not enough rate data</span>`}</button>`;
+      return `<button type="button" class="map-result is-money-model" data-rgb="${zone.rgb}" aria-label="${escapeHtml(`${zone.name} · ${modelTitle}`)}" aria-pressed="false"><span class="result-fish-icon result-method-icon" aria-description="${methodLabel}"><img src="/icon/${iconId}.webp" alt=""></span><strong>${escapeHtml(zone.name)}</strong>${metric ? `<span class="result-money-primary">${silver(metric.consistentBaseFishValuePer100)} / 100 catches</span><span class="result-money-secondary">${metric.redFishChancePercent == null ? "Red chance unavailable" : `${number(metric.redFishChancePercent, 2)}% red fish`}</span>` : `<span class="result-money-primary is-unavailable">Not enough rate data</span>`}</button>`;
     }
     const redFishSource = zoneItemsForMethod(zone, method);
     const allRedFish = [...new Map(redFishSource.filter(item => item.isFish !== false && item.grade === "Prize").map(item => [Number(item.itemId ?? item.id), item])).values()];
@@ -3830,7 +3835,7 @@ function applyMapFilters() {
     const iconId = iconItem ? Number(iconItem.itemId ?? iconItem.id) : method === "harpoon" ? 16154 : 16141;
     const resultContext = `${resultKind} · ${depthLabel(zone.depth)}${zone.dataKnown ? "" : " · loot unknown"}`;
     const itemTitle = iconItem ? String(iconItem.name || iconItem.label || iconId) : method === "harpoon" ? "Harpooning" : "Fishing";
-    return `<button type="button" class="map-result ${zone.zoneRole === "named-table" ? "" : "is-broad"}" data-rgb="${zone.rgb}" title="${escapeHtml(resultContext)}" aria-pressed="false"><span class="result-fish-icon grade-frame ${itemGradeClass(iconItem?.grade)}" title="${escapeHtml(itemTitle)}"><img src="/icon/${iconId}.webp" alt=""></span><strong>${escapeHtml(zone.name)}</strong></button>`;
+    return `<button type="button" class="map-result ${zone.zoneRole === "named-table" ? "" : "is-broad"}" data-rgb="${zone.rgb}" aria-description="${escapeHtml(resultContext)}" aria-pressed="false"><span class="result-fish-icon grade-frame ${itemGradeClass(iconItem?.grade)}" aria-description="${escapeHtml(itemTitle)}"><img src="/icon/${iconId}.webp" alt=""></span><strong>${escapeHtml(zone.name)}</strong></button>`;
   }).join("") : `<div class="map-search-empty"><strong>No matching areas</strong><small>Try another search or reset filters.</small></div>`);
   $$(".map-result", els.mapResults).forEach(button => {
     const zone = state.zoneByRgb.get(Number(button.dataset.rgb));
@@ -4493,15 +4498,15 @@ function renderReview() {
   els.reviewCount.textContent = number(totalReviewFish());
   const reviewValue = fishValueSummary(state.review.catches);
   els.reviewValue.textContent = reviewValue.total == null ? "Unknown" : silver(reviewValue.total);
-  els.reviewValue.title = fishValueDescription(reviewValue);
+  els.reviewValue.ariaDescription = fishValueDescription(reviewValue);
   const coverage = state.review.scan?.completeTankCoverage;
   const unique = state.review.scan?.uniqueSlotsObserved;
   els.reviewCoverage.textContent = coverage === true ? "Complete" : Number.isFinite(Number(unique)) ? `${number(unique)}/100` : "Reviewed";
   const currentReview = reviewState();
   els.reviewConfidence.textContent = currentReview.label;
   els.recognizedFish.innerHTML = state.review.catches.length ? state.review.catches.map((item,index) => `<div class="recognized-row" data-index="${index}">
-    <span class="recognized-icon grade-frame ${itemGradeClass(item.grade)}" title="${escapeHtml(item.name)}${item.price ? ` · ${silver(item.price)} each` : ""}"><img src="/icon/${item.itemId}.webp" alt=""></span>
-    <div><strong title="${escapeHtml(item.name)}">${escapeHtml(item.name)}</strong></div>
+    <span class="recognized-icon grade-frame ${itemGradeClass(item.grade)}" aria-description="${escapeHtml(item.name)}${item.price ? ` · ${silver(item.price)} each` : ""}"><img src="/icon/${item.itemId}.webp" alt=""></span>
+    <div><strong>${escapeHtml(item.name)}</strong></div>
     <div class="count-control"><button type="button" data-delta="-1" aria-label="Decrease">−</button><span>${number(item.count)}</span><button type="button" data-delta="1" aria-label="Increase">+</button></div>
     <button type="button" class="remove-fish" aria-label="Remove fish">×</button>
   </div>`).join("") : `<div class="empty-state compact"><strong>No retained fish</strong><p>Add a fish manually if the tank was not recognized correctly.</p></div>`;
@@ -4805,7 +4810,7 @@ function chooseCapturePointOnMap(location = null, anchorOverride = null, scope =
   const selection = state.pendingMapLocation;
   window.requestAnimationFrame(() => {
     if (state.pendingMapLocation !== selection) return;
-    if (!state.map.initialized) homeMap();
+    if (!state.map.initialized) homeMap({ mainland: true });
     if (anchor && Number.isFinite(anchor.x) && Number.isFinite(anchor.y)) {
       const frame = measureMapVisibleFrame();
       state.map.scale = Math.min(Math.max(state.map.scale, nodeLocation ? 1.6 : .72), state.map.maxScale);
@@ -4966,6 +4971,7 @@ async function saveHaul() {
 async function loadSessions() {
   const result = await request("/api/sessions");
   state.sessions = Array.isArray(result) ? result : Array.isArray(result.sessions) ? result.sessions : [];
+  if (Array.isArray(result) || Array.isArray(result?.sessions)) window.FishEnjoyers?.sessionsLoaded();
   return state.sessions;
 }
 
@@ -5527,7 +5533,7 @@ function openSalePlanner(id) {
         ...(percentage != null && percentage !== 100 ? {percentage} : {}),
         ...(saved.channel ? {channel:saved.channel} : {})}]];
     })),
-    planMode: "manual", showAllOffers: false,
+    planMode: existing ? "manual" : "convenient", showAllOffers: false,
     date: local.slice(0, 10),
     month: local.slice(0, 7),
     hour: soldAt.getHours(),
@@ -5537,6 +5543,7 @@ function openSalePlanner(id) {
     originalSoldAt: soldAt.toISOString(),
     handDegrees: soldAt.getHours() % 12 * 30,
   };
+  if (existing) state.salePlanner.savedPicks = new Map(state.salePlanner.picks);
   els.saleFinalAmount.value = existing?.finalAmount != null && saved?.kind !== "estimated"
     ? number(existing.finalAmount) : "";
   els.saleDelete.classList.toggle("is-hidden", !existing);
@@ -5578,7 +5585,7 @@ function saleRouteAmount(item, route, bargain = saleBargainBonus(salePlannerSess
 
 function saleCandidateRoutes(item) {
   const planner = state.salePlanner, key = saleItemKey(item), routes = [];
-  const offers = new Map(planner.availableOffers.map(offer => [offer.name.toLowerCase(),offer]));
+  const offers = new Map((planner.availableOffers ?? planner.offers).map(offer => [offer.name.toLowerCase(),offer]));
   for (const [group,records] of planner.market?.records || []) {
     const region = group.slice(0,group.indexOf(":"));
     if (region !== planner.market.region) continue;
@@ -5591,7 +5598,7 @@ function saleCandidateRoutes(item) {
     }
   }
   // Saved sales retain their own prices, even after the active round is reset.
-  const saved = planner.picks.get(key);
+  const saved = planner.savedPicks?.get(key) ?? planner.picks.get(key);
   if (saved?.percentage != null && (!saved.channel || saved.channel.region === planner.market?.region)
       && !routes.some(route => saleRouteKey(route) === saleRouteKey(saved))) {
     const records = saved.channel && planner.market?.records?.get(saleMarketGroup(saved.channel));
@@ -5607,7 +5614,7 @@ function saleCandidateRoutes(item) {
 
 function convenientSaleStops(routes, planner) {
   const remaining = new Set(routes.keys()), visited = new Set(), assignedChannel = new Map();
-  const places = new Map(planner.availableOffers.map(offer => [offer.name, offer.world]));
+  const places = new Map((planner.availableOffers ?? planner.offers).map(offer => [offer.name, offer.world]));
   let position = planner.travelOrigin, currentChannel = null;
   while (remaining.size) {
     const stops = new Map(), channels = new Map();
@@ -5649,25 +5656,33 @@ function convenientSaleStops(routes, planner) {
   return {visited, assignedChannel};
 }
 
-function applySalePlan(items) {
+function compareSalePlans(items) {
   const planner = state.salePlanner;
-  if (planner.planMode === "manual") return;
-  const convenient = planner.planMode === "convenient", routes = new Map();
+  const profit = {picks:new Map(), total:0}, convenient = {picks:new Map(), total:0};
+  const routes = new Map();
   for (const item of items) {
     const offers = saleCandidateRoutes(item).map(route => ({route, amount:saleRouteAmount(item, route)}))
       .filter(offer => offer.amount != null);
-    if (offers.length) {
-      const minimum = offers[0].amount * .85;
-      routes.set(saleItemKey(item), convenient ? offers.filter(offer => offer.amount >= minimum) : offers);
-    }
+    if (!offers.length) continue;
+    const key = saleItemKey(item), best = offers[0];
+    profit.picks.set(key, best.route);
+    profit.total += best.amount;
+    routes.set(key, offers.filter(offer => offer.amount >= best.amount * .85));
   }
-  const stops = convenient ? convenientSaleStops(routes, planner) : null;
-  planner.picks.clear();
+  const stops = convenientSaleStops(routes, planner);
   for (const [key, offers] of routes) {
-    const choice = stops ? offers.find(({route}) => saleMarketKey(route.channel) === stops.assignedChannel.get(key)
-      && stops.visited.has(saleRouteKey(route))) : offers[0];
-    planner.picks.set(key, choice.route);
+    const choice = offers.find(({route}) => saleMarketKey(route.channel) === stops.assignedChannel.get(key)
+      && stops.visited.has(saleRouteKey(route)));
+    convenient.picks.set(key, choice.route);
+    convenient.total += choice.amount;
   }
+  return {convenient, profit};
+}
+
+function applySalePlan(items) {
+  const planner = state.salePlanner, plans = compareSalePlans(items);
+  if (plans[planner.planMode]) planner.picks = plans[planner.planMode].picks;
+  return plans;
 }
 
 function saleAmounts(session, items) {
@@ -5831,6 +5846,7 @@ function changeSaleChannelField(field) {
   let focus = "[data-sale-region]";
   if (field.matches(focus)) {
     view.region = field.value;
+    state.salePlanner.planMarket = "";
   } else if (field.matches("[data-sale-group]")) {
     view.custom = field.value === "other";
     view.group = view.custom ? "" : field.value;
@@ -5870,6 +5886,7 @@ async function selectSaleMarket(channel, remember = false) {
   view.channel = channel;
   const market = saleMarket(view);
   const key = saleMarketKey(market);
+  if (key && !planner.planMarket) planner.planMarket = key;
   const groupKey = view.region && view.group ? saleMarketGroup(view) : "";
   const draft = view.quotesByMarket.get(key);
   const emptyQuotes = () => new Map(planner.availableOffers.map(({name}) => [name,{}]));
@@ -5899,7 +5916,10 @@ async function selectSaleMarket(channel, remember = false) {
     view.loading = false;
     const focus = document.activeElement?.dataset?.saleChannel;
     if (market && !draft) renderSaleOffers();
-    else refreshSaleChannelNote();
+    else {
+      if (!market && known) updateSaleDecisionTotals();
+      refreshSaleChannelNote();
+    }
     if (focus && Number(focus) === channel) $(`[data-sale-channel="${focus}"]`,els.saleTraders)?.focus();
   }
 
@@ -5969,8 +5989,9 @@ function renderSaleOffers() {
       Math.max(83, Math.min(224, 33 + name.length * 7.5)))).join("")}
     ${planner.market ? '<div class="sale-channel-note"></div>' : ""}${saleOriginControl(planner)}
     <div class="sale-plan-toolbar"><div role="group" aria-label="Sale plan" class="sale-plan-modes">
-      ${[["manual","Manual"],["convenient","Convenient"],["profit","Most profit"]].map(([key,label]) => `<button type="button" data-sale-plan="${key}" aria-pressed="false">${label}</button>`).join("")}
-    </div><button type="button" data-sale-all-offers aria-expanded="false">All offers</button><span class="sale-plan-note" role="status"></span></div>`;
+      ${[["convenient","Convenient"],["profit","Most profit"]].map(([key,label]) => `<button type="button" data-sale-plan="${key}" aria-pressed="false"><span>${label}</span>
+        <span class="sale-plan-value">${saleIcons.silver}<strong>—</strong></span></button>`).join("")}
+    </div><button type="button" data-sale-all-offers aria-expanded="false">All offers</button></div>`;
   for (const button of $$("[data-sale-picker]", els.saleTraders)) {
     syncSalePickerLabel(button,$("select",button.parentElement));
   }
@@ -6264,16 +6285,25 @@ function saleRouteSummary(route) {
     ${channel ? `<span>${escapeHtml(`${channel.group} ${channel.channel}`)}</span>` : ""}</div>`;
 }
 
-function renderSaleRouteChoices(items) {
+function renderSaleRouteChoices(items, plans) {
   const planner = state.salePlanner;
-  for (const button of $$("[data-sale-plan]",els.saleTraders)) button.setAttribute("aria-pressed",button.dataset.salePlan === planner.planMode);
+  const priced = plans.profit.picks.size;
+  const coverage = priced < items.length ? `${priced} of ${items.length} fish types priced` : "";
+  const gain = plans.profit.total - plans.convenient.total;
+  for (const button of $$("[data-sale-plan]",els.saleTraders)) {
+    const mode = button.dataset.salePlan, {total} = plans[mode];
+    button.setAttribute("aria-pressed", String(mode === planner.planMode));
+    $(".sale-plan-value strong",button).textContent = priced ? saleCompact.format(total) : "—";
+    const estimate = priced ? `${number(total)} silver before freshness` : "Payout unavailable";
+    const rule = mode === "convenient" ? "Groups nearby sales within 15% of each fish’s best payout." : "Takes the highest known payout for each fish.";
+    const difference = mode === "profit" && priced
+      ? (gain ? `+${saleCompact.format(gain)} over Convenient` : "Same payout as Convenient") : "";
+    button.ariaDescription = rule;
+    button.setAttribute("aria-label", [button.firstElementChild.textContent, estimate, coverage, difference].filter(Boolean).join(", "));
+  }
   const all = $("[data-sale-all-offers]",els.saleTraders);
   all?.setAttribute("aria-expanded",String(planner.showAllOffers));
   if (all) all.textContent = planner.showAllOffers ? "Hide offers" : "All offers";
-  const note = $(".sale-plan-note",els.saleTraders);
-  if (note) note.textContent = planner.planMode === "convenient"
-    ? "Groups nearby sales on one channel when possible. Up to 15% less per fish."
-    : planner.planMode === "profit" ? "Most money for each fish" : "Choose where to sell each fish";
   const summaries = $$("[data-route-summary]",els.saleOffers);
   const optionLists = $$("[data-route-options]",els.saleOffers);
   for (const [index,item] of items.entries()) {
@@ -6290,7 +6320,7 @@ function renderSaleRouteChoices(items) {
     const routes = saleCandidateRoutes(item);
     options.innerHTML = routes.length ? routes.map((route,index) => {
       const amount = saleRouteAmount(item,route), selected = saleRouteKey(route) === saleRouteKey(picked);
-      return `<button type="button" class="sale-route-choice" data-item="${escapeHtml(key)}" data-route-pick="${index}" aria-pressed="${selected}" title="${escapeHtml(route.observedAt ? "Checked " + formatDate(route.observedAt) : "Saved sale")}">
+      return `<button type="button" class="sale-route-choice" data-item="${escapeHtml(key)}" data-route-pick="${index}" aria-pressed="${selected}" aria-description="${escapeHtml(route.observedAt ? "Checked " + formatDate(route.observedAt) : "Saved sale")}">
         <span><b>${escapeHtml(route.trader)}</b><small>${escapeHtml(route.channel ? `${route.channel.region} · ${route.channel.group} ${route.channel.channel}` : "Saved sale")}</small></span>
         <span>${number(route.percentage,1)}%</span><strong>${amount == null ? "—" : saleCompact.format(amount)}</strong></button>`;
     }).join("") : '<p class="sale-no-offers">No prices entered yet</p>';
@@ -6302,9 +6332,9 @@ function updateSaleDecisionTotals() {
   if (!session) return;
   const items = sessionCatches(session).filter(item => item.count > 0);
   const itemsById = new Map(items.map(item => [saleItemKey(item),item]));
-  applySalePlan(items);
+  const plans = applySalePlan(items);
   const amounts = saleAmounts(session, items);
-  renderSaleRouteChoices(items);
+  renderSaleRouteChoices(items, plans);
   for (const button of els.saleOffers.querySelectorAll("[data-pick]")) {
     const slot = Number(button.dataset.pick);
     const item = itemsById.get(button.dataset.item);
@@ -6582,12 +6612,13 @@ function renderSalesCalendar() {
     if (dayBounds.left < bounds.left) board.scrollLeft -= bounds.left - dayBounds.left;
     else if (dayBounds.right > bounds.right) board.scrollLeft += dayBounds.right - bounds.right;
   } else board.scrollLeft = 0;
+  window.FishEnjoyers?.draw(entries);
 }
 
 function calendarFishSummary(items, percentages = new Map()) {
   return `<span class="calendar-fish-summary">${items.map(item => {
     const percentage = percentages.get(saleItemKey(item));
-    return `<span class="calendar-fish" title="${escapeHtml(item.name)}">
+    return `<span class="calendar-fish">
       <img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt="${escapeHtml(item.name)}">
       <span class="calendar-fish-value"><b>×${number(item.count)}</b>${percentage != null ? `<span class="calendar-fish-percent">${number(percentage,1)}%</span>` : ""}</span>
     </span>`;
@@ -6621,7 +6652,7 @@ function calendarWeekSummary(sales) {
     }
   }
   return `<div class="calendar-week-summary"><div class="calendar-week-spots">${[...spots].map(name => `<span class="calendar-sale-origin">${locationSuggestionIcon()}${escapeHtml(name)}</span>`).join("")}</div>
-    <div class="calendar-fish-summary">${[...fish.values()].sort((a,b) => b.count-a.count || a.name.localeCompare(b.name)).map(item => `<span class="calendar-fish" data-week-fish="${escapeHtml(saleItemKey(item))}" title="${escapeHtml(item.name)}">
+    <div class="calendar-fish-summary">${[...fish.values()].sort((a,b) => b.count-a.count || a.name.localeCompare(b.name)).map(item => `<span class="calendar-fish" data-week-fish="${escapeHtml(saleItemKey(item))}">
       <img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt="${escapeHtml(item.name)}"><span class="calendar-fish-value"><b>×${number(item.count)}</b></span></span>`).join("")}</div></div>`;
 }
 
@@ -6758,16 +6789,16 @@ function renderJournal() {
     ].filter(Boolean);
     const fishDetails = legacyAggregate
       ? `<span class="journal-legacy-explainer"><strong>Aggregate retained count</strong><small>Fish species were not stored in v0.1.7.</small></span>`
-      : catches.map(item => `<span class="fish-peek-item grade-frame ${itemGradeClass(item.grade)}" title="${escapeHtml(item.name)} &middot; ${number(item.count)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.count)}</b></span>`).join("");
+      : catches.map(item => `<span class="fish-peek-item grade-frame ${itemGradeClass(item.grade)}" aria-description="${escapeHtml(item.name)} &middot; ${number(item.count)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.count)}</b></span>`).join("");
     const values = legacyAggregate
       ? `<div class="journal-value is-tank is-empty"><span>Base fish value</span><strong aria-label="Not recorded">&mdash;</strong><small class="journal-value-note">Species were not stored</small></div><div class="journal-value is-sale${receivedSilver == null ? " is-empty" : ""}"><span>Legacy received</span>${receivedSilver == null ? `<strong aria-label="Not recorded">&mdash;</strong>` : journalSilver(receivedSilver)}</div>`
       : `<div class="journal-value is-tank"><span>Base fish value</span>${rawValue.total == null ? `<strong aria-label="${escapeHtml(fishValueDescription(rawValue))}">${silverOrUnknown(rawValue.total)}</strong>` : journalSilver(rawValue.total, fishValueDescription(rawValue))}${rawValue.total == null ? `<small class="journal-value-note">${fishValueDescription(rawValue)}</small>` : ""}</div><div class="journal-value is-sale${sale ? "" : " is-empty"}"><span>${sale?.details?.kind === "estimated" ? "Estimated sale" : "Recorded sale"}</span>${sale ? journalSilver(sale.finalAmount) : `<strong aria-label="No recorded sale">&mdash;</strong>`}</div>`;
     const actions = legacyAggregate
-      ? `<span class="journal-legacy-lock" title="This v0.1.7 entry contains aggregate totals, not editable fish species or a recalculable sale."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v12H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm3 4a2 2 0 0 0-1 3.73V20h2v-2.27A2 2 0 0 0 12 14Z"/></svg><span>Read-only import</span></span>`
+      ? `<span class="journal-legacy-lock" aria-description="This v0.1.7 entry contains aggregate totals, not editable fish species or a recalculable sale."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v12H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm3 4a2 2 0 0 0-1 3.73V20h2v-2.27A2 2 0 0 0 12 14Z"/></svg><span>Read-only import</span></span>`
       : `<button type="button" class="journal-sale-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4V5Zm1 5h14l-1 9H6l-1-9Zm5 2v5h4v-5h-4Z"/></svg><span>${sale ? "Sale details" : "Where to sell?"}</span></button><button type="button" class="journal-edit-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.7 3.3 5 5L8.9 20.1 3 21l.9-5.9L15.7 3.3Zm0 2.8L5.8 16l-.3 2.5L8 18.2l9.9-9.9-2.2-2.2Z"/></svg><span>Edit</span></button>`;
     return `<article class="journal-row${legacyAggregate ? " is-legacy-aggregate" : ""}" data-id="${escapeHtml(session.id)}">
       <div class="journal-entry-info">
-        <div class="journal-entry-heading"><span class="journal-method-icon grade-frame ${tool.gradeClass}" title="${escapeHtml(equipmentName)}"><img src="/icon/${tool.icon}.webp" alt=""></span><div><strong>${escapeHtml(locationName)}</strong><small>${escapeHtml(formatDate(session.caughtAt || session.caught_at || session.createdAt || session.created_at))}</small></div></div>
+        <div class="journal-entry-heading"><span class="journal-method-icon grade-frame ${tool.gradeClass}" aria-description="${escapeHtml(equipmentName)}"><img src="/icon/${tool.icon}.webp" alt=""></span><div><strong>${escapeHtml(locationName)}</strong><small>${escapeHtml(formatDate(session.caughtAt || session.caught_at || session.createdAt || session.created_at))}</small></div></div>
         <div class="journal-setup">${setup.map(value => `<span>${escapeHtml(value)}</span>`).join("")}</div>
         ${notes ? `<p class="journal-session-note"><strong>Note</strong><span>${escapeHtml(notes)}</span></p>` : ""}
       </div>
@@ -6853,7 +6884,7 @@ function refreshEquipmentOptions() {
     const visual = meta
       ? `<span class="stats-tool-icon grade-frame ${meta.gradeClass}"><img src="/icon/${meta.icon}.webp" alt=""></span><span>${escapeHtml(meta.shortLabel)}</span>`
       : `<span>${escapeHtml(value)}</span>`;
-    return `<button type="button" class="stats-choice tool-choice ${current === value ? "is-active" : ""}" data-stats-equipment="${escapeHtml(value)}" aria-pressed="${current === value}" title="${escapeHtml(value)}">${visual}</button>`;
+    return `<button type="button" class="stats-choice tool-choice ${current === value ? "is-active" : ""}" data-stats-equipment="${escapeHtml(value)}" aria-pressed="${current === value}" aria-label="${escapeHtml(value)}">${visual}</button>`;
   }).join("")}`;
   $$('[data-stats-equipment]', els.statsEquipmentOptions).forEach(button => button.addEventListener("click", () => {
     els.statsEquipment.value = button.dataset.statsEquipment;
@@ -7141,7 +7172,7 @@ function renderStats() {
     ].filter(Boolean).join(" &middot; ");
     return `<button class="stats-row ${spot.key === state.statsSelected ? "is-active" : ""}" data-key="${escapeHtml(spot.key)}">
       <span class="stats-spot"><strong>${escapeHtml(spot.name)}</strong><small>${info}</small></span>
-      <span class="stats-fishes">${spot.fish.slice(0,5).map(item => `<span class="stats-fish" title="${escapeHtml(item.name)}"><span class="stats-fish-icon grade-frame ${itemGradeClass(item.grade)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.per100,1)}</b></span></span>`).join("")}</span>
+      <span class="stats-fishes">${spot.fish.slice(0,5).map(item => `<span class="stats-fish" aria-description="${escapeHtml(item.name)}"><span class="stats-fish-icon grade-frame ${itemGradeClass(item.grade)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.per100,1)}</b></span></span>`).join("")}</span>
       <span class="stats-value"><span class="stats-value-metric"><strong>${silverOrUnknown(spot.valuePer100)}</strong><small>Base value / 100${spot.unknownPriceFish ? " · incomplete" : ""}</small></span><span class="stats-value-metric is-time"><strong>${spot.hoursPer100 != null ? formatDuration(Math.round(spot.hoursPer100 * 60)) : "&mdash;"}</strong><small>${spot.canCompareGrades ? "Time for 100 fish" : "Time for 100 kept"}</small></span></span>
     </button>`;
   }).join("");
@@ -7165,7 +7196,7 @@ function renderStatsDetail(spot) {
     </article>`).join("")}</div>
     <section class="grade-composition">
       <div class="grade-composition-heading"><strong>Catch composition</strong><span>${spot.totalMinutes ? `${number(spot.fishPerHour,1)} fish / hour` : "No time recorded"}</span></div>
-      <div class="grade-composition-bar" aria-label="Catch composition">${visibleGrades.map(grade => `<i class="${grade.key}" style="width:${grade.percentage}%" title="${escapeHtml(grade.label)} ${number(grade.percentage,1)}%"></i>`).join("")}</div>
+      <div class="grade-composition-bar" aria-label="Catch composition">${visibleGrades.map(grade => `<i class="${grade.key}" style="width:${grade.percentage}%" aria-description="${escapeHtml(grade.label)} ${number(grade.percentage,1)}%"></i>`).join("")}</div>
       <div class="grade-legend">${visibleGrades.map(grade => `<span class="${grade.key}"><i></i><b>${escapeHtml(grade.label)}</b><strong>${number(grade.percentage,1)}%</strong></span>`).join("")}</div>
     </section>
 ` : `<div class="stats-kept-list" aria-label="Kept fish">${spot.fish.map(item => `<div class="stats-kept-fish"><img class="grade-frame ${itemGradeClass(item.grade)}" src="/icon/${item.itemId}.webp" alt=""><strong>${escapeHtml(item.name)}</strong><b>×${number(item.count)}</b></div>`).join("")}</div>`}
@@ -7598,7 +7629,7 @@ async function initialize() {
     refreshEquipmentOptions();
     els.app.classList.remove("is-hidden");
     initializeDesktopScaling();
-    if (!state.selectedZone) homeMap();
+    if (!state.selectedZone) homeMap({ mainland: true });
     els.boot.remove();
     // Let the completed map paint before checking for fresh reference data.
     window.requestAnimationFrame(() => window.requestAnimationFrame(() => {

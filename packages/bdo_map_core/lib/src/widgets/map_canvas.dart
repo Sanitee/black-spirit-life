@@ -162,7 +162,6 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
       const <BdoNodeIconImageKey, ui.Image>{};
   bool _dragging = false;
   BdoMapHitTarget? _hoveredTarget;
-  Offset _hoverPosition = Offset.zero;
   BdoMapOverlayLayout? _overlayLayout;
   Set<String>? _plannedNetworkNodeIdsCache;
   List<BdoWorkerNode>? _overlayWorkerNodesCache;
@@ -559,10 +558,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
     if (identical(target, _hoveredTarget)) {
       return;
     }
-    setState(() {
-      _hoveredTarget = target;
-      _hoverPosition = event.localPosition;
-    });
+    setState(() => _hoveredTarget = target);
   }
 
   void _handleExit(PointerExitEvent event) {
@@ -795,13 +791,6 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
                                     ),
                                   ),
                                 ),
-                              if (_hoveredTarget != null)
-                                _MapHoverLabel(
-                                  viewport: _viewport,
-                                  pointer: _hoverPosition,
-                                  label: _hoveredTarget!.label,
-                                  chromeTheme: widget.chromeTheme,
-                                ),
                             ],
                           ),
                         ),
@@ -977,62 +966,6 @@ Color _workerNodeColor(BdoWorkerNode node) {
   return node.isResourceNode
       ? bdoWorkerActivityColor(node.activity)
       : const Color(0xFFC8D0C8);
-}
-
-class _MapHoverLabel extends StatelessWidget {
-  const _MapHoverLabel({
-    required this.viewport,
-    required this.pointer,
-    required this.label,
-    required this.chromeTheme,
-  });
-
-  final Size viewport;
-  final Offset pointer;
-  final String label;
-  final ResourceMapChromeThemeData chromeTheme;
-
-  @override
-  Widget build(BuildContext context) {
-    final width = math.max(0.0, math.min(260.0, viewport.width - 16));
-    final maxLeft = math.max(8.0, viewport.width - width - 8);
-    final left = (pointer.dx + 16).clamp(8.0, maxLeft).toDouble();
-    final above = pointer.dy - 42;
-    final top = (above >= 8 ? above : pointer.dy + 18)
-        .clamp(8.0, math.max(8.0, viewport.height - 40))
-        .toDouble();
-    return Positioned(
-      left: left,
-      top: top,
-      width: width,
-      child: IgnorePointer(
-        child: Align(
-          alignment: Alignment.centerLeft,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: chromeTheme.chromeRaised.withAlpha(242),
-              borderRadius: BorderRadius.circular(chromeTheme.inlineRadius),
-              border: Border.all(color: chromeTheme.warmOutline),
-              boxShadow: <BoxShadow>[chromeTheme.idleShadow],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: chromeTheme.ink,
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class BdoMapOverlayLayout {
@@ -3246,6 +3179,7 @@ class BdoMapPainter extends CustomPainter {
       text: TextSpan(
         text: text,
         style: TextStyle(
+          fontFamily: 'Segoe UI',
           color: chromeTheme.ink,
           fontSize: selected ? 12 : 10.5,
           fontWeight: selected ? FontWeight.w700 : FontWeight.w600,

@@ -42,7 +42,11 @@ RecipeWorkerCatalog workerCatalog() => RecipeWorkerCatalog({
   'Other': workerRecipe('Other', {'A': 2}),
 }, PlannerRules());
 
-BdoResourceMapDataset workerMap() => BdoResourceMapDataset(
+BdoResourceMapDataset workerMap({
+  int aSiteCp = 1,
+  Map<String, int> siteCosts = const {},
+  bool sharedOutput = false,
+}) => BdoResourceMapDataset(
   manifest: BdoDatasetManifest(
     schemaVersion: 1,
     datasetVersion: 'test',
@@ -66,7 +70,15 @@ BdoResourceMapDataset workerMap() => BdoResourceMapDataset(
     _node('root', 0, ['bridge'], type: 'Town'),
     _node('bridge', 2, ['root']),
     for (final r in ['A', 'B'])
-      for (var i = 0; i < 6; i++) _node('$r$i', 1, ['bridge'], output: r),
+      for (var i = 0; i < 6; i++)
+        _node(
+          '$r$i',
+          siteCosts['$r$i'] ?? (r == 'A' ? aSiteCp : 1),
+          ['bridge'],
+          location: BdoWorldPoint(i * 12000.0, r == 'A' ? 10000 : -10000),
+          output: r,
+          secondOutput: sharedOutput && r == 'A' && i == 0 ? 'B' : null,
+        ),
   ],
   gatheringSpots: [],
   gatheringRoutes: [],
@@ -77,28 +89,33 @@ BdoWorkerNode _node(
   List<String> links, {
   String type = 'Connection',
   String? output,
+  String? secondOutput,
+  BdoWorldPoint location = const BdoWorldPoint(0, 0),
 }) => BdoWorkerNode(
   id: id,
   name: id,
   nodeType: output == null ? type : 'Gathering',
   region: 'Test',
-  location: const BdoWorldPoint(0, 0),
+  location: location,
   contributionPoints: cp,
   linkIds: links,
   outputs: [
-    if (output != null)
+    for (final item in [?output, ?secondOutput])
       BdoNodeOutput(
-        resourceId: output,
-        name: output,
-        gameItemId: output == 'A' ? 1 : 2,
-        isPrimary: true,
+        resourceId: item,
+        name: item,
+        gameItemId: item == 'A' ? 1 : 2,
+        isPrimary: item == output,
       ),
   ],
   isResourceNode: output != null,
   isProductionNode: output != null,
 );
 
-BdoWorkerEconomicsDataset workerEconomics({double bWorkload = 1}) {
+BdoWorkerEconomicsDataset workerEconomics({
+  double bWorkload = 1,
+  bool sharedOutput = false,
+}) {
   final source = BdoWorkerEconomicsDataset.fromJson(
     jsonDecode(
       File(
@@ -126,7 +143,10 @@ BdoWorkerEconomicsDataset workerEconomics({double bWorkload = 1}) {
             workerTypes: source.townsByNodeId.values.first.profiles.map(
               (p) => p.workerType,
             ),
-            standardYields: {r == 'A' ? 1 : 2: 1},
+            standardYields: {
+              r == 'A' ? 1 : 2: 1,
+              if (sharedOutput && r == 'A' && i == 0) 2: 1,
+            },
             giantYields: {},
             luckyBonusYields: {},
             townDistances: {'root': 1},

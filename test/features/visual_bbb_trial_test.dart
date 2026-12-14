@@ -88,19 +88,15 @@ void main() {
               const ValueKey('planner-need-quantity:Trace of Nature:Need'),
             );
             expect(missing, findsOneWidget);
-            expect(tester.widget<Text>(missing).style!.fontSize, 16);
+            expect(tester.widget<Text>(missing).style!.fontSize, 15);
             expect(
               tester.widget<Text>(missing).style!.fontWeight,
               FontWeight.w700,
             );
-            expect(
-              tester.getRect(missing).overlaps(tester.getRect(need)),
-              isFalse,
-              reason: 'Approved inline quantities may wrap at enlarged text.',
-            );
+            expect(need, findsNothing);
             expect(
               tester.widget<Text>(missing).style!.color,
-              spec.palette.text,
+              Color.lerp(spec.palette.primary, spec.palette.text, .45),
             );
             if (scale == 1) await _capture(tester, '2b-need-first-${spec.id}');
 

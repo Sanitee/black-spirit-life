@@ -65,6 +65,7 @@ class CompanionHome extends StatefulWidget {
 
 class _CompanionHomeState extends State<CompanionHome> {
   bool _mapToolsOpen = false;
+  bool _showSpotFinder = true;
   bool _recipeChecklistOpen = false;
   bool _returnToRecipeChecklist = false;
   GatheringRecipeLocations? _recipeLocations;
@@ -79,17 +80,6 @@ class _CompanionHomeState extends State<CompanionHome> {
     setState(() => _recipeChecklistOpen = true);
   }
 
-  Spot? _recipeSpot(String name) => catalog.spots
-      .where(
-        (spot) =>
-            spot.mapped &&
-            spot.methodIds.any(
-              (method) => catalog
-                  .lootForSpot(spot, method)
-                  .any((item) => item.name.toLowerCase() == name.toLowerCase()),
-            ),
-      )
-      .firstOrNull;
   int _page = 2;
   final _fieldDeskRevision = ValueNotifier<int>(0);
   String? _buffMethodId;
@@ -500,8 +490,13 @@ class _CompanionHomeState extends State<CompanionHome> {
     final next = methodId == null || methodId == 'all'
         ? _recommendationMethod
         : methodId;
-    if (_buffMethodId == next && _buffSpotId == selected?.id) return;
+    if (_buffMethodId == next &&
+        _buffSpotId == selected?.id &&
+        _showSpotFinder) {
+      return;
+    }
     setState(() {
+      _showSpotFinder = true;
       _buffMethodId = next;
       _buffSpotId = selected?.id;
     });
@@ -765,6 +760,52 @@ class _CompanionHomeState extends State<CompanionHome> {
     final actions = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (frame != null)
+          ListTile(
+            key: const ValueKey('gathering-toggle-spots'),
+            onTap: () => setState(() {
+              _showSpotFinder = !_showSpotFinder;
+              _recipeChecklistOpen = false;
+              _recipeLocations = null;
+            }),
+            contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+            minLeadingWidth: 34,
+            horizontalTitleGap: 10,
+            leading: Container(
+              height: 34,
+              width: 34,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: context.glass.row,
+                border: Border.all(color: context.glass.line),
+              ),
+              child: Icon(
+                Icons.location_on_outlined,
+                size: 21,
+                color: context.gatheringColors.ink,
+              ),
+            ),
+            selected:
+                _showSpotFinder &&
+                !_recipeChecklistOpen &&
+                _recipeLocations == null,
+            selectedTileColor: context.gatheringColors.accent.withValues(
+              alpha: .12,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(6),
+            ),
+            title: Text(
+              'Spots',
+              style: TextStyle(
+                fontFamily: 'Georgia',
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                fontFeatures: const [FontFeature.enable('smcp')],
+                color: context.gatheringColors.ink,
+              ),
+            ),
+          ),
         _fieldDeskAction(
           keyName: 'open-gathering-setup',
           title: 'Your stats',
@@ -861,12 +902,21 @@ class _CompanionHomeState extends State<CompanionHome> {
                   _mapToolsOpen ? Icons.expand_less : Icons.expand_more,
                   size: 18,
                 ),
-                label: const Text('More tools'),
+                label: Text(
+                  'More tools',
+                  style: TextStyle(
+                    fontFamily: 'Georgia',
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.enable('smcp')],
+                    color: context.gatheringColors.ink,
+                  ),
+                ),
               ),
               if (_mapToolsOpen) tools,
-              _glassOpacitySlider(),
             ],
           ),
+          _glassOpacitySlider(),
         ),
       );
     }
@@ -970,69 +1020,77 @@ class _CompanionHomeState extends State<CompanionHome> {
     }
   }
 
-  Widget _glassOpacitySlider({bool dialog = false}) => Semantics(
-    label: 'Glass opacity',
-    value: '${widget.glassOpacityPercent} percent',
-    child: Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (!dialog)
-          Text(
-            'Opacity',
-            style: TextStyle(
-              color: context.gatheringColors.muted,
-              fontSize: 12,
-            ),
-          ),
-        if (!dialog) const SizedBox(width: 5),
-        Flexible(
-          child: SizedBox(
-            width: dialog ? 190 : 104,
-            child: SliderTheme(
-              data: SliderTheme.of(context).copyWith(
-                trackHeight: 3,
-                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
-                overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-              ),
-              child: Slider(
-                key: ValueKey(
-                  dialog
-                      ? 'glass-opacity-dialog-slider'
-                      : 'glass-opacity-slider',
+  Widget _glassOpacitySlider({bool dialog = false}) {
+    final inDock = !dialog && GatheringMapFrame.maybeOf(context) != null;
+    final slider = SliderTheme(
+      data: SliderTheme.of(context).copyWith(
+        trackHeight: inDock ? 2 : 3,
+        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6),
+        overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+      ),
+      child: Slider(
+        key: ValueKey(
+          dialog ? 'glass-opacity-dialog-slider' : 'glass-opacity-slider',
+        ),
+        min: 0,
+        max: 100,
+        divisions: 100,
+        value: widget.glassOpacityPercent.toDouble(),
+        label: '${widget.glassOpacityPercent}%',
+        onChanged: _opacitySaving || _estimateSetupSaving || _saving
+            ? null
+            : (value) => widget.onGlassOpacityChanged(value.round()),
+        onChangeEnd: _opacitySaving || _estimateSetupSaving || _saving
+            ? null
+            : (value) => _persistGlassOpacity(value.round()),
+      ),
+    );
+    final percentage = SizedBox(
+      width: 38,
+      child: Text(
+        '${widget.glassOpacityPercent}%',
+        key: ValueKey(
+          dialog ? 'glass-opacity-dialog-value' : 'glass-opacity-value',
+        ),
+        textAlign: TextAlign.right,
+        style: TextStyle(
+          color: context.gatheringColors.ink,
+          fontSize: 12,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+    final label = Text(
+      'Opacity',
+      style: TextStyle(color: context.gatheringColors.ink, fontSize: 12),
+    );
+    return Semantics(
+      label: 'Glass opacity',
+      value: '${widget.glassOpacityPercent} percent',
+      child: inDock
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [label, percentage],
                 ),
-                min: 0,
-                max: 100,
-                divisions: 100,
-                value: widget.glassOpacityPercent.toDouble(),
-                label: '${widget.glassOpacityPercent}%',
-                onChanged: _opacitySaving || _estimateSetupSaving || _saving
-                    ? null
-                    : (value) => widget.onGlassOpacityChanged(value.round()),
-                onChangeEnd: _opacitySaving || _estimateSetupSaving || _saving
-                    ? null
-                    : (value) => _persistGlassOpacity(value.round()),
-              ),
+                SizedBox(height: 24, child: slider),
+              ],
+            )
+          : Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (!dialog) ...[label, const SizedBox(width: 5)],
+                Flexible(
+                  child: SizedBox(width: dialog ? 190 : 104, child: slider),
+                ),
+                percentage,
+              ],
             ),
-          ),
-        ),
-        SizedBox(
-          width: 38,
-          child: Text(
-            '${widget.glassOpacityPercent}%',
-            key: ValueKey(
-              dialog ? 'glass-opacity-dialog-value' : 'glass-opacity-value',
-            ),
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: context.gatheringColors.ink,
-              fontSize: 12,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
+    );
+  }
 
   Future<void> _showGlassOpacity() => showDialog<void>(
     context: context,
@@ -1872,11 +1930,12 @@ class _CompanionHomeState extends State<CompanionHome> {
               padding: const EdgeInsets.all(12),
               child: widget.recipeChecklistBuilder!(
                 context,
-                (name) => _recipeSpot(name) != null,
+                (name) => catalog.spotForLoot(name) != null,
                 (name) {
-                  final selected = _recipeSpot(name);
+                  final selected = catalog.spotForLoot(name);
                   if (selected == null) return;
                   setState(() {
+                    _showSpotFinder = true;
                     _guideSpot = selected;
                     _guideRevision++;
                     _recipeChecklistOpen = false;
@@ -1901,6 +1960,8 @@ class _CompanionHomeState extends State<CompanionHome> {
     child: FieldGuide(
       key: const ValueKey('gathering-spot-guide'),
       mapLeftInset: dockWidth,
+      finderOpen: _showSpotFinder,
+      onCloseFinder: () => setState(() => _showSpotFinder = false),
       catalog: catalog,
       marketRegion: widget.marketRegion,
       sharedMarketLoader: widget.sharedMarketLoader,

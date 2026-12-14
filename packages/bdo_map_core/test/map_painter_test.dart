@@ -905,7 +905,7 @@ void main() {
     });
   });
 
-  testWidgets('hovering within one target does not rebuild its tooltip', (
+  testWidgets('pointing at a map target keeps its name popup closed', (
     tester,
   ) async {
     await tester.runAsync(() async {
@@ -983,13 +983,12 @@ void main() {
       await mouse.moveTo(center);
       await tester.pump();
       final tooltip = find.text('Hover node \u00B7 Mining');
-      expect(tooltip, findsOneWidget);
-      final firstPosition = tester.getTopLeft(tooltip);
+      expect(tooltip, findsNothing);
 
       await mouse.moveTo(center + const Offset(3, 2));
       await tester.pump();
 
-      expect(tester.getTopLeft(tooltip), firstPosition);
+      expect(tooltip, findsNothing);
 
       await mouse.removePointer();
       await tester.pumpWidget(const SizedBox.shrink());

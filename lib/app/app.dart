@@ -157,6 +157,7 @@ class BdoCraftPlannerApp extends StatelessWidget {
     title: AppIdentity.displayName,
     debugShowCheckedModeBanner: false,
     scrollBehavior: const AppScrollBehavior(),
+    builder: (_, child) => TooltipVisibility(visible: false, child: child!),
     theme: SakuraNightGardenSpec.theme.materialTheme(),
     home: ThemeSpecScope(
       spec: SakuraNightGardenSpec.theme,

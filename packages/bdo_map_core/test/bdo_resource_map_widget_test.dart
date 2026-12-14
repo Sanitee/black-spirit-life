@@ -52,6 +52,17 @@ Future<void> _waitTownHousePlan(WidgetTester tester) async {
   fail('Town house calculation did not complete.');
 }
 
+/// A selected target belongs in the map strip between the left task and zoom.
+void expectMapFocus(WidgetTester tester, BdoMapPoint point) {
+  final map = find.byType(BdoMapCanvas);
+  final viewport = tester.getSize(map);
+  final camera = tester.widget<BdoMapCanvas>(map).cameraController;
+  final panel = tester.getRect(find.byType(ResourceMapJourneySurface));
+  final target = camera.worldToScreen(point, viewport);
+  expect(target.dx, closeTo((panel.right + viewport.width - 64) / 2, 1.5));
+  expect(target.dy, closeTo(viewport.height / 2, 1.5));
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -2022,8 +2033,8 @@ void main() {
     await tester.pumpAndSettle();
 
     canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
-    expect(canvas.cameraController.camera.center, cameraBefore.center);
-    expect(canvas.cameraController.camera.zoom, cameraBefore.zoom);
+    expectMapFocus(tester, selectedNode.location.mapPoint);
+    expect(canvas.cameraController.camera.zoom, greaterThan(cameraBefore.zoom));
     expect(
       find.byKey(const ValueKey<String>('resource-map-sidebar-details')),
       findsOneWidget,
@@ -2049,7 +2060,7 @@ void main() {
     final details = find.byKey(
       const ValueKey<String>('resource-map-sidebar-details'),
     );
-    await _settleVisibleGoldenImages(tester, root: details);
+    await _settleVisibleGoldenImages(tester, root: find.byType(BdoResourceMap));
     await expectLater(
       details,
       matchesGoldenFile('goldens/resource_map_node_quick_flyout.png'),
@@ -2077,6 +2088,7 @@ void main() {
           )
           .first,
     );
+    final focusedCamera = canvas.cameraController.camera;
     await tester.tap(addRoute);
     await tester.pumpAndSettle();
 
@@ -2098,7 +2110,7 @@ void main() {
           .widget<BdoMapCanvas>(find.byType(BdoMapCanvas))
           .cameraController
           .camera,
-      cameraBefore,
+      focusedCamera,
     );
     expect(tester.takeException(), isNull);
   });
@@ -2315,7 +2327,12 @@ void main() {
       findsOneWidget,
     );
     expect(tester.getSize(journey).width, lessThanOrEqualTo(440));
-    expect(tester.getRect(journey).bottom, lessThanOrEqualTo(736));
+    // The full-height dock is flush with the map. Only the floating panel
+    // uses a vertical inset.
+    expect(
+      tester.getRect(journey).bottom,
+      tester.getRect(find.byType(BdoResourceMap)).bottom,
+    );
     await _settleVisibleGoldenImages(tester, root: find.byType(BdoResourceMap));
     await expectLater(
       find.byType(BdoResourceMap),
@@ -2728,7 +2745,8 @@ void main() {
           const ValueKey<String>('resource-map-atlas-dock'),
         );
         final initialRect = tester.getRect(workspace);
-        expect(initialRect.left, 228);
+        final desk = find.byKey(const ValueKey('resource-map-field-desk'));
+        expect(initialRect.left, tester.getRect(desk).right + 16);
         expect(initialRect.top, 16);
         expect(initialRect.width, lessThanOrEqualTo(480));
         final viewportRect = tester.getRect(find.byType(BdoResourceMap));
@@ -2753,7 +2771,7 @@ void main() {
               .width,
           lessThan(72),
         );
-        expect(find.text('CP available'), findsOneWidget);
+        expect(find.text('CP budget'), findsOneWidget);
         final targetSearch = find.byKey(
           const ValueKey<String>('resource-map-node-target-search'),
         );
@@ -3104,7 +3122,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('What should your workers collect?'), findsNothing);
-    expect(find.text('CP available'), findsOneWidget);
+    expect(find.text('CP budget'), findsOneWidget);
     expect(
       find.byKey(
         const ValueKey<String>('resource-map-node-target-settings-toggle'),
@@ -3204,6 +3222,14 @@ void main() {
       find.byKey(const ValueKey<String>('resource-map-node-target-preview')),
       findsNothing,
     );
+    expect(find.text('Optimize all'), findsOneWidget);
+    expect(
+      tester
+          .widget<BdoMapCanvas>(find.byType(BdoMapCanvas))
+          .nodeNetworkEdgeChanges,
+      isNotEmpty,
+    );
+    await _settleVisibleGoldenImages(tester, root: find.byType(BdoResourceMap));
     await expectLater(
       find.byType(BdoResourceMap),
       matchesGoldenFile('goldens/resource_map_planned_network.png'),
@@ -7667,7 +7693,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'Snake Meat');
     await tester.pumpAndSettle();
     await tester.tap(_searchResultNamed('Snake Meat'));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     var canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
     final snakeResource = dataset.resources.singleWhere(
@@ -7707,7 +7733,7 @@ void main() {
       ),
     );
     await tester.tap(fitAll);
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
     final fittedBounds = canvas.cameraController.visibleWorldBounds(viewport);
@@ -8595,7 +8621,7 @@ void main() {
   });
 
   testWidgets(
-    'all-node markers open complete details without moving the camera',
+    'all-node markers open complete details and center the selected node',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1000, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -8694,13 +8720,10 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(
-        canvas.cameraController.camera.center,
-        cameraBeforeDirectMarkerTap.center,
-      );
+      expectMapFocus(tester, parent.location.mapPoint);
       expect(
         canvas.cameraController.camera.zoom,
-        cameraBeforeDirectMarkerTap.zoom,
+        greaterThan(cameraBeforeDirectMarkerTap.zoom),
       );
       expect(
         find.byKey(const ValueKey<String>('resource-map-sidebar-details')),
@@ -9988,7 +10011,6 @@ void main() {
     final node = canvas.workerNodes.firstWhere(
       (entry) => entry.outputs.isNotEmpty && entry.parentId != null,
     );
-    final originalCamera = canvas.cameraController.camera;
     canvas.onHit(BdoMapHit(kind: BdoMapHitKind.workerNode, id: node.id));
     await tester.pump();
     expect(
@@ -10002,6 +10024,8 @@ void main() {
       ),
       findsNothing,
     );
+    final originalCamera = canvas.cameraController.camera;
+    expectMapFocus(tester, node.location.mapPoint);
     final connectedFrom = find.byKey(
       ValueKey<String>('resource-map-node-connected-from-${node.parentId}'),
     );
@@ -10023,7 +10047,10 @@ void main() {
 
     canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
     expect(canvas.selectedNodeId, node.parentId);
-    expect(canvas.cameraController.camera, originalCamera);
+    expectMapFocus(
+      tester,
+      dataset.workerNodesById[node.parentId!]!.location.mapPoint,
+    );
 
     canvas.cameraController.panBy(const Offset(-64, 36), viewport);
     await tester.pump();
@@ -10215,7 +10242,6 @@ void main() {
         const BdoMapCamera(center: BdoMapPoint(913000, 618000), zoom: 3.75),
         tester.getSize(find.byType(BdoMapCanvas)),
       );
-      final comparisonCamera = canvas.cameraController.camera;
 
       BdoMapSearchEmphasisPainter currentEmphasisPainter() => tester
           .widgetList<CustomPaint>(
@@ -10249,7 +10275,7 @@ void main() {
 
       canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       expect(canvas.selectedNodeId, firstNode.id);
-      expect(canvas.cameraController.camera, comparisonCamera);
+      expectMapFocus(tester, firstNode.location.mapPoint);
       expect(canvas.emphasizedNodeIds, riceNodeIds);
       expect(
         find.byKey(const ValueKey<String>('resource-map-atlas-search-field')),
@@ -10295,7 +10321,7 @@ void main() {
       await tester.pumpAndSettle();
       canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       expect(canvas.selectedNodeId, secondNode.id);
-      expect(canvas.cameraController.camera, comparisonCamera);
+      expectMapFocus(tester, secondNode.location.mapPoint);
       expect(canvas.emphasizedNodeIds, riceNodeIds);
 
       canvas.onEmptyTap!.call();
@@ -10627,7 +10653,7 @@ void main() {
       canvas.onHit(
         BdoMapHit(kind: BdoMapHitKind.workerNode, id: primalGiant.id),
       );
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(
         find.byKey(const ValueKey<String>('resource-map-sidebar-details')),
         findsOneWidget,
@@ -10647,8 +10673,7 @@ void main() {
       canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       expect(canvas.selectedNodeId, primalGiant.id);
       expect(canvas.workerNodes, hasLength(miningCount));
-      expect(canvas.cameraController.camera.center, cameraBeforeDetails.center);
-      expect(canvas.cameraController.camera.zoom, cameraBeforeDetails.zoom);
+      expectMapFocus(tester, primalGiant.location.mapPoint);
 
       await tester.tap(
         find.byKey(const ValueKey<String>('resource-map-task-back')),
@@ -11287,7 +11312,7 @@ void main() {
   );
 
   testWidgets(
-    'manual gathering dots open honest details without moving the map',
+    'manual gathering dots open honest details beside the focused point',
     (tester) async {
       await tester.binding.setSurfaceSize(const Size(1000, 700));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -11332,8 +11357,11 @@ void main() {
         canvas.gatheringPoints.map((entry) => entry.id),
         contains(point.id),
       );
-      expect(canvas.cameraController.camera.center, cameraBeforeClick.center);
-      expect(canvas.cameraController.camera.zoom, cameraBeforeClick.zoom);
+      expectMapFocus(tester, point.location.mapPoint);
+      expect(
+        canvas.cameraController.camera.zoom,
+        greaterThanOrEqualTo(cameraBeforeClick.zoom),
+      );
       expect(find.text('Exact location'), findsNothing);
       expect(
         find.descendant(
@@ -11394,7 +11422,7 @@ void main() {
         ValueKey<String>('resource-map-search-result-resource-${sheepHide.id}'),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     final canvasFinder = find.byType(BdoMapCanvas);
     var canvas = tester.widget<BdoMapCanvas>(canvasFinder);
@@ -11436,7 +11464,9 @@ void main() {
     final cameraBeforeTap = canvas.cameraController.camera;
 
     await tester.tapAt(canvasTopLeft + cluster.position);
+    // Let the double-tap timeout expire before settling the camera flight.
     await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
 
     canvas = tester.widget<BdoMapCanvas>(canvasFinder);
     expect(
@@ -12143,7 +12173,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('worker cluster fitting uses the full map behind quick details', (
+  testWidgets('worker cluster fitting keeps the cluster beside quick details', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1200, 752));
@@ -12182,7 +12212,7 @@ void main() {
     canvas.onHit(
       BdoMapHit(kind: BdoMapHitKind.workerNode, id: clusterNodes.first.id),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey<String>('resource-map-sidebar-details')),
       findsOneWidget,
@@ -12196,10 +12226,9 @@ void main() {
         clusterNodeIds: clusterNodes.map((node) => node.id).toList(),
       ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
-    final viewport = tester.getSize(find.byType(BdoMapCanvas));
     final clusterPoints = clusterNodes
         .map((node) => node.location.mapPoint)
         .toList(growable: false);
@@ -12208,68 +12237,68 @@ void main() {
     final top = clusterPoints.map((point) => point.y).reduce(math.min);
     final bottom = clusterPoints.map((point) => point.y).reduce(math.max);
     final clusterCenter = BdoMapPoint((left + right) / 2, (top + bottom) / 2);
-    final fittedPosition = canvas.cameraController.worldToScreen(
-      clusterCenter,
-      viewport,
-    );
-    final expectedPosition = Offset(viewport.width / 2, viewport.height / 2);
-
-    expect(fittedPosition.dx, closeTo(expectedPosition.dx, 1.5));
-    expect(fittedPosition.dy, closeTo(expectedPosition.dy, 1.5));
+    expectMapFocus(tester, clusterCenter);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('canvas selection keeps the user camera in place', (
-    tester,
-  ) async {
-    await tester.binding.setSurfaceSize(const Size(1000, 700));
-    addTearDown(() => tester.binding.setSurfaceSize(null));
+  testWidgets(
+    'canvas selection starts at the current camera and focuses the selected node',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-    await tester.pumpWidget(
-      MaterialApp(
-        home: BdoResourceMap(
-          dataset: dataset,
-          cacheDirectory: cacheDirectory,
-          tileSource: tileSource,
-          showSourceNotice: false,
-          tileHttpClient: tileClient,
+      await tester.pumpWidget(
+        MaterialApp(
+          home: BdoResourceMap(
+            dataset: dataset,
+            cacheDirectory: cacheDirectory,
+            tileSource: tileSource,
+            showSourceNotice: false,
+            tileHttpClient: tileClient,
+          ),
         ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
+      );
+      await tester.pump(const Duration(milliseconds: 300));
 
-    var canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
-    final viewport = tester.getSize(find.byType(BdoMapCanvas));
-    final easternNode = dataset.workerNodes
-        .where((node) => node.isResourceNode)
-        .reduce(
-          (current, candidate) =>
-              candidate.location.x > current.location.x ? candidate : current,
-        );
-    final before = canvas.cameraController.worldToScreen(
-      easternNode.location.mapPoint,
-      viewport,
-    );
-    final beforeCamera = canvas.cameraController.camera;
-    expect(before.dx, greaterThan(viewport.width * 0.6));
+      var canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
+      final viewport = tester.getSize(find.byType(BdoMapCanvas));
+      final easternNode = dataset.workerNodes
+          .where((node) => node.isResourceNode)
+          .reduce(
+            (current, candidate) =>
+                candidate.location.x > current.location.x ? candidate : current,
+          );
+      final before = canvas.cameraController.worldToScreen(
+        easternNode.location.mapPoint,
+        viewport,
+      );
+      final beforeCamera = canvas.cameraController.camera;
+      expect(before.dx, greaterThan(viewport.width * 0.6));
 
-    canvas.onHit(BdoMapHit(kind: BdoMapHitKind.workerNode, id: easternNode.id));
-    await tester.pump();
+      canvas.onHit(
+        BdoMapHit(kind: BdoMapHitKind.workerNode, id: easternNode.id),
+      );
+      await tester.pump();
 
-    canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
-    final after = canvas.cameraController.worldToScreen(
-      easternNode.location.mapPoint,
-      viewport,
-    );
-    expect(canvas.selectedNodeId, easternNode.id);
-    expect(canvas.workerNodes.map((node) => node.id), <String>[easternNode.id]);
-    expect(canvas.cameraController.camera.center, beforeCamera.center);
-    expect(canvas.cameraController.camera.zoom, beforeCamera.zoom);
-    expect(after, before);
-    expect(tester.takeException(), isNull);
-  });
+      canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
+      final after = canvas.cameraController.worldToScreen(
+        easternNode.location.mapPoint,
+        viewport,
+      );
+      expect(canvas.selectedNodeId, easternNode.id);
+      expect(canvas.workerNodes.map((node) => node.id), <String>[
+        easternNode.id,
+      ]);
+      expect(canvas.cameraController.camera.center, beforeCamera.center);
+      expect(canvas.cameraController.camera.zoom, beforeCamera.zoom);
+      expect(after, before);
+      await tester.pumpAndSettle();
+      expectMapFocus(tester, easternNode.location.mapPoint);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
-  testWidgets('direct landmark selection keeps the user camera in place', (
+  testWidgets('direct landmark selection focuses the town beside its details', (
     tester,
   ) async {
     await tester.binding.setSurfaceSize(const Size(1000, 700));
@@ -12312,8 +12341,8 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(canvas.cameraController.camera.center, beforeCamera.center);
-    expect(canvas.cameraController.camera.zoom, beforeCamera.zoom);
+    expectMapFocus(tester, city.location.mapPoint);
+    expect(canvas.cameraController.camera.zoom, greaterThan(beforeCamera.zoom));
     expect(find.text(city.siteName), findsWidgets);
     expect(tester.takeException(), isNull);
   });
@@ -13418,6 +13447,7 @@ Future<void> _goMapHome(WidgetTester tester) async {
     const ValueKey('resource-map-field-desk-home'),
   );
   if (fieldDeskHome.evaluate().isNotEmpty) {
+    await tester.ensureVisible(fieldDeskHome);
     await tester.tap(fieldDeskHome);
     await tester.pumpAndSettle();
     return;

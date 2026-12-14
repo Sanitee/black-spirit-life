@@ -8,18 +8,18 @@
     },
     {
       "path": "static/app.css",
-      "byteCount": 343156,
-      "sha256": "bb8a9b9adf71bfeb93ea7fcd9c28c87f2fbf74b7c524e77dd239c8c6e3c9b3aa"
+      "byteCount": 344885,
+      "sha256": "36072c72fec58d0825d9109d20ceda1b25130c2ed000da10facd00ff50abe831"
     },
     {
       "path": "static/app.js",
-      "byteCount": 395512,
-      "sha256": "976625c8269214cefa84bad804db61933b65776a437e51972ca3e6112c318ba1"
+      "byteCount": 397284,
+      "sha256": "d01e54eeef9ef5c48b94c22c13b5f87333224b1ab27eae86a7dac1ee6c8196c9"
     },
     {
       "path": "static/index.html",
-      "byteCount": 54922,
-      "sha256": "a2fedf84b805b9d4c2f35ace826b125ef1b81809f34c781a269ed38f5f319f93"
+      "byteCount": 54902,
+      "sha256": "bb67ae29fab3b9ab722d3eea2e5a27b11250fe71b665ea5db7be074fd27fdc66"
     },
     {
       "path": "static/fishing-grades.png",
@@ -28,8 +28,8 @@
     },
     {
       "path": "static/game-pins.js",
-      "byteCount": 15189,
-      "sha256": "cb2ada78d709a788abed3888a43fe38254367123c8b37541d7663307999dedf6"
+      "byteCount": 15138,
+      "sha256": "9bf09d61c0f6fbcfbd0d9d006446cee8a4026bc3f561925ec97e7c703391a662"
     },
     {
       "path": "static/game-pins.css",
@@ -45,6 +45,16 @@
       "path": "static/sale-spots.json",
       "byteCount": 20189,
       "sha256": "046b96ac8d20449cccc3db29d14ecf52193fc5dd3386b7a7a649cda572e9ab74"
+    },
+    {
+      "path": "static/fish-enjoyers.js",
+      "byteCount": 25843,
+      "sha256": "224d25b0dd3885ae092e6104365edde64f134086d9b34b8b6bedd2e1f6c92495"
+    },
+    {
+      "path": "static/fish-enjoyers.css",
+      "byteCount": 24986,
+      "sha256": "7ac4786ee7c2be4185a1a90b0097243510e835265a205704fae46cee88d81fa1"
     }
   ],
   "snapshotFiles": [

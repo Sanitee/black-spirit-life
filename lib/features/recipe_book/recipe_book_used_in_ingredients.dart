@@ -58,7 +58,7 @@ List<RecipeBookIngredientChoice> recipeBookUsedInIngredients({
         name: name,
         baseName: ingredient.name,
         grade: match?.grade ?? 'normal',
-        quantity: match?.sourceQuantity ?? ingredient.quantity,
+        quantity: match?.sourceQuantity ?? ingredient.unitsPerCraft(name),
         owned: owned.isFinite ? math.max(0, owned) : 0,
         npc: identity.npc,
         vendorHint: npcVendorHint(controller.modeController, name),

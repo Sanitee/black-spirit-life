@@ -241,7 +241,7 @@ class _MysticBeastExchangeListState extends State<_MysticBeastExchangeList> {
               Semantics(
                 expanded: _expanded,
                 label: '${_expanded ? 'Hide' : 'Show'} exchanges at Dalishain',
-                child: IconButton(
+                child: QuietIconButton(
                   key: const ValueKey('exchange-disclosure'),
                   focusNode: _disclosureFocus,
                   onPressed: _toggle,
@@ -565,7 +565,7 @@ class _VendorLocationRow extends StatelessWidget {
               ),
             ),
             if (openMap != null)
-              IconButton(
+              QuietIconButton(
                 key: ValueKey('vendor-map:${vendor.name}'),
                 onPressed: () => _navigate(context),
                 icon: Semantics(

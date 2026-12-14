@@ -70,14 +70,16 @@ void main() {
     expect(
       milk,
       containsAll([
-        'Gather · Milk cows (10 Energy per try)',
+        'Milk cows at Falres Dairy Farm, north of Calpheon (10 Energy per try).',
         'Garden · Raise cows with a Haystack',
         "Exchange · 10 Witch's Delicacy → 120 Milk with Liana",
       ]),
     );
     expect(
       withPlainItemInformation(info('Weeds'), itemId: '5600').acquisitionNotes,
-      contains('Gather · Pick bushes and thickets by hand'),
+      contains(
+        'Gather · Pick bushes and thickets by hand · near Bloody Monastery',
+      ),
     );
     expect(
       withPlainItemInformation(
@@ -141,8 +143,8 @@ void main() {
       ),
       itemId: '9065',
     );
-    expect(result.acquisitionNotes.where((s) => s.startsWith('Gather')), [
-      'Gather · Milk cows (10 Energy per try)',
+    expect(result.acquisitionNotes.where((s) => s.contains('10 Energy')), [
+      'Milk cows at Falres Dairy Farm, north of Calpheon (10 Energy per try).',
     ]);
     expect(
       result.acquisitionNotes.any((s) => s.startsWith('Interact')),
@@ -221,7 +223,7 @@ void main() {
     expect(
       big.acquisitionNotes,
       contains(
-        'Gather · Fog Mushrooms (hands or hoe; depends on Gathering level)',
+        'Gather · Fog Mushrooms (hands or hoe; depends on Gathering level) · near Marie Cave',
       ),
     );
     expect(

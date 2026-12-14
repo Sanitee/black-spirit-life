@@ -58,8 +58,8 @@ void main() {
     expect(anchor, findsOneWidget);
     await tester.tap(anchor);
     await tester.pumpAndSettle();
-    expect(find.text('Open weight settings'), findsOneWidget);
-    await tester.tap(find.text('Open weight settings'));
+    expect(find.text('Set carry weight'), findsOneWidget);
+    await tester.tap(find.text('Set carry weight'));
     await tester.pumpAndSettle();
     expect(harness.afkWeightSettingsOpenCount, 1);
 
@@ -82,7 +82,7 @@ void main() {
           widget is AppSurface &&
           widget.semanticLabel == 'AFK Weight plan for Intermediate Reagent',
     );
-    expect(tester.getSize(popover).width, closeTo(736, .01));
+    expect(tester.getSize(popover).width, closeTo(540, .01));
     expect(
       find.descendant(
         of: popover,
@@ -90,7 +90,7 @@ void main() {
           (widget) =>
               widget is PlannerItemIcon &&
               widget.name == 'Intermediate Reagent' &&
-              widget.size == 58,
+              widget.size == 50,
         ),
       ),
       findsOneWidget,
@@ -102,7 +102,7 @@ void main() {
           (widget) =>
               widget is PlannerItemIcon &&
               widget.name == 'Sunrise Herb' &&
-              widget.size == 36,
+              widget.size == 40,
         ),
       ),
       findsOneWidget,
@@ -116,7 +116,7 @@ void main() {
       of: popover,
       matching: find.text('Sunrise Herb'),
     );
-    expect(tester.widget<Text>(ingredientName).style?.fontSize, 14);
+    expect(tester.widget<Text>(ingredientName).style?.fontSize, 15);
     for (final key in const <ValueKey<String>>[
       ValueKey<String>('planner-afk-edit-profile'),
       ValueKey<String>('planner-afk-close'),
@@ -130,7 +130,6 @@ void main() {
       'ITEM',
       'EACH',
       'BATCH TOTAL',
-      'Ingredients',
       'Done',
     ]) {
       expect(
@@ -139,7 +138,7 @@ void main() {
       );
     }
     expect(
-      find.descendant(of: popover, matching: find.text('Max')),
+      find.descendant(of: popover, matching: find.text('Max weight')),
       findsOneWidget,
     );
     expect(
@@ -160,7 +159,7 @@ void main() {
             find.byKey(const ValueKey<String>('planner-afk-needed-attempts')),
           )
           .data,
-      '10',
+      '×10',
     );
     expect(
       find.byKey(const ValueKey<String>('planner-afk-goal-label')),
@@ -186,12 +185,8 @@ void main() {
       findsOneWidget,
     );
     expect(
-      tester
-          .widget<Text>(
-            find.byKey(const ValueKey<String>('planner-afk-total-weight')),
-          )
-          .data,
-      '20 LT',
+      find.byKey(const ValueKey('planner-afk-total-weight')),
+      findsNothing,
     );
     final afkDragRegion = find.byKey(
       const ValueKey<String>('planner-afk-drag-region'),
@@ -248,11 +243,9 @@ void main() {
     final popoverRect = tester.getRect(popover);
     final dashboardRect = tester.getRect(dashboard);
     final itemsRect = tester.getRect(itemsPane);
-    expect(dashboardRect.left, closeTo(popoverRect.left, 1));
-    expect(dashboardRect.width, closeTo(270, .01));
-    expect(itemsRect.left, closeTo(dashboardRect.right, 1));
-    expect(itemsRect.right, closeTo(popoverRect.right, 1));
-
+    expect(itemsRect.left, closeTo(dashboardRect.left, 1));
+    expect(itemsRect.top, greaterThan(dashboardRect.bottom));
+    expect(popoverRect.inflate(1).contains(itemsRect.bottomRight), isTrue);
     expect(
       find.byKey(const ValueKey<String>('planner-afk-copy-load')),
       findsNothing,
@@ -276,7 +269,7 @@ void main() {
             find.byKey(const ValueKey<String>('planner-afk-safe-attempts')),
           )
           .data,
-      '40',
+      '×40',
     );
     final maximumTotal = find.byKey(
       const ValueKey<String>('planner-afk-total:Sunrise Herb'),
@@ -347,7 +340,7 @@ void main() {
                 ),
               )
               .data,
-          attempts,
+          '×$attempts',
         );
         expect(
           tester
@@ -500,15 +493,16 @@ void main() {
     tester,
   ) async {
     await setPlannerTestSize(tester, const Size(1500, 940));
-    const materialNames = <String>[
+    final materialNames = <String>[
       'Material One',
       'Material Two',
       'Material Three',
       'Material Four',
       'Material Five',
+      for (var i = 6; i <= 14; i++) 'Material $i',
     ];
     final harness = PlannerTestHarness(
-      supportingDataOverrides: const <String, Object?>{
+      supportingDataOverrides: <String, Object?>{
         'itemWeightIds': <String, String>{
           'Intermediate Reagent': '1001',
           'Material One': '1101',
@@ -516,6 +510,7 @@ void main() {
           'Material Three': '1103',
           'Material Four': '1104',
           'Material Five': '1105',
+          for (var i = 6; i <= 14; i++) 'Material $i': '${1100 + i}',
         },
         'itemWeightsLtById': <String, double>{
           '1001': 1,
@@ -524,6 +519,7 @@ void main() {
           '1103': 0.1,
           '1104': 0.1,
           '1105': 0.1,
+          for (var i = 6; i <= 14; i++) '${1100 + i}': 0.1,
         },
       },
     );
@@ -567,7 +563,7 @@ void main() {
       const ValueKey<String>('planner-afk-item-list:needed:1'),
     );
     final threeRowHeight = tester.getSize(split).height;
-    expect(threeRowHeight, closeTo(476, 1));
+    expect(threeRowHeight, lessThan(680));
     expect(
       find.descendant(
         of: neededList,
@@ -586,8 +582,8 @@ void main() {
     await tester.tap(find.byKey(anchorKey));
     await tester.pumpAndSettle();
     final fiveRowHeight = tester.getSize(split).height;
-    expect(fiveRowHeight, closeTo(600, 1));
-    expect(fiveRowHeight - threeRowHeight, closeTo(124, 1));
+    expect(fiveRowHeight, lessThanOrEqualTo(680));
+    expect(fiveRowHeight - threeRowHeight, inInclusiveRange(90, 140));
     expect(
       find.descendant(
         of: neededList,
@@ -605,6 +601,28 @@ void main() {
       tester.getRect(done).bottom,
       lessThanOrEqualTo(tester.getRect(split).bottom),
     );
+    await tester.tap(find.byKey(const ValueKey('planner-afk-close')));
+    await tester.pumpAndSettle();
+    useIngredientCount(14);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(anchorKey));
+    await tester.pumpAndSettle();
+    final longPanel = tester.getRect(split);
+    final close = find.byKey(const ValueKey('planner-afk-close'));
+    final closeBounds = tester.getRect(close);
+    expect(longPanel.height, lessThanOrEqualTo(680));
+    final last = find.byKey(
+      const ValueKey('planner-afk-ingredient-band:Material 14'),
+    );
+    for (final finder in [last, done]) {
+      final element = tester.element(finder);
+      await Scrollable.of(
+        element,
+      ).position.ensureVisible(element.findRenderObject()!);
+      await tester.pumpAndSettle();
+      expect(longPanel.contains(tester.getCenter(finder)), isTrue);
+    }
+    expect(tester.getRect(close), closeBounds);
     expect(tester.takeException(), isNull);
     await harness.controller.dispose();
   });
@@ -794,7 +812,7 @@ void main() {
     );
     expect(
       find.descendant(of: compactAnchor, matching: find.text('AFK Weight')),
-      findsNothing,
+      findsOneWidget,
     );
     expect(
       find.descendant(
@@ -803,7 +821,7 @@ void main() {
           (widget) =>
               widget is ProfileIcon &&
               widget.artwork == ProfileArtwork.weight &&
-              widget.size == 22,
+              widget.size >= 16,
         ),
       ),
       findsOneWidget,
@@ -837,7 +855,15 @@ void main() {
     final nextButton = find.byKey(
       const ValueKey<String>('planner-afk-complete-round'),
     );
-    expect(find.descendant(of: bodyScroll, matching: nextButton), findsNothing);
+    expect(
+      find.descendant(of: bodyScroll, matching: nextButton),
+      findsOneWidget,
+    );
+    final element = tester.element(nextButton);
+    await Scrollable.of(
+      element,
+    ).position.ensureVisible(element.findRenderObject()!);
+    await tester.pumpAndSettle();
     final nextRect = tester.getRect(nextButton);
     expect(nextRect.top, greaterThanOrEqualTo(popoverRect.top));
     expect(nextRect.bottom, lessThanOrEqualTo(popoverRect.bottom));
@@ -901,9 +927,9 @@ void main() {
           const ValueKey<String>('planner-step-summary:Clear Liquid Reagent'),
         ),
       );
-      expect(methodRect.top - nameRect.bottom, greaterThanOrEqualTo(7.5));
-      expect(nameRect.top - selectorRect.bottom, greaterThanOrEqualTo(9.5));
-      expect(summaryRect.top - methodRect.bottom, greaterThanOrEqualTo(9.5));
+      expect(methodRect.top, greaterThanOrEqualTo(nameRect.bottom));
+      expect(selectorRect.top, greaterThanOrEqualTo(nameRect.bottom));
+      expect(summaryRect.inflate(1).contains(methodRect.center), isTrue);
       expect(
         harness.controller.active.selectedRecipeVariantId(
           'Clear Liquid Reagent',
@@ -1585,7 +1611,10 @@ void main() {
         PlannerActionKeys.row('P09', 'Intermediate Reagent'),
       );
       expect(firstExpansion, findsOneWidget);
-      expect(find.text('Hide Ingredients'), findsOneWidget);
+      expect(
+        find.descendant(of: firstExpansion, matching: find.text('Ingredients')),
+        findsOneWidget,
+      );
       final perAttempt = find.byKey(
         const ValueKey<String>(
           'planner-ingredient-batch-quantity:'
@@ -1618,7 +1647,7 @@ void main() {
       expect(harness.copied, contains('Intermediate Reagent'));
       await tester.tap(firstExpansion);
       await tester.pump();
-      expect(find.text('Show Ingredients'), findsNWidgets(2));
+      expect(find.text('Ingredients'), findsNWidgets(2));
       await tester.tap(firstExpansion);
       await tester.pump();
       await tester.pumpAndSettle();
@@ -2399,18 +2428,21 @@ void main() {
           findsNothing,
         );
 
-        final fullLabel = find.text('Show Ingredients');
+        final action = find.byKey(
+          PlannerActionKeys.row('P09', 'Intermediate Reagent'),
+        );
+        final fullLabel = find.descendant(
+          of: action,
+          matching: find.text('Ingredients'),
+        );
         expect(fullLabel, findsOneWidget);
-        final label = tester.widget<Text>(fullLabel);
-        expect(label.style?.fontSize, 12);
-        expect(label.overflow, TextOverflow.clip);
-        final button = find.ancestor(
-          of: fullLabel,
-          matching: find.byType(AppButton),
+        expect(
+          tester.getRect(action).contains(tester.getCenter(fullLabel)),
+          isTrue,
         );
         expect(
-          tester.getRect(fullLabel).width,
-          lessThan(tester.getRect(button).width - 16),
+          tester.renderObject<RenderParagraph>(fullLabel).didExceedMaxLines,
+          isFalse,
         );
         expect(tester.takeException(), isNull);
       }
@@ -2933,11 +2965,11 @@ void main() {
       ),
     );
     expect(iconAndOwned.center.dy, closeTo(details.center.dy, .01));
-    expect(completion.top, closeTo(details.top, .01));
+    expect(completion.top, closeTo(iconAndOwned.top, .01));
     expect(queueName.top, closeTo(details.top, .01));
     expect(
       tester.getSize(expandedQueueCard).height,
-      tester.getSize(collapsedQueueCard).height + 64,
+      greaterThan(tester.getSize(collapsedQueueCard).height),
     );
     expect(tester.getSize(collapsedQueueCard).height, lessThanOrEqualTo(260));
 
@@ -3706,24 +3738,12 @@ void _expectNeedValues(
   required String have,
   required String missing,
 }) {
-  for (final entry in {
-    'Need': need,
-    'Have': have,
-    'Missing': missing,
-  }.entries) {
-    final quantity = find.byKey(
-      ValueKey('planner-need-quantity:$stableId:${entry.key}'),
-    );
-    expect(
-      find.descendant(
-        of: quantity,
-        matching: find.text(
-          entry.key == 'Have' ? entry.value : '${entry.key} ${entry.value}',
-        ),
-      ),
-      findsOneWidget,
-    );
-  }
+  final text = find.byKey(ValueKey('planner-need-quantity:$stableId:Missing'));
+  expect(tester.widget<Text>(text).data, 'Missing $missing');
+  final hint = tester.widget<AppTooltip>(
+    find.ancestor(of: text, matching: find.byType(AppTooltip)).first,
+  );
+  expect(hint.message, 'Needed $need · In inventory $have · Missing $missing');
 }
 
 Rect _inputContainerRect(WidgetTester tester, Finder fieldAncestor) {

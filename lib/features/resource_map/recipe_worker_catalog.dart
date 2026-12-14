@@ -1,7 +1,11 @@
+import 'dart:convert';
+import 'dart:math' as math;
+
 import 'package:bdo_map_core/bdo_map_core.dart';
 
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/models/catalog_models.dart';
+import '../../domain/planner/ingredient_quality.dart';
 import '../../domain/planner/planner_engine.dart';
 import '../../domain/planner/planner_models.dart';
 
@@ -14,22 +18,183 @@ class RecipeWorkerLeaf {
     this.quantity,
     this.itemId,
     this.vendor,
-    this.manual,
-  );
+    this.manual, {
+    this.alternativeUnits = const {},
+    this.group,
+  });
   final String name;
   final double quantity;
   final int? itemId;
   final bool vendor;
   final bool manual;
+  final Map<String, double> alternativeUnits;
+  final String? group;
+
+  RecipeWorkerLeaf scaled(double factor) => RecipeWorkerLeaf(
+    name,
+    quantity * factor,
+    itemId,
+    vendor,
+    manual,
+    alternativeUnits: alternativeUnits,
+    group: group,
+  );
+
+  String get key {
+    final identity = itemId == null ? name.toLowerCase() : 'item:$itemId';
+    final options = alternativeUnits.keys.toList()..sort();
+    return [
+      identity,
+      for (final n in options) '$n=${alternativeUnits[n]}',
+    ].join('|');
+  }
+}
+
+class _RecipeWorkerCycle extends StateError {
+  _RecipeWorkerCycle(String name) : super('Recipe cycle at $name');
 }
 
 class RecipeWorkerCatalog {
   RecipeWorkerCatalog(Map<String, Recipe> source, this.rules)
     : recipes = Map.unmodifiable(source),
       _byName = {for (final r in source.values) r.name.toLowerCase(): r};
+  factory RecipeWorkerCatalog.fromModes(
+    Map<String, Map<String, Recipe>> modes,
+    PlannerRules rules,
+  ) {
+    final items = <String, Recipe>{};
+    final versions = <String, Map<String, Recipe>>{};
+    for (final mode in modes.entries) {
+      for (final recipe in mode.value.values) {
+        if (recipe.isCraftable) {
+          (versions[recipe.name] ??= {})[mode.key] = recipe;
+        }
+        if (recipe.isCraftable || items[recipe.name]?.isCraftable != true) {
+          items[recipe.name] = recipe;
+        }
+      }
+    }
+    for (final entry in versions.entries.where((e) => e.value.length > 1)) {
+      items[entry.key] = _combinePreparations(entry.value);
+    }
+    return RecipeWorkerCatalog(items, rules);
+  }
+
+  static Recipe _combinePreparations(Map<String, Recipe> versions) {
+    final preferred = versions.values.last;
+    List<RecipeVariant> formulas(Recipe r) {
+      if (r.variants.isNotEmpty) return r.variants;
+      final label = switch (r.type.toLowerCase()) {
+        'alchemy' => 'Residence Alchemy',
+        'cooking' => 'Cooking',
+        _ when r.ingredients.length == 1 => r.ingredients.single.name,
+        _ => r.method ?? 'Processing',
+      };
+      return [
+        RecipeVariant(
+          id: 'default',
+          label: label,
+          type: r.type,
+          baseOutput: r.baseOutput,
+          method: r.method,
+          ingredients: r.ingredients,
+          outputMinimum: r.outputMinimum,
+          outputMaximum: r.outputMaximum,
+        ),
+      ];
+    }
+
+    // Some modes include an identical copy of a processing formula with the
+    // inputs in a different order. Only add genuinely different preparations.
+    String signature(RecipeVariant v) {
+      final slots = [
+        for (final input in v.ingredients)
+          jsonEncode([
+            for (final name in ({
+              input.name,
+              ...input.options,
+            }.toList()..sort()))
+              [name, input.unitsPerCraft(name)],
+          ]),
+      ]..sort();
+      // Embedded Simple Alchemy formulas also occur as Processing recipes.
+      final skill = const {'alchemy', 'cooking'}.contains(v.type)
+          ? v.type
+          : 'processing';
+      return jsonEncode([skill, v.batchMultiplier, slots]);
+    }
+
+    final base = formulas(preferred);
+    final known = base.map(signature).toSet();
+    final options = [...base];
+    for (final entry in versions.entries.toList().reversed.skip(1)) {
+      for (final v in formulas(entry.value)) {
+        if (!known.add(signature(v))) continue;
+        options.add(
+          RecipeVariant(
+            id: '${entry.key}/${v.id}',
+            label: v.label,
+            type: v.type,
+            routeId: '${entry.key}/${v.routeId}',
+            batchMultiplier: v.batchMultiplier,
+            baseOutput: v.baseOutput,
+            method: v.method,
+            ingredients: v.ingredients,
+            outputMinimum: v.outputMinimum,
+            outputMaximum: v.outputMaximum,
+          ),
+        );
+      }
+    }
+    if (options.length == base.length) return preferred;
+    return Recipe(
+      name: preferred.name,
+      type: preferred.type,
+      baseOutput: preferred.baseOutput,
+      group: preferred.group,
+      method: preferred.method,
+      ingredients: preferred.ingredients,
+      marketId: preferred.marketId,
+      sourceNote: preferred.sourceNote,
+      vendor: preferred.vendor,
+      location: preferred.location,
+      npcPrice: preferred.npcPrice,
+      qualityBase: preferred.qualityBase,
+      qualityGrade: preferred.qualityGrade,
+      outputMinimum: preferred.outputMinimum,
+      outputMaximum: preferred.outputMaximum,
+      role: preferred.role,
+      variants: options,
+      defaultVariantId: preferred.defaultVariant?.id ?? base.first.id,
+    );
+  }
+
   final Map<String, Recipe> recipes;
   final Map<String, Recipe> _byName;
   final PlannerRules rules;
+  // The map and recipe catalog use different casing for some crop names.
+  late final _materialGrades = <String, ({String base, String grade})>{
+    for (final base in {
+      ...rules.qualityIngredients,
+      ...rules.qualityConversions.keys,
+    }) ...{
+      base.toLowerCase(): (base: base, grade: 'normal'),
+      for (final alt in ingredientQualityAlternatives(
+        rules: rules,
+        ingredientName: base,
+      ))
+        if (alt.grade == 'high' || alt.grade == 'special')
+          alt.name.toLowerCase(): (base: base, grade: alt.grade),
+    },
+    for (final r in recipes.values)
+      if (r.qualityBase != null &&
+          const {'high', 'special'}.contains(r.qualityGrade))
+        r.name.toLowerCase(): (base: r.qualityBase!, grade: r.qualityGrade!),
+  };
+
+  ({String base, String grade})? materialGrade(String name) =>
+      _materialGrades[name.toLowerCase()];
+
   List<String> get targets =>
       recipes.values
           .where(
@@ -43,47 +208,261 @@ class RecipeWorkerCatalog {
           .toList()
         ..sort();
 
-  List<RecipeWorkerLeaf> expand(String target) {
-    final totals = <String, double>{};
-    final names = <String, String>{};
-    final stack = <String>{};
+  bool _available(String name) =>
+      !rules.legacyUnavailableItems.contains(name) &&
+      !isTemporarilyArchivedItem(
+        name,
+        itemId: _byName[name.toLowerCase()]?.marketId ?? rules.marketIds[name],
+      );
+
+  final _amountCache = <(String, String, Ingredient), Map<String, double>>{};
+
+  Map<String, double> ingredientAmounts(Recipe parent, Ingredient slot) =>
+      _amountCache.putIfAbsent((parent.name, parent.type, slot), () {
+        final amounts = <String, double>{};
+        for (final base in {slot.name, ...slot.options}) {
+          if (!_available(base)) continue;
+          amounts[base] = slot.unitsPerCraft(base);
+          if (parent.type.toLowerCase() == 'processing' ||
+              recipeHasAuthoritativeQualityVariants(parent.name)) {
+            continue;
+          }
+          for (final grade in ingredientQualityAlternatives(
+            rules: rules,
+            ingredientName: base,
+          )) {
+            if (!_available(grade.name)) continue;
+            amounts.putIfAbsent(
+              grade.name,
+              () => slot.unitsPerCraft(
+                base,
+                qualityName: grade.name,
+                qualityValue: grade.ratio,
+              ),
+            );
+          }
+        }
+        return Map.unmodifiable(amounts);
+      });
+
+  List<RecipeWorkerLeaf> expand(String target) => _routes(target, null).first;
+
+  List<List<RecipeWorkerLeaf>> workerRoutes(
+    String target,
+    RecipeWorkerResources resources,
+  ) => _routes(target, resources);
+
+  List<List<RecipeWorkerLeaf>> _routes(
+    String target,
+    RecipeWorkerResources? resources,
+  ) {
+    final root = _byName[target.toLowerCase()];
+    if (root == null || !root.isCraftable || !_available(target)) {
+      throw ArgumentError.value(target, 'recipe');
+    }
     final state = PlannerState(target: target);
-    const engine = PlannerEngine();
-    void visit(String name, double amount) {
-      if (!amount.isFinite || amount <= 0) {
-        throw StateError('Invalid recipe quantity');
+    final cache = <String, List<List<RecipeWorkerLeaf>>>{};
+    final path = <String>{};
+
+    List<List<RecipeWorkerLeaf>> distinct(List<List<RecipeWorkerLeaf>> routes) {
+      if (routes.length <= 1) return routes;
+      if (resources == null) return [routes.first];
+      // The same worker inputs may appear through many different recipes.
+      // Keep one representative for each, preferring fewer off-map materials.
+      final bySupply = <String, List<RecipeWorkerLeaf>>{};
+      final missing = <String, int>{};
+      for (final route in routes) {
+        final demands = resources.demands(route);
+        final key = jsonEncode([
+          for (final d
+              in demands.toList()..sort((a, b) => a.id.compareTo(b.id)))
+            [d.id, d.quantity.toStringAsPrecision(12)],
+        ]);
+        final gaps = route
+            .where((l) => !l.vendor && !resources.hasSource(l))
+            .length;
+        if (!missing.containsKey(key) || gaps < missing[key]!) {
+          bySupply[key] = route;
+          missing[key] = gaps;
+        }
       }
-      final key = name.trim().toLowerCase();
-      final recipe = _byName[key]?.resolveVariant(null);
-      // The checklist purchases intermediate Purified Water. A deliberately
-      // selected Filtering target still expands its recorded water recipe.
-      final purchasedWater =
-          key == 'purified water' &&
-          stack.isNotEmpty &&
-          _leaf(recipe?.name ?? name, amount).vendor;
-      if (recipe == null || !recipe.isCraftable || purchasedWater) {
-        totals.update(key, (v) => v + amount, ifAbsent: () => amount);
-        names[key] = recipe?.name ?? name;
-        return;
-      }
-      if (!stack.add(key)) throw StateError('Recipe cycle at $name');
-      final output = engine.outputPerCraft(recipe: recipe, state: state);
-      if (!output.isFinite || output <= 0) {
-        throw StateError('Missing output for $name');
-      }
-      for (final ingredient in recipe.ingredients) {
-        // Keep the recorded base formula, including its processing route.
-        // Do not borrow a market/quality selection from an unrelated queue.
-        visit(ingredient.name, amount * ingredient.quantity / output);
-      }
-      stack.remove(key);
+      return bySupply.values.toList();
     }
 
-    if (!targets.contains(target)) throw ArgumentError.value(target, 'recipe');
-    visit(target, 1);
+    List<List<RecipeWorkerLeaf>> project(String name) {
+      final saved = cache[name];
+      if (saved != null) return saved;
+      final raw = _leaf(name, 1);
+      final original = _byName[name.toLowerCase()];
+      if (original == null ||
+          !original.isCraftable ||
+          (name != target &&
+              name.toLowerCase() == 'purified water' &&
+              raw.vendor)) {
+        return cache[name] = [
+          [raw],
+        ];
+      }
+      if (!path.add(name)) throw _RecipeWorkerCycle(name);
+      try {
+        final primary = original.defaultVariant?.id;
+        final formulas = <String?>[
+          primary,
+          if (resources != null)
+            for (final v in original.variants)
+              if (v.id != primary) v.id,
+        ];
+        final candidates = <List<RecipeWorkerLeaf>>[];
+        if (resources != null && name != target && resources.hasSource(raw)) {
+          candidates.add([raw]);
+        }
+        for (final id in formulas) {
+          final recipe = original.resolveVariant(id);
+          final output = const PlannerEngine().outputPerCraft(
+            recipe: recipe,
+            state: state,
+          );
+          if (!output.isFinite || output <= 0) {
+            throw StateError('Invalid output for $name');
+          }
+          var combinations = <List<RecipeWorkerLeaf>>[[]];
+          for (final slot in recipe.ingredients) {
+            final amounts = ingredientAmounts(recipe, slot);
+            if (amounts.isEmpty) {
+              throw StateError('No available ingredient for ${slot.name}');
+            }
+            final options = <List<RecipeWorkerLeaf>>[];
+            for (final entry in amounts.entries) {
+              try {
+                for (final route in project(entry.key)) {
+                  options.add([
+                    for (final l in route) l.scaled(entry.value / output),
+                  ]);
+                }
+              } on _RecipeWorkerCycle {
+                // A cyclic alternative cannot supply its own input.
+                continue;
+              }
+            }
+            if (options.isEmpty) {
+              combinations = [];
+              break;
+            }
+            // Compare sourcing for this slot before adding unrelated inputs:
+            // a rare finished dish itself may have no worker source.
+            if (resources != null &&
+                options.any((r) => r.any(resources.hasSource))) {
+              options.removeWhere((r) => !r.any(resources.hasSource));
+            }
+            final groups = distinct(
+              _poolRoutes(
+                options,
+                group: slot.substituteGroup,
+                resources: resources,
+              ),
+            );
+            combinations = distinct([
+              for (final prefix in combinations)
+                for (final group in groups) combine([prefix, group]),
+            ]);
+          }
+          candidates.addAll(combinations);
+        }
+        if (candidates.isEmpty) throw _RecipeWorkerCycle(name);
+        if (resources != null &&
+            candidates.any((r) => r.any(resources.hasSource))) {
+          candidates.removeWhere((r) => !r.any(resources.hasSource));
+        }
+        return cache[name] = distinct(
+          _poolRoutes(candidates, resources: resources),
+        );
+      } finally {
+        path.remove(name);
+      }
+    }
+
+    return project(target);
+  }
+
+  /// Combine routes that differ in exactly one input. All other inputs and
+  /// their amounts must match. AB / AC / BC therefore give three possible
+  /// pairs, never two slots that could both be filled with A.
+  static List<List<RecipeWorkerLeaf>> _poolRoutes(
+    List<List<RecipeWorkerLeaf>> routes, {
+    String? group,
+    RecipeWorkerResources? resources,
+  }) {
+    if (routes.length < 2) return routes;
+    String identity(RecipeWorkerLeaf l) =>
+        jsonEncode([l.key, l.quantity.toStringAsPrecision(12)]);
+    final unique = <String, List<RecipeWorkerLeaf>>{};
+    for (final route in routes) {
+      unique.putIfAbsent(
+        jsonEncode(route.map(identity).toList()..sort()),
+        () => route,
+      );
+    }
+    final groups = <String, List<(List<RecipeWorkerLeaf>, int)>>{};
+    for (final route in unique.values) {
+      // Shop water and similar side ingredients need no node. Keep the
+      // representative route's quantities, but let its worker input compete.
+      final active = [
+        for (var i = 0; i < route.length; i++)
+          if (resources == null ||
+              !route[i].vendor ||
+              resources.hasSource(route[i]))
+            i,
+      ];
+      final slots = active.isEmpty
+          ? List.generate(route.length, (i) => i)
+          : active;
+      for (final index in slots) {
+        final common = [
+          for (final j in slots)
+            if (j != index) identity(route[j]),
+        ]..sort();
+        (groups[jsonEncode(common)] ??= []).add((route, index));
+      }
+    }
+    final covered = <List<RecipeWorkerLeaf>>{};
+    final result = <List<RecipeWorkerLeaf>>[];
+    for (final matches in groups.values.where((g) => g.length > 1)) {
+      final (base, index) = matches.first;
+      final leaf = base[index];
+      final units = <String, double>{};
+      for (final (route, slot) in matches) {
+        covered.add(route);
+        final other = route[slot];
+        final scale = leaf.quantity / other.quantity;
+        for (final entry in {
+          other.name: 1.0,
+          ...other.alternativeUnits,
+        }.entries) {
+          units[entry.key] = math.max(
+            units[entry.key] ?? 0,
+            scale * entry.value,
+          );
+        }
+      }
+      final efficiency = units.remove(leaf.name)!;
+      final merged = [...base];
+      merged[index] = RecipeWorkerLeaf(
+        leaf.name,
+        leaf.quantity / efficiency,
+        leaf.itemId,
+        leaf.vendor,
+        leaf.manual,
+        alternativeUnits: {
+          for (final e in units.entries) e.key: e.value / efficiency,
+        },
+        group: group ?? leaf.group,
+      );
+      result.add(merged);
+    }
     return [
-      for (final key in totals.keys.toList()..sort())
-        _leaf(names[key]!, totals[key]!),
+      ...result,
+      for (final route in unique.values)
+        if (!covered.contains(route)) route,
     ];
   }
 
@@ -95,9 +474,7 @@ class RecipeWorkerCatalog {
     final totals = <String, RecipeWorkerLeaf>{};
     for (final chain in chains) {
       for (final leaf in chain) {
-        final key = leaf.itemId == null
-            ? leaf.name.toLowerCase()
-            : 'item:${leaf.itemId}';
+        final key = leaf.key;
         final previous = totals[key];
         totals[key] = RecipeWorkerLeaf(
           previous?.name ?? leaf.name,
@@ -105,6 +482,8 @@ class RecipeWorkerCatalog {
           leaf.itemId,
           (previous?.vendor ?? false) || leaf.vendor,
           (previous?.manual ?? false) || leaf.manual,
+          alternativeUnits: leaf.alternativeUnits,
+          group: previous?.group ?? leaf.group,
         );
       }
     }
@@ -158,16 +537,82 @@ class RecipeWorkerCatalog {
   static List<BdoWorkerRecipeDemand> workerDemands(
     List<RecipeWorkerLeaf> leaves,
     BdoResourceMapDataset data,
-  ) => [
-    for (final leaf in leaves)
-      if (!leaf.vendor)
-        if (resourceFor(leaf, data) case final resource?)
-          if (data.workerNodesForResource(resource.id).isNotEmpty)
-            BdoWorkerRecipeDemand(
-              id: leaf.name,
-              name: leaf.name,
-              quantity: leaf.quantity,
-              resourceUnits: {resource.id: 1},
-            ),
-  ];
+  ) {
+    return RecipeWorkerResources(data).demands(leaves);
+  }
+}
+
+/// Resolves the map's item names and aliases once for one planning request.
+class RecipeWorkerResources {
+  RecipeWorkerResources(this.data);
+  final BdoResourceMapDataset data;
+  final _resourceCache = <(String, int?), BdoResourceDefinition?>{};
+  final _workerUnits = <String, Map<String, double>>{};
+  BdoResourceDefinition? _resource(RecipeWorkerLeaf leaf) =>
+      _resourceCache.putIfAbsent((
+        leaf.name,
+        leaf.itemId,
+      ), () => RecipeWorkerCatalog.resourceFor(leaf, data));
+
+  bool handGathered(RecipeWorkerLeaf leaf, bool Function(String)? hasSpot) {
+    if (leaf.vendor || hasSource(leaf)) return false;
+    return leaf.manual ||
+        hasSpot?.call(leaf.name) == true ||
+        _resource(leaf)?.acquisitionModes.any(
+              (mode) => mode != BdoAcquisitionMode.workerNode,
+            ) ==
+            true;
+  }
+
+  Map<String, double> _units(RecipeWorkerLeaf leaf) => _workerUnits.putIfAbsent(
+    leaf.key,
+    () {
+      final units = <String, double>{};
+      for (final option in {leaf.name: 1.0, ...leaf.alternativeUnits}.entries) {
+        final item = option.key == leaf.name
+            ? leaf
+            : RecipeWorkerLeaf(option.key, 1, null, false, false);
+        final resource = _resource(item);
+        if (resource != null &&
+            data.workerNodesForResource(resource.id).isNotEmpty) {
+          units[resource.id] = math.max(units[resource.id] ?? 0, option.value);
+        }
+      }
+      return units;
+    },
+  );
+  bool hasSource(RecipeWorkerLeaf leaf) => _units(leaf).isNotEmpty;
+
+  List<BdoWorkerRecipeDemand> demands(List<RecipeWorkerLeaf> leaves) {
+    final demands = <String, BdoWorkerRecipeDemand>{};
+    for (final leaf in leaves) {
+      final units = _units(leaf);
+      if (units.isEmpty) continue;
+      final ids = units.keys.toList()..sort();
+      // Express equivalent slots in the same units even when their recorded
+      // base ingredients differ. A fixed slot retains its own demand.
+      final scale = units[ids.first]!;
+      final normalized = {for (final id in ids) id: units[id]! / scale};
+      final firstName = data.resourcesById[ids.first]!.name;
+      final id = ids.length == 1
+          ? firstName
+          : 'options:${normalized.entries.map((e) => '${e.key}=${e.value}').join('|')}';
+      final previous = demands[id];
+      final group = leaf.group;
+      final label = ids.length == 1
+          ? firstName
+          : group != null &&
+                !group.startsWith('BDO group') &&
+                !group.contains(':')
+          ? group
+          : previous?.name ?? '${leaf.name} or substitute';
+      demands[id] = BdoWorkerRecipeDemand(
+        id: id,
+        name: label,
+        quantity: (previous?.quantity ?? 0) + leaf.quantity / scale,
+        resourceUnits: normalized,
+      );
+    }
+    return demands.values.toList();
+  }
 }

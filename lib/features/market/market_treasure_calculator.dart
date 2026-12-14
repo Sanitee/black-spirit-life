@@ -212,7 +212,7 @@ class _RecipeCalculatorState extends State<_RecipeCalculator> {
                   Expanded(
                     child: Text('Recipe calculator', style: ui.sectionTitle),
                   ),
-                  IconButton(
+                  QuietIconButton(
                     tooltip: 'Close calculator',
                     icon: const Icon(Icons.close, size: 20),
                     onPressed: () => Navigator.pop(context),
@@ -277,7 +277,7 @@ class _RecipeCalculatorState extends State<_RecipeCalculator> {
                                   );
                                   setState(() {});
                                 },
-                                child: const Tooltip(
+                                child: const AppTooltip(
                                   message: 'Maximum with the ingredients shown',
                                   child: Text('Max'),
                                 ),

@@ -3,12 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/state/planner_application_controller.dart';
+import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../visual/visual.dart';
-import '../shared/inventory_count_badge.dart';
-import '../shared/market_count_badges.dart';
-import '../shared/missing_count_badge.dart';
-import 'planner_inventory_input.dart';
 
 /// Content-dependent layout boundaries in unscaled Planner-body coordinates.
 ///
@@ -26,11 +23,9 @@ List<double> plannerQueueFitBreakpoints(
   final thresholds = <double>{};
 
   // PlannerPlanColumns: 12px central gap; queue flex 96/200 or 108/200.
-  // Queue: dense right inset 12; layout padding 12+12; list-card right
-  // inset 8 dense; AppSurface card padding 10+10 and border 1+1 for both
-  // dense themes, versus Standard's 14+14 padding and no card border.
+  // Ingredient bands have 12px horizontal padding in all appearances.
   final queueFraction = dense ? .48 : .54;
-  final queueInsets = dense ? 12 + 24 + 8 + 20 + 2.0 : 24 + 28.0;
+  final queueInsets = dense ? 12 + 24 + 8 + 24 + 2.0 : 24 + 24.0;
   double bodyWidth(double cardContentWidth) =>
       12 + (cardContentWidth + queueInsets) / queueFraction;
   void addCardBoundary(double width) => thresholds.add(bodyWidth(width));
@@ -40,35 +35,11 @@ List<double> plannerQueueFitBreakpoints(
       : DefaultTextStyle.of(context).style;
   // Text widgets inherit Material's remaining metrics (notably letterSpacing),
   // while the ingredient/owned layout probes deliberately use raw TextSpans.
-  final labelStyle = inherited.merge(
-    spec.typography.meta.copyWith(
-      fontSize: 12,
-      fontStyle: FontStyle.normal,
-      color: spec.palette.textMuted,
-    ),
-  );
-  final summaryValueStyle = inherited.merge(
-    spec.typography.body.copyWith(
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
-      fontStyle: FontStyle.normal,
-      color: spec.palette.text,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    ),
-  );
   final ingredientValueStyle = spec.typography.meta.copyWith(
     fontSize: 16,
     fontWeight: FontWeight.w600,
     fontStyle: FontStyle.normal,
     color: spec.palette.text,
-    fontFeatures: const [FontFeature.tabularFigures()],
-  );
-  final ownedStyle = spec.typography.meta.copyWith(
-    fontSize: 13,
-    height: 1.15,
-    fontStyle: FontStyle.normal,
-    color: spec.palette.text,
-    fontWeight: FontWeight.w600,
     fontFeatures: const [FontFeature.tabularFigures()],
   );
   final measurements = <(String, TextStyle), double>{};
@@ -84,52 +55,11 @@ List<double> plannerQueueFitBreakpoints(
         return width;
       });
 
-  final owned = <String, double>{};
-  for (final entry in controller.state.value.inventory.entries) {
-    owned.putIfAbsent(entry.key.trim().toLowerCase(), () => entry.value);
-  }
   final gradeAvailability = <(String, String), bool>{};
   for (final step in controller.plan.value.steps) {
-    // PlannerInventoryInput's non-editing icon extent grows to its abbreviated
-    // owned footer. The header additionally reserves its 2px side padding,
-    // icon/title gap, 8px completion gap and fixed completion control.
-    final amount = owned[step.name.trim().toLowerCase()] ?? 0;
-    final iconExtent = math.max(
-      dense ? 48.0 : 54.0,
-      measure(formatPlannerInventoryAmount(amount), ownedStyle) + 10,
-    );
-    final summaryInset =
-        iconExtent + 4 + (dense ? 9 : 12) + 8 + (dense ? 46 : 48);
-    final chips = [
-      for (final value in [
-        ('Craft', step.count),
-        ('Results', step.produced),
-        ('Need', step.demand),
-      ])
-        (
-          label: measure(value.$1, labelStyle),
-          value: measure(
-            formatQuantity(
-              value.$2,
-              fractionDigits: value.$1 == 'Results' ? 0 : null,
-            ),
-            summaryValueStyle,
-          ),
-        ),
-    ];
-    for (final boundary in _quantityWrapBoundaries(
-      chips,
-      innerSpacing: 7,
-      outerSpacing: 8,
-      chipPadding: 16,
-    )) {
-      addCardBoundary(summaryInset + boundary);
-    }
-
-    if (scaler.scale(1) <= 1.3 &&
-        controller.recipeDefinition(step.name) != null) {
-      addCardBoundary(330); // _QueueStepCard.showAfkLabel.
-    }
+    // The compact action bar has 8px card padding on each side, while
+    // ingredient bands have 12px. Its batch heading stacks at 350 logical px.
+    addCardBoundary(scaler.scale(350) - 8);
     for (final ingredient in step.ingredients) {
       final icon = dense ? 40.0 : 46.0;
       final rightInset = spec.isSakuraNightGarden
@@ -191,91 +121,18 @@ List<double> plannerQueueFitBreakpoints(
   final actionsWidth = (dense ? 82 + 8 : 92 + 10) + addWidth;
   final sideBySide = 60 + scaler.scale(350);
   final rows = controller.plan.value.missing;
-  var needColumn = 0.0;
-  var inventoryColumn = 0.0;
+  if (rows.isNotEmpty) addNeedBoundary(sideBySide);
+  final missingStyle = inherited.merge(
+    spec.typography.body.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+  );
   for (final row in rows) {
-    needColumn = math.max(
-      needColumn,
-      NeedCountBadge(need: row.need).preferredWidth(context),
+    final width = measure(
+      'Missing ${formatCompactQuantity(row.missing)}',
+      missingStyle,
     );
-    inventoryColumn = math.max(
-      inventoryColumn,
-      InventoryCountBadge(
-        owned: row.have,
-        density: MarketBadgeDensity.comfortable,
-      ).preferredWidth(context),
-    );
-  }
-  for (final row in rows) {
-    final widths = [
-      needColumn,
-      inventoryColumn,
-      MissingCountBadge(missing: row.missing).preferredWidth(context),
-    ];
-    // Whole shared pills wrap as units; they no longer have nested label/value wraps.
-    for (var start = 0; start < widths.length; start++) {
-      var boundary = 0.0;
-      for (var end = start; end < widths.length; end++) {
-        boundary += widths[end] + (end > start ? 16 : 0);
-        final belowActions = boundary + 60;
-        if (belowActions < sideBySide) addNeedBoundary(belowActions);
-        final besideActions = boundary + 60 + 16 + actionsWidth;
-        if (besideActions >= sideBySide) addNeedBoundary(besideActions);
-      }
-    }
+    if (width + 60 < sideBySide) addNeedBoundary(width + 60);
+    final inline = width + 60 + 16 + actionsWidth;
+    if (inline >= sideBySide) addNeedBoundary(inline);
   }
   return thresholds.toList()..sort();
-}
-
-/// Exact greedy Wrap transitions for three quantity pairs, including each
-/// pair's inner label/value wrap. Candidate ranges are only three items long.
-List<double> _quantityWrapBoundaries(
-  List<({double label, double value})> chips, {
-  required double innerSpacing,
-  required double outerSpacing,
-  double chipPadding = 0,
-}) {
-  final widths = [
-    for (final chip in chips)
-      (
-        full: chip.label + innerSpacing + chip.value + chipPadding,
-        stacked: math.max(chip.label, chip.value) + chipPadding,
-      ),
-  ];
-  final candidates = <double>{
-    for (final chip in widths) ...[chip.full, chip.stacked],
-  };
-  for (var start = 0; start < widths.length; start++) {
-    for (var end = start + 1; end < widths.length; end++) {
-      final length = end - start + 1;
-      for (var mask = 0; mask < (1 << length); mask++) {
-        var width = outerSpacing * (length - 1);
-        for (var offset = 0; offset < length; offset++) {
-          final chip = widths[start + offset];
-          width += mask & (1 << offset) == 0 ? chip.full : chip.stacked;
-        }
-        candidates.add(width);
-      }
-    }
-  }
-  String signature(double width) {
-    var runWidth = 0.0;
-    var run = 0;
-    final parts = <String>[];
-    for (final chip in widths) {
-      final inline = width >= chip.full;
-      final childWidth = math.min(width, inline ? chip.full : chip.stacked);
-      if (runWidth > 0 && runWidth + outerSpacing + childWidth > width) {
-        run++;
-        runWidth = 0;
-      }
-      runWidth += (runWidth > 0 ? outerSpacing : 0) + childWidth;
-      parts.add('$run:$inline:${width >= chip.stacked}');
-    }
-    return parts.join(',');
-  }
-
-  return candidates
-      .where((width) => signature(width - .0001) != signature(width + .0001))
-      .toList();
 }

@@ -150,7 +150,7 @@ void main() {
     final feed = _Feed();
     await mount(tester, feed);
     final call = feed.calls.single;
-    expect(call.includePreorders, isFalse);
+    expect(call.includePreorders, isTrue);
     final now = DateTime.now().toUtc();
     call.onItem(
       GatheringMarketReceipt(
@@ -257,16 +257,14 @@ void main() {
     },
   );
 
-  testWidgets('Demand detaches an unfinished Value waiter immediately', (
-    tester,
-  ) async {
+  testWidgets('Demand reuses the full in-flight Value request', (tester) async {
     final feed = _Feed();
     await mount(tester, feed);
     final first = feed.calls.single;
     await tester.tap(find.byKey(const ValueKey('spot-ranking-demand')));
     await tester.pump();
-    expect(feed.calls, hasLength(2));
-    expect(first.cancelled, isTrue);
+    expect(feed.calls, hasLength(1));
+    expect(first.cancelled, isFalse);
     expect(feed.calls.last.includePreorders, isTrue);
     feed.base(feed.calls.last);
     feed.calls.last.finish();

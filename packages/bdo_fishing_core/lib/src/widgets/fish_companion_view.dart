@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bdo_fishing_core/src/runtime/fish_calendar_bridge.dart';
+import 'package:bdo_fishing_core/src/runtime/fish_calendar_store.dart';
 import 'package:bdo_fishing_core/src/runtime/fish_companion_runtime.dart';
 import 'package:bdo_fishing_core/src/runtime/fish_game_pin_bridge.dart';
 import 'package:bdo_fishing_core/src/runtime/fish_game_pins.dart';
@@ -256,6 +258,9 @@ class _FishCompanionViewState extends State<FishCompanionView>
     try {
       final runtime = await widget.runtimeHost.ready();
       if (!mounted || generation != _initializationGeneration) return;
+      final calendar = FishCalendarBridge(
+        FishCalendarStore(runtime.personalDataRoot),
+      );
       final gamePins = FishGamePinBridge(
         FishGamePins(
           documents: FishGamePins.windowsDocuments,
@@ -301,7 +306,18 @@ class _FishCompanionViewState extends State<FishCompanionView>
           unawaited(_applyAppearance(controller));
           return;
         }
-        if (message is String && message.startsWith(fishGamePinMessagePrefix)) {
+        if (message is String && message.startsWith(fishCalendarPrefix)) {
+          unawaited(
+            _handleCalendarMessage(
+              controller,
+              runtime.uri,
+              generation,
+              message,
+              calendar,
+            ),
+          );
+        } else if (message is String &&
+            message.startsWith(fishGamePinMessagePrefix)) {
           unawaited(
             _handleGamePinMessage(
               controller,
@@ -354,6 +370,39 @@ class _FishCompanionViewState extends State<FishCompanionView>
         _error = error;
       });
       _updatePageStatus(FishCompanionPageStatus.failed);
+    }
+  }
+
+  Future<void> _handleCalendarMessage(
+    WebviewController controller,
+    Uri expected,
+    int generation,
+    String message,
+    FishCalendarBridge calendar,
+  ) async {
+    bool active() =>
+        mounted &&
+        generation == _initializationGeneration &&
+        identical(_controller, controller);
+    if (!active()) return;
+    try {
+      final current = await controller.executeScript(
+        'window.top === window ? location.href : ""',
+      );
+      if (!active() ||
+          current is! String ||
+          Uri.tryParse(current)?.origin != expected.origin ||
+          Uri.parse(current).path != expected.path) {
+        return;
+      }
+      final reply = await calendar.handle(message);
+      if (reply == null || !active()) return;
+      await controller.executeScript(
+        'if (window.top === window && location.href === ${jsonEncode(current)}) {'
+        'window.dispatchEvent(new CustomEvent("bsl-calendar-response",{detail:${jsonEncode(reply)}}));}',
+      );
+    } on Object {
+      // A closed or navigated page must never receive the response.
     }
   }
 

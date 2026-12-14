@@ -173,6 +173,50 @@ void main() {
     },
   );
   testWidgets(
+    'checklist skips worker-only plans and choices without deleting them',
+    (tester) async {
+      final c = RecipeWorkerController(
+        catalogBuilder: workerCatalog,
+        loadMap: () async => workerMap(),
+        loadEconomics: () async => workerEconomics(),
+        initial: BdoRecipeWorkerPreferences(target: 'Part', budget: 8),
+        onSave: (_) {},
+      );
+      await tester.runAsync(() async {
+        await c.load();
+        await c.checklistCandidates;
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 420,
+              child: RecipeWorkerPanel(
+                controller: c,
+                checklist: true,
+                hasSpot: (name) => name == 'Milk',
+                artwork: (_, size) => SizedBox.square(dimension: size),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Part'), findsNothing);
+      expect(find.text('0 / 0'), findsNothing);
+      await tester.tap(find.text('Add recipe'));
+      await tester.pump();
+      await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+      await tester.pumpAndSettle();
+      expect(find.text('Other'), findsNothing);
+      expect(find.text('Target'), findsOneWidget);
+      expect(c.targets, ['Part']);
+      await tester.pumpWidget(const SizedBox());
+      c.dispose();
+    },
+  );
+
+  testWidgets(
     'checklist marks only its own state and exposes only real spot actions',
     (tester) async {
       BdoRecipeWorkerPreferences? saved;
@@ -244,11 +288,15 @@ void main() {
                 RecipeWorkerCatalog(recipes, app.plannerRules),
             loadMap: BdoResourceMapLoader.loadBundled,
             loadEconomics: BdoWorkerEconomicsLoader.loadBundled,
-            initial: BdoRecipeWorkerPreferences(target: 'Milk Tea', budget: 78),
+            initial: BdoRecipeWorkerPreferences(
+              target: width == 280 ? 'Beer' : 'Milk Tea',
+              budget: 78,
+            ),
             onSave: (_) {},
           );
           await tester.runAsync(c.load);
           expect(c.error, isNull);
+          String? focusedNode;
           const key = ValueKey('worker-capture');
           await tester.pumpWidget(
             MaterialApp(
@@ -271,7 +319,7 @@ void main() {
                               padding: const EdgeInsets.all(10),
                               child: RecipeWorkerPanel(
                                 controller: c,
-                                onGathering: () {},
+                                onNode: (node) => focusedNode = node,
                                 artwork: (name, size) => ModeItemIcon(
                                   controller: app.active,
                                   catalogRepository: CatalogRepository(
@@ -309,7 +357,193 @@ void main() {
           expect(budget.size, remaining.size);
           expect(budget.top, remaining.top);
           expect(find.byType(Image), findsWidgets);
+          for (final crop in [
+            'Wheat',
+            'Potato',
+            'Corn',
+            'Barley',
+            'Sweet Potato',
+          ]) {
+            expect(find.text(crop), findsOneWidget);
+          }
           expect(find.textContaining('per hour'), findsNothing);
+          if (width == 280) {
+            Future<void> tapVisible(Finder finder) async {
+              await Scrollable.ensureVisible(
+                tester.element(finder),
+                alignment: .5,
+              );
+              await tester.pumpAndSettle();
+              await tester.tap(finder);
+              await tester.pumpAndSettle();
+            }
+
+            final grain = c.demands.single;
+            for (final grade in ['item:7009', 'item:7014']) {
+              expect(
+                find.byKey(ValueKey('recipe-workers-plus-${grain.id}/$grade')),
+                findsNothing,
+              );
+            }
+            final crop = find.byKey(
+              ValueKey('worker-source-label-${grain.id}/item:7004'),
+            );
+            await tapVisible(crop);
+            expect(focusedNode, '1205');
+            expect(c.sourcePreview(grain.id, 'item:7004')!.total, 1);
+            expect(find.text('Shuri Farm'), findsOneWidget);
+            expect(find.text('1/1'), findsOneWidget);
+            expect(find.text('Sweet Potato Farming'), findsNothing);
+            expect(find.text('Regular · High-quality · Special'), findsNothing);
+            final next = find.byKey(
+              const ValueKey('recipe-worker-next-source'),
+            );
+            expect(next, findsNothing);
+
+            final list = find.byKey(
+              const ValueKey('recipe-worker-source-list'),
+            );
+            expect(list, findsNothing);
+            expect(
+              find.descendant(
+                of: find.byKey(const ValueKey('recipe-worker-focus-1205')),
+                matching: find.byType(BdoNodeTypeImage),
+              ),
+              findsOneWidget,
+            );
+            final corn = find.byKey(
+              ValueKey('worker-source-label-${grain.id}/item:7005'),
+            );
+            await tapVisible(corn);
+            expect(find.text('1/4'), findsOneWidget);
+            await tapVisible(next);
+            final name = find.text(
+              c.sourcePreview(grain.id, 'item:7005')!.node.siteName,
+            );
+            final count = find.text('2/4');
+            expect(
+              tester.getCenter(name).dy,
+              closeTo(tester.getCenter(count).dy, 1),
+            );
+            expect(
+              tester.getCenter(next).dy,
+              closeTo(tester.getCenter(count).dy, 1),
+            );
+            // Long site names can wrap at narrow widths and large text sizes.
+            final siteName = tester.renderObject<RenderParagraph>(name);
+            expect(siteName.didExceedMaxLines, isFalse);
+            expect(tester.widget<Text>(name).style?.fontSize, 16);
+            final sites = c.sourcePreview(grain.id, 'item:7005')!.sites;
+            final plan = c.plan;
+            final currentId = focusedNode;
+            final otherSites = sites
+                .where((node) => node.id != currentId)
+                .toList();
+            Finder siteButton(BdoWorkerNode site) =>
+                find.byKey(ValueKey('recipe-worker-focus-${site.id}'));
+            await tapVisible(list);
+            expect(focusedNode, currentId);
+            for (final site in sites) {
+              final artwork = find.descendant(
+                of: siteButton(site),
+                matching: find.byType(BdoNodeTypeImage),
+              );
+              expect(
+                tester.widget<BdoNodeTypeImage>(artwork).sourceIconType,
+                site.supportedSourceIconType,
+              );
+            }
+            await tester.tap(list);
+            await tester.pumpAndSettle();
+            expect(siteButton(otherSites.first), findsNothing);
+            await tester.tap(list);
+            await tester.pumpAndSettle();
+            // Measure relative to the list because scrolling it into view moves
+            // the entire panel. No farm or control should move within the list.
+            final cornList = find.byKey(
+              ValueKey('recipe-worker-sources-${grain.id}/item:7005'),
+            );
+            Rect withinCorn(Finder finder) =>
+                tester.getRect(finder).shift(-tester.getTopLeft(cornList));
+            List<Rect> positions() => [
+              for (final site in sites) withinCorn(siteButton(site)),
+              withinCorn(list),
+              withinCorn(next),
+            ];
+            bool highlighted(BdoWorkerNode site) =>
+                tester
+                    .widget<Semantics>(
+                      find
+                          .ancestor(
+                            of: siteButton(site),
+                            matching: find.byType(Semantics),
+                          )
+                          .first,
+                    )
+                    .properties
+                    .selected ==
+                true;
+            final original = positions();
+            for (var i = 1; i < sites.length; i++) {
+              expect(
+                original[i].top,
+                greaterThanOrEqualTo(original[i - 1].bottom),
+              );
+            }
+            final last = sites.last;
+            await tapVisible(siteButton(last));
+            expect(positions(), original);
+            expect(sites.where(highlighted), [last]);
+            expect(focusedNode, last.id);
+            expect(find.text('4/4'), findsOneWidget);
+            for (final site in sites) {
+              expect(siteButton(site), findsOneWidget);
+            }
+            await tapVisible(next);
+            expect(focusedNode, sites.first.id);
+            expect(positions(), original);
+            expect(sites.where(highlighted), [sites.first]);
+            final barleyId = c
+                .materialChoices(grain)
+                .singleWhere((r) => r.label == 'Barley')
+                .resource
+                .id;
+            final barley = find.byKey(
+              ValueKey('worker-source-label-${grain.id}/$barleyId'),
+            );
+            await tapVisible(barley);
+            final barleyList = find.descendant(
+              of: find.byKey(
+                ValueKey('recipe-worker-sources-${grain.id}/$barleyId'),
+              ),
+              matching: list,
+            );
+            await tapVisible(barleyList);
+            final barleySites = c.sourcePreview(grain.id, barleyId)!.sites;
+            await tapVisible(siteButton(barleySites.last));
+            expect(focusedNode, barleySites.last.id);
+            expect(barleySites.where(highlighted), [barleySites.last]);
+            expect(sites.where(highlighted), isEmpty);
+            for (final site in [...barleySites, ...sites]) {
+              expect(siteButton(site), findsOneWidget);
+            }
+            await tapVisible(siteButton(sites.first));
+            expect(focusedNode, sites.first.id);
+            expect(c.previewNodeId, sites.first.id);
+            await tapVisible(barleyList);
+            expect(siteButton(barleySites.first), findsNothing);
+            expect(siteButton(barleySites.last), findsOneWidget);
+            await tapVisible(barley);
+            expect(siteButton(barleySites.last), findsNothing);
+            for (final site in sites) {
+              expect(siteButton(site), findsOneWidget);
+            }
+            expect(c.previewNodeId, sites.first.id);
+            expect(c.plan, same(plan));
+            expect(find.text('In plan'), findsNothing);
+            expect(find.text('Corn Farming'), findsNothing);
+            expect(tester.takeException(), isNull);
+          }
           final output = Platform.environment['BSL_RECIPE_WORKERS_CAPTURE_DIR'];
           if (output != null) {
             final boundary = tester.renderObject<RenderRepaintBoundary>(

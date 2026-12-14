@@ -120,53 +120,58 @@ class MarketRefreshMenu extends StatelessWidget {
       );
     }
 
-    return PopupMenuButton<_RefreshAction>(
-      tooltip: tooltip,
-      icon: icon,
-      position: PopupMenuPosition.under,
-      offset: const Offset(0, 5),
-      color: palette.surfaceInset,
-      elevation: 5,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(9),
-        side: BorderSide(color: palette.trim),
-      ),
-      constraints: const BoxConstraints(minWidth: 222, maxWidth: 270),
-      onSelected: (action) => switch (action) {
-        _RefreshAction.recalculate => onRecalculate?.call(),
-        _RefreshAction.github => onSelected(MarketRefreshSource.github),
-        _RefreshAction.live => onSelected(MarketRefreshSource.live),
-      },
-      itemBuilder: (_) => [
-        if (onRecalculate != null)
-          option(
-            _RefreshAction.recalculate,
-            Icons.calculate_outlined,
-            'Recalculate picks',
-          ),
-        option(
-          _RefreshAction.github,
-          Icons.cloud_download_outlined,
-          'Refresh from GitHub',
-          FutureBuilder<MarketSnapshotTime?>(
-            future: snapshotTime(),
-            builder: (_, result) {
-              final time = result.data;
-              if (time == null) return const SizedBox.shrink();
-              final label = switch (time.status) {
-                MarketFileStatus.available => 'Available',
-                MarketFileStatus.applied => 'Applied',
-                MarketFileStatus.downloaded => 'Downloaded',
-              };
-              return Text(
-                '$label ${formatMarketReadingTime(time.at)}',
-                style: theme.typography.meta.copyWith(color: palette.textMuted),
-              );
-            },
-          ),
+    return TooltipVisibility(
+      visible: tooltip.contains('\n'),
+      child: PopupMenuButton<_RefreshAction>(
+        tooltip: tooltip,
+        icon: icon,
+        position: PopupMenuPosition.under,
+        offset: const Offset(0, 5),
+        color: palette.surfaceInset,
+        elevation: 5,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(9),
+          side: BorderSide(color: palette.trim),
         ),
-        option(_RefreshAction.live, Icons.sync_rounded, 'Check live market'),
-      ],
+        constraints: const BoxConstraints(minWidth: 222, maxWidth: 270),
+        onSelected: (action) => switch (action) {
+          _RefreshAction.recalculate => onRecalculate?.call(),
+          _RefreshAction.github => onSelected(MarketRefreshSource.github),
+          _RefreshAction.live => onSelected(MarketRefreshSource.live),
+        },
+        itemBuilder: (_) => [
+          if (onRecalculate != null)
+            option(
+              _RefreshAction.recalculate,
+              Icons.calculate_outlined,
+              'Recalculate picks',
+            ),
+          option(
+            _RefreshAction.github,
+            Icons.cloud_download_outlined,
+            'Refresh from GitHub',
+            FutureBuilder<MarketSnapshotTime?>(
+              future: snapshotTime(),
+              builder: (_, result) {
+                final time = result.data;
+                if (time == null) return const SizedBox.shrink();
+                final label = switch (time.status) {
+                  MarketFileStatus.available => 'Available',
+                  MarketFileStatus.applied => 'Applied',
+                  MarketFileStatus.downloaded => 'Downloaded',
+                };
+                return Text(
+                  '$label ${formatMarketReadingTime(time.at)}',
+                  style: theme.typography.meta.copyWith(
+                    color: palette.textMuted,
+                  ),
+                );
+              },
+            ),
+          ),
+          option(_RefreshAction.live, Icons.sync_rounded, 'Check live market'),
+        ],
+      ),
     );
   }
 }

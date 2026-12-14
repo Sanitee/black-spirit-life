@@ -290,6 +290,53 @@ void main() {
       );
     },
   );
+  testWidgets('workspace tabs keep Market beside Planner and Exchanges last', (
+    tester,
+  ) async {
+    configureApplicationTestSurface(tester, const Size(1500, 950));
+    final theme = SakuraNightGardenSpec.theme;
+    final harness = (await tester.runAsync(
+      () => ApplicationTestHarness.create(backgroundId: theme.id),
+    ))!;
+    await tester.pumpWidget(
+      ThemeSpecScope(
+        spec: theme,
+        child: MaterialApp(
+          theme: theme.materialTheme(),
+          home: Scaffold(
+            body: ApplicationWorkspace(
+              bundle: harness.bundle,
+              marketGateway: const EmptyMarketGateway(),
+              enableOpportunityAutoCheck: false,
+              enableBetaUpdates: false,
+              diagnosticDeferFishPrewarm: true,
+              fishMapWorkspace: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    final positions = [
+      for (final tab in [
+        'planner',
+        'market',
+        'resource-map',
+        'gathering',
+        'fish-map',
+        'opportunities',
+      ])
+        tester.getCenter(find.byKey(ValueKey('top-workspace-tab-$tab'))).dx,
+    ];
+    expect(positions, orderedEquals([...positions]..sort()));
+    await tester.tap(find.byKey(const ValueKey('top-workspace-tab-fish-map')));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.runAsync(() async {
+      await harness.dispose();
+    });
+  });
+
   testWidgets(
     'Market opens from the title bar, uses inventory and regional quotes, and opens Craft or sell empty',
     (tester) async {

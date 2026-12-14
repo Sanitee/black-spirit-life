@@ -7,7 +7,6 @@ import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:bdo_map_core/src/widgets/map_canvas.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_atlas_shell.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_panel_metrics.dart';
-import 'package:bdo_map_core/src/widgets/worker_activity_style.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -210,13 +209,20 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(badge);
-        await tester.pumpAndSettle();
+        await _settleWorkerPreview(tester);
         _expectWorkerTarget(tester, acaciaSap);
         expect(
           nodePreferenceChanges.last.desiredResourceNodeCounts,
           <String, int>{iron.id: 2, acaciaSap.id: 1},
         );
         expect(favoriteChanges, hasLength(1));
+        final quoted = _rowText(
+          tester,
+          find.byKey(ValueKey('resource-map-target-next-${acaciaSap.id}')),
+        );
+        expect(quoted.first, 'Next');
+        expect(quoted[1], contains(' → '));
+        final originalIds = nodePreferenceChanges.last.currentNodeIds;
         await tester.tap(
           find.byKey(ValueKey('resource-map-node-target-plus-${acaciaSap.id}')),
         );
@@ -225,6 +231,15 @@ void main() {
           nodePreferenceChanges.last.desiredResourceNodeCounts,
           <String, int>{iron.id: 2, acaciaSap.id: 2},
         );
+        expect(nodePreferenceChanges.last.currentNodeIds, originalIds);
+        final active = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
+        final selected = find.byKey(
+          ValueKey(
+            'resource-map-target-route-${acaciaSap.id}-${active.selectedNodeId}',
+          ),
+        );
+        expect(_rowText(tester, selected), containsAll(quoted.skip(1)));
+        expect(active.nodeNetworkEdgeChanges, isNotEmpty);
 
         await tester.tap(find.byKey(const ValueKey('resource-map-task-back')));
         await tester.pumpAndSettle();
@@ -244,7 +259,7 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(badge);
-        await tester.pumpAndSettle();
+        await _settleWorkerPreview(tester);
         _expectWorkerTarget(tester, birchSap);
         expect(
           nodePreferenceChanges.last.desiredResourceNodeCounts,
@@ -290,7 +305,7 @@ void main() {
           findsOneWidget,
         );
         await tester.tap(badge);
-        await tester.pumpAndSettle();
+        await _settleWorkerPreview(tester);
         _expectWorkerTarget(tester, coral);
         expect(
           nodePreferenceChanges.last.desiredResourceNodeCounts,
@@ -343,7 +358,7 @@ void main() {
           semantics = tester.getSemantics(badge);
           expect(semantics.flagsCollection.isFocused, ui.Tristate.isTrue);
           await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-          await tester.pumpAndSettle();
+          await _settleWorkerPreview(tester);
           _expectWorkerTarget(tester, acaciaSap);
           expect(
             nodePreferenceChanges.last.desiredResourceNodeCounts,
@@ -810,7 +825,8 @@ void _expectWorkerTarget(WidgetTester tester, BdoResourceDefinition resource) {
         )
         .controller!
         .text,
-    resource.name,
+    isEmpty,
+    reason: 'Opening a worker target leaves search ready for another material.',
   );
   expect(_browser, findsNothing);
   expect(_inspector, findsNothing);

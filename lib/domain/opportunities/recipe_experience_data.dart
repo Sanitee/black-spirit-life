@@ -12,7 +12,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/34/ https://bdocodex.com/us/recipe/542/",
       ),
-  "alchemy|antidote elixir|ec41fa401e89263fa4f7a35636d593e96cfb78874be55088cdda48471f332ab8":
+  "alchemy|antidote elixir|11f91fef5abe754ba44a609a40f1098b39a46be436e567763e0319eff3d440ec":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -36,7 +36,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/47/ https://bdocodex.com/us/recipe/648/",
       ),
-  "alchemy|clown's blood|323542f19c057e71cf3a33b675fe903bc5225c5a06f41d55c0093de42d6db3f5":
+  "alchemy|clown's blood|499de7d31e2557ff194c53664058c8ee05650a57081ec3f3d31e20b6dbf4154d":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -103,7 +103,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/33/ https://bdocodex.com/us/recipe/541/",
       ),
-  "alchemy|elixir of burn removal|ae787a10cc0787f57fe65635b225e649b8f5a450d989753f42cec7fd9ba705f4":
+  "alchemy|elixir of burn removal|3d1327b9cee0327c3f7b3c38705120449fc86bb8bada9fb87ead302fd1a330fb":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -118,7 +118,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/28/",
       ),
-  "alchemy|elixir of concentration|64fca144be676068100eb0ac29227d35d519216a44a66cd01a2c8381a947b27d":
+  "alchemy|elixir of concentration|f6eae272318bdd04e4ebec7599d77e3183a93c8263b86d89eafbb901d0419d16":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -178,7 +178,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "Estimate: race-damage elixirs; https://bdocodex.com/us/recipe/4/ https://bdocodex.com/us/recipe/8/ https://bdocodex.com/us/recipe/217/",
       ),
-  "alchemy|elixir of endurance|21e804186a4dd7d938224fd5989ff91b3adf4f5a270eec6520210acb2f855104":
+  "alchemy|elixir of endurance|526454876e65ee6bdc9e87caf7b13331ae040d8c9a14fb0ee3954978ee69f490":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -192,7 +192,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/30/",
       ),
-  "alchemy|elixir of energy|cb52441b6e5c1953a9c500640c9a5cdbbd10f93c8be7c5cd0870d44c5b432a9e":
+  "alchemy|elixir of energy|69d413b06a71b35634691590e179e8ee425a4601037320e7db0b7758e2a484fe":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -213,7 +213,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/5/",
       ),
-  "alchemy|elixir of fury|273fa021c63cfa438424aec35de3cad0703f598c71dbde55d4d3cf66b528185a":
+  "alchemy|elixir of fury|5781dc90de52fca1fbf89fa9fe19d2e84564568d4735e59e78dc269e6f22d0c6":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -256,7 +256,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/23/",
       ),
-  "alchemy|elixir of life|f293711a32049747574225307977d2884cad92ac2786749f318c3d5849b8dc45":
+  "alchemy|elixir of life|95464957691e1d34e2ce26b3715bfbb87376105ea4f6106e6e39c826cf516316":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -293,7 +293,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "Estimate: conventional one-oil elixirs; counterexamples exist; https://bdocodex.com/us/recipe/5/ https://bdocodex.com/us/recipe/7/",
       ),
-  "alchemy|elixir of resistance|3499bf225c51abcd52c3e20ad79fac86119915be06be222070bda1f468c98ede":
+  "alchemy|elixir of resistance|9cf9992eb6f966cb8f1ab83798dac4ddfc2e2d230c83b37882ae580e0b82da3c":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -314,7 +314,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/16/",
       ),
-  "alchemy|elixir of seal|dc257655764e1fc82de489f45cc48282289b2edcd89ee21c4cc89ae337c99d13":
+  "alchemy|elixir of seal|8d272d97a4a99ccda98ade379d07257d90e8c8af9484df164566424bb1d70aad":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -378,7 +378,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/191/",
       ),
-  "alchemy|elixir of will|4500e0980004255fc5fc2e523290732a66eb3410d47929a3380e8ca162ba650d":
+  "alchemy|elixir of will|d2e72d44732c27eb2b195ac3576aa49b96b9ad75303ff393923e72a3745a5759":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -406,7 +406,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/11/",
       ),
-  "alchemy|elixir of wings|b4d11cf9f884f60fff836fb8e299f801a930ca6908a04ab8c9ba39ede5b07106":
+  "alchemy|elixir of wings|a800266b790405ca0588e2acf51427561c98e86bd764f6f3fdcdd02a932bc65d":
       RecipeExperience(
         value: 460.0,
         estimated: false,
@@ -499,7 +499,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/51/ https://bdocodex.com/us/recipe/437/",
       ),
-  "alchemy|legendary beast's blood|32d34d21d5d653b39292fd486fa6ca9077337a50a133db7f7408318c407ad4f3":
+  "alchemy|legendary beast's blood|ae376a1371725e7bfaf9f91c974293395a944ed82a7d0cff970d04e9c1402a48":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -696,7 +696,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/55/",
       ),
-  "alchemy|sinner's blood|a0e3c277bbd034fd691c38709a691448fe60e0b7b83280d86a82e271fc011ae9":
+  "alchemy|sinner's blood|eebdc3e3c49d45cccd696c66288f2c7d7118c68737d7a7d45ff9eb8ac33808f3":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -718,7 +718,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/53/",
       ),
-  "alchemy|tyrant's blood|e62e5f59f63b1b27f1669e3ac68b0ea91022f30b67d8b42e2d8a6414f6c5d26c":
+  "alchemy|tyrant's blood|b729ddec61ab790416fa22aaa420daf92985f67d2c3a5b1f62c250160f4cf791":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -753,7 +753,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "alchemy",
         sourceReference: "https://bdocodex.com/us/recipe/56/",
       ),
-  "alchemy|wise man's blood|fac9cf474d0a5651358b9be30cde59d1fabcd703d39385d0b92d421e5889c88f":
+  "alchemy|wise man's blood|1c9b66a0924bdcbd98dc731a6bb624af64fe927c28d30a156ff8cfc7e24734f4":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -915,7 +915,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/137/ https://bdocodex.com/us/recipe/587/",
       ),
-  "cooking|chicken breast salad|5cdc876ada0e1981c278d55e3e7b1bd502dda6b0dee92b24cecd4b5a5b022872":
+  "cooking|chicken breast salad|d1ba551045ec7a09710d40e5a623d9ede2281392af380d5d0d30ad6b74c57a3e":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -969,7 +969,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdolytics.com/api/trpc/calculator.getCraftingRecipes recipes=9353:c747cb17cd96",
       ),
-  "cooking|coconut cocktail|7b3ad4e2b1037c2c3f0e2c1813887e114dc000a0788fadc813ea46fa83908a2e":
+  "cooking|coconut cocktail|de9d1bc76f3b1a648102a32c26974cd4fc8bac432725f691a29474a1c3175f59":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -1031,7 +1031,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/161/ https://bdocodex.com/us/recipe/623/ https://bdocodex.com/us/recipe/624/",
       ),
-  "cooking|dark pudding|692e5232e904781b7eeb2367ccebddc1effbaaf9032a8007e749f25d9af36722":
+  "cooking|dark pudding|b6eef35a6dbc375b46c61a1387d215a8016e14dbf444fa5e80bbcac88675abcb":
       RecipeExperience(
         value: 1000.0,
         estimated: false,
@@ -1054,7 +1054,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/355/ https://bdocodex.com/us/recipe/356/",
       ),
-  "cooking|delotia juice|a150216b37859af08a55cc779f1f8807d0b6c08bd9e02a0b6b09a7e2442e6607":
+  "cooking|delotia juice|393d3b771df836c72682dd9119edf35054070319e9f107030f012fb5479a8ea1":
       RecipeExperience(
         value: 600.0,
         estimated: false,
@@ -1077,7 +1077,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/359/ https://bdocodex.com/us/recipe/590/",
       ),
-  "cooking|delotia pudding|ba4543af65128b1fed40a61f5fa833a3eb094bfc7a0c5f131c88bfc23b5b7f38":
+  "cooking|delotia pudding|00843e634136bae03f7bfee49ac2e6a20999c0df2a31750e4ce7ba1e15645400":
       RecipeExperience(
         value: 800.0,
         estimated: false,
@@ -1225,7 +1225,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/125/ https://bdocodex.com/us/recipe/435/ https://bdocodex.com/us/recipe/436/ https://bdocodex.com/us/recipe/510/ https://bdocodex.com/us/recipe/511/ https://bdocodex.com/us/recipe/512/ https://bdocodex.com/us/recipe/513/",
       ),
-  "cooking|fruit and vegetable salad|454744818f142bf747c27fdfd318d482f5867a4b9bfc98f01f2d196facef5c69":
+  "cooking|fruit and vegetable salad|e68d192a5ca55db4eac4a88a61e59b12d15abb6d58133646ea67bc8a699765d2":
       RecipeExperience(
         value: 700.0,
         estimated: false,
@@ -1247,7 +1247,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/126/ https://bdocodex.com/us/recipe/573/ https://bdocodex.com/us/recipe/574/ https://bdocodex.com/us/recipe/575/",
       ),
-  "cooking|fruit juice|49277fa7387fb87bcf7a4d6a94b04af37a565d2346d50f1196f3c218890a36b6":
+  "cooking|fruit juice|aaaefc94f4aa21add1d2102be7c56a631d22954a34996fb1673dcdbe298c919b":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -1255,7 +1255,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/126/ https://bdocodex.com/us/recipe/573/ https://bdocodex.com/us/recipe/574/ https://bdocodex.com/us/recipe/575/",
       ),
-  "cooking|fruit pie|0ffd63ac00e49654be28fa3e9d6ba3efa430e751878a019b23ca7ec0f1b8d567":
+  "cooking|fruit pie|71fe12791dc27427b445f9f78728e1df731b9bf3dc50504be5b5d465b80203d1":
       RecipeExperience(
         value: 1000.0,
         estimated: false,
@@ -1271,7 +1271,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/133/ https://bdocodex.com/us/recipe/483/ https://bdocodex.com/us/recipe/580/",
       ),
-  "cooking|fruit pudding|6b657677a2f54576653049b50654735c393c178594b3106e23a36ba22f6f4e17":
+  "cooking|fruit pudding|78dd10b816329b16982d5161c8faad102531d2ff0337010f22c75f5e3da395cd":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -1293,7 +1293,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdolytics.com/api/trpc/calculator.getCraftingRecipes recipes=9376:41f33fa2e1f5",
       ),
-  "cooking|fruit sherbet|2861550bf830cdfd7bf84be0a6829ec29f03b7b7c4a58c7dfab47bae1f5d4305":
+  "cooking|fruit sherbet|69f5ed94740617245eb7d19b4ef33d5a90796e4fde82ab4c0f2c27207683bb21":
       RecipeExperience(
         value: 2400.0,
         estimated: false,
@@ -1301,7 +1301,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdolytics.com/api/trpc/calculator.getCraftingRecipes recipes=9376:41f33fa2e1f5",
       ),
-  "cooking|fruit wine|088a01d56fba89a221f4667502ec7a2d8d7da11c6790d3040059d2c9dbbdad27":
+  "cooking|fruit wine|ac8f76960f429cba3cf3a2de149be2d00116bbdb2199ad2ff7c7f8ac94597932":
       RecipeExperience(
         value: 700.0,
         estimated: false,
@@ -1473,7 +1473,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/145/ https://bdocodex.com/us/recipe/595/",
       ),
-  "cooking|makgeolli|0f2f7eb05bf87154b0858ae0d13baa70c6ee0a703cc8f7e48d35d6a74322c14f":
+  "cooking|makgeolli|e6729555978e98655cfd391fd1ae04f2287543f2740ec2cedb0ffa0251e7c294":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -1617,7 +1617,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/138/ https://bdocodex.com/us/recipe/588/",
       ),
-  "cooking|organic feed|24cf46cfd7eef259e5d26860e2b7d5c5ca83e5b948779a9054117a10a7529f62":
+  "cooking|organic feed|a6afeae16fc439d2aca842f0cf930d115cbfdc9d84f5906c119f12cdb95be444":
       RecipeExperience(
         value: 1200.0,
         estimated: false,
@@ -1953,7 +1953,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/117/ https://bdocodex.com/us/recipe/560/",
       ),
-  "cooking|tea with fine scent|79579d86c49ab7c7328647c9192fd35d8ec79a80d0c6ac6271e317402d91b82b":
+  "cooking|tea with fine scent|aef6728ea497b1398d9280fdd6637f0487883503b52b0df44afec5ace712bee9":
       RecipeExperience(
         value: 700.0,
         estimated: false,
@@ -2008,7 +2008,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         sourceReference:
             "https://bdocodex.com/us/recipe/110/ https://bdocodex.com/us/recipe/549/",
       ),
-  "cooking|vinegar|6e62d76f79d1d0325c6d731ff0ca587cc2e5bdffb63e911f4442710119f00d40":
+  "cooking|vinegar|f3d96877f6f515e6008afacf0474dac709de5019e392f7dc0c8af7e0e700243b":
       RecipeExperience(
         value: 400.0,
         estimated: false,
@@ -2046,7 +2046,7 @@ const _recipeExperienceReferences = <String, RecipeExperience>{
         skill: "cooking",
         sourceReference: "https://bdocodex.com/us/recipe/106/",
       ),
-  "cooking|white sauce|a4ac6eb444dee87d0882c45de1f78a58237c703ceaa69790fea64e895b27bf57":
+  "cooking|white sauce|32f1ee24f3bc60231f365065b70ffe605b4f835cd4b244ce920580d94395f2fc":
       RecipeExperience(
         value: 400.0,
         estimated: false,

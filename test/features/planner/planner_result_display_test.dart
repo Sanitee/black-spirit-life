@@ -37,7 +37,10 @@ void main() {
                 body: Center(
                   child: SizedBox(
                     width: 600,
-                    child: PlannerCraftQuantities(step: step),
+                    child: PlannerCraftQuantities(
+                      step: step,
+                      child: const Text("Result fixture"),
+                    ),
                   ),
                 ),
               ),
@@ -45,12 +48,12 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        Text quantity(String label) => tester.widget<Text>(
-          find.byKey(ValueKey('planner-craft-quantity:Result fixture:$label')),
-        );
-        expect(quantity('Results').data, sample.$2);
-        expect(quantity('Craft').data, '12.000');
-        expect(quantity('Need').data, '30.000');
+        final message = tester
+            .widget<Tooltip>(
+              find.byKey(const ValueKey("planner-step-summary:Result fixture")),
+            )
+            .message;
+        expect(message, 'Craft 12.000 · Results ${sample.$2} · Need 30.000');
         expect(step.toJson(), before);
         expect(step.produced, sample.$1);
         expect(tester.takeException(), isNull);

@@ -18,6 +18,7 @@ class ResourceMapDiscoveryHome extends StatefulWidget {
     required this.onBrowseWorkerNodes,
     required this.onSetup,
     this.search,
+    this.deskBuilder,
     this.onHouses,
     this.onPlannerNeeds,
     this.selectedAction,
@@ -36,6 +37,9 @@ class ResourceMapDiscoveryHome extends StatefulWidget {
   final String? selectedAction;
   final Widget? planArtwork;
   final Widget? search;
+
+  /// The desktop host places the two sections on separate glass surfaces.
+  final Widget Function(Widget menu, Widget tools)? deskBuilder;
 
   @override
   State<ResourceMapDiscoveryHome> createState() =>
@@ -61,7 +65,7 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
             ),
             child: search,
           ),
-          const SizedBox(height: 18),
+          SizedBox(height: MediaQuery.sizeOf(context).height < 740 ? 10 : 18),
         ],
         _DiscoveryAction(
           key: const ValueKey('resource-map-home-find-material'),
@@ -107,6 +111,7 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
         ),
       ],
     );
+    final docked = widget.deskBuilder != null;
     final disclosure = Align(
       alignment: Alignment.centerLeft,
       child: Semantics(
@@ -116,7 +121,7 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
           onPressed: () =>
               setState(() => _moreToolsExpanded = !_moreToolsExpanded),
           style: TextButton.styleFrom(
-            foregroundColor: chrome.muted,
+            foregroundColor: docked ? chrome.text : chrome.muted,
             backgroundColor: Colors.transparent,
             minimumSize: const Size(0, 36),
             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -126,17 +131,28 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
               fontWeight: FontWeight.w500,
             ),
           ),
-          icon: reducedMotion
-              ? Icon(
-                  _moreToolsExpanded ? Icons.expand_less : Icons.expand_more,
-                  size: 17,
-                )
-              : AnimatedRotation(
-                  turns: _moreToolsExpanded ? 0.5 : 0,
-                  duration: duration,
-                  child: const Icon(Icons.expand_more, size: 17),
-                ),
-          label: const Text('More tools'),
+          icon: SizedBox(
+            width: docked ? 36 : 17,
+            child: reducedMotion
+                ? Icon(
+                    _moreToolsExpanded ? Icons.expand_less : Icons.expand_more,
+                    size: 17,
+                  )
+                : AnimatedRotation(
+                    turns: _moreToolsExpanded ? 0.5 : 0,
+                    duration: duration,
+                    child: const Icon(Icons.expand_more, size: 17),
+                  ),
+          ),
+          label: Text(
+            'More tools',
+            style: docked
+                ? resourceMapNavLettering(
+                    chrome.text,
+                    17,
+                  ).merge(ResourceMapFieldDesk.toolsText)
+                : null,
+          ),
         ),
       ),
     );
@@ -148,6 +164,16 @@ class _ResourceMapDiscoveryHomeState extends State<ResourceMapDiscoveryHome> {
             alignment: Alignment.topLeft,
             child: _buildMoreTools(),
           );
+    if (widget.deskBuilder case final buildDesk?) {
+      return buildDesk(
+        actions,
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [disclosure, tools],
+        ),
+      );
+    }
     return Material(
       type: MaterialType.transparency,
       child: LayoutBuilder(
@@ -283,7 +309,13 @@ class _DiscoveryActionState extends State<_DiscoveryAction> {
                 : null,
           ),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: widget.secondary ? 40 : 50),
+            constraints: BoxConstraints(
+              minHeight: widget.secondary
+                  ? 40
+                  : MediaQuery.sizeOf(context).height < 740
+                  ? 42
+                  : 50,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               child: Row(

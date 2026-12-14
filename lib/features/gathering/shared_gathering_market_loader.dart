@@ -54,7 +54,7 @@ final class SharedGatheringMarketLoader {
     void receive(SharedMarketReceipt receipt) {
       if (cancellation.isCancelled) return;
       onItem(_receipt(receipt));
-      // Value mode only needs preorder counts for known zero-stock items.
+      // Limited callers only need preorder counts for known zero-stock items.
       // Queue each one as soon as its quote arrives, not after all quotes.
       if (!includePreorders &&
           receipt.part == SharedMarketPart.quote &&

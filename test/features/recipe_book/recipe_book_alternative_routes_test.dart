@@ -201,14 +201,15 @@ void main() {
     expect(alchemy.state.value.target, name);
     expect(alchemy.selectedRecipe(name)!.type, 'alchemy');
     final residenceStep = _step(alchemy, name);
-    expect(residenceStep.count, 5);
-    expect(residenceStep.produced, 12.5);
+    // This perfume's residence formula gives one item per craft.
+    expect(residenceStep.count, 11);
+    expect(residenceStep.produced, 11);
     expect(_needs(residenceStep), {
-      'Trace of Nature': 25,
-      "Spirit's Leaf": 25,
-      'Pure Powder Reagent': 25,
-      'Oil of Regeneration': 30,
-      "Rusalka's Coral": 150,
+      'Trace of Nature': 55,
+      "Spirit's Leaf": 55,
+      'Pure Powder Reagent': 55,
+      'Oil of Regeneration': 66,
+      "Rusalka's Coral": 330,
     });
     expect(processing.selectedRecipeVariantId(name), 'standard-10x');
   });
@@ -411,8 +412,8 @@ void main() {
     // Two verified Immortal conversions add four formulas each: ordinary and
     // Caphras inputs, both normal and10x. Khan's Dim Magic and Blue Tidal
     // alternatives do not duplicate recipe records.
-    expect(productionRecipes, 151);
-    expect(productionFormulas, 363);
+    expect(productionRecipes, 155);
+    expect(productionFormulas, 381);
     expect(referenceRecipes, 11);
     expect(referenceFormulas, 30);
     expect(browsableReferenceFormulas, 8);

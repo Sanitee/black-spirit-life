@@ -377,10 +377,11 @@ Map<String, List<RecipeBookUseMatch>> _matchesForFormula(
         ingredientName: ingredient.name,
         selectedIngredientName: selectedIngredientName,
         originalQuantity: ingredient.quantity,
-        sourceQuantity: qualityRatio == 1
-            ? ingredient.quantity * substituteRatio
-            : (ingredient.quantity * substituteRatio / qualityRatio)
-                  .ceilToDouble(),
+        sourceQuantity: ingredient.unitsPerCraft(
+          selectedIngredientName,
+          qualityName: grade == 'normal' ? null : itemName,
+          qualityValue: qualityRatio,
+        ),
         substituteRatio: substituteRatio,
         qualityRatio: qualityRatio,
         grade: grade,
@@ -394,7 +395,7 @@ Map<String, List<RecipeBookUseMatch>> _matchesForFormula(
       ingredient: ingredient,
       selectedIngredientName: ingredient.name,
       kind: RecipeBookUseKind.requiredIngredient,
-      substituteRatio: _substituteRatio(ingredient, ingredient.name),
+      substituteRatio: ingredient.ratioFor(ingredient.name),
       qualityRatio: 1,
       grade: 'normal',
     );
@@ -411,7 +412,7 @@ Map<String, List<RecipeBookUseMatch>> _matchesForFormula(
           ingredient: ingredient,
           selectedIngredientName: option,
           kind: RecipeBookUseKind.substitute,
-          substituteRatio: _substituteRatio(ingredient, option),
+          substituteRatio: ingredient.ratioFor(option),
           qualityRatio: 1,
           grade: 'normal',
         );
@@ -426,7 +427,7 @@ Map<String, List<RecipeBookUseMatch>> _matchesForFormula(
             ingredient: ingredient,
             selectedIngredientName: option,
             kind: RecipeBookUseKind.qualitySubstitute,
-            substituteRatio: _substituteRatio(ingredient, option),
+            substituteRatio: ingredient.ratioFor(option),
             qualityRatio: alternate.ratio,
             grade: alternate.grade,
           );
@@ -439,15 +440,6 @@ Map<String, List<RecipeBookUseMatch>> _matchesForFormula(
     for (final entry in matches.entries)
       entry.key: List<RecipeBookUseMatch>.unmodifiable(entry.value.values),
   };
-}
-
-double _substituteRatio(Ingredient ingredient, String selectedName) {
-  for (final entry in ingredient.substituteRatios.entries) {
-    if (_sameName(entry.key, selectedName)) {
-      return entry.value < 0.0001 ? 0.0001 : entry.value;
-    }
-  }
-  return 1;
 }
 
 int _kindPriority(RecipeBookUseKind kind) => switch (kind) {

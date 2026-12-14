@@ -91,6 +91,7 @@ class ResourceMapPill extends StatefulWidget {
     required this.child,
     this.selected = false,
     this.quiet = false,
+    this.highlightAsUnit = true,
     this.padding = EdgeInsets.zero,
     this.leadingWidth,
   });
@@ -98,6 +99,9 @@ class ResourceMapPill extends StatefulWidget {
   final Widget child;
   final bool selected;
   final bool quiet;
+
+  /// Groups with separately interactive rows can leave feedback to each row.
+  final bool highlightAsUnit;
   final EdgeInsetsGeometry padding;
 
   /// Paints a satin artwork bay within this existing width, without allocating
@@ -115,14 +119,16 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
   bool _pressed = false;
   double? _lastOpacity;
 
-  bool get _feedbackEnabled => switch (widget.child) {
-    ButtonStyleButton(:final onPressed, :final onLongPress) =>
-      onPressed != null || onLongPress != null,
-    IconButton(:final onPressed) => onPressed != null,
-    InkResponse(:final onTap, :final onDoubleTap, :final onLongPress) =>
-      onTap != null || onDoubleTap != null || onLongPress != null,
-    _ => true,
-  };
+  bool get _feedbackEnabled =>
+      widget.highlightAsUnit &&
+      switch (widget.child) {
+        ButtonStyleButton(:final onPressed, :final onLongPress) =>
+          onPressed != null || onLongPress != null,
+        IconButton(:final onPressed) => onPressed != null,
+        InkResponse(:final onTap, :final onDoubleTap, :final onLongPress) =>
+          onTap != null || onDoubleTap != null || onLongPress != null,
+        _ => true,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -268,11 +274,15 @@ class _ResourceMapPillState extends State<ResourceMapPill> {
             child: child,
           );
     return MouseRegion(
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() {
-        _hovered = false;
-        _pressed = false;
-      }),
+      onEnter: widget.highlightAsUnit
+          ? (_) => setState(() => _hovered = true)
+          : null,
+      onExit: widget.highlightAsUnit
+          ? (_) => setState(() {
+              _hovered = false;
+              _pressed = false;
+            })
+          : null,
       child: Focus(
         canRequestFocus: false,
         skipTraversal: true,

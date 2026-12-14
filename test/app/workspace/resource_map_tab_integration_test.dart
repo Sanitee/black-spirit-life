@@ -1454,6 +1454,14 @@ void main() {
     (tester) async {
       configureApplicationTestSurface(tester, const Size(1500, 940));
       final harness = await _createHarness(tester);
+      // The refresh must match the open map's region to be accepted.
+      harness.bundle.controller.active.replaceMarketValues(
+        prices: const {},
+        stock: const {},
+        unlistedItemNames: const [],
+        fetchedAt: 0,
+        region: 'na',
+      );
       final refreshedAt = DateTime.utc(2026, 7, 29, 9, 30);
       final gateway = _RecordingMarketGateway(
         region: 'na',
@@ -1820,9 +1828,9 @@ void main() {
       );
       expect(family.ratios, <String, double>{
         'Wolf Blood': 1,
-        'Flamingo Blood': 0.5,
+        'Flamingo Blood': 1,
         'Rhino Blood': 1,
-        'Cheetah Dragon Blood': 0.5,
+        'Cheetah Dragon Blood': 1,
       });
 
       final groupedNeed = map.plannerNeedGroups
@@ -2084,7 +2092,7 @@ void main() {
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
 
-      expect(find.text('Show gathering locations'), findsNothing);
+      expect(find.text('Show gathering locations'), findsOneWidget);
       expect(find.text('Add to planned network'), findsOneWidget);
       expect(find.text('Add to to-do list'), findsOneWidget);
 
@@ -2113,7 +2121,7 @@ void main() {
             .having(
               (entry) => entry.sourceKind,
               'sourceKind',
-              BdoGatherChecklistSourceKind.workerNode,
+              BdoGatherChecklistSourceKind.manualGathering,
             ),
       );
       final resourceMap =
@@ -2127,7 +2135,7 @@ void main() {
       expect(savedChecklist.entries.single.displayName, 'Silver Azalea');
       expect(
         savedChecklist.entries.single.sourceKind,
-        BdoGatherChecklistSourceKind.workerNode,
+        BdoGatherChecklistSourceKind.manualGathering,
       );
       final demand = savedChecklist.entries.single.demands.single;
       expect(demand.materialName, 'Silver Azalea');
@@ -2259,7 +2267,7 @@ void main() {
       await tester.pump();
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pumpAndSettle();
-      expect(find.text('Show gathering locations'), findsNothing);
+      expect(find.text('Show gathering locations'), findsOneWidget);
       expect(find.text('Add to planned network'), findsOneWidget);
 
       await tester.tap(

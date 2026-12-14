@@ -19,6 +19,7 @@ import '../economics/worker_economics_data.dart';
 import '../economics/worker_income_estimator.dart';
 import '../economics/worker_income_portfolio.dart';
 import '../engine/map_camera.dart';
+import '../engine/map_camera_flight.dart';
 import '../engine/tile_cache.dart';
 import '../engine/tile_manager.dart';
 import '../import/screenshot_map_import.dart';
@@ -271,16 +272,21 @@ class BdoResourceMap extends StatefulWidget {
     this.recipeWorkerBuilder,
     this.recipeWorkerPlan,
     this.recipeWorkerTitle,
+    this.recipeWorkerPreviewNodeId,
     this.recipePlanArtwork,
     this.sidebarHeaderOrnament,
     this.onRecipeWorkerBack,
   });
 
   final BdoResourceMapDataset dataset;
-  final Widget Function(BuildContext, VoidCallback, ValueChanged<String>)?
+
+  /// Compact sheets receive the settings action directly. The desktop
+  /// workspace already exposes it in the Plan header.
+  final Widget Function(BuildContext, VoidCallback?, ValueChanged<String>)?
   recipeWorkerBuilder;
   final BdoNodeNetworkPlan? recipeWorkerPlan;
   final String? recipeWorkerTitle;
+  final String? recipeWorkerPreviewNodeId;
   final Widget? recipePlanArtwork;
   final Widget? sidebarHeaderOrnament;
   final bool Function()? onRecipeWorkerBack;
@@ -346,16 +352,33 @@ class BdoResourceMap extends StatefulWidget {
   @visibleForTesting
   final VoidCallback? debugOnSelectedHouseSnapshotBuilt;
 
+  /// World position at the center of the map area clear of its open panels.
+  static BdoWorldPoint? visibleCenterOf(BuildContext context) {
+    final map = context.findAncestorStateOfType<_BdoResourceMapState>();
+    if (map == null || map._viewport.isEmpty) return null;
+    final size = map._viewport, insets = map._detailFitInsets;
+    final center = Offset(
+      (size.width + insets.left - insets.right) / 2,
+      (size.height + insets.top - insets.bottom) / 2,
+    );
+    return map._cameraController.screenToWorld(center, size).worldPoint;
+  }
+
   @override
   State<BdoResourceMap> createState() => _BdoResourceMapState();
 }
 
-class _BdoResourceMapState extends State<BdoResourceMap> {
+class _BdoResourceMapState extends State<BdoResourceMap>
+    with SingleTickerProviderStateMixin {
   double? _lastBuiltOpacity;
   double get _compactDetailsBottomInset =>
       _compactDetailsBottom + (widget.onUiOpacityChanged == null ? 0 : 48);
 
   late BdoMapCameraController _cameraController;
+  late final AnimationController _travel;
+  MapCameraFlight? _flight;
+  bool _applyingFlight = false;
+  bool _reduceMotion = false;
   late BdoTileManager _tileManager;
   late final TextEditingController _searchController;
   late final TextEditingController _nodeTargetSearchController;
@@ -432,13 +455,15 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   bool _nodeNetworkCalculating = false;
   int _nodeNetworkCalculationGeneration = 0;
   Timer? _nodeTargetPreviewDebounce;
-  BdoNodeNetworkResult? _nodeTargetPreviewResult;
+  MaterialRoutePreview? _nodeTargetPreview;
+  final _nodeTargetOrder = <String>[];
+  String? _focusedTargetResource;
+  String? _focusedTargetNode;
+  bool _nodeTargetPreviewFailed = false;
   BdoLodgingNetworkPlanningResult? _nodeTargetPreviewLodgingPlan;
   bool _nodeTargetPreviewCalculating = false;
   int _nodeTargetPreviewGeneration = 0;
-  final Set<_NodeTargetGroup> _expandedNodeTargetGroups = <_NodeTargetGroup>{
-    _NodeTargetGroup.woodSap,
-  };
+  final Set<_NodeTargetGroup> _expandedNodeTargetGroups = <_NodeTargetGroup>{};
   bool _workerOverviewSelectionMade = false;
   BdoWorkerActivity? _workerActivityFilter;
   _MaterialSourceFilter _materialSourceFilter = _MaterialSourceFilter.all;
@@ -466,6 +491,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   String? _selectedVendorId;
   List<String> _vendorClusterPickerIds = const <String>[];
   BdoMapPoint? _vendorClusterPickerAnchor;
+  bool _returningToPage = false;
   final List<_MapNavigationEntry> _navigationHistory = <_MapNavigationEntry>[];
   bool _showSourceNotice = false;
   bool _statusDetailsExpanded = false;
@@ -679,10 +705,6 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     return 0;
   }
 
-  double get _activeDesktopRightAvoidanceWidth {
-    return 0;
-  }
-
   // Retained for compact-layout rollback parity; the atlas now resizes the map.
   // ignore: unused_element
   double _desktopNetworkWorkbenchWidthFor(double viewportWidth) {
@@ -700,6 +722,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   @override
   void initState() {
     super.initState();
+    _travel = AnimationController(vsync: this)..addListener(_advanceFlight);
     _searchController = TextEditingController();
     _nodeTargetSearchController = TextEditingController();
     _detailsScrollController = ScrollController(
@@ -766,6 +789,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     if (oldWidget.tileSource != widget.tileSource ||
         oldWidget.cacheDirectory.path != widget.cacheDirectory.path ||
         oldWidget.tileHttpClient != widget.tileHttpClient) {
+      _cancelFlight();
       _tileManager.dispose();
       _cameraController.dispose();
       _createEngine();
@@ -779,8 +803,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
               _viewport.isEmpty) {
             return;
           }
-          _initialViewportFitted = true;
           _fitVisibleContentOrReset();
+          _initialViewportFitted = true;
         });
       }
     }
@@ -867,6 +891,66 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     }
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion && _flight != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _reduceMotion && _flight != null) {
+          _moveCamera(_flight!.to);
+        }
+      });
+    }
+  }
+
+  void _cancelFlight() {
+    if (_flight == null) return;
+    _flight = null;
+    _travel.stop();
+  }
+
+  void _onCameraChange() {
+    // Direct input (wheel, keyboard, slider or drag) always takes priority.
+    if (!_applyingFlight) _cancelFlight();
+  }
+
+  void _advanceFlight() {
+    final flight = _flight;
+    if (flight == null) return;
+    final t = Curves.easeInOutSine.transform(_travel.value);
+    _applyingFlight = true;
+    try {
+      _cameraController.setCamera(flight.at(t), _viewport);
+    } finally {
+      _applyingFlight = false;
+    }
+    if (_travel.isCompleted) _flight = null;
+  }
+
+  void _moveCamera(BdoMapCamera destination) {
+    _cancelFlight();
+    final current = _cameraController.camera;
+    if (current.center == destination.center &&
+        current.zoom == destination.zoom) {
+      return;
+    }
+    if (_reduceMotion || !_initialViewportFitted || _viewport.isEmpty) {
+      _cameraController.setCamera(destination, _viewport);
+      return;
+    }
+    final flight = MapCameraFlight(
+      from: current,
+      to: destination,
+      viewport: _viewport,
+      source: widget.tileSource,
+    );
+    _flight = flight;
+    _travel
+      ..duration = flight.duration
+      ..forward(from: 0);
+  }
+
   void _createEngine() {
     _initialViewportFitted = false;
     final initialZoom = math
@@ -882,7 +966,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         center: widget.tileSource.worldBounds.center,
         zoom: initialZoom,
       ),
-    );
+    )..addListener(_onCameraChange);
     _tileManager = BdoTileManager(
       source: widget.tileSource,
       client: widget.tileHttpClient,
@@ -925,6 +1009,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     _invalidateNodeNetworkCalculation(clearResult: false);
     _discardNodeNetworkWorker();
     _nodeTargetPreviewDebounce?.cancel();
+    _travel.dispose();
     _tileManager.dispose();
     _cameraController.dispose();
     _searchController.dispose();
@@ -1024,8 +1109,13 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _vendorClusterPickerAnchor = null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _compactLayout) return;
-      // Animated panel changes can briefly retain both old and new scroll views.
+      if (!mounted || _selectedVendorId != vendorId) return;
+      final vendor = widget.dataset.vendorNpcsById[vendorId]!;
+      _showPointAvoidingDetails(
+        vendor.location,
+        zoom: math.max(6.2, _cameraController.camera.zoom),
+      );
+      if (_compactLayout) return;
       for (final position in _detailsScrollController.positions.toList()) {
         position.jumpTo(position.minScrollExtent);
       }
@@ -1105,7 +1195,6 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     void finishFocus() {
       if (selected != null) {
         _showVendorDetails(selected.id);
-        _scheduleVendorFit([selected]);
       } else {
         _scheduleVendorFit(vendors);
       }
@@ -1214,7 +1303,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _cancelMarketValueCalculation();
       _nodeTargetPreviewDebounce?.cancel();
       _nodeTargetPreviewGeneration++;
-      _nodeTargetPreviewResult = null;
+      _nodeTargetPreview = null;
       _nodeTargetPreviewLodgingPlan = null;
       _nodeTargetPreviewCalculating = false;
       _vendorLookupItemName = null;
@@ -1227,10 +1316,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         text: resource.name,
         selection: TextSelection.collapsed(offset: resource.name.length),
       );
-      _nodeTargetSearchController.value = TextEditingValue(
-        text: resource.name,
-        selection: TextSelection.collapsed(offset: resource.name.length),
-      );
+      // The material is already a target. Leave the search ready for another.
+      _nodeTargetSearchController.clear();
       _searchResults = const <BdoSearchResult>[];
       _searchResultsVisible = false;
       _selectedResourceId = resource.id;
@@ -1266,11 +1353,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _nodeNetworkSaveMessage = null;
     });
     widget.onNodeNetworkPreferencesChanged?.call(preferences);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _fitResource(resource.id);
-      }
-    });
+    _scheduleNodeTargetPreview(focus: resource.id);
   }
 
   void _focusResourceOnMap(
@@ -1521,7 +1604,10 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
   List<BdoWorkerNode> get _visibleWorkerNodes {
     if (_recipeWorkerPlanVisible) {
-      final ids = widget.recipeWorkerPlan!.selectedNodeIds.toSet();
+      final ids = <String>{
+        ...widget.recipeWorkerPlan!.selectedNodeIds,
+        ?widget.recipeWorkerPreviewNodeId,
+      };
       return widget.dataset.workerNodes
           .where((node) => ids.contains(node.id))
           .toList();
@@ -1536,6 +1622,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         ),
         _NodeNetworkPlannerPage.targets => <String>{
           ..._nodeNetworkPreferences.currentNodeIds,
+          ...?_nodeTargetPreview?.plan.selectedNodeIds,
           for (final resourceId
               in _nodeNetworkPreferences.desiredResourceNodeCounts.keys)
             ...widget.dataset
@@ -1679,6 +1766,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   Set<String> get _emphasizedWorkerNodeIds => <String>{
     ..._workerSearchMatchNodeIds,
     ..._explicitWorkerEmphasisNodeIds,
+    if (_recipeWorkerPlanVisible) ?widget.recipeWorkerPreviewNodeId,
   };
 
   Set<String> _workerNodeIdsForSearchResults(
@@ -1778,6 +1866,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   Set<String> get _plannedWorkerOutputNodeIds {
+    if (_previewingNodeTargets) {
+      return {...?_nodeTargetPreview?.plan.selectedProductionNodeIds};
+    }
     if (_recipeWorkerPlanVisible) {
       return widget.recipeWorkerPlan!.selectedProductionNodeIds.toSet();
     }
@@ -1808,6 +1899,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   List<BdoNodeNetworkEdgeChange> get _visibleNodeNetworkEdgeChanges {
+    if (_previewingNodeTargets) {
+      return _nodeTargetPreview?.plan.changeSet.edges ?? const [];
+    }
     if (_recipeWorkerPlanVisible) {
       return widget.recipeWorkerPlan!.changeSet.edges;
     }
@@ -1891,6 +1985,16 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   Map<String, BdoNodeNetworkChangeKind> get _visibleNodeNetworkChangeKinds {
+    if (_previewingNodeTargets) {
+      return {
+        for (final id in _nodeNetworkPreferences.currentNodeIds)
+          id: BdoNodeNetworkChangeKind.retained,
+        for (final id
+            in _nodeTargetPreview?.plan.changeSet.connectNodeIds ??
+                const <String>[])
+          id: BdoNodeNetworkChangeKind.connect,
+      };
+    }
     if (_recipeWorkerPlanVisible) {
       return {
         for (final id in widget.recipeWorkerPlan!.selectedNodeIds)
@@ -2534,7 +2638,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   _MapNavigationEntry _captureNavigationEntry() {
     return _MapNavigationEntry(
       label: _currentNavigationLabel,
-      camera: _cameraController.camera,
+      camera: _flight?.to ?? _cameraController.camera,
       desktopTaskSurfaceCollapsed: _desktopTaskSurfaceCollapsed,
       desktopSheetExpanded: _desktopSheetExpanded,
       materialCatalogOpen: _materialCatalogOpen,
@@ -2570,13 +2674,15 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   void _pushNavigationEntry() {
+    _returningToPage = false;
     final entry = _captureNavigationEntry();
-    if (_navigationHistory.isNotEmpty &&
-        _navigationHistory.last.sameDestination(entry)) {
+    final previous = _navigationHistory.lastIndexWhere(entry.sameDestination);
+    if (previous >= 0) {
       // The logical destination is unchanged, but the user may have panned or
       // changed layers since it was first captured. Keep one Back step while
       // refreshing the exact state that Back must restore.
-      _navigationHistory[_navigationHistory.length - 1] = entry;
+      _navigationHistory.length = previous + 1;
+      _navigationHistory[previous] = entry;
       return;
     }
     _navigationHistory.add(entry);
@@ -2586,11 +2692,21 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   void _navigateBack() {
+    // Following details A → B → A returns to the first A. Back should leave
+    // that page, even if the user never makes another forward selection.
+    final previous = _navigationHistory.lastIndexWhere(
+      _captureNavigationEntry().sameDestination,
+    );
+    // A direct re-focus can also restore a camera the user moved in place.
+    if (previous >= 0 && previous < _navigationHistory.length - 1) {
+      _navigationHistory.length = previous;
+    }
     if (_navigationHistory.isEmpty) {
       _dismissDetailsWithoutHistory();
       return;
     }
     _searchFocus.unfocus();
+    _returningToPage = true;
     final entry = _navigationHistory.removeLast();
     setState(() {
       _desktopTaskSurfaceCollapsed = entry.desktopTaskSurfaceCollapsed;
@@ -2653,10 +2769,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
           ? _searchResultsForCurrentSource(entry.searchText)
           : const <BdoSearchResult>[];
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _viewport.isEmpty) return;
-      _cameraController.setCamera(entry.camera, _viewport);
-    });
+    if (_previewingNodeTargets) _scheduleNodeTargetPreview();
+    if (!_viewport.isEmpty) _moveCamera(entry.camera);
   }
 
   String? _preferredFieldSourceId(String resourceId) {
@@ -3566,6 +3680,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _nodeNetworkSaveMessage = null;
       _nodeTargetSettingsExpanded = false;
     });
+    // Opening the entire list has no chosen destination. Keep the current
+    // map view until the player picks a material or one of its routes.
     _scheduleNodeTargetPreview();
   }
 
@@ -3731,17 +3847,21 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     });
   }
 
-  void _handleWorkerNodeTap(BdoWorkerNode node, {bool focus = false}) {
+  void _handleWorkerNodeTap(BdoWorkerNode node) {
     if (_investNodeMode) {
       _toggleNodeInCurrentSetup(node);
       return;
     }
     if (_nodeNetworkPlannerOpen &&
         _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.editCurrent) {
-      _addCurrentWorkerDestination(node, focus: focus);
+      _addCurrentWorkerDestination(node);
       return;
     }
-    _selectNode(node, focus: focus);
+    // Editing and comparing a network should keep the whole plan in view.
+    _selectNode(
+      node,
+      focus: !_nodeNetworkPlannerOpen && !_housingDirectoryOpen,
+    );
   }
 
   void _openMapSearch() {
@@ -3779,6 +3899,8 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   void _openMapHome() {
+    _returningToPage = false;
+    _cancelFlight();
     _searchFocus.unfocus();
     _mapKeyboardFocus.requestFocus();
     _navigationHistory.clear();
@@ -3912,6 +4034,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   void _replaceNodeNetworkPreferences(
     BdoNodeNetworkPreferences preferences, {
     bool rebuildPlan = true,
+    String? focusTarget,
   }) {
     preferences = _withPermanentMapDisplay(preferences);
     if (_nodeNetworkPreferences.sameValuesAs(preferences)) {
@@ -3935,7 +4058,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     } else if (shouldRecalculateMarket) {
       _calculateMarketValueRecommendations();
     } else if (_nodeNetworkPlannerPage == _NodeNetworkPlannerPage.targets) {
-      _scheduleNodeTargetPreview();
+      _scheduleNodeTargetPreview(focus: focusTarget);
     }
   }
 
@@ -4256,8 +4379,10 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     } else {
       counts[resource.id] = normalized;
     }
+    _selectedNodeId = null;
     _replaceNodeNetworkPreferences(
       _nodeNetworkPreferences.copyWith(desiredResourceNodeCounts: counts),
+      focusTarget: normalized > 0 ? resource.id : null,
     );
   }
 
@@ -4269,32 +4394,55 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       .intersection(_reachableWorkerProductionNodeIds())
       .length;
 
-  void _scheduleNodeTargetPreview() {
+  bool get _previewingNodeTargets =>
+      _nodeNetworkPlannerOpen &&
+      _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.targets;
+
+  void _scheduleNodeTargetPreview({String? focus}) {
     _nodeTargetPreviewDebounce?.cancel();
     final generation = ++_nodeTargetPreviewGeneration;
-    if (_nodeNetworkPlannerPage != _NodeNetworkPlannerPage.targets ||
-        _nodeNetworkPreferences.desiredResourceNodeCounts.isEmpty) {
-      if (_nodeTargetPreviewResult != null || _nodeTargetPreviewCalculating) {
-        setState(() {
-          _nodeTargetPreviewResult = null;
-          _nodeTargetPreviewLodgingPlan = null;
-          _nodeTargetPreviewCalculating = false;
-        });
-      }
-      return;
-    }
-    setState(() {
-      _nodeTargetPreviewCalculating = true;
-      _nodeTargetPreviewResult = null;
-      _nodeTargetPreviewLodgingPlan = null;
+    final counts = _nodeNetworkPreferences.desiredResourceNodeCounts;
+    // Keep interleaved + clicks in order, even during rapid edits. Removing a
+    // site removes the last click for that material, then replays the rest.
+    final remaining = Map.of(counts);
+    _nodeTargetOrder.removeWhere((id) {
+      final left = remaining[id] ?? 0;
+      if (left <= 0) return true;
+      remaining[id] = left - 1;
+      return false;
     });
+    for (final entry in remaining.entries) {
+      final count = math.min(
+        entry.value,
+        widget.dataset.workerNodesForResource(entry.key).length,
+      );
+      _nodeTargetOrder.addAll(List.filled(count, entry.key));
+    }
+    if (!_previewingNodeTargets) return;
+    setState(() {
+      _nodeTargetPreviewFailed = false;
+      _nodeTargetPreviewCalculating = counts.isNotEmpty;
+      if (focus != null || !counts.containsKey(_focusedTargetResource)) {
+        _focusedTargetResource = focus;
+        _focusedTargetNode = null;
+      }
+      if (counts.isEmpty) {
+        _nodeTargetPreview = null;
+        _nodeTargetPreviewLodgingPlan = null;
+      }
+    });
+    if (counts.isEmpty) return;
     _nodeTargetPreviewDebounce = Timer(
-      const Duration(milliseconds: 190),
-      () => unawaited(_calculateNodeTargetPreview(generation)),
+      const Duration(milliseconds: 65),
+      () => unawaited(_calculateNodeTargetPreview(generation, focus)),
     );
   }
 
-  Future<void> _calculateNodeTargetPreview(int generation) async {
+  Future<void> _calculateNodeTargetPreview(
+    int generation,
+    String? focus,
+  ) async {
+    if (!mounted || !_previewingNodeTargets) return;
     final request = BdoNodeNetworkRequest(
       contributionPointBudget: _nodeNetworkPreferences.contributionPointBudget,
       desiredResourceNodeCounts:
@@ -4302,40 +4450,62 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       currentNodeIds: _nodeNetworkPreferences.currentNodeIds,
       rootNodeIds: _effectiveNetworkRootNodeIds,
     );
-    final workerFuture = _nodeNetworkWorkerFuture ??=
-        BdoNodeNetworkWorker.start(widget.dataset);
+    final economics = widget.workerEconomics;
+    final roots = request.rootNodeIds;
+    final eligible = <String, Set<String>>{};
+    if (economics != null && roots != null) {
+      for (final id in request.desiredResourceNodeCounts.keys) {
+        for (final node in widget.dataset.workerNodesForResource(id)) {
+          if (!economics.productionNodesById.containsKey(node.id)) continue;
+          eligible[node.id] = economics.eligibleWorkerTownNodeIds(
+            productionNodeId: node.id,
+            connectedNodeIds: roots,
+          );
+        }
+      }
+    }
+    bool stale() =>
+        !mounted ||
+        generation != _nodeTargetPreviewGeneration ||
+        !_previewingNodeTargets;
     try {
-      final worker = await workerFuture;
-      final response = await worker.optimize(
+      final preview = await compute(MaterialRoutePreview.calculate, (
+        nodes: widget.dataset.workerNodes,
         request: request,
-        generation: generation,
-      );
-      if (!mounted ||
-          generation != _nodeTargetPreviewGeneration ||
-          _nodeNetworkPlannerPage != _NodeNetworkPlannerPage.targets) {
-        return;
-      }
-      final staffing = _planNodeNetworkStaffing(response.result.plan);
+        order: List<String>.of(_nodeTargetOrder),
+        eligibleTowns: eligible,
+      ));
+      if (stale()) return;
+      final staffing = _planNodeNetworkStaffing(preview.plan);
+      final destination = preview.paths[focus]?.lastOrNull;
       setState(() {
         _nodeTargetPreviewCalculating = false;
-        _nodeTargetPreviewResult = response.result;
+        _nodeTargetPreview = preview;
         _nodeTargetPreviewLodgingPlan = staffing.lodging;
+        if (focus != null) _focusedTargetNode = destination?.targetNodeId;
       });
-    } on Object {
-      if (!mounted ||
-          generation != _nodeTargetPreviewGeneration ||
-          _nodeNetworkPlannerPage != _NodeNetworkPlannerPage.targets) {
-        return;
+      if (destination != null && _focusedTargetResource == focus) {
+        _fitTargetRoute(destination);
       }
-      if (identical(_nodeNetworkWorkerFuture, workerFuture)) {
-        _nodeNetworkWorkerFuture = null;
-      }
+    } on Object catch (error) {
+      if (stale()) return;
+      debugPrint('Could not preview material routes: $error');
       setState(() {
+        _nodeTargetPreviewFailed = true;
         _nodeTargetPreviewCalculating = false;
-        _nodeTargetPreviewResult = null;
+        _nodeTargetPreview = null;
         _nodeTargetPreviewLodgingPlan = null;
       });
     }
+  }
+
+  void _fitTargetRoute(BdoProductionNodePath path) {
+    final points = path.orderedNodeIds
+        .map((id) => widget.dataset.workerNodesById[id]!.location.mapPoint)
+        .toList();
+    final bounds = _boundsForPoints(points, minimumSpan: 8000);
+    if (bounds == null || _viewport.isEmpty) return;
+    _fitBoundsAvoidingDetails(bounds, padding: 64, maximumZoom: 8.3);
   }
 
   Map<String, int> _currentProductionCountsByResourceId() {
@@ -5797,6 +5967,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _showConnections =
           _nodeNetworkReviewOrigin == _NodeNetworkPlannerPage.home;
     });
+    if (_previewingNodeTargets) _scheduleNodeTargetPreview();
   }
 
   void _saveProposedNodeNetwork() {
@@ -5983,22 +6154,20 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         }
       }
     });
-    // Inspecting one worker node is a comparison action inside the current
-    // map view. Keep the user's camera exactly where they placed it; the
-    // details panel already identifies the chosen node and every search match
-    // remains highlighted. Other search result kinds still intentionally
-    // navigate to their location or bounds.
-    if (result.kind != BdoSearchKind.workerNode) {
-      _focusSearchResult(result);
-    }
+    _focusSearchResult(result);
   }
 
   void _focusSearchResult(BdoSearchResult result) {
     if (_viewport.isEmpty) {
       return;
     }
-    if (result.location != null) {
-      _showPointAvoidingDetails(result.location!);
+    final location =
+        result.location ??
+        (result.kind == BdoSearchKind.workerNode
+            ? widget.dataset.workerNodesById[result.id]?.location
+            : null);
+    if (location != null) {
+      _showPointAvoidingDetails(location);
       return;
     }
     if (result.bounds != null) {
@@ -6385,9 +6554,6 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                 _mapSearchScope = _MapSearchScope.all;
               });
               _selectSearchResult(entry);
-              if (entry.kind == BdoSearchKind.workerNode) {
-                _focusSearchResult(entry);
-              }
             },
           ),
       ],
@@ -6414,14 +6580,14 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         if (spot == null) {
           return;
         }
-        _selectSpot(spot);
+        _selectSpot(spot, focus: true);
         break;
       case BdoMapHitKind.gatheringPoint:
         final point = widget.dataset.gatheringPointsById[hit.id];
         if (point == null) {
           return;
         }
-        _selectPoint(point);
+        _selectPoint(point, focus: true);
         break;
       case BdoMapHitKind.gatheringPointCluster:
         final bounds =
@@ -6446,7 +6612,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         if (route == null) {
           return;
         }
-        _selectRoute(route);
+        _selectRoute(route, focus: true);
         break;
       case BdoMapHitKind.workerCluster:
         final points = hit.clusterNodeIds
@@ -6584,7 +6750,10 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _selectedRouteId = null;
     });
     if (focus && !_viewport.isEmpty) {
-      _showPointAvoidingDetails(node.location);
+      _showPointAvoidingDetails(
+        node.location,
+        zoom: math.max(5.4, _cameraController.camera.zoom),
+      );
     }
   }
 
@@ -6626,7 +6795,10 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       _selectedRouteId = null;
     });
     if (focus && !_viewport.isEmpty) {
-      _showPointAvoidingDetails(point.location, zoom: 6.1);
+      _showPointAvoidingDetails(
+        point.location,
+        zoom: math.max(6.1, _cameraController.camera.zoom),
+      );
     }
   }
 
@@ -6757,6 +6929,17 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   void _selectResourceFromDetails(BdoResourceDefinition resource) {
+    final source = widget.dataset.fieldSourcesById[_selectedFieldSourceId];
+    if (!_hasChildDetailSelection &&
+        source != null &&
+        source.products.any((product) => product.resourceId == resource.id)) {
+      // Loot rows switch the highlighted drop in the current source, even
+      // when the same item is available from several other sources.
+      if (_selectedResourceId != resource.id) {
+        setState(() => _selectedResourceId = resource.id);
+      }
+      return;
+    }
     if (_selectedResourceId != resource.id || _hasChildDetailSelection) {
       _pushNavigationEntry();
     }
@@ -6811,13 +6994,14 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
   void _handleViewportChanged(Size size) {
     final previousViewport = _viewport;
+    if (previousViewport != size) _cancelFlight();
     _viewport = size;
     if (size.isEmpty) {
       return;
     }
     if (!_initialViewportFitted) {
-      _initialViewportFitted = true;
       _fitVisibleContentOrReset();
+      _initialViewportFitted = true;
       return;
     }
     if (previousViewport != size && !previousViewport.isEmpty) {
@@ -6886,7 +7070,23 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       );
       return;
     }
-    _cameraController.reset(_viewport);
+    // Open on the mainland. Keep the globe control's full-world fit and
+    // all explicit destinations independent of this starting view.
+    const center = BdoMapPoint(-178000, 196000);
+    if (!widget.tileSource.worldBounds.contains(center)) {
+      _cameraController.reset(_viewport);
+      return;
+    }
+    // Keep the same stretch of mainland in view as the window grows.
+    // On small windows keep the towns large enough to distinguish.
+    final scale = math.max(
+      .86,
+      math.min(_viewport.width / 1566, _viewport.height / 944),
+    );
+    _cameraController.setCamera(
+      BdoMapCamera(center: center, zoom: 3.75 + math.log(scale) / math.ln2),
+      _viewport,
+    );
   }
 
   void _fitGatheringSpot(BdoGatheringSpot spot, {String? resourceId}) {
@@ -6928,15 +7128,17 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     }
     final insets = _detailFitInsets;
     final effectivePadding = _fitPaddingForInsets(padding, insets);
-    _cameraController.fitBounds(
-      bounds,
-      viewport: _viewport,
-      padding: effectivePadding,
-      maximumZoom: maximumZoom,
-      insetLeft: insets.left,
-      insetTop: insets.top,
-      insetRight: insets.right,
-      insetBottom: insets.bottom,
+    _moveCamera(
+      _cameraController.cameraForBounds(
+        bounds,
+        viewport: _viewport,
+        padding: effectivePadding,
+        maximumZoom: maximumZoom,
+        insetLeft: insets.left,
+        insetTop: insets.top,
+        insetRight: insets.right,
+        insetBottom: insets.bottom,
+      ),
     );
   }
 
@@ -6944,9 +7146,13 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     double requestedPadding,
     ({double left, double top, double right, double bottom}) insets,
   ) {
-    if (!_compactLayout || !_hasDetailSelection) {
-      return requestedPadding;
+    if (!_compactLayout) {
+      return math.min(
+        requestedPadding,
+        math.max(0.0, (_viewport.width - insets.left - insets.right - 64) / 2),
+      );
     }
+    if (!_hasDetailSelection) return requestedPadding;
 
     double maximumPaddingFor(double availableSpan) {
       final protectedBand = math.min(
@@ -6987,23 +7193,21 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       return (left: 0, top: 0, right: 0, bottom: 0);
     }
     if (!_compactLayout) {
-      if (_desktopTaskSurfaceCollapsed) {
-        return (left: 0, top: 0, right: 0, bottom: 0);
-      }
-      if (_desktopNetworkWorkbenchVisible) {
-        return (
-          left: 0,
-          top: 0,
-          right: _activeDesktopRightAvoidanceWidth,
-          bottom: 0,
-        );
-      }
-      return (
-        left: _activeDesktopLeftAvoidanceWidth,
-        top: 0,
-        right: 0,
-        bottom: 0,
-      );
+      final rail = _atlasRailWidth(context, _viewport.width);
+      final panel =
+          !_desktopTaskSurfaceCollapsed &&
+          (_atlasInspectorOpen ||
+              _nodeNetworkPlannerOpen ||
+              _housingDirectoryOpen ||
+              _browseAllWorkerNodes ||
+              _gatherChecklistOpen ||
+              _gatherPlanShortlistOpen);
+      // Use the destination layout even on the first frame of a transition.
+      // Keep space for the zoom controls and at least a narrow strip of map.
+      final left = panel
+          ? rail + 16 + _atlasTaskWidth(context, _viewport.width - rail - 16)
+          : rail;
+      return (left: left, top: 0, right: 64, bottom: 0);
     }
     if (!_hasDetailSelection) {
       return (left: 0, top: 0, right: 0, bottom: 0);
@@ -7262,12 +7466,41 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       ResourceMapPanelMetrics.searchHeight(context) +
       8;
 
+  bool get _atlasResultsOpen =>
+      _searchResultsVisible && _searchController.text.trim().isNotEmpty;
+
+  bool get _atlasInspectorOpen =>
+      _hasDetailSelection &&
+      !_nodeNetworkPlannerOpen &&
+      !_housingDirectoryOpen &&
+      !_royalWorkshopVisible &&
+      !_gatherChecklistOpen &&
+      !_gatherPlanShortlistOpen &&
+      !_atlasResultsOpen &&
+      !_plannedLodgingSummaryVisible;
+
+  double _atlasRailWidth(BuildContext context, double width) => math.min(
+    (242.0 * MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
+      242.0,
+      312.0,
+    ),
+    width * .30,
+  );
+
+  double _atlasTaskWidth(BuildContext context, double available) {
+    final preferred = _atlasInspectorOpen
+        ? _atlasDetailsContentWidth(context)
+        : _housingDirectoryOpen && _selectedHousingTown != null
+        ? _housingContentWidth(context, _selectedHousingTown!)
+        : _atlasWorkspaceContentWidth(context);
+    return math.min(preferred, math.max(310.0, available - 132));
+  }
+
   Widget _buildAtlasDesktopLayout(
     BuildContext context,
     BoxConstraints constraints,
   ) {
-    final resultsOpen =
-        _searchController.text.trim().isNotEmpty && _searchResultsVisible;
+    final resultsOpen = _atlasResultsOpen;
     final focusedTask =
         _nodeNetworkPlannerOpen ||
         _housingDirectoryOpen ||
@@ -7275,15 +7508,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         _gatherChecklistOpen ||
         _gatherPlanShortlistOpen ||
         _browseAllWorkerNodes;
-    final inspectorOpen =
-        _hasDetailSelection &&
-        !_nodeNetworkPlannerOpen &&
-        !_housingDirectoryOpen &&
-        !_royalWorkshopVisible &&
-        !_gatherChecklistOpen &&
-        !_gatherPlanShortlistOpen &&
-        !resultsOpen &&
-        !_plannedLodgingSummaryVisible;
+    final inspectorOpen = _atlasInspectorOpen;
     final home =
         !resultsOpen &&
         !inspectorOpen &&
@@ -7296,45 +7521,15 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final minimized = _desktopTaskSurfaceCollapsed && !home && !resultsOpen;
     final setupOpen = _desktopWorkerMenuVisible;
     final materialsOpen = _materialCatalogOpen || _desktopGatherMenuVisible;
-    final railWidth = math.min(
-      (242.0 * MediaQuery.textScalerOf(context).scale(14) / 14).clamp(
-        242.0,
-        312.0,
-      ),
-      constraints.maxWidth * .30,
-    );
+    final railWidth = _atlasRailWidth(context, constraints.maxWidth);
     final taskLeft = railWidth + 16;
-    final width = math
-        .min(
-          inspectorOpen
-              ? _atlasDetailsContentWidth(context)
-              : _housingDirectoryOpen && _selectedHousingTown != null
-              ? _housingContentWidth(context, _selectedHousingTown!)
-              : _selectedResourceSection != null
-              ? _atlasWorkspaceContentWidth(context)
-              : home
-              ? _atlasLabelContentWidth(
-                  context,
-                  const ['Find a material', 'Worker income', 'Houses'],
-                  minimum: ResourceMapPanelMetrics.menuWidth,
-                  maximum: 360,
-                  allowance: 82,
-                )
-              : _atlasWorkspaceContentWidth(context),
-          constraints.maxWidth - taskLeft - 32,
-        )
-        .toDouble();
     final height = math.max(0.0, constraints.maxHeight - 32);
-    final duration = ResourceMapAtlasMotion.resolve(
-      context,
-      ResourceMapAtlasMotion.quick,
-    );
     final title = resultsOpen
         ? 'Search results'
         : home
         ? 'Resource Map'
         : inspectorOpen
-        ? 'Resource Map'
+        ? 'Details'
         : _browseFavorites
         ? 'Saved'
         : setupOpen
@@ -7364,6 +7559,14 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     }
 
     Widget navigation() => ResourceMapDiscoveryHome(
+      deskBuilder: (menu, tools) => ResourceMapFieldDesk(
+        key: const ValueKey('resource-map-field-desk'),
+        headerOrnament: widget.sidebarHeaderOrnament,
+        onHome: _openMapHome,
+        controls: _buildPanelOpacityControl(context, inSidebar: true),
+        navigation: menu,
+        tools: tools,
+      ),
       search: ResourceMapAtlasSearch(
         inSidebar: true,
         controller: _searchController,
@@ -7476,6 +7679,50 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       return _buildAtlasWorkspaceContent(context);
     }
 
+    final showPanel =
+        !minimized &&
+        !home &&
+        !(_vendorLookupItemName != null &&
+            !inspectorOpen &&
+            !focusedTask &&
+            !resultsOpen);
+    final pageKey = ValueKey(
+      resultsOpen
+          ? 'search'
+          : inspectorOpen
+          ? 'detail-${_selectedFieldSourceId ?? _selectedResourceId}-'
+                '$_selectedNodeId-$_selectedSpotId-$_selectedPointId-'
+                '$_selectedRouteId-$_selectedVendorId'
+          : _showingRecipeWorkerPanel
+          ? 'recipe-workers'
+          : title,
+    );
+    final panel = showPanel
+        ? ResourceMapJourneySurface(
+            key: const ValueKey('resource-map-atlas-dock'),
+            pageKey: pageKey,
+            pageWidth: _atlasTaskWidth(
+              context,
+              constraints.maxWidth - taskLeft,
+            ),
+            returning: _returningToPage,
+            sidebarFade:
+                (_showingRecipeWorkerPanel || inspectorOpen) && !resultsOpen,
+            headerAction: _desktopPlannedNetworkTargetsVisible && !inspectorOpen
+                ? _buildNodeTargetSettingsButton(context)
+                : null,
+            onWorkerSettings: _showingRecipeWorkerPanel && !resultsOpen
+                ? _openWorkerCapacitySettings
+                : null,
+            title: title,
+            onBack: back,
+            onHome: widget.recipeWorkerBuilder != null ? null : _openMapHome,
+            onMinimize: widget.recipeWorkerBuilder != null
+                ? null
+                : _collapseDesktopTaskSurface,
+            child: content(),
+          )
+        : null;
     return ClipRect(
       child: Stack(
         children: [
@@ -7486,13 +7733,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             top: 0,
             bottom: 0,
             width: railWidth,
-            child: ResourceMapFieldDesk(
-              headerOrnament: widget.sidebarHeaderOrnament,
-              key: const ValueKey('resource-map-field-desk'),
-              onHome: _openMapHome,
-              controls: _buildPanelOpacityControl(context, inSidebar: true),
-              navigation: navigation(),
-            ),
+            child: navigation(),
           ),
           if (minimized)
             Positioned(
@@ -7514,56 +7755,21 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                   ],
                 ),
               ),
-            )
-          else if (!home &&
-              !(_vendorLookupItemName != null &&
-                  !inspectorOpen &&
-                  !focusedTask &&
-                  !resultsOpen))
-            Positioned(
-              key: const ValueKey('resource-map-workspace-position'),
-              left: inspectorOpen ? null : taskLeft,
-              right: inspectorOpen ? 88 : null,
-              top: 16,
-              width: width,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: height),
-                child: ResourceMapJourneySurface(
-                  key: const ValueKey('resource-map-atlas-dock'),
-                  framedBody: true,
-                  title: title,
-                  onBack: home ? null : back,
-                  onHome: widget.recipeWorkerBuilder != null || home
-                      ? null
-                      : _openMapHome,
-                  onMinimize: widget.recipeWorkerBuilder != null || home
-                      ? null
-                      : _collapseDesktopTaskSurface,
-                  child: AnimatedSwitcher(
-                    duration: duration,
-                    transitionBuilder: (child, animation) =>
-                        FadeTransition(opacity: animation, child: child),
-                    child: KeyedSubtree(
-                      key: ValueKey(
-                        resultsOpen
-                            ? 'search'
-                            : home
-                            ? 'home'
-                            : inspectorOpen
-                            ? 'detail-$_selectedFieldSourceId-$_selectedResourceId-'
-                                  '$_selectedNodeId-$_selectedSpotId-$_selectedPointId-'
-                                  '$_selectedRouteId-$_selectedVendorId'
-                            : _nodeNetworkPlannerOpen &&
-                                  widget.recipeWorkerBuilder != null
-                            ? 'recipe-workers'
-                            : title,
-                      ),
-                      child: content(),
-                    ),
-                  ),
-                ),
-              ),
             ),
+          Positioned(
+            key: const ValueKey('resource-map-workspace-position'),
+            left: taskLeft,
+            top: 16,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxHeight: height,
+                maxWidth: constraints.maxWidth - taskLeft,
+              ),
+              child: _reduceMotion
+                  ? panel ?? const SizedBox.shrink()
+                  : ResourceMapTaskDrawer(child: panel),
+            ),
+          ),
           // Transient map tools must paint above the persistent desk and task
           // surface. They remain separate from the camera/marker render layers.
           Positioned.fill(
@@ -7666,7 +7872,18 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     return width.clamp(minimum, maximum);
   }
 
+  bool get _showingRecipeWorkerPanel =>
+      _nodeNetworkPlannerOpen &&
+      _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.home &&
+      widget.recipeWorkerBuilder != null;
+
   double _atlasWorkspaceContentWidth(BuildContext context) {
+    if (_showingRecipeWorkerPanel || _desktopPlannedNetworkTargetsVisible) {
+      // Keep the search, label and counts stable as materials are added.
+      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+      final minimum = _desktopPlannedNetworkTargetsVisible ? 412.0 : 388.0;
+      return (minimum * scale).clamp(minimum, 480.0);
+    }
     if (_nodeNetworkPlannerOpen) {
       return _atlasLabelContentWidth(
         context,
@@ -7696,11 +7913,17 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       );
     }
     if (_selectedResourceSection != null) {
-      return _atlasLabelContentWidth(context, [
-        _resourceSectionLabel(_selectedResourceSection!),
-        ..._fieldSourcesForCurrentBrowser().map((source) => source.name),
-        ..._resourcesForCurrentBrowser().map((resource) => resource.name),
-      ], allowance: 136);
+      return _atlasLabelContentWidth(
+        context,
+        [
+          _resourceSectionLabel(_selectedResourceSection!),
+          ..._fieldSourcesForCurrentBrowser().map((source) => source.name),
+          ..._resourcesForCurrentBrowser().map((resource) => resource.name),
+        ],
+        minimum: 360,
+        allowance: 188,
+        fontSize: ResourceMapPanelMetrics.optionLabel,
+      );
     }
     return _atlasLabelContentWidth(
       context,
@@ -8974,6 +9197,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                   11;
         return Listener(
           behavior: HitTestBehavior.translucent,
+          onPointerDown: (_) => _cancelFlight(),
           onPointerSignal: _handleMapSurfacePointerSignal,
           child: Stack(
             children: <Widget>[
@@ -8987,20 +9211,26 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                   gatheringSpots: _visibleGatheringSpots,
                   gatheringPoints: _visibleGatheringPoints,
                   gatheringRoutes: _visibleGatheringRoutes,
-                  showConnections: _showConnections,
+                  showConnections: _previewingNodeTargets
+                      ? false
+                      : _showConnections,
                   showAllNetworkConnections: _showAllNetworkConnections,
                   nodeNetworkEdgeChanges: _visibleNodeNetworkEdgeChanges,
                   nodeNetworkChangeKinds: _visibleNodeNetworkChangeKinds,
                   activeNodeIds: _nodeNetworkPreferences.currentNodeIds,
                   emphasizedNodeIds: _emphasizedWorkerNodeIds,
                   emphasisRevision: _workerEmphasisRevision,
-                  prioritizePlannedNetwork: _emphasizedWorkerNodeIds.isEmpty,
+                  prioritizePlannedNetwork:
+                      !_previewingNodeTargets &&
+                      _emphasizedWorkerNodeIds.isEmpty,
                   declutterWorkerLabelsForOutputArtwork:
                       _showWorkerOutputArtwork,
                   workerOutputArtworkMinimumZoom:
                       _workerOutputArtworkMinimumZoom,
                   visualStyle: BdoMapVisualStyle.vivid,
-                  selectedNodeId: _selectedNodeId,
+                  selectedNodeId: _previewingNodeTargets
+                      ? _selectedNodeId ?? _focusedTargetNode
+                      : _selectedNodeId,
                   selectedSpotId: _selectedSpotId,
                   selectedPointId: _selectedPointId,
                   selectedRouteId: _selectedRouteId,
@@ -12685,29 +12915,12 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         ? 'Favorite materials'
         : _resourceSectionLabel(_selectedResourceSection!);
     final entryCount = fieldSources.length + resources.length;
-    final children = <Widget>[];
-    if (fieldSources.isNotEmpty) {
-      for (final source in fieldSources) {
-        children.add(_buildFieldSourceBrowserRow(context, source));
-      }
-    }
-    if (resources.isNotEmpty) {
-      if (fieldSources.isNotEmpty) {
-        children.add(
-          const _SearchGroupHeading(
-            key: ValueKey<String>(
-              'resource-map-browser-worker-materials-heading',
-            ),
-            label: 'Worker materials',
-            surface: false,
-            compact: true,
-          ),
-        );
-      }
-      for (final resource in resources) {
-        children.add(_buildResourceBrowserRow(context, resource));
-      }
-    }
+    final children = <Widget>[
+      for (final source in fieldSources)
+        _buildFieldSourceBrowserRow(context, source),
+      for (final resource in resources)
+        _buildResourceBrowserRow(context, resource),
+    ];
     return _buildSidebarPage(
       key: const ValueKey<String>('resource-map-resource-browser'),
       padding: const EdgeInsets.only(bottom: 8),
@@ -12773,6 +12986,11 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                     ),
                   )
                 : ListView(
+                    // Return to the same materials after inspecting a location
+                    // or choosing worker nodes. Each section has its own offset.
+                    key: PageStorageKey(
+                      'materials-${_selectedResourceSection!.name}-${_materialSourceFilter.name}',
+                    ),
                     shrinkWrap: true,
                     padding: const EdgeInsets.only(bottom: 16),
                     children: children,
@@ -12810,6 +13028,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     return _buildGatheringBrowserEntry(
       key: ValueKey<String>('resource-map-browser-source-${source.id}'),
       title: source.name,
+      gatheringId: source.id,
       artwork: preferredResource == null
           ? Icon(
               _iconForFieldSource(source),
@@ -12842,6 +13061,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     return _buildGatheringBrowserEntry(
       key: ValueKey<String>('resource-map-browser-resource-${resource.id}'),
       title: resource.name,
+      gatheringId: _hasManualMapSource(resource.id) ? resource.id : null,
       artwork: _buildResourceArtwork(
         context,
         resource,
@@ -12850,7 +13070,9 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       ),
       workerCount: widget.dataset.workerNodesForResource(resource.id).length,
       workerResource: resource,
-      onTap: () => _selectBrowserResource(resource),
+      onTap: _hasManualMapSource(resource.id)
+          ? () => _focusResourceOnMap(resource, manual: true)
+          : () => _selectBrowserResource(resource),
       favoriteButton: ResourceMapFavoriteButton(
         key: ValueKey<String>('resource-map-favorite-${resource.id}'),
         name: resource.name,
@@ -12861,10 +13083,6 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   }
 
   void _selectBrowserResource(BdoResourceDefinition resource) {
-    _searchController.value = TextEditingValue(
-      text: resource.name,
-      selection: TextSelection.collapsed(offset: resource.name.length),
-    );
     // The row already identifies the item. Text search can choose a different
     // item with the same name, or exclude this one through an old search scope.
     _selectSearchResult(
@@ -12877,12 +13095,18 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         searchText: resource.name,
       ),
     );
+    // Fill the query after recording the original list for Back.
+    _searchController.value = TextEditingValue(
+      text: resource.name,
+      selection: TextSelection.collapsed(offset: resource.name.length),
+    );
   }
 
   Widget _buildGatheringBrowserEntry({
     required Key key,
     required String title,
     required Widget artwork,
+    required String? gatheringId,
     required int workerCount,
     required BdoResourceDefinition? workerResource,
     required VoidCallback onTap,
@@ -12920,43 +13144,35 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                       ),
                     ),
                   ),
-                  if (workerCount > 0 && workerResource != null) ...[
-                    const SizedBox(width: 5),
-                    MapQuietTooltip(
-                      message: 'Plan worker nodes for ${workerResource.name}',
-                      child: TextButton(
-                        key: ValueKey<String>(
-                          'resource-map-plan-workers-${workerResource.id}',
-                        ),
-                        onPressed: () =>
-                            _openWorkerNodePlannerForResource(workerResource),
-                        style: TextButton.styleFrom(
-                          foregroundColor: context.mapChrome.text,
-                          minimumSize: const Size(32, 32),
-                          padding: const EdgeInsets.symmetric(horizontal: 3),
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                        ),
-                        child: Semantics(
-                          label:
-                              '$workerCount worker ${workerCount == 1 ? 'node' : 'nodes'} for ${workerResource.name}',
-                          excludeSemantics: true,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const BdoNodeTypeImage(
-                                sourceIconType: 0,
-                                size: ResourceMapPanelMetrics.controlGlyph,
-                              ),
-                            ],
-                          ),
+                  const SizedBox(width: 4),
+                  if (gatheringId != null)
+                    _browserSourceButton(
+                      key: ValueKey('resource-map-gather-$gatheringId'),
+                      hint: 'Show gathering and hunting locations for $title',
+                      onPressed: onTap,
+                      // Same hand as the Planner's location shortcut. It is
+                      // an action here, not a required tool for the material.
+                      icon: const IgnorePointer(
+                        child: BdoGatheringToolIcon(
+                          tool: 'Bare hands',
+                          size: 20,
                         ),
                       ),
                     ),
-                  ],
-                  const SizedBox(width: 5),
+                  if (workerCount > 0 && workerResource != null)
+                    _browserSourceButton(
+                      key: ValueKey(
+                        'resource-map-plan-workers-${workerResource.id}',
+                      ),
+                      hint: 'Plan worker nodes for ${workerResource.name}',
+                      label:
+                          '$workerCount worker ${workerCount == 1 ? 'node' : 'nodes'} for ${workerResource.name}',
+                      onPressed: () =>
+                          _openWorkerNodePlannerForResource(workerResource),
+                      // About half of the original node texture is transparent.
+                      icon: const BdoNodeTypeImage(sourceIconType: 0, size: 36),
+                    ),
+                  const SizedBox(width: 2),
                   favoriteButton,
                 ],
               ),
@@ -12966,6 +13182,33 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       ),
     );
   }
+
+  Widget _browserSourceButton({
+    required Key key,
+    required String hint,
+    String? label,
+    required VoidCallback onPressed,
+    required Widget icon,
+  }) => MapQuietTooltip(
+    message: hint,
+    child: TextButton(
+      key: key,
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        fixedSize: const Size.square(40),
+        minimumSize: Size.zero,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.standard,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: const CircleBorder(),
+      ),
+      child: Semantics(
+        label: label ?? hint,
+        excludeSemantics: true,
+        child: icon,
+      ),
+    ),
+  );
 
   Widget _buildSidebarRowIsland({
     Key? key,
@@ -13288,12 +13531,17 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
   Widget _buildNodePlannerHomePage(BuildContext context) {
     if (widget.recipeWorkerBuilder case final builder?) {
-      return builder(context, () => unawaited(_openWorkerCapacitySettings()), (
-        id,
-      ) {
+      final setup = _compactLayout ? _openWorkerCapacitySettings : null;
+      return builder(context, setup, (id) {
         final node = widget.dataset.workerNodesById[id];
         if (node != null && !_viewport.isEmpty) {
-          _showPointAvoidingDetails(node.location);
+          if (node.isProductionNode) {
+            // At this scale Loggia's potato field and its farm marker are distinct.
+            final zoom = math.max(8.3, _cameraController.camera.zoom);
+            _showPointAvoidingDetails(node.location, zoom: zoom);
+          } else {
+            _showPointAvoidingDetails(node.location);
+          }
         }
       });
     }
@@ -13381,79 +13629,76 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     );
   }
 
-  Widget _buildNodeTargetSearchAndSettings(BuildContext context) {
-    final budget = _nodeNetworkPreferences.contributionPointBudget;
+  Widget _buildNodeTargetSettingsButton(BuildContext context) => Semantics(
+    toggled: _nodeTargetSettingsExpanded,
+    child: MapQuietIconButton(
+      key: const ValueKey('resource-map-node-target-settings-toggle'),
+      tooltip:
+          'Network settings, ${_nodeNetworkPreferences.contributionPointBudget} CP available',
+      constraints: const BoxConstraints.tightFor(width: 38, height: 38),
+      padding: EdgeInsets.zero,
+      color: _nodeTargetSettingsExpanded
+          ? context.mapChrome.accent
+          : context.mapChrome.text,
+      onPressed: () => setState(
+        () => _nodeTargetSettingsExpanded = !_nodeTargetSettingsExpanded,
+      ),
+      icon: const Icon(Icons.settings_outlined, size: 20),
+    ),
+  );
+
+  Widget _buildNodeTargetSearch(BuildContext context) {
+    final search = TextField(
+      key: const ValueKey('resource-map-node-target-search'),
+      controller: _nodeTargetSearchController,
+      onChanged: (value) => setState(() {
+        // Searching from the selection should also find new materials.
+        if (value.isNotEmpty && _nodeTargetView == _NodeTargetView.selected) {
+          _nodeTargetView = _NodeTargetView.all;
+        }
+      }),
+      minLines: 1,
+      maxLines: 4,
+      textInputAction: TextInputAction.done,
+      style: TextStyle(
+        color: context.mapChrome.ink,
+        fontSize: ResourceMapPanelMetrics.optionLabel,
+      ),
+      decoration: InputDecoration(
+        hintText: 'Search materials',
+        hintStyle: TextStyle(color: context.mapChrome.muted),
+        prefixIcon: const Icon(Icons.search_rounded, size: 20),
+        prefixIconConstraints: const BoxConstraints(minWidth: 34),
+        suffixIconConstraints: const BoxConstraints.tightFor(
+          width: 36,
+          height: 36,
+        ),
+        suffixIcon: _nodeTargetSearchController.text.isEmpty
+            ? null
+            : MapQuietIconButton(
+                tooltip: 'Clear target search',
+                padding: EdgeInsets.zero,
+                onPressed: () => setState(_nodeTargetSearchController.clear),
+                icon: const Icon(Icons.close_rounded, size: 18),
+              ),
+        filled: false,
+        fillColor: Colors.transparent,
+        border: InputBorder.none,
+        enabledBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: context.mapChrome.softOutline),
+        ),
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: context.mapChrome.accent),
+        ),
+        contentPadding: const EdgeInsets.symmetric(vertical: 10),
+        isDense: true,
+      ),
+    );
+    if (!_compactLayout) return search;
     return Row(
-      children: <Widget>[
-        Expanded(
-          child: TextField(
-            key: const ValueKey<String>('resource-map-node-target-search'),
-            controller: _nodeTargetSearchController,
-            onChanged: (_) => setState(() {}),
-            style: const TextStyle(fontSize: ResourceMapPanelMetrics.primary),
-            decoration: InputDecoration(
-              hintText: 'Search materials',
-              hintStyle: TextStyle(
-                color: context.mapChrome.muted,
-                fontSize: ResourceMapPanelMetrics.primary,
-              ),
-              prefixIcon: const Icon(Icons.search_rounded, size: 20),
-              prefixIconConstraints: const BoxConstraints(minWidth: 34),
-              suffixIcon: _nodeTargetSearchController.text.isEmpty
-                  ? null
-                  : MapQuietIconButton(
-                      tooltip: 'Clear target search',
-                      onPressed: () {
-                        _nodeTargetSearchController.clear();
-                        setState(() {});
-                      },
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                    ),
-              filled: false,
-              fillColor: Colors.transparent,
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: UnderlineInputBorder(
-                borderSide: BorderSide(color: context.mapChrome.accent),
-              ),
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              isDense: true,
-            ),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Semantics(
-          button: true,
-          toggled: _nodeTargetSettingsExpanded,
-          label: 'Network settings, $budget CP available',
-          excludeSemantics: true,
-          child: MapQuietTooltip(
-            message: 'Network settings',
-            child: TextButton.icon(
-              key: const ValueKey<String>(
-                'resource-map-node-target-settings-toggle',
-              ),
-              style: TextButton.styleFrom(
-                minimumSize: const Size(0, 36),
-                padding: const EdgeInsets.symmetric(horizontal: 6),
-                textStyle: const TextStyle(
-                  fontFamily: 'Segoe UI',
-                  fontSize: ResourceMapPanelMetrics.primary,
-                  fontWeight: FontWeight.w600,
-                ),
-                foregroundColor: _nodeTargetSettingsExpanded
-                    ? context.mapChrome.accent
-                    : context.mapChrome.text,
-              ),
-              onPressed: () => setState(
-                () =>
-                    _nodeTargetSettingsExpanded = !_nodeTargetSettingsExpanded,
-              ),
-              icon: const Icon(Icons.settings_outlined, size: 19),
-              label: const Text('Settings'),
-            ),
-          ),
-        ),
+      children: [
+        Expanded(child: search),
+        _buildNodeTargetSettingsButton(context),
       ],
     );
   }
@@ -13532,28 +13777,37 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             view: view,
             selected: _nodeTargetView == view,
             selectedCount: selectedCount,
-            onPressed: () => setState(() => _nodeTargetView = view),
+            onPressed: () => setState(() {
+              _nodeTargetView = view;
+              if (view == _NodeTargetView.selected) {
+                _nodeTargetSearchController.clear();
+              }
+            }),
           ),
       ],
     );
   }
 
   Widget _buildNodeTargetPreviewStatus() {
-    final plan = _nodeTargetPreviewResult?.plan;
+    final plan = _nodeTargetPreview?.plan;
     if (_nodeTargetPreviewCalculating) {
-      return Row(
-        key: ValueKey<String>('resource-map-node-target-preview-loading'),
-        children: <Widget>[
-          SizedBox.square(
-            dimension: 14,
-            child: CircularProgressIndicator(strokeWidth: 2),
-          ),
-        ],
+      return Text(
+        'Finding connections…',
+        key: const ValueKey<String>('resource-map-node-target-preview-loading'),
+        style: TextStyle(
+          color: context.mapChrome.muted,
+          fontSize: ResourceMapPanelMetrics.primary,
+        ),
       );
     }
-    if (plan == null) {
-      return const SizedBox.shrink();
+    if (_nodeTargetPreviewFailed) {
+      return TextButton.icon(
+        onPressed: () => _scheduleNodeTargetPreview(),
+        icon: const Icon(Icons.refresh_rounded, size: 18),
+        label: const Text('Retry route preview'),
+      );
     }
+    if (plan == null) return const SizedBox.shrink();
     final lodgingCp =
         _nodeTargetPreviewLodgingPlan
             ?.plan
@@ -13561,7 +13815,32 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         0;
     final combinedCp = plan.totalContributionPoints + lodgingCp;
     final remaining = plan.contributionPointBudget - combinedCp;
-    if (remaining >= 0) return const SizedBox.shrink();
+    if (remaining >= 0) {
+      return Wrap(
+        key: const ValueKey<String>('resource-map-target-cost'),
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        children: [
+          Text(
+            'Network $combinedCp CP',
+            style: TextStyle(
+              color: context.mapChrome.ink,
+              fontSize: ResourceMapPanelMetrics.primary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            '$remaining CP left',
+            style: TextStyle(
+              color: context.mapChrome.muted,
+              fontSize: ResourceMapPanelMetrics.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      );
+    }
     return Row(
       key: const ValueKey<String>('resource-map-node-target-preview'),
       children: <Widget>[
@@ -13592,12 +13871,23 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
       for (final group in _NodeTargetGroup.values)
         group: <BdoResourceDefinition>[],
     };
+    final selected = _nodeNetworkPreferences.desiredResourceNodeCounts;
+    final selectedCount = selected.length;
+    final query = _nodeTargetSearchController.text.trim();
+    final browsing = query.isEmpty && _nodeTargetView == _NodeTargetView.all;
+    final individual = <BdoResourceDefinition>[];
     for (final resource in resources) {
-      grouped[_nodeTargetGroupFor(resource)]!.add(resource);
+      if (browsing && !selected.containsKey(resource.id)) {
+        grouped[_nodeTargetGroupFor(resource)]!.add(resource);
+      } else {
+        individual.add(resource);
+      }
     }
-    final selectedCount =
-        _nodeNetworkPreferences.desiredResourceNodeCounts.length;
-    final searching = _nodeTargetSearchController.text.trim().isNotEmpty;
+    // A material opened from the map should be visible even with many picks.
+    if (browsing) {
+      final index = individual.indexWhere((r) => r.id == _selectedResourceId);
+      if (index > 0) individual.insert(0, individual.removeAt(index));
+    }
     final currentProductionCounts = _currentProductionCountsByResourceId();
     final largeText = MediaQuery.textScalerOf(context).scale(14) > 19;
 
@@ -13623,7 +13913,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
               _commitNodeBudget();
             },
             decoration: InputDecoration(
-              labelText: 'CP available',
+              labelText: 'CP budget',
               labelStyle: TextStyle(
                 fontSize: ResourceMapPanelMetrics.secondary,
                 color: context.mapChrome.muted,
@@ -13676,7 +13966,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         ),
         onPressed: selectedCount == 0 ? null : _calculateExactNodeNetwork,
         icon: const Icon(Icons.route_rounded, size: 18),
-        label: const Text('Build route'),
+        label: const Text('Optimize all'),
       ),
     );
     Widget footer() => ResourceMapPill(
@@ -13689,35 +13979,25 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
             _buildNodeTargetPreviewStatus(),
             const SizedBox(height: 6),
           ],
-          if (largeText)
-            Wrap(
-              spacing: 12,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [budgetControls(), buildRouteAction()],
-            )
-          else
-            Row(
-              children: [
-                Expanded(child: budgetControls()),
-                const SizedBox(width: 8),
-                buildRouteAction(),
-              ],
-            ),
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            runSpacing: 6,
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [budgetControls(), buildRouteAction()],
+          ),
         ],
       ),
     );
     final rows = <Widget>[
-      if (resources.isEmpty)
-        const _NodePlannerEmptyTargets()
-      else if (searching)
-        for (final resource in resources)
-          _buildNodeTargetRow(
-            context,
-            resource,
-            reachableProductionNodeIds: reachableProductionNodeIds,
-          )
-      else
+      if (resources.isEmpty) const _NodePlannerEmptyTargets(),
+      for (final resource in individual)
+        _buildNodeTargetRow(
+          context,
+          resource,
+          reachableProductionNodeIds: reachableProductionNodeIds,
+        ),
+      if (browsing)
         for (final group in _NodeTargetGroup.values)
           if (grouped[group]!.isNotEmpty)
             _buildNodeTargetGroup(
@@ -13730,14 +14010,18 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final scrollWholePage = largeText || constraints.maxHeight < 300;
+        final scrollWholePage =
+            largeText ||
+            constraints.maxHeight < 430 ||
+            constraints.maxWidth < 340 ||
+            (_nodeTargetSettingsExpanded && constraints.maxHeight < 540);
         final controls = <Widget>[
           ResourceMapPill(
             padding: const EdgeInsets.all(8),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _buildNodeTargetSearchAndSettings(context),
+                _buildNodeTargetSearch(context),
                 _buildNodeTargetHiddenSettings(
                   context,
                   currentProductionCounts: currentProductionCounts,
@@ -13769,6 +14053,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                     Flexible(
                       fit: FlexFit.loose,
                       child: ListView(
+                        key: ValueKey((_nodeTargetView, query)),
                         shrinkWrap: true,
                         padding: EdgeInsets.zero,
                         children: rows,
@@ -13789,9 +14074,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     required List<BdoResourceDefinition> resources,
     required Set<String> reachableProductionNodeIds,
   }) {
-    final searching = _nodeTargetSearchController.text.trim().isNotEmpty;
-    final forcedOpen = searching || _nodeTargetView != _NodeTargetView.all;
-    final expanded = forcedOpen || _expandedNodeTargetGroups.contains(group);
+    final expanded = _expandedNodeTargetGroups.contains(group);
     final contents = expanded
         ? Column(
             children: <Widget>[
@@ -13811,15 +14094,13 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
         _buildSidebarRowIsland(
           child: InkWell(
             borderRadius: BorderRadius.circular(9),
-            onTap: forcedOpen
-                ? null
-                : () {
-                    setState(() {
-                      if (!_expandedNodeTargetGroups.add(group)) {
-                        _expandedNodeTargetGroups.remove(group);
-                      }
-                    });
-                  },
+            onTap: () {
+              setState(() {
+                if (!_expandedNodeTargetGroups.add(group)) {
+                  _expandedNodeTargetGroups.remove(group);
+                }
+              });
+            },
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
               child: Row(
@@ -13865,6 +14146,109 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     );
   }
 
+  Widget _buildTargetRoute(
+    String resourceId,
+    BdoProductionNodePath path, {
+    bool next = false,
+  }) {
+    final node = widget.dataset.workerNodesById[path.targetNodeId]!;
+    final town = widget.dataset.workerNodesById[path.rootNodeId]!;
+    final chrome = context.mapChrome;
+    final focused =
+        !next &&
+        _focusedTargetResource == resourceId &&
+        _focusedTargetNode == node.id;
+    final via = <String>{
+      if (focused)
+        for (final id in path.orderedNodeIds)
+          widget.dataset.workerNodesById[id]!.siteName,
+    }..removeAll([town.siteName, node.siteName]);
+    final cp = path.incrementalContributionPoints;
+    final content = Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        color: focused ? chrome.accent.withValues(alpha: .13) : null,
+      ),
+      child: Row(
+        children: [
+          if (next)
+            Text(
+              'Next',
+              style: TextStyle(
+                color: chrome.muted,
+                fontSize: ResourceMapPanelMetrics.secondary,
+                fontWeight: FontWeight.w600,
+              ),
+            )
+          else
+            _buildWorkerNodeArtwork(node, size: 24),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${town.siteName} → ${node.siteName}',
+                  style: TextStyle(
+                    fontSize: next
+                        ? ResourceMapPanelMetrics.secondary
+                        : ResourceMapPanelMetrics.primary,
+                    height: 1.22,
+                    color: next ? chrome.muted : chrome.ink,
+                    fontWeight: next ? FontWeight.w500 : FontWeight.w600,
+                  ),
+                ),
+                if (via.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 3),
+                    child: Text(
+                      'Via ${via.join(' → ')}',
+                      style: TextStyle(
+                        color: chrome.muted,
+                        fontSize: ResourceMapPanelMetrics.secondary,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            cp == 0 ? '0 CP' : '+$cp CP',
+            style: TextStyle(
+              fontSize: next
+                  ? ResourceMapPanelMetrics.secondary
+                  : ResourceMapPanelMetrics.primary,
+              fontWeight: FontWeight.w700,
+              color: next ? chrome.muted : chrome.ink,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (next) {
+      return KeyedSubtree(
+        key: ValueKey('resource-map-target-next-$resourceId'),
+        child: content,
+      );
+    }
+    return InkWell(
+      key: ValueKey('resource-map-target-route-$resourceId-${node.id}'),
+      borderRadius: BorderRadius.circular(5),
+      onTap: () {
+        setState(() {
+          _selectedNodeId = null;
+          _focusedTargetResource = resourceId;
+          _focusedTargetNode = node.id;
+        });
+        _fitTargetRoute(path);
+      },
+      child: content,
+    );
+  }
+
   Widget _buildNodeTargetRow(
     BuildContext context,
     BdoResourceDefinition resource, {
@@ -13879,6 +14263,11 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
     final count =
         _nodeNetworkPreferences.desiredResourceNodeCounts[resource.id] ?? 0;
     final selected = count > 0;
+    final preview = _nodeTargetPreview;
+    final routes =
+        preview?.paths[resource.id] ?? const <BdoProductionNodePath>[];
+    final next = preview?.next[resource.id];
+    final ready = !_nodeTargetPreviewCalculating && preview != null;
     final invalidSelection = selected && count > available;
     final availabilityLabel = available == 0
         ? 'No reachable node'
@@ -13898,80 +14287,118 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
                 ? Duration.zero
                 : const Duration(milliseconds: 120),
             padding: const EdgeInsets.fromLTRB(8, 7, 4, 7),
-            child: Row(
-              children: <Widget>[
-                SizedBox(
-                  width: ResourceMapPanelMetrics.optionArtwork,
-                  height: ResourceMapPanelMetrics.optionArtwork,
-                  child: _buildResourceArtwork(
-                    context,
-                    resource,
-                    size: ResourceMapPanelMetrics.optionArtwork,
-                    fallbackIcon: _groupIconForResource(resource),
-                  ),
-                ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(
-                        resource.name,
-                        style: TextStyle(
-                          color: selected
-                              ? context.mapChrome.accent
-                              : context.mapChrome.ink,
-                          fontSize: ResourceMapPanelMetrics.optionLabel,
-                          height: 1.12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      if (invalidSelection)
-                        Text(
-                          availabilityLabel,
-                          key: ValueKey<String>(
-                            'resource-map-node-target-availability-${resource.id}',
-                          ),
-                          style: TextStyle(
-                            color: invalidSelection
-                                ? context.mapChrome.error
-                                : context.mapChrome.muted,
-                            fontSize: ResourceMapPanelMetrics.secondary,
-                            fontWeight: invalidSelection
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                if (!selected)
-                  SizedBox(
-                    width: 34,
-                    height: 34,
-                    child: MapQuietIconButton(
-                      tooltip: 'Add ${resource.name}',
-                      padding: EdgeInsets.zero,
-                      onPressed: () => _changeNodeTarget(resource, 1),
-                      icon: Icon(
-                        Icons.add_circle_outline_rounded,
-                        size: 22,
-                        color: context.mapChrome.accent,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final label = Row(
+                  children: [
+                    SizedBox(
+                      width: ResourceMapPanelMetrics.optionArtwork,
+                      height: ResourceMapPanelMetrics.optionArtwork,
+                      child: _buildResourceArtwork(
+                        context,
+                        resource,
+                        size: ResourceMapPanelMetrics.optionArtwork,
+                        fallbackIcon: _groupIconForResource(resource),
                       ),
                     ),
-                  )
-                else
-                  _NodeCountControl(
-                    resourceId: resource.id,
-                    resourceName: resource.name,
-                    count: count,
-                    canDecrease: count > 1,
-                    canIncrease: count < available,
-                    onRemove: () => _changeNodeTarget(resource, 0),
-                    onDecrease: () => _changeNodeTarget(resource, count - 1),
-                    onIncrease: () => _changeNodeTarget(resource, count + 1),
-                  ),
-              ],
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: <Widget>[
+                          Text(
+                            resource.name,
+                            style: TextStyle(
+                              color: context.mapChrome.ink,
+                              fontSize: ResourceMapPanelMetrics.optionLabel,
+                              height: 1.12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (invalidSelection)
+                            Text(
+                              availabilityLabel,
+                              key: ValueKey<String>(
+                                'resource-map-node-target-availability-${resource.id}',
+                              ),
+                              style: TextStyle(
+                                color: context.mapChrome.error,
+                                fontSize: ResourceMapPanelMetrics.secondary,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+                final action = !selected
+                    ? SizedBox(
+                        width: 34,
+                        height: 34,
+                        child: MapQuietIconButton(
+                          tooltip: 'Add ${resource.name}',
+                          padding: EdgeInsets.zero,
+                          onPressed: () => _changeNodeTarget(resource, 1),
+                          icon: Icon(
+                            Icons.add_circle_outline_rounded,
+                            size: 22,
+                            color: context.mapChrome.accent,
+                          ),
+                        ),
+                      )
+                    : _NodeCountControl(
+                        resourceId: resource.id,
+                        resourceName: resource.name,
+                        count: count,
+                        canDecrease: count > 1,
+                        canIncrease:
+                            count < available && (!ready || next != null),
+                        onRemove: () => _changeNodeTarget(resource, 0),
+                        onDecrease: () =>
+                            _changeNodeTarget(resource, count - 1),
+                        onIncrease: () =>
+                            _changeNodeTarget(resource, count + 1),
+                      );
+                final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+                final header =
+                    selected && constraints.maxWidth < 180 + 126 * scale
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          label,
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: action,
+                          ),
+                        ],
+                      )
+                    : Row(
+                        children: [
+                          Expanded(child: label),
+                          const SizedBox(width: 10),
+                          action,
+                        ],
+                      );
+                if (!selected || (routes.isEmpty && !ready)) return header;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    header,
+                    Divider(color: context.mapChrome.softOutline, height: 12),
+                    for (final route in routes.take(count))
+                      _buildTargetRoute(resource.id, route),
+                    if (next != null && routes.length == count)
+                      _buildTargetRoute(resource.id, next, next: true),
+                    if (ready && !invalidSelection && routes.length < count)
+                      Text(
+                        'No connection to a selected worker town',
+                        style: TextStyle(color: context.mapChrome.error),
+                      ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -16083,7 +16510,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
           ),
           title: parent.siteName,
           subtitle: 'Connected from · ${parent.region}',
-          onTap: () => _selectNode(parent),
+          onTap: () => _selectNode(parent, focus: true),
         ),
       if (parent != null)
         _buildAtlasInspectorLink(
@@ -16322,6 +16749,12 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
   ) {
     final byMethod = <String, BdoFieldProduct>{};
     for (final product in products) {
+      if (product.tool.isEmpty ||
+          resolveBdoGatheringTools(
+            product.tool,
+          ).tools.contains(BdoGatheringToolKind.unknown)) {
+        continue;
+      }
       final key =
           '${product.method.trim().toLowerCase()}|${product.tool.trim().toLowerCase()}';
       byMethod.putIfAbsent(key, () => product);
@@ -16342,6 +16775,7 @@ class _BdoResourceMapState extends State<BdoResourceMap> {
 
   Widget _buildGatheringToolIndicators(Iterable<BdoFieldProduct> products) {
     final tools = _distinctGatheringTools(products);
+    if (tools.isEmpty) return const SizedBox.shrink();
     return SizedBox(
       width: _gatheringToolIndicatorWidth(tools),
       child: Wrap(
@@ -19455,41 +19889,6 @@ class _MapSearchResultTile extends StatelessWidget {
   }
 }
 
-class _SearchGroupHeading extends StatelessWidget {
-  const _SearchGroupHeading({
-    super.key,
-    required this.label,
-    this.surface = false,
-    this.compact = false,
-  });
-
-  final String label;
-  final bool surface;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context) {
-    final labelText = Text(
-      label,
-      style: TextStyle(
-        color: surface ? context.mapChrome.ink : context.mapChrome.muted,
-        fontSize: ResourceMapPanelMetrics.secondary,
-        fontWeight: FontWeight.w700,
-      ),
-    );
-    return Padding(
-      padding: const EdgeInsets.only(bottom: ResourceMapPanelMetrics.optionGap),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: ResourceMapPill(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          child: labelText,
-        ),
-      ),
-    );
-  }
-}
-
 class _NodePlannerInlineStatus extends StatelessWidget {
   const _NodePlannerInlineStatus({
     required this.icon,
@@ -19626,7 +20025,8 @@ class _NodeTargetViewButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = switch (view) {
       _NodeTargetView.all => 'All',
-      _NodeTargetView.selected => 'Selected',
+      _NodeTargetView.selected =>
+        selectedCount > 0 ? 'Selected ($selectedCount)' : 'Selected',
       _NodeTargetView.current => 'My setup',
       _NodeTargetView.favorites => 'Saved',
     };
@@ -19760,10 +20160,7 @@ class _NodeCountControl extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      constraints: const BoxConstraints(
-        minHeight: ResourceMapPanelMetrics.controlTarget,
-      ),
+    return DecoratedBox(
       decoration: BoxDecoration(
         color: context.mapChrome.graphiteRaised,
         gradient: LinearGradient(

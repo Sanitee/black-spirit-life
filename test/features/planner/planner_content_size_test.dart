@@ -388,26 +388,16 @@ Map<String, Object> _layoutSignature(WidgetTester tester) {
     layout.evaluate().single.visitChildren(children.add);
     result['need:${widget.stableId}:add'] = children.single.widget.runtimeType
         .toString();
-    final fieldRows = <double>[];
-    for (final label in ['Need', 'Have', 'Missing']) {
-      final field = find.byKey(
-        ValueKey('planner-need-quantity:${widget.stableId}:$label'),
-      );
-      Element? inlineGroup;
-      field.evaluate().single.visitAncestorElements((ancestor) {
-        if (ancestor.widget is Wrap) {
-          inlineGroup = ancestor;
-          return false;
-        }
-        return true;
-      });
-      final box = inlineGroup!.findRenderObject()! as RenderBox;
-      fieldRows.add(box.localToGlobal(box.size.center(Offset.zero)).dy);
-    }
-    result['need:${widget.stableId}:value-lines'] = [
-      for (var i = 1; i < fieldRows.length; i++)
-        (fieldRows[i] - fieldRows[i - 1]).abs() < .1,
-    ];
+    final missing = tester.renderObject<RenderParagraph>(
+      find.byKey(ValueKey('planner-need-quantity:${widget.stableId}:Missing')),
+    );
+    final lineEnd = missing.getOffsetForCaret(
+      TextPosition(offset: missing.text.toPlainText().length),
+      Rect.zero,
+    );
+    result['need:${widget.stableId}:single-line'] =
+        lineEnd.dy ==
+        missing.getOffsetForCaret(const TextPosition(offset: 0), Rect.zero).dy;
   }
   for (final element in find.byType(PlannerIngredientRowLayout).evaluate()) {
     final widget = element.widget as PlannerIngredientRowLayout;
@@ -436,20 +426,10 @@ Map<String, Object> _layoutSignature(WidgetTester tester) {
     final name = _qualityIdentity(element);
     result['quality:$name:inline'] = firstColumn.children.length == 1;
   }
-  for (final element in find.byType(PlannerCraftQuantities).evaluate()) {
-    final step = (element.widget as PlannerCraftQuantities).step.name;
-    final positions = <double>[
-      for (final label in ['Craft', 'Results', 'Need'])
-        _paintRect(
-          tester,
-          find.byKey(ValueKey('planner-craft-field:$step:$label')),
-        ).top,
-    ];
-    result['summary:$step:lines'] = [
-      for (var i = 1; i < positions.length; i++)
-        (positions[i] - positions[i - 1]).abs() < .1,
-    ];
-  }
+  result['batch-heading-inline'] = find
+      .text('Batch total')
+      .evaluate()
+      .any((e) => e.findAncestorWidgetOfExactType<Row>() != null);
   return result;
 }
 
@@ -513,48 +493,28 @@ void _expectRealQuantities(WidgetTester tester) {
   expect(step.count, greaterThan(0));
   expect(step.produced, greaterThan(0));
   expect(step.demand, greaterThan(0));
-  for (final field in [
-    ('Craft', step.count),
-    ('Results', step.produced),
-    ('Need', step.demand),
-  ]) {
-    expect(
-      tester
-          .widget<Text>(
-            find.byKey(
-              ValueKey('planner-craft-quantity:${step.name}:${field.$1}'),
-            ),
-          )
-          .data,
-      formatQuantity(
-        field.$2,
-        fractionDigits: field.$1 == 'Results' ? 0 : null,
-      ),
-    );
-  }
+  final summary = tester.widget<Tooltip>(
+    find.byKey(ValueKey('planner-step-summary:${step.name}')),
+  );
+  expect(summary.message, contains('Craft ${formatQuantity(step.count)}'));
+  expect(
+    summary.message,
+    contains('Results ${formatQuantity(step.produced, fractionDigits: 0)}'),
+  );
   final need = tester.widget<PlannerNeedQuantities>(
     find.byType(PlannerNeedQuantities).first,
   );
   expect(need.need, greaterThan(0));
-  for (final field in [
-    ('Need', need.need),
-    ('Have', need.have),
-    ('Missing', need.missing),
-  ]) {
-    expect(
-      find.descendant(
-        of: find.byKey(
-          ValueKey('planner-need-quantity:${need.stableId}:${field.$1}'),
-        ),
-        matching: find.text(
-          field.$1 == 'Have'
-              ? formatCompactQuantity(field.$2)
-              : '${field.$1} ${formatCompactQuantity(field.$2)}',
-        ),
-      ),
-      findsOneWidget,
-    );
-  }
+  expect(
+    tester
+        .widget<Text>(
+          find.byKey(
+            ValueKey('planner-need-quantity:${need.stableId}:Missing'),
+          ),
+        )
+        .data,
+    'Missing ${formatCompactQuantity(need.missing)}',
+  );
 }
 
 Rect _paintRect(WidgetTester tester, Finder finder) {

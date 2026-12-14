@@ -1312,6 +1312,10 @@ Future<void> main(List<String> arguments) async {
   final resourcesById = <String, Map<String, Object?>>{};
   _addCurrentNodeResources(resourcesById, currentNodeSeed);
   final workerNodes = _buildCurrentWorkerNodes(currentNodeSeed, resourcesById);
+  // The December 3 rename did not change the farm's identity or links.
+  for (final node in workerNodes) {
+    if (node['id'] == '661') node['name'] = 'Falres Dairy Farm';
+  }
   _addEdaniaResources(resourcesById, edaniaSeed);
   _addGatheringResources(resourcesById);
   _addMarniHuntingResourceModes(resourcesById, marniSniperSeed);
@@ -1507,7 +1511,7 @@ Future<void> main(List<String> arguments) async {
               'boardNo=9671',
           'license': 'Official factual cross-check; no source media copied',
           'permittedUse':
-              'Official Pearl Abyss event notices identify Falres Dirt Farm, '
+              'Official Pearl Abyss event notices identify Falres Dairy Farm, '
               'Bain Farmland, Wale Farm, Stonetail Horse Ranch, Grana Farm, '
               'and Duvencrune Farmland as places with Dairy Cows, and state '
               'that the milking minigame consumes 10 Energy. Each map marker '
@@ -3870,14 +3874,12 @@ List<Map<String, Object?>> _buildFieldSources(
       'rusalka hunting',
     ],
     'summary':
-        'Coral Stoneback Crabs are shore and land targets. Defeat a normal '
-        'crab and mine its body for its materials; no swimming route is '
-        'implied. A separate hunting variant can also provide '
-        "Rusalka's Coral.",
+        "Coral Stoneback Crabs are shore and land targets. Mining, ordinary "
+        "hunting and sniper hunting in Outer Edania can all yield Rusalka's Coral.",
     'note':
-        'The 34 crab dots are community-reported exact positions and remain '
-        'separate from nearby Oyster, coral, clam, and Sea Fan dots. Treat '
-        'this as a private candidate layer until independently verified.',
+        'The 34 dots show reported mining locations, separate from nearby '
+        'Oyster and coral sites. Some ordinary crabs moved on December 10. '
+        'For the Sensitive variant, see the Gathering Map area guide.',
     'products': <Map<String, Object?>>[
       for (final entry in _coralStonebackCrabNormalProducts.entries)
         <String, Object?>{
@@ -3895,6 +3897,14 @@ List<Map<String, Object?>> _buildFieldSources(
         'instruction':
             'Defeat the hunting variant with a Hunting Matchlock, then use '
             'a Butcher Knife on its body.',
+      },
+      <String, Object?>{
+        'resourceId': 'item:821255',
+        'method': 'Sniper hunting',
+        'tool': '',
+        'instruction':
+            'Outer Edania · Sensitive Coral Stoneback Crab (sniper hunting). '
+            'See the area guide in Gathering Map.',
       },
     ],
   });
@@ -4474,8 +4484,8 @@ List<Map<String, Object?>> _buildDairyCowSpots(
         ),
         (
           nodeId: '661',
-          nodeName: 'Falres Dirt Farm',
-          locationName: 'Falres Dirt Farm',
+          nodeName: 'Falres Dairy Farm',
+          locationName: 'Falres Dairy Farm',
           region: 'Calpheon',
         ),
         (
@@ -4493,7 +4503,7 @@ List<Map<String, Object?>> _buildDairyCowSpots(
         (
           nodeId: '1623',
           nodeName: 'Grána',
-          locationName: 'Grána Farm',
+          locationName: 'Grána Dairy Farm',
           region: 'Kamasylvia',
         ),
         (
@@ -4517,7 +4527,9 @@ List<Map<String, Object?>> _buildDairyCowSpots(
         }
         return <String, Object?>{
           'id': 'gathering:dairy-cow:${farm.nodeId}',
-          'name': '${farm.locationName} Dairy Cows',
+          'name': farm.locationName.endsWith('Dairy Farm')
+              ? farm.locationName
+              : '${farm.locationName} Dairy Cows',
           'region': farm.region,
           'nearestNode': farm.locationName,
           'x': node['x']! as double,

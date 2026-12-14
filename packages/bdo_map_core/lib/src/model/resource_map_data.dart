@@ -635,12 +635,46 @@ class BdoFieldProduct {
   final String tool;
   final String instruction;
 
+  // Some reviewed records only name the tool in their instructions. Keep
+  // explicit assignments authoritative and leave ambiguous methods blank.
+  static String _toolFromInstruction(String instruction) {
+    final steps = instruction.toLowerCase().split(' · ');
+    final action =
+        steps.length > 1 &&
+            (steps.first == 'gather' || steps.first == 'hunting')
+        ? steps[1]
+        : steps.first;
+    if (action == 'mining' ||
+        action.startsWith('mine ') ||
+        action.startsWith('gather rocks containing ')) {
+      return 'Pickaxe';
+    }
+    if (action.contains('(hoe)')) return 'Hoe';
+    if (action.contains('(fluid collector)')) return 'Fluid Collector';
+    if (action.contains('(tanning knife)')) return 'Tanning Knife';
+    if (action.contains('(butcher knife)')) return 'Butcher Knife';
+    if (action.startsWith('chop ') || action.startsWith('lumber ')) {
+      return 'Lumbering Axe';
+    }
+    if (action.contains('by hand or with a hoe') ||
+        action.contains('bare hands or a hoe') ||
+        action.contains('hands or hoe')) {
+      return 'Bare Hands or Hoe';
+    }
+    if (action.contains('by hand') || action.contains('with bare hands')) {
+      return 'Bare Hands';
+    }
+    return '';
+  }
+
   factory BdoFieldProduct.fromJson(Map<String, Object?> json) {
+    final tool = (json['tool']! as String).trim();
+    final instruction = json['instruction']! as String;
     return BdoFieldProduct(
       resourceId: json['resourceId']! as String,
       method: json['method']! as String,
-      tool: json['tool']! as String,
-      instruction: json['instruction']! as String,
+      tool: tool.isEmpty ? _toolFromInstruction(instruction) : tool,
+      instruction: instruction,
     );
   }
 }

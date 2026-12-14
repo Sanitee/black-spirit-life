@@ -76,7 +76,7 @@ void main() {
     'expands high special blue and cooking quality mappings outside Processing',
     () {
       final rules = PlannerRules(
-        qualityIngredients: const <String>{'Silver Azalea'},
+        qualityIngredients: const <String>{'Silver Azalea', 'Arrow Mushroom'},
         qualityConversions: const <String, QualityConversionRule>{
           'Sunflower': QualityConversionRule(
             high: QualityTierRule(name: 'High-Quality Sunflower', ratio: 3),

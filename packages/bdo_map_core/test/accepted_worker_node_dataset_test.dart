@@ -24,10 +24,10 @@ void main() {
       () {
         // Gathering coverage expands. Worker graph, vendors and existing points
         // retain the accepted dataset; see gathering-location review records.
-        expect(bundledBytes, hasLength(11099399));
+        expect(bundledBytes, hasLength(11611046));
         expect(
           sha256.convert(bundledBytes).toString(),
-          '0b075020a44c0a7ce83e85d42017d3dff279095581cf4735f616263746e72b5a',
+          '270ff62334a39b5913c9c3f1df2aa776df5e65e93f386788b303ec24e7a9d429',
           reason:
               'A data refresh must update the source review, accepted counts, '
               'and this checksum deliberately.',
@@ -35,7 +35,7 @@ void main() {
         expect(dataset.manifest.schemaVersion, 1);
         expect(
           dataset.manifest.datasetVersion,
-          '2026.11.14-reviewed-gathering-locations',
+          '2026.12.14-reviewed-gathering-locations',
         );
 
         final currentSnapshot = dataset.manifest.provenance.singleWhere(
@@ -121,7 +121,7 @@ void main() {
       expect(productionNodes, hasLength(442));
       expect(explorationNodes, hasLength(608));
       expect(resourceNodes, hasLength(366));
-      expect(dataset.resources, hasLength(449));
+      expect(dataset.resources, hasLength(452));
       expect(outputResourceIds, hasLength(285));
 
       expect(

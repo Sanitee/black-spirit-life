@@ -7523,7 +7523,13 @@
               "Potato Dough",
               "Sweet Potato Dough",
               "Wheat Dough"
-            ]
+            ],
+            "substituteRatios": {
+              "Corn Dough": 0.5,
+              "Barley Dough": 0.5,
+              "Potato Dough": 0.5,
+              "Sweet Potato Dough": 0.5
+            }
           },
           {
             "name": "Egg",
@@ -7685,7 +7691,7 @@
           },
           {
             "name": "Dried Blue Tang",
-            "qty": 4,
+            "qty": 1,
             "substituteGroup": "Dried Fish",
             "options": [
               "Dried Blue Tang",
@@ -7850,7 +7856,13 @@
               "Potato Dough",
               "Corn Dough",
               "Sweet Potato Dough"
-            ]
+            ],
+            "substituteRatios": {
+              "Barley Dough": 0.5,
+              "Potato Dough": 0.5,
+              "Corn Dough": 0.5,
+              "Sweet Potato Dough": 0.5
+            }
           },
           {
             "name": "Essence of Liquor",
@@ -18557,6 +18569,26 @@
     "Wheat"
   ],
   "qualityConversions": {
+    "Sunrise Herb": {
+      "high": {
+        "name": "High-Quality Sunrise Herb",
+        "ratio": 6
+      },
+      "special": {
+        "name": "Special Sunrise Herb",
+        "ratio": 36
+      }
+    },
+    "Silver Azalea": {
+      "high": {
+        "name": "High-Quality Silver Azalea",
+        "ratio": 6
+      },
+      "special": {
+        "name": "Special Silver Azalea",
+        "ratio": 36
+      }
+    },
     "Onion": {
       "high": {
         "name": "High-Quality Onion",
@@ -19000,6 +19032,126 @@
     "Blue Whale Oil": "Great Ocean Oil"
   },
   "acquisitionInfo": {
+    "Blessing of Mystic Beasts - Life Skill Mastery": {
+      "canonicalName": "Blessing of Mystic Beasts - Life Skill Mastery",
+      "itemId": 790781,
+      "status": "reviewed",
+      "reviewedAt": "2026-12-12",
+      "routes": [
+        {
+          "kind": "processing",
+          "summary": "Simple Alchemy · Make 10 or 100 with Mystical Parchment or Supreme Hide.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "Item and acquisition details",
+              "url": "https://blackdesert.pearlabyss.com/Asia/en-US/News/Notice/Detail?_boardNo=12907",
+              "supports": [
+                "identity",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Verdure Draught": {
+      "canonicalName": "Verdure Draught",
+      "itemId": 791,
+      "status": "reviewed",
+      "reviewedAt": "2026-12-12",
+      "routes": [
+        {
+          "kind": "processing",
+          "summary": "Simple Alchemy · Use ordinary elixirs or mixed elixirs.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "Item and acquisition details",
+              "url": "https://bdoatlas.com/item/791/verdure-draught/",
+              "supports": [
+                "identity",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Secret Book of Florin": {
+      "canonicalName": "Secret Book of Florin",
+      "itemId": 768064,
+      "status": "reviewed",
+      "reviewedAt": "2026-12-12",
+      "routes": [
+        {
+          "kind": "processing",
+          "summary": "Simple Alchemy · Combine Floramos Petals with a catalyst or an Item Collection Increase Scroll.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "Item and acquisition details",
+              "url": "https://bdocodex.com/us/item/768064/",
+              "supports": [
+                "identity",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Mercenary's Life (60 min) · 150%": {
+      "canonicalName": "Mercenary's Life (60 min) · 150%",
+      "itemId": 768919,
+      "status": "reviewed",
+      "reviewedAt": "2026-12-12",
+      "routes": [
+        {
+          "kind": "processing",
+          "summary": "Simple Alchemy · Combine three identical 50% Mercenary’s Life scrolls.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "Item and acquisition details",
+              "url": "https://bdocodex.com/us/item/768918/",
+              "supports": [
+                "identity",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "Mercenary's Life (60 min)": {
+      "canonicalName": "Mercenary's Life (60 min)",
+      "itemId": 768918,
+      "status": "reviewed",
+      "reviewedAt": "2026-12-12",
+      "routes": [
+        {
+          "kind": "reward",
+          "summary": "Challenges · Choose the 50% Life EXP scroll from the daily reward.",
+          "availability": "permanent",
+          "confidence": "high",
+          "sources": [
+            {
+              "title": "Item and acquisition details",
+              "url": "https://bdocodex.com/us/item/768918/",
+              "supports": [
+                "identity",
+                "item-route"
+              ]
+            }
+          ]
+        }
+      ]
+    },
     "Khan's Dim Magic": {
       "canonicalName": "Khan's Dim Magic",
       "itemId": 45517,
@@ -57791,6 +57943,7 @@
     }
   },
   "marketIds": {
+    "Blessing of Mystic Beasts - Life Skill Mastery": "790781",
     "Trace of Nature": 5960,
     "Powder of Rifts": 4803,
     "Snowfield Cedar Sap": 5024,
@@ -61674,6 +61827,7 @@
     "Magnetite Ingot": "4099"
   },
   "marketNameIds": {
+    "blessing of mystic beasts - life skill mastery": 790781,
     "trace of nature": 5960,
     "powder of rifts": 4803,
     "snowfield cedar sap": 5024,
@@ -103350,6 +103504,627 @@
   },
   "processing": {
     "items": {
+      "Blessing of Mystic Beasts - Life Skill Mastery": {
+        "type": "processing",
+        "baseOutput": 4,
+        "group": "Processing - Simple Alchemy",
+        "method": "Simple Alchemy",
+        "marketId": "790781",
+        "outputMin": 10,
+        "outputMax": 10,
+        "ingredients": [
+          {
+            "name": "Imperfect Lightstone of Flora",
+            "qty": 1
+          },
+          {
+            "name": "Remnants of Mystic Beasts",
+            "qty": 10
+          },
+          {
+            "name": "Mystical Parchment",
+            "qty": 10
+          },
+          {
+            "name": "Magical Lightstone Crystal",
+            "qty": 350
+          }
+        ],
+        "defaultVariantId": "parchment",
+        "variants": [
+          {
+            "id": "parchment",
+            "label": "Mystical Parchment",
+            "routeId": "parchment",
+            "batchMultiplier": 1,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Imperfect Lightstone of Flora",
+                "qty": 1
+              },
+              {
+                "name": "Remnants of Mystic Beasts",
+                "qty": 10
+              },
+              {
+                "name": "Mystical Parchment",
+                "qty": 10
+              },
+              {
+                "name": "Magical Lightstone Crystal",
+                "qty": 350
+              }
+            ]
+          },
+          {
+            "id": "parchment-10x",
+            "label": "Mystical Parchment",
+            "routeId": "parchment",
+            "batchMultiplier": 10,
+            "baseOutput": 40,
+            "outputMin": 100,
+            "outputMax": 100,
+            "ingredients": [
+              {
+                "name": "Imperfect Lightstone of Flora",
+                "qty": 1
+              },
+              {
+                "name": "Remnants of Mystic Beasts",
+                "qty": 100
+              },
+              {
+                "name": "Mystical Parchment",
+                "qty": 100
+              },
+              {
+                "name": "Magical Lightstone Crystal",
+                "qty": 3600
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "supreme-hide",
+            "label": "Supreme Hide",
+            "routeId": "supreme-hide",
+            "batchMultiplier": 1,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Imperfect Lightstone of Flora",
+                "qty": 1
+              },
+              {
+                "name": "Remnants of Mystic Beasts",
+                "qty": 10
+              },
+              {
+                "name": "Supreme Hide",
+                "qty": 100
+              },
+              {
+                "name": "Magical Lightstone Crystal",
+                "qty": 350
+              }
+            ]
+          },
+          {
+            "id": "supreme-hide-10x",
+            "label": "Supreme Hide",
+            "routeId": "supreme-hide",
+            "batchMultiplier": 10,
+            "baseOutput": 40,
+            "outputMin": 100,
+            "outputMax": 100,
+            "ingredients": [
+              {
+                "name": "Imperfect Lightstone of Flora",
+                "qty": 1
+              },
+              {
+                "name": "Remnants of Mystic Beasts",
+                "qty": 100
+              },
+              {
+                "name": "Supreme Hide",
+                "qty": 1000
+              },
+              {
+                "name": "Magical Lightstone Crystal",
+                "qty": 3600
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          }
+        ]
+      },
+      "Verdure Draught": {
+        "type": "processing",
+        "baseOutput": 0.4,
+        "group": "Processing - Simple Alchemy",
+        "method": "Simple Alchemy",
+        "marketId": "791",
+        "outputMin": 1,
+        "outputMax": 1,
+        "ingredients": [
+          {
+            "name": "Worker's Elixir",
+            "qty": 3,
+            "options": [
+              "Worker's Elixir",
+              "Skilled Worker's Elixir"
+            ],
+            "substituteGroup": "Worker's Elixir",
+            "substituteRatios": {
+              "Worker's Elixir": 1,
+              "Skilled Worker's Elixir": 0.3333333333333333
+            }
+          },
+          {
+            "name": "Elixir of Time",
+            "qty": 3,
+            "options": [
+              "Elixir of Time",
+              "Elixir of Flowing Time"
+            ],
+            "substituteGroup": "Elixir of Time",
+            "substituteRatios": {
+              "Elixir of Time": 1,
+              "Elixir of Flowing Time": 0.3333333333333333
+            }
+          },
+          {
+            "name": "Elixir of Swiftness",
+            "qty": 3,
+            "options": [
+              "Elixir of Swiftness",
+              "Elixir of Intrepid Swiftness"
+            ],
+            "substituteGroup": "Elixir of Swiftness",
+            "substituteRatios": {
+              "Elixir of Swiftness": 1,
+              "Elixir of Intrepid Swiftness": 0.3333333333333333
+            }
+          },
+          {
+            "name": "Tears of the Falling Moon",
+            "qty": 1
+          }
+        ],
+        "defaultVariantId": "standard",
+        "variants": [
+          {
+            "id": "standard",
+            "label": "Standard",
+            "routeId": "standard",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "Worker's Elixir",
+                "qty": 3,
+                "options": [
+                  "Worker's Elixir",
+                  "Skilled Worker's Elixir"
+                ],
+                "substituteGroup": "Worker's Elixir",
+                "substituteRatios": {
+                  "Worker's Elixir": 1,
+                  "Skilled Worker's Elixir": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Elixir of Time",
+                "qty": 3,
+                "options": [
+                  "Elixir of Time",
+                  "Elixir of Flowing Time"
+                ],
+                "substituteGroup": "Elixir of Time",
+                "substituteRatios": {
+                  "Elixir of Time": 1,
+                  "Elixir of Flowing Time": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Elixir of Swiftness",
+                "qty": 3,
+                "options": [
+                  "Elixir of Swiftness",
+                  "Elixir of Intrepid Swiftness"
+                ],
+                "substituteGroup": "Elixir of Swiftness",
+                "substituteRatios": {
+                  "Elixir of Swiftness": 1,
+                  "Elixir of Intrepid Swiftness": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "standard-10x",
+            "label": "Standard",
+            "routeId": "standard",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Worker's Elixir",
+                "qty": 30,
+                "options": [
+                  "Worker's Elixir",
+                  "Skilled Worker's Elixir"
+                ],
+                "substituteGroup": "Worker's Elixir",
+                "substituteRatios": {
+                  "Worker's Elixir": 1,
+                  "Skilled Worker's Elixir": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Elixir of Time",
+                "qty": 30,
+                "options": [
+                  "Elixir of Time",
+                  "Elixir of Flowing Time"
+                ],
+                "substituteGroup": "Elixir of Time",
+                "substituteRatios": {
+                  "Elixir of Time": 1,
+                  "Elixir of Flowing Time": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Elixir of Swiftness",
+                "qty": 30,
+                "options": [
+                  "Elixir of Swiftness",
+                  "Elixir of Intrepid Swiftness"
+                ],
+                "substituteGroup": "Elixir of Swiftness",
+                "substituteRatios": {
+                  "Elixir of Swiftness": 1,
+                  "Elixir of Intrepid Swiftness": 0.3333333333333333
+                }
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 10
+              },
+              {
+                "name": "Ibellab's Essence",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "mixed-swiftness",
+            "label": "Swiftness-Wind-Spell",
+            "routeId": "mixed-swiftness",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "[Mix] Time-Training Elixir",
+                "qty": 1
+              },
+              {
+                "name": "[Mix] Swiftness-Wind-Spell Elixir",
+                "qty": 1
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "mixed-swiftness-10x",
+            "label": "Swiftness-Wind-Spell",
+            "routeId": "mixed-swiftness",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "[Mix] Time-Training Elixir",
+                "qty": 10
+              },
+              {
+                "name": "[Mix] Swiftness-Wind-Spell Elixir",
+                "qty": 10
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 10
+              },
+              {
+                "name": "Ibellab's Essence",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "mixed-defense",
+            "label": "Thorn-Defense",
+            "routeId": "mixed-defense",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "[Mix] Time-Training Elixir",
+                "qty": 1
+              },
+              {
+                "name": "[Mix] Thorn-Defense Elixir",
+                "qty": 1
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "mixed-defense-10x",
+            "label": "Thorn-Defense",
+            "routeId": "mixed-defense",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "[Mix] Time-Training Elixir",
+                "qty": 10
+              },
+              {
+                "name": "[Mix] Thorn-Defense Elixir",
+                "qty": 10
+              },
+              {
+                "name": "Tears of the Falling Moon",
+                "qty": 10
+              },
+              {
+                "name": "Ibellab's Essence",
+                "qty": 1
+              }
+            ]
+          }
+        ]
+      },
+      "Secret Book of Florin": {
+        "type": "processing",
+        "baseOutput": 0.4,
+        "group": "Processing - Simple Alchemy",
+        "method": "Simple Alchemy",
+        "outputMin": 1,
+        "outputMax": 1,
+        "ingredients": [
+          {
+            "name": "Floramos Petal",
+            "qty": 1
+          },
+          {
+            "name": "Liana's Catalyst",
+            "qty": 1
+          }
+        ],
+        "defaultVariantId": "liana",
+        "variants": [
+          {
+            "id": "liana",
+            "label": "Liana's Catalyst",
+            "routeId": "liana",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 1
+              },
+              {
+                "name": "Liana's Catalyst",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "liana-10x",
+            "label": "Liana's Catalyst",
+            "routeId": "liana",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 10
+              },
+              {
+                "name": "Liana's Catalyst",
+                "qty": 10
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "ludowig",
+            "label": "Ludowig's Catalyst",
+            "routeId": "ludowig",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 1
+              },
+              {
+                "name": "Ludowig's Catalyst",
+                "qty": 1
+              },
+              {
+                "name": "Item Collection Increase Scroll",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "ludowig-10x",
+            "label": "Ludowig's Catalyst",
+            "routeId": "ludowig",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 10
+              },
+              {
+                "name": "Ludowig's Catalyst",
+                "qty": 10
+              },
+              {
+                "name": "Item Collection Increase Scroll",
+                "qty": 10
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "petals",
+            "label": "Floramos Petals",
+            "routeId": "petals",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 15
+              },
+              {
+                "name": "Item Collection Increase Scroll",
+                "qty": 1
+              }
+            ]
+          },
+          {
+            "id": "petals-10x",
+            "label": "Floramos Petals",
+            "routeId": "petals",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Floramos Petal",
+                "qty": 150
+              },
+              {
+                "name": "Item Collection Increase Scroll",
+                "qty": 10
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          }
+        ]
+      },
+      "Mercenary's Life (60 min) · 150%": {
+        "type": "processing",
+        "baseOutput": 0.4,
+        "group": "Processing - Simple Alchemy",
+        "method": "Simple Alchemy",
+        "outputMin": 1,
+        "outputMax": 1,
+        "ingredients": [
+          {
+            "name": "Mercenary's Life (60 min)",
+            "qty": 3
+          }
+        ],
+        "defaultVariantId": "standard",
+        "variants": [
+          {
+            "id": "standard",
+            "label": "50% Life EXP scrolls",
+            "routeId": "standard",
+            "batchMultiplier": 1,
+            "baseOutput": 0.4,
+            "outputMin": 1,
+            "outputMax": 1,
+            "ingredients": [
+              {
+                "name": "Mercenary's Life (60 min)",
+                "qty": 3
+              }
+            ]
+          },
+          {
+            "id": "standard-10x",
+            "label": "50% Life EXP scrolls",
+            "routeId": "standard",
+            "batchMultiplier": 10,
+            "baseOutput": 4,
+            "outputMin": 10,
+            "outputMax": 10,
+            "ingredients": [
+              {
+                "name": "Mercenary's Life (60 min)",
+                "qty": 30
+              },
+              {
+                "name": "Black Stone Powder",
+                "qty": 1
+              }
+            ]
+          }
+        ]
+      },
       "HP Potion (Medium)": {
         "type": "processing",
         "baseOutput": 1,
@@ -129839,6 +130614,9 @@
       }
     },
     "itemIcons": {
+      "Bamboo Sprout": "data:image/webp;base64,UklGRqIJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAP//AAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD///8A/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8A/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8A/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg6QEAABAJAJ0BKiwALAAQAEwDJFrDPaEJIe4A0AL9A41W2AsIOc3tvEAsgYyy4tAsbhKTwL5kDMR0j6+fOnKW4ADl4i12HW+04roeBwVFTMOd7Ka0iAD+9O160/kdnMnX/MN/F1lE9oX9dqVQ0vaab/TlTft9Q6WoJSsMJZ3aXYg3WyHDOj4IMOCXorpCd+/+l8B25SHAXa+lSPqlAZDcWvJpe56cAjMpWAWB8MM3oc4ksGDxeXS5sLvOtspunGbNVp+pgu4qIgLGtUHa64eLJcNHJiii2WirjbFUzIg/VrgozaSTMBxw7YaCTw5MiHZ1sC3X5VzdL3RxYFEFVR/2lH0KG0ri4+zTFy7ntoAFoQj13Rm7Wf+LDflGzW/1DrGtjUEklPf+u7BJPmBf/Ketc+WqF2Iln/YXb/bE1u83/O0P+Llo8VDG7rDnswTO+yoEWcXYE2vZ+KK9W0u3uzIv3HqSTNJWAsENkAWwupQcw//+Ku/vf/PnJ7aCMNcxw+jEbRheD5AOcdtEGmKrIADiGMN5/g9lEz7cRQRFo7Eo0cN+JGboZdRvFVq9on7T88VZ6JKXcVcl7pmSS3Q76Fwz3VziyEu3dx72f60waYZobjHNBoaBGgBdn+5H+X9fK4UzdBc9D65y6x6M+ymIAAA=",
+      "Blessing of Mystic Beasts - Life Skill Mastery": "data:image/webp;base64,UklGRoQKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8A////AAD///8AAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD//////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAAD///////////////////////////////////////////////////8AAAAAAAD//////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAA////AAD///8AAP////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAD//////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggzAIAABAMAJ0BKiwALAAQAEwDJNFQ3IH+A8nKkA1pUbrw7/n/+/8nMYRL5QE4ZJgET1q97OQbcTQkuoz5Wb4Xq6jrgaVOZ35JHIArREFjlUs8r/703FBbEryAJo8r5x7VKBkSzp4PnaciawJomAD+0czfZJ/fuyPSn9shqE4ucx/aDOX7EuYSggvZSvZxe/xj+UHDw0mBdDWyrosj5xxHnO0nwNl3FXOVPgOZ9lVQdL4yDbf7riT+7hsgFd7rEOz9pxJ8r76+17O7VwBqF66zTaqz2x+YI09pY9oxXY1LamrUt7u9b6lyi6dQg0HMs9EHL+SomjvHm7UQR3MkXBqmBAh7Be2pKTq8ztBrfZf7rkzSu4j1bzzjq1tQY6olzLwZZ9b10ZMU4+VeufdoErmsXZ8LBGfu7dTR7ajjOngXOhDjA7AUCDEVUgtvCNBUhZz0gnbtQq7wrenVa0qzc/tZgHK+qUPNZx3aljbZt4QeaRnhgSXziHeFyPabIPZs9jp7uRYSEqGCOZQ6Ffja0I4406SX896SqjNW850AfbR0r+npG2M9hVoUkOhznnTGHw37Tac7TEFqiuflZ79Jp/1cnpexqf3He//7Omfp183xryqtav5S4WnCTP/QHZTuzeYh8dwxv/69Hydfmi2QHiJ61OO3v3t6znuKvpWPh6ynzl+JPQBPhsX8jbGGcV3u78eU714TNXv+zm3m4pN4eKTKfsVZYn9QNV292zSVaiu4Sg0h1RGQ1XzFfqoP5fVTfD1KFV/hjc/S5BlR+9VNc1XqmkkxnfbhObNi4rwLYYCBdZELILBa/XDhn5mP/+R7DMJhn1j6p6cz/beEYEGtdrkivrucERrgZg5meiD/6Glv1aCin4nP/j/dXzG94FvnLjgTS9cLMBx6oi6UKKCG5uS0CNcyFA1n9OCjnbfyxzpQS/5sx5axtIDH8qwJjx//vQAA",
+      "Mercenary's Life (60 min) · 150%": "data:image/webp;base64,UklGRoQGAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSAUDAAABuTJE9D80lJxtUyQ5ZmZmZmamJS6Z+QD20sfApVdMS5+AYcXMzMxsV2Oe4AuFYSA//Wl2/vpKaqnsVEiDLUXYg1bEBEzAEpe0lCG/9hWT2Zcw+qV5cl+Wf8rMDCTpJCQzQaNyku7LMDOZwZMnusssKNgYeHFPUZ+xECwxlVScCCF8IZhpZM7VHedGKr6cz4XcheCplGXFco27XCyvYwP3+JJ6BAgQCF/Fha70noILbOV8uW1zSiU2TcEBXmZbOsHlXpcBfI0SJWJiH7d403nOsLlUgCmf+kTbplKWE5sGrzgC/rvGueJSliD0GiisaMpzPjdjQWQGdvaBj3ysK6XEFSyvWcKUgwHPWsPKIIiCKIFvuMniVUV1bQZ2UE9OtnFpcXknA7CtdXiWKAEQIACCI3X/CwB2N2Vy8v+SSrzZnwAwsa56HohfPyQIwEoGoOx/Ych58x/yqc8UT2U5GHbeavoFE/Re/IqRv2MrdZuSz4jDjeuX1jBPyWf8YZXoJuvUpIUrC9UIAn0GVYmBYkoahIlKvAelFP7/oYVV0AeGCHWsQm49eSFRyQHdPTlZiSl9kAVejRZOFLIiJFnIVJG1vM2LM1ai5q7+RaSrIrfam/dJVISOSFTSWic9UZX4mNNJl7EKUxoSjmCxCh0JItuBUMWadLLu1jKM1ZjBMfvfHc4p7ZW2cCx/Rv7YYFIWmhn9fr8/49cZHM0g0elT2rreiu4VTBAkkyTLmDFv3sTUNYzgfSW5s2dW+xjDkKahzSSpbGgTzVDvKNHdF+a63cwd1sReSPrKEJLJTMAW1sOeXdyupJQ+1Hbd6Y5wEHIpaQhJBpPJZAo28L93hB+exSPFWHyQQ85yJneHZDDJYDJZuMJFnhMMu8HMfr9pSkm1ZTMyeSIhyWQ0yWRmp9nLBrLZP3hKmdHE6CkbTHI6HcMaTDKZfanLXbZt5Oc1TRNLclOQOORwQ8sUuq7r8vnKoUpsYnEEAAIxpmbW5RwCvJRSEgBBGHMLFiwYnCklxzhLpiADk9MJAABWUDggWAMAAJAQAJ0BKiwALAA+bS6TRqQioaEnLJCADYlmALszLszdx3oa21d2d7yTMhvs2Ph/g80Jvd2QP8xxgdsf5MHgtTIP6P6Aebv6H/7vuF/y7+q/7X1QPXv+u/sjfqAa+smHf3BGviIVIpG6f4c1iow96bD4WScpwav3Gxq+yMq2LrTR14SYwTbcYE+JMC1cAAD++RUYQq8XPhgkJLDthSI63hNAjewLpqy/if+KGPmtpmrMzUOGWDSx3fJXuFa5g274vwOx2rilC3X3yux9ZOpXLC5tzpeAFHqMP/5DRPM/yes/6HWrl3Fq55l2FUR0vnQ/ytAEH3EOohXHavOHjvJ3Y2nu/s+FVvFCHaycsYcONaLmJTAxXzV/OQh2ZK1P5JJztdsc8flEZUW0A0U+/AszeKqzxDTMu9mZPuFxgeZMuJwMqQCy0xbPgs7YCOHtvB59oNZIo9usT+IPVrhf09xgLf8xC2Lf5Tn9nQ1aIN+V8XaWDDw3A18CLb9KKrGXzshAUay/N4JEn2IRj4i3Ym7Kt339K7tL2ZB+EM4cLhVXL4f7y4QYPmaI6TwdcSKSUlTvEXW52PHJP/kjBiaknQNbcy0zc8tR/zhNwSCG3dDm5P11+PG3+UMA0zkPbKgsWoo+rxtZvQbKUt9Bss7LtKwSdTmYfb4ZO31YZ0X6btp767tFJu4/OsaILWvJcsMJQ1UII038aWPsl2f2pzr5/H5f9++GgCkqwHI1YgCG9Jvx6h9Ry74Nfks+FbmJ2vJ/jsiFTNcnDxXHzXWnO1QiJkLK4O5GcBrvWUs//qq3GPH1eu71tf4gFtWW+tZwfq/WUm6k0I6x8MO/qRvlKFH98F+0y9Pm2Ne1HN3ryn/xvVOsm3/neqPp1g/LAua0PAwGRsfEtJJkJxzh5tNeNSQX3ipz4CbdnSZabTh/qNFazFu4I2N0mnz1fpn+6+KTgXifpgY/FF6sfC6jC5FVaQSznHVTCK+I11S4gIQdnZO7JxwO1WMviCA4xnoLYsNq97KfrSEKc36lycUxbU+I8r26TNULf9Xred5BVlT/6VaSoqSOEXZG02cUZ6utE3sg6BL4egM0Q+e7kJAfbxpQHLWXm5u0X8chBZHV08/NCCgsfOqfRUdJIfG7Ls0AAAA=",
       "Flax Fabric": "data:image/webp;base64,UklGRrQDAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSEgBAAABBji2rR173j+2bdu27TIjsConI7AqGwP467i1bVXpbL2f3jLV80QEA7dtG0nV7X2/OGHq17+knyyX4Jlhm3DFsKm8E1ZL95uNznjCat6TbyBzYsRST6ABYcTHV08BAQAmfNz2BBJmQH+KEv5heyyd5f5wfQIUJwwqUSU0rqdSOe8P56bmKnHyudwfzRO4SKU/0oBQyH6xOZFYmQYnBQISJx/L3EAGv9jId99QdKvVvtzIn1Zl7ShfQpGN/CSggRNiWkHPEr4IByPJZkJw/kRBz/T5ncDVfjPl7uWqIAMCMnW3sO454B+LVa7c+AAZpQaEdfcs8bDxmwhlHIkGQGBBz9IhPuLXxmQdndhdBECDBGJBZdMcTNZl23H2it5Anaem45ESlhCsLSng/dk6vA9OmKkGwtkjoiOvVh5W6AYWbnaA4AgA9nwiVlA4IEYCAACwCgCdASosACwAPm0uk0ckIiGhKrVcAIANiWcAvZrztZ5ECcXnTDgJVO3M7KDf//V1c555OfPbhEJF7o4WMSH2z9mRZnWpyp+mz0lKCeOnXnJGLr+03/I/xAk/LXIAAPuIVCo+lLBQXGNsHDQw41bUGJqWMvT0epzb2FqpNit3cIqUEUimwFTg30PoOAzltIKU1Ohfl6/gqWKM27Ae60Wu+MKbVHq36lRzP275HYQtLUkBIHkPfrsWOkawuX12AtBp3yVA5seFmkBRMEk84xqgTCWmMpu+QrQX66oMo1u5RlaDvlkHZqhCos3FgyCuQd8J0fU/fP7EEP29jMJPAj2SNXO0BZSdWsPPAFjaeCclnIonBWcQ3rsm9jeVJf5aBEPzneefx9DmXoWgX4gaYG899ap9EpQc1mOM2maoCYvgtpxPewHmG/Fvfe48pnx48rBTuPPB/LQMAA31oRHwxtpPELhtBK0w8XZRrtDsuJDaCy21S/gPz4RhwklgpzfU+pYzVbTFzlnKkMVABh8HN/tRtWiwREABh7V0P1NekusEn0LW9/aaRm86aFB50UPF+bC1fW60ITm3mo/nwQf4DcyVzpgJAVvE/E/SQ7XcquIlavP5W9yVXN/H+9fyhmVOHJsOFmJ072kPIbeNvXOiwejXy4QILeWR5qhG/TcURXBdNwp0yU9LZzAHreRJJQvdVABuGv45WLIVO5pg/YOqawcWGqKjAQ9efb+wugy1KWnGzR2hfSrDNRdXW//RfU4Au8Fm6Ii4AAA=",
       "Gold Topaz": "data:image/webp;base64,UklGRhQEAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSEABAAABkIJtkyJHNR0GHcXM2E9sVJ4ojoziRR3FrBgOFo6ZSTKr2kPF4Jn56rC7ao9sREwA/FfG/CimlFIAUOrxRIKdYnXuYHDn1Z1XI0Q0UyXgQOPBg4hIv77bKaBXTpGti08j2QfYNBIjupg0EitT9YEvPNtYqs99Id5Bh6F66QUxbyt17LrPETd22KVvIfaHQ8pq4MMHNloTY5O5RUTZrPtAggfjLXSAJPfnWbhINNKglFFA5sm0AmMU+fJlp5mWIQqBcYCiCaXOFRm5UKrFqOaSELqM4NJbGQqYrZIwWlwSCpjlHxM6ZAbRtfCO7/ONPbNeC/9tpkdn9oyNlYNt0RkOPL52bVOqUmC/aIUYcBUBd9ezZ796jRgIaBCtXnxGRJ9f3zx5yKVB2knzIyGG67MgQUk5AI4r4IIsiFIHNPxBAVZQOCCuAgAA0A0AnQEqLAAsAD5tKJFFpCIhlxwHMEAGxLYAYVXgd29gRyyNFts+eO0xbeX/8jggG0vW0lNd4Mp1gRpL5pvjue4ehA53pOxJlK3nOM6XaE4KzIRuWuh1o61ksDnXIWuTQtym+5muovGBCy76mMY9z0kMyyztjGgA/v7lNiPCW+WfXnqBX7TYvaGnkxycd81HbQe4ZCwmnh7Kp5bUohS9VbVK/1Wl5WVMxkOu9kg0wlEeQGHuuB1rKJdA6MwzZy+GN931h+6qrdRiUp8u3n5AN9FCPZwTw8a3IfjfMLyRO//Ns+YtYUUd4xSBm3w1+vjTo8zoqUYDbzKt10oeaDFfRwpRZwEVEFe8Kw+XLqVW3S3blTv1oxOP/Rlk1mtP/9asY2irajA7gO5WMJ1pT2OrY4au7j8IXu/bbHfcTFDZnQd0z8b6Xw6RlPegcE2pPDuA6eFHwnkjfRkXxIX7/AqqceOhAJ7PqFKboVWhqh51ZUN1LxOfp+JsM28RCmRbbkeyN/lbYAGGDllV7L6GXxtJ/461fJOuwnk/jCi4waqJQ6Sj52iWtbEHu/j+kpL0GSifEaK4tbjmOR+qPSDTEV3F1+jMFwAT6GjEH8QUJbasqh1hdz8Y9vNof7j7rqB+3Rv2N28ATqMdSKUWNLqMO7vhcWg787qWXatj/e+ZzQTZlWoUJGnI7Zw7mi/sUQvhNrREVdw7kT8/oc0AYTPuHeWHbXnU6x6JX1QyfUr720J2ACP/jWR3sjhdNnTx4MbT5RMAWegxGTVMFdJ8Runbd4/QXU5Dtsc8C4Nn4gegfy9kGVcmQKQBVzswbHy1r/QKAtw9t+iFCqm8ulxizhIwkItttELG0Gs/nH6NYMABKEnU7pwQpxyRMYg7bVlcI6rm+AkPpdtVtDpXAm3v3EfRwAA=",
       "Indigo Lapis Lazuli": "data:image/webp;base64,UklGRmwEAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSKoBAAABBknbthmyU3VsGyvbPiufJCvbtvULbCfHWsX2zrZt2+rUuLq+vq7svy8iJgD/19Fw3MXd04u8vaK70tyl42uAgspp6hxaRU07brwWrdOCIUbh1Obz9JQEvdZem8TF1mCuKjB31HqN6LwmTMJkv7VCVWDtes2+MDm+OM1JUd65D8Kk+97cZDWj60wqv+wsU+GTV2dSe2+EAp+qOpNhPEubXqq60l9f6YQLf1Q9npehr8mk/NPu/jp46QST+p+6sNdhAHw1SEfhnPsGmnTfBLJYrnABVKYMH35UA8G6PMalTLDnRjNJvuorVJ0Ez4EbLYETb/8z0EowrMtzcjRxrwFcHMWvhDpHea6OcOFzIO3hRA8jLfSSGLj/Iww+XOgps/C5gSJm3wb6slIGB4N8+3KEhnlInXyn6O+3S0Qrh2G2s0xWmwrx5fWti1sXjq7IRiYfPOacAjq4Zgp2jmXoxHRyuT+IZ6gOR3dJYGp5Qf05EmhC1OjlGWyYMDqPQTqNqX/4i768vLJxzQT0IQbsXbL2BGLHiMo4Hy9XBu6dP2otxSEzqnM+GteZCAhWUDggnAIAAPALAJ0BKiwALAA+bS6URqQioiEjjfiADYloAKwzdlCmnsZH8nBAWoBqP/szc+aXFgzdI+AapE8aW46B//UDw7J429kYQdGlkN7rOjv/9yt6262+vDxOLXWwFpmpKzy8f4lSwLH25YAAAP7l3P/8Q5//Br///qmp4AJw7XWWJ2M/9tysl2vorCQ/ig/6t++/3OSTvL3GU+v3CLioXE6pn9o3omZMSCWDc1e4zz2PukLKdQo9QAqxZwPZGPh5hyCnjUrsbzNwGSWOA11xEKtgRKcRoyoGN1/wo0lQieMLHR+DjyPNNkTyHii0H3C0mlYLOFD+RH5a5jv8r7lZb6k9b2kjRaOain7nd0zVe2638fmHCoekIbIBCfxtHIQNILInInGv7T5uOjQk1HKdnXWxnVKx+ovwZ0uUW3gyZU53/+o4ZNLWCv5eGxwMMWcmC+axJTccnkDAAKYjyDSfLwlKQ+olbOvpvF0lrhPnnMh4WQZzaQpwsWCoZsTUxPYYXfEWb5lqfpoG2j3s8dMPfndNi4NqHvT8wnKaCPsabz+ZnQOxHp0XQZA1YwmDV9UJDBymrjlQEkXioY+CgFNvqtJijr8h+yiNOxOML9zhoMfP+gyUrKk1E/Lckb//Zvw39c9O/WN/r3/hsgyy1JD5FObbHM8A//6e35Jziyn+jLRnLw739JU7lhsrjeX4/fLm8Ipugy05SrRxXFJdpjiomJn21Vij5tZe2xshXZ3uV8RgpPdj0mjGlpZc8NnqDf/0efEk0vCwCyUA5pSH01pxTCuRgLvBte2BAfaPkgtOzsPQxWmIcLpEt83O3rqwZGUEHly3ghg18TKSvi4al91bfTeR//3ls5quvddgNt2GpP+uGf4DT/l7DW4Xl7ZhygAA",
@@ -134476,6 +135254,16 @@
     }
   },
   "itemWeightIds": {
+    "Blessing of Mystic Beasts - Life Skill Mastery": "790781",
+    "Verdure Draught": "791",
+    "[Mix] Time-Training Elixir": "767",
+    "Secret Book of Florin": "768064",
+    "Floramos Petal": "768060",
+    "Liana's Catalyst": "768061",
+    "Ludowig's Catalyst": "768063",
+    "Item Collection Increase Scroll": "17572",
+    "Mercenary's Life (60 min)": "768918",
+    "Mercenary's Life (60 min) · 150%": "768919",
     "Khan's Dim Magic": "45517",
     "Ancient Cron Spice": "9019",
     "Abyssal Essence": "9774",
@@ -136238,6 +137026,16 @@
     "Insectivore Plant Root": "5443"
   },
   "itemWeightsLtById": {
+    "767": 0.2,
+    "791": 0.2,
+    "17572": 0.0001,
+    "768060": 0.0001,
+    "768061": 0.0001,
+    "768063": 0.0001,
+    "768064": 0.0001,
+    "768918": 0.0001,
+    "768919": 0.0001,
+    "790781": 0.0001,
     "45517": 0.1,
     "517": 0.2,
     "518": 0.375,
@@ -138437,6 +139235,9 @@
     ]
   },
   "itemIconGrades": {
+    "bamboo sprout": 0,
+    "blessing of mystic beasts - life skill mastery": 3,
+    "mercenary's life (60 min) · 150%": 3,
     "[1st anniversary] moon and stars earrings a": 4,
     "[1st anniversary] moon and stars earrings b": 4,
     "[archer] calpheon noble suit (costume)": 4,
@@ -142580,6 +143381,7 @@
     "[event] memories of drieghan"
   ],
   "itemIconGradesById": {
+    "820145": 0,
     "3": 3,
     "4": 3,
     "10": 3,
@@ -142742,6 +143544,9 @@
     "7323": 1
   },
   "itemIconArtwork": {
+    "bamboo sprout": "data:image/webp;base64,UklGRqIJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAP//AAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD///8A/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8A/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8A/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg6QEAABAJAJ0BKiwALAAQAEwDJFrDPaEJIe4A0AL9A41W2AsIOc3tvEAsgYyy4tAsbhKTwL5kDMR0j6+fOnKW4ADl4i12HW+04roeBwVFTMOd7Ka0iAD+9O160/kdnMnX/MN/F1lE9oX9dqVQ0vaab/TlTft9Q6WoJSsMJZ3aXYg3WyHDOj4IMOCXorpCd+/+l8B25SHAXa+lSPqlAZDcWvJpe56cAjMpWAWB8MM3oc4ksGDxeXS5sLvOtspunGbNVp+pgu4qIgLGtUHa64eLJcNHJiii2WirjbFUzIg/VrgozaSTMBxw7YaCTw5MiHZ1sC3X5VzdL3RxYFEFVR/2lH0KG0ri4+zTFy7ntoAFoQj13Rm7Wf+LDflGzW/1DrGtjUEklPf+u7BJPmBf/Ketc+WqF2Iln/YXb/bE1u83/O0P+Llo8VDG7rDnswTO+yoEWcXYE2vZ+KK9W0u3uzIv3HqSTNJWAsENkAWwupQcw//+Ku/vf/PnJ7aCMNcxw+jEbRheD5AOcdtEGmKrIADiGMN5/g9lEz7cRQRFo7Eo0cN+JGboZdRvFVq9on7T88VZ6JKXcVcl7pmSS3Q76Fwz3VziyEu3dx72f60waYZobjHNBoaBGgBdn+5H+X9fK4UzdBc9D65y6x6M+ymIAAA=",
+    "blessing of mystic beasts - life skill mastery": "data:image/webp;base64,UklGRoQKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8A////AAD///8AAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD//////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAAD///////////////////////////////////////////////////8AAAAAAAD//////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAA////AAD///8AAP////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAD//////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggzAIAABAMAJ0BKiwALAAQAEwDJNFQ3IH+A8nKkA1pUbrw7/n/+/8nMYRL5QE4ZJgET1q97OQbcTQkuoz5Wb4Xq6jrgaVOZ35JHIArREFjlUs8r/703FBbEryAJo8r5x7VKBkSzp4PnaciawJomAD+0czfZJ/fuyPSn9shqE4ucx/aDOX7EuYSggvZSvZxe/xj+UHDw0mBdDWyrosj5xxHnO0nwNl3FXOVPgOZ9lVQdL4yDbf7riT+7hsgFd7rEOz9pxJ8r76+17O7VwBqF66zTaqz2x+YI09pY9oxXY1LamrUt7u9b6lyi6dQg0HMs9EHL+SomjvHm7UQR3MkXBqmBAh7Be2pKTq8ztBrfZf7rkzSu4j1bzzjq1tQY6olzLwZZ9b10ZMU4+VeufdoErmsXZ8LBGfu7dTR7ajjOngXOhDjA7AUCDEVUgtvCNBUhZz0gnbtQq7wrenVa0qzc/tZgHK+qUPNZx3aljbZt4QeaRnhgSXziHeFyPabIPZs9jp7uRYSEqGCOZQ6Ffja0I4406SX896SqjNW850AfbR0r+npG2M9hVoUkOhznnTGHw37Tac7TEFqiuflZ79Jp/1cnpexqf3He//7Omfp183xryqtav5S4WnCTP/QHZTuzeYh8dwxv/69Hydfmi2QHiJ61OO3v3t6znuKvpWPh6ynzl+JPQBPhsX8jbGGcV3u78eU714TNXv+zm3m4pN4eKTKfsVZYn9QNV292zSVaiu4Sg0h1RGQ1XzFfqoP5fVTfD1KFV/hjc/S5BlR+9VNc1XqmkkxnfbhObNi4rwLYYCBdZELILBa/XDhn5mP/+R7DMJhn1j6p6cz/beEYEGtdrkivrucERrgZg5meiD/6Glv1aCin4nP/j/dXzG94FvnLjgTS9cLMBx6oi6UKKCG5uS0CNcyFA1n9OCjnbfyxzpQS/5sx5axtIDH8qwJjx//vQAA",
+    "mercenary's life (60 min) · 150%": "data:image/webp;base64,UklGRlgKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAA//8AAAAAAAAAAAAAAAD//wAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAA//////8A/wAAAAAAAAAAAAAAAAAAAAD/AAAA/////////wAAAAAAAAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAD//////////////////////////////////////////////////wAAAAAAAP//////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP////////////////////////////////////////////////////8AAAAA////////////////////////////////////////////////////AAAAAP////////////////////////////////////////////////////8AAAAA/////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAP////////////////////////////////////////////////////8AAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD///////////////////////////////////////////////////8AAAAA/////////////////////////////////////////////////////wAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAAAP//////////////////////////////////////////////////AAAAAAAA//////////////////////////////////////////////////8AAAAAAAAA//////////8AAP///////////////////////////////////wAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAA//////////////////////8AAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggnwIAAHAKAJ0BKiwALAAQAEwDIaP4pPMfB3+b/4D0C/zX+1f8fsTf1JESxlFWSMjQXLiWfrOaAD1Xnb/3jdXnB/rqaT8I0X9syny+sbryjKbxBmSfL4I/bPstJ16ONUAAAP7r0FenjvDs6kqGAmE6rlP/E2Xf9a+eU4RF+A+dgR5O/TWia7D9qFihMV6/faAvZonV26MgrBv3Q99XvpONLwZTyKdeD+zmXgpkcz2RgT6OYr4++G4pMdBlrvmTOZcfnjqehpf/r46djBeH1hxOY+xSqdH7/b6ozx73dBs0wyXnaxagy44yPKSY6+781PDrSMa96eIf+zwwJXfIQqmSrQjKDT7dX9HHa/RuevtOyoUsf+9eu5jwv8VeCxEZRg8EXae2mvNtt58Oo6DfkcuwNf94VwT4wvlGnp1iv0+1YQvtiqu6VcuTEmXLcoJV7So+dxDUE3KcZnF2qBGkKyKnjWomAH/xSc2/f41yunNkal/pqurMt+vVGxtIfY9Oj2PVj1oyZOr/vP4rv5nl/33//SVP2jJf9b8+XzBV/f+usqyfUaH8xnu3uaDsJdr4gf+IzlBVcS9zO/z/efiXXcSINnV7xrlQg5yv+rRneXiUIH5Dhf83P/LcqYPF+o8pC/fzyFeJj/1HE6etE9L64Go7/uQn/5l5cTX47/8xNApnaIp1/6m0UoOVmt0nw97PF/9Dc7P/++4OzxfMOjabk+vTmF8+e/F4a0/MuvYIfvkxxpVLpVn+gVSkIPwRe3ZyyiQ99ticrmZc6y3pniWXGFHORkWaWkhuvPMx065wiPN3Z9xY/tfn0trYFxzAsH9CpdVIw5I9yLZPBYh76kXQEzxYZBTQtNb2bZavKkapzj1OzvGVE/G8bxStMpq6e/UI5C6+EWAAAA==",
     "[1st anniversary] moon and stars earrings a": "data:image/webp;base64,UklGRjYJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAD///8AAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAP////8AAP///wAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAD///////8A/wAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAD/AAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAA/wD//////////wAAAAAAAAAAAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAAA//////8A/wAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggfQEAANAIAJ0BKiwALAAQAEwCzm/0CXQJtV4hvhx9gC0bvwAwsnrEd/akDzP1U/v6yVDbKzjUlDjVu5R2nLpsewG+m/BKYdeuYisSNGj/GvcNEgAA/uuD/6k//+o1v/+oUC66pZjpUWwDqlYZ5f5oyffgYJ2igVXyWehaBlUybVr2Snq4Itf/cG/HDqFLd6FtvF9J/c5/2L9EE22M9wtJxtFQ55oLZuklJrqkn9ancDrWv0KMSI+WDFpY62dnxTsgWwtCUEhp92xbYtmzyvR3HUFqVOb93HWwLjZOMS044uTaLas4fK1kcX99f8clj0QfEvb1/wdN0M4RQYYTtIs999YGLKpma+Yt/TVicAyNSLB4/Dsqxe7vdcO9NV4uGj54m2f8uf9lP/9iH/6O8eglUqvHCHtGHebBuQsE+mltnLiXzcfgrbEvm4/AcWc0hmT/fN+9W3Hvb92MheVWJJ/57H/r7jLhcx62Fnn2EdMiMb0v9PfmxkQkOyaDJAIR6gwAAAA=",
     "[1st anniversary] moon and stars earrings b": "data:image/webp;base64,UklGRr4IAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAA//////8AAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAA////AAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAA//8AAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAD///8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAA//////8AAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////8AAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggBgEAANAFAJ0BKiwALAAQAEwAC+SYuR2/9vW2LimJ5JpIFKMk4TvQWswLRoMXqhasXfKDnbLyB6JtAWAA/vcCFmhneJSa+9KvJ2cOJrON9+NBS98F4qpClgET6ALPbueWO3PUAvDZ8Z1iRNuJoDAhij3rf/lSXA0K4Mq4BwVim3YWCV4/ml2+4OD75w3kaOdY/D3/7dfj7V+Ba5vaRJNfyb3/nWN1p77x9ySl1fMISKOsKpop/WFxvnYFgjoFkm2/BPmvKUMe2PCY8srwz1tE5b3H9QoNKCj8gF+IW8q+3/j3qeP+f/dwspPHvEk1EAyhVW+sy7l7HI5sKkLuKjz7KIFDPrlXvucqQAA=",
     "[archer] calpheon noble suit (costume)": "data:image/webp;base64,UklGRvgJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA/////////////////////////////////////////wAAAAAAAAAAAAAAAP///////////////////////////////////////////wAAAAAAAAAAAAD/////////////////////////////////////////////AAAAAAAAAAAAAP//////////////////////////////////////////////AAAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAP////////////////////////////////////////////////8AAAAAAAD///////////////////////////////////////////////////8AAAAAAP////////////////////////////////////8AAP//////////AAAAAAAA////////////////////////////////////AAAA//////////8AAAAAAAD///////////////////////////////////8AAAAA/////////wAAAAAAAP////////8AAP///////////////////////wAAAAAA////////AAAAAAAA////////AAAA//////////////////////8AAAAAAAAA//////8AAAAAAAD//////wAAAAD//////////////////////wAAAAAAAAAA/////wAAAAAAAP//////AAAAAP//////////////////////AAAAAAAAAAAA////AAAAAAAA/////wAAAAAA//////////////////////8AAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAA/wAA////AP8A/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggQAIAAFAKAJ0BKiwALAAQAEwGa/2dXN0Bihebsljeg80XNGHgH4ALeOwKjYGUDwI0r7QG7rR2QXZc6tt++1rz4ia/gzO49VuxMBZjF0SQYKbS1eoTz/8sNVXf2rGYxiYA/f/O3/8hYz7tjL81sxkWyP3z5O+6dXfX9v+4j2TOvnsvRm+ek3E0gsU1LmmTFptZ237G3d7xKdzrPTgx646HInuMKpvP9HCLugiG5PvieKw9jL6WTNR2bXEsBa3ZaPaUoH1K6+9Y269DvfwZXfJVF1WZed904NsqTR50OOC84I+19aGn1/M3m/yR/69/l4//+0e09yEQeS/4NLa/j/g0tpuGe0yI3hv6tyUzzbTs7hk6doabe8gGSmfThAjC6m/Y6DAiPlejYjqTSMiI3QBLOgXN6ygtQmE28s0YtFr46GyGLbvJ1GYtibYgRfGF4IFNOU2MPUB/xdzFL/M/tOgBvXiTf+2HzA89EHQnvLC4ukPrDyLu8FmWttGyDjZIo+bRiRUMbnAM9pfh8Q8CFqTwUfPkIS33Q/Zv0726DSmdwnboXxjz1g1fFT0jbjbFS8fKG8Bj/ZkiJtyd55Y7ewoIVcsWOK5QBkUorjyJkCm3EhvExlFxjRn7tyO5ffYgVpSHjA0fuzwAnyqhbAEcK26dimiHmhqT1AdejGkkE2J9ME0v7InD02OtR6u33bvF4zpd18Qt89TBJLZQX9JBJwdZzuz1hkymOPKm5txwxxt7ew2jzTprQp6m/encsIHfSH6J+1cAAA==",

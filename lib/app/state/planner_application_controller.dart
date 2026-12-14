@@ -13,6 +13,7 @@ import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import '../../domain/planner/afk_weight_calculator.dart';
 import '../../domain/planner/ingredient_quality.dart';
 import '../../domain/planner/item_acquisition_resolution.dart' as acquisition;
 import '../../domain/planner/planner_models.dart' as planning;
@@ -40,6 +41,8 @@ const _resourceMapNodeNetworkKey = 'nodeNetwork';
 const _resourceMapGatherChecklistKey = 'gatherChecklist';
 const _resourceMapInterfaceStyleKey = 'interfaceStyle';
 const _resourceMapUiOpacityKey = 'uiOpacity';
+
+enum _BatchFit { coveredByInventory, fits, overLimit }
 
 /// Coordinates mode-local controllers and serialized persistence. Each feature
 /// listens only to the notifier it owns, so a quantity edit does not rebuild
@@ -1071,14 +1074,151 @@ final class ModeFeatureController {
     _commit(
       bonus
           ? state.value.copyWith(bonusWant: amount)
-          : state.value.copyWith(
-              want: amount,
-              completedSteps: const <String>{},
-              market: state.value.market.copyWith(amount: amount),
-            ),
+          : _withTargetAmount(state.value, amount),
       immediate: true,
     );
     return true;
+  }
+
+  ModeState _withTargetAmount(ModeState source, int amount) => source.copyWith(
+    want: amount,
+    completedSteps: const <String>{},
+    market: source.market.copyWith(amount: amount),
+  );
+
+  /// Resize the existing target, including recipes upstream of its final step.
+  /// Only the winning amount is committed. Probes must never move inventory.
+  String? resizeFromIngredient({
+    required String target,
+    required planning.PlanStepIngredient ingredient,
+    required int units,
+  }) {
+    final current = state.value;
+    final activePlan = plan.value;
+    final parent = ingredient.parentName;
+    final originalStep = activePlan.steps
+        .where((s) => s.name == parent)
+        .firstOrNull;
+    if (activePlan.target != target ||
+        originalStep == null ||
+        !originalStep.ingredients.contains(ingredient)) {
+      return 'The recipe changed. Try the amount again.';
+    }
+
+    final each = ingredient.need / originalStep.count;
+    if (!each.isFinite || each <= 0) {
+      return 'This ingredient has no quantity per craft.';
+    }
+    if (units < each) {
+      return 'One craft needs ${formatQuantity(each)} ${ingredient.name}.';
+    }
+    final definition = recipeDefinition(parent)!;
+    final variant = selectedRecipeVariantId(parent);
+    final profile = owner.afkWeightProfile.value;
+    final rules = owner.plannerRules;
+    final catalog = recipes;
+    // Hold the clicked item and route while finding the limit. Keep Auto
+    // afterwards whenever it naturally produces the same usable batch.
+    final explicit = current.copyWith(
+      substituteChoices: {
+        ...current.substituteChoices,
+        if (ingredient.options.isNotEmpty)
+          'recipe:$parent:${ingredient.substituteGroup}': ingredient.baseName,
+      },
+      ingredientGrades: {
+        ...current.ingredientGrades,
+        'recipe:$parent:${ingredient.original}': ingredient.grade,
+      },
+      recipeVariantChoices: {...current.recipeVariantChoices, parent: ?variant},
+    );
+    String? weightIssue;
+    _BatchFit check(ModeState candidate) {
+      final result = owner.assembly.engine.buildPlan(
+        mode: mode,
+        recipes: catalog,
+        rules: rules,
+        state: owner.assembly.plannerState(
+          candidate,
+          includeReopenedCrafts: true,
+        ),
+      );
+      final step = result.steps.where((s) => s.name == parent).firstOrNull;
+      if (step == null) {
+        return candidate.want < current.want
+            ? _BatchFit.coveredByInventory
+            : _BatchFit.overLimit;
+      }
+      final candidateVariant =
+          result.routeSelections[parent]?.selectedVariantId ??
+          definition.resolvedVariantId(
+            _foldedValue(candidate.recipeVariantChoices, parent),
+          );
+      if (candidateVariant != variant) return _BatchFit.overLimit;
+      if (!step.ingredients.any(
+        (i) => i.original == ingredient.original && i.name == ingredient.name,
+      )) {
+        return _BatchFit.overLimit;
+      }
+      final used = result.steps
+          .expand((s) => s.ingredients)
+          .where((i) => i.name == ingredient.name)
+          .fold(0.0, (total, i) => total + i.need);
+      if (used > units) return _BatchFit.overLimit;
+      if (profile.isConfigured) {
+        final capacity = const AfkWeightCalculator().calculate(
+          mode: mode,
+          step: step,
+          recipe: definition.resolveVariant(candidateVariant),
+          rules: rules,
+          profile: profile,
+          expectedOutputPerAttempt: step.produced / step.count,
+        );
+        if (!capacity.available || !capacity.queueFits) {
+          weightIssue = capacity.missingWeightItems.isEmpty
+              ? 'This batch exceeds your available AFK weight.'
+              : 'Weight is unknown for ${capacity.missingWeightItems.join(', ')}.';
+          return _BatchFit.overLimit;
+        }
+      }
+      return _BatchFit.fits;
+    }
+
+    const largestTarget = 0x7fffffff;
+    var low = 0;
+    var high = (current.want * (units / ingredient.need))
+        .clamp(1, largestTarget)
+        .ceil();
+    var best = 0;
+    while (true) {
+      final fit = check(_withTargetAmount(explicit, high));
+      if (fit == _BatchFit.overLimit) break;
+      if (fit == _BatchFit.fits) best = high;
+      low = high;
+      if (high == largestTarget) break;
+      high = (high * 2).clamp(1, largestTarget);
+    }
+    while (high - low > 1) {
+      final middle = low + (high - low) ~/ 2;
+      final fit = check(_withTargetAmount(explicit, middle));
+      if (fit == _BatchFit.overLimit) {
+        high = middle;
+      } else {
+        low = middle;
+        if (fit == _BatchFit.fits) best = middle;
+      }
+    }
+    if (best == 0) {
+      return weightIssue ??
+          'There is too little ${ingredient.name} for this plan.';
+    }
+    final automatic = _withTargetAmount(current, best);
+    _commit(
+      check(automatic) == _BatchFit.fits
+          ? automatic
+          : _withTargetAmount(explicit, best),
+      immediate: true,
+    );
+    return null;
   }
 
   void setFullTargetAmount(bool fullAmount) => _commit(

@@ -1,6 +1,8 @@
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/planner/planner_models.dart';
 import '../../visual/visual.dart';
@@ -20,87 +22,28 @@ class PlannerQuantityLayout extends InheritedWidget {
   bool updateShouldNotify(PlannerQuantityLayout oldWidget) => false;
 }
 
-/// Existing calculation results in a compact, wrapping header line.
+/// Keep exact batch figures available to assistive technology.
 class PlannerCraftQuantities extends StatelessWidget {
-  const PlannerCraftQuantities({required this.step, super.key});
-
+  const PlannerCraftQuantities({
+    required this.step,
+    required this.child,
+    super.key,
+  });
   final PlanStep step;
+  final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final spec = context.visualTheme;
-    final values = [
-      ('Craft', step.count),
-      ('Results', step.produced),
-      ('Need', step.demand),
-    ];
-    final labelStyle = spec.typography.meta.copyWith(
-      fontSize: 12,
-      fontStyle: FontStyle.normal,
-      color: spec.palette.textMuted,
-    );
-    final valueStyle = spec.typography.body.copyWith(
-      fontSize: 16,
-      fontWeight: FontWeight.w700,
-      fontStyle: FontStyle.normal,
-      color: spec.palette.text,
-      fontFeatures: const [FontFeature.tabularFigures()],
-    );
-    return Column(
-      key: ValueKey('planner-step-summary:${step.name}'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 6,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            for (final value in values)
-              DecoratedBox(
-                key: ValueKey('planner-craft-field:${step.name}:${value.$1}'),
-                decoration: BoxDecoration(
-                  color: spec.palette.surfaceInset.withValues(alpha: .24),
-                  borderRadius: BorderRadius.circular(5),
-                  border: Border(
-                    bottom: BorderSide(
-                      color: spec.palette.trim.withValues(alpha: .30),
-                    ),
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Wrap(
-                    spacing: 7,
-                    runSpacing: 3,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(value.$1, style: labelStyle),
-                      Text(
-                        formatQuantity(
-                          value.$2,
-                          fractionDigits: value.$1 == 'Results' ? 0 : null,
-                        ),
-                        style: valueStyle,
-                        key: ValueKey(
-                          'planner-craft-quantity:${step.name}:${value.$1}',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-          ],
-        ),
-        if (step.batchSize > 1) ...[
-          const SizedBox(height: 8),
-          Text(
-            'Mass batches ${formatQuantity(step.batchCount)} ×${step.batchSize}',
-            style: labelStyle,
-          ),
-        ],
-      ],
-    );
-  }
+  Widget build(BuildContext context) => AppTooltip(
+    key: ValueKey('planner-step-summary:${step.name}'),
+    message: [
+      'Craft ${formatQuantity(step.count)}',
+      'Results ${formatQuantity(step.produced, fractionDigits: 0)}',
+      'Need ${formatQuantity(step.demand)}',
+      if (step.batchSize > 1)
+        'Mass batches ${formatQuantity(step.batchCount)} ×${step.batchSize}',
+    ].join(' · '),
+    child: child,
+  );
 }
 
 /// A quiet, noninteractive backing shared by per-craft and total quantities.
@@ -135,6 +78,8 @@ class PlannerIngredientRowLayout extends StatelessWidget {
     required this.iconWidth,
     required this.totalRightInset,
     this.showQuantityBadge = true,
+    this.editTotal,
+    this.ingredientName,
     super.key,
   });
 
@@ -144,13 +89,22 @@ class PlannerIngredientRowLayout extends StatelessWidget {
   final double iconWidth;
   final double totalRightInset;
   final bool showQuantityBadge;
+  final String? Function(int units)? editTotal;
+  final String? ingredientName;
 
   @override
   Widget build(BuildContext context) {
     final plannerLayout = PlannerQuantityLayout.of(context);
     final amount = Padding(
       padding: EdgeInsets.only(right: totalRightInset),
-      child: plannerLayout
+      child: editTotal != null
+          ? _InlineBatchTotal(
+              key: ValueKey(ingredientName),
+              label: 'Edit ${ingredientName!} batch total',
+              total: total,
+              onCommit: editTotal!,
+            )
+          : plannerLayout
           ? showQuantityBadge
                 ? PlannerQuantityBadge(child: total)
                 : total
@@ -163,7 +117,9 @@ class PlannerIngredientRowLayout extends StatelessWidget {
               ),
             ),
     );
-    final totalWidget = showQuantityBadge
+    final totalWidget = editTotal != null
+        ? amount
+        : showQuantityBadge
         ? AppTooltip(message: 'Total needed for this craft step', child: amount)
         : Semantics(
             label: '${total.data} total needed for this craft step',
@@ -173,6 +129,7 @@ class PlannerIngredientRowLayout extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         var stackTotal = false;
+        var maxTotalWidth = double.infinity;
         if (plannerLayout) {
           final scaler = MediaQuery.textScalerOf(context);
           final painter = TextPainter(
@@ -180,19 +137,31 @@ class PlannerIngredientRowLayout extends StatelessWidget {
             textDirection: Directionality.of(context),
             textScaler: scaler,
           )..layout();
+          final amountWidth = editTotal == null
+              ? painter.width
+              : painter.width.clamp(scaler.scale(80), double.infinity);
           final totalWidth =
-              painter.width + (showQuantityBadge ? 12 : 0) + totalRightInset;
+              amountWidth + (showQuantityBadge ? 12 : 0) + totalRightInset;
           painter.dispose();
-          stackTotal =
-              constraints.maxWidth <
-              iconWidth + 21 + scaler.scale(100) + totalWidth;
+          maxTotalWidth =
+              constraints.maxWidth - iconWidth - 21 - scaler.scale(100);
+          stackTotal = maxTotalWidth < totalWidth;
         }
         final item = Row(
           children: [
             icon,
             const SizedBox(width: 11),
             Expanded(child: identity),
-            if (!stackTotal) ...[const SizedBox(width: 10), totalWidget],
+            if (!stackTotal) ...[
+              const SizedBox(width: 10),
+              if (editTotal != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: maxTotalWidth),
+                  child: totalWidget,
+                )
+              else
+                totalWidget,
+            ],
           ],
         );
         if (!stackTotal) return item;
@@ -209,6 +178,136 @@ class PlannerIngredientRowLayout extends StatelessWidget {
   }
 }
 
+/// Plain text until activated. Enter or leaving the number applies one edit.
+class _InlineBatchTotal extends StatefulWidget {
+  const _InlineBatchTotal({
+    required this.label,
+    required this.total,
+    required this.onCommit,
+    super.key,
+  });
+  final String label;
+  final Text total;
+  final String? Function(int units) onCommit;
+
+  @override
+  State<_InlineBatchTotal> createState() => _InlineBatchTotalState();
+}
+
+class _InlineBatchTotalState extends State<_InlineBatchTotal> {
+  final _text = TextEditingController();
+  final _feedbackKey = GlobalKey();
+  late final _focus = FocusNode(
+    onKeyEvent: (_, event) {
+      if (event is KeyDownEvent &&
+          event.logicalKey == LogicalKeyboardKey.escape) {
+        _finish(cancel: true);
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    },
+  )..addListener(_onFocusChange);
+  bool _editing = false;
+  String _initial = '';
+
+  void _start() {
+    if (_feedbackKey.currentContext != null) {
+      ScaffoldMessenger.maybeOf(context)?.removeCurrentSnackBar();
+    }
+    _initial = widget.total.data!;
+    _text.value = TextEditingValue(
+      text: _initial,
+      selection: TextSelection(baseOffset: 0, extentOffset: _initial.length),
+    );
+    setState(() => _editing = true);
+    _focus.requestFocus();
+  }
+
+  void _onFocusChange() {
+    if (!_focus.hasFocus) _finish();
+  }
+
+  void _finish({bool cancel = false}) {
+    if (!mounted || !_editing) return;
+    setState(() => _editing = false);
+    if (cancel || _text.text.trim() == _initial) return;
+    final text = _text.text.trim();
+    final valid =
+        RegExp(r'^\d+$').hasMatch(text) ||
+        RegExp(r'^\d{1,3}([., ])\d{3}(?:\1\d{3})*$').hasMatch(text);
+    final units = valid
+        ? int.tryParse(text.replaceAll(RegExp(r'[., ]'), ''))
+        : null;
+    final error = units == null
+        ? 'Enter a whole number of items.'
+        : widget.onCommit(units);
+    if (error != null && mounted) {
+      ScaffoldMessenger.maybeOf(
+        context,
+      )?.showSnackBar(SnackBar(key: _feedbackKey, content: Text(error)));
+    }
+  }
+
+  @override
+  void dispose() {
+    _focus.removeListener(_onFocusChange);
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.visualTheme.palette;
+    if (!_editing) {
+      return Semantics(
+        label: '${widget.label}, ${widget.total.data}',
+        button: true,
+        excludeSemantics: true,
+        onTap: _start,
+        child: InkWell(
+          onTap: _start,
+          hoverColor: palette.text.withAlpha(8),
+          focusColor: palette.text.withAlpha(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 40, minHeight: 34),
+            child: Align(
+              alignment: Alignment.centerRight,
+              widthFactor: 1,
+              child: widget.total,
+            ),
+          ),
+        ),
+      );
+    }
+    return IntrinsicWidth(
+      child: Semantics(
+        label: widget.label,
+        child: TextField(
+          controller: _text,
+          focusNode: _focus,
+          style: widget.total.style,
+          textAlign: TextAlign.right,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (_) => _finish(),
+          onTapOutside: (_) => _focus.unfocus(),
+          cursorColor: palette.textMuted,
+          decoration: InputDecoration(
+            isCollapsed: true,
+            filled: false,
+            border: InputBorder.none,
+            enabledBorder: InputBorder.none,
+            focusedBorder: UnderlineInputBorder(
+              borderSide: BorderSide(color: palette.text.withAlpha(52)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Keep the quantity slots aligned across the current Need First list.
 class PlannerNeedBadgeColumns extends StatelessWidget {
   const PlannerNeedBadgeColumns({
@@ -221,6 +320,7 @@ class PlannerNeedBadgeColumns extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (PlannerQuantityLayout.of(context)) return child;
     var need = 0.0;
     var inventory = 0.0;
     for (final row in rows) {
@@ -276,6 +376,8 @@ class PlannerNeedQuantities extends StatelessWidget {
   Widget _emphasized(BuildContext context) {
     final widths = context
         .dependOnInheritedWidgetOfExactType<_NeedBadgeWidths>();
+    final details =
+        'Needed ${formatQuantity(need)} · In inventory ${formatQuantity(have)} · Missing ${formatQuantity(missing)}';
     final item = Column(
       key: ValueKey('planner-need-info:$stableId'),
       mainAxisSize: MainAxisSize.min,
@@ -283,40 +385,62 @@ class PlannerNeedQuantities extends StatelessWidget {
       children: [
         identity,
         const SizedBox(height: 8),
-        Wrap(
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 16,
-          runSpacing: 6,
-          children: [
-            SizedBox(
-              width: widths?.need,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: NeedCountBadge(
-                  key: ValueKey('planner-need-quantity:$stableId:Need'),
-                  need: need,
+        if (PlannerQuantityLayout.of(context))
+          AppTooltip(
+            message: details,
+            child: Semantics(
+              label: details,
+              excludeSemantics: true,
+              child: Text(
+                'Missing ${formatCompactQuantity(missing)}',
+                key: ValueKey('planner-need-quantity:$stableId:Missing'),
+                style: context.visualTheme.typography.body.copyWith(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: Color.lerp(
+                    context.visualTheme.palette.primary,
+                    context.visualTheme.palette.text,
+                    .45,
+                  ),
                 ),
               ),
             ),
-            SizedBox(
-              width: widths?.inventory,
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: InventoryCountBadge(
-                  key: ValueKey('planner-need-quantity:$stableId:Have'),
-                  owned: have,
-                  semanticLabel:
-                      'Inventory counted for this plan: ${formatQuantity(have)}',
-                  density: MarketBadgeDensity.comfortable,
+          )
+        else
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 16,
+            runSpacing: 6,
+            children: [
+              SizedBox(
+                width: widths?.need,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: NeedCountBadge(
+                    key: ValueKey('planner-need-quantity:$stableId:Need'),
+                    need: need,
+                  ),
                 ),
               ),
-            ),
-            MissingCountBadge(
-              key: ValueKey('planner-need-quantity:$stableId:Missing'),
-              missing: missing,
-            ),
-          ],
-        ),
+              SizedBox(
+                width: widths?.inventory,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: InventoryCountBadge(
+                    key: ValueKey('planner-need-quantity:$stableId:Have'),
+                    owned: have,
+                    semanticLabel:
+                        'Inventory counted for this plan: ${formatQuantity(have)}',
+                    density: MarketBadgeDensity.comfortable,
+                  ),
+                ),
+              ),
+              MissingCountBadge(
+                key: ValueKey('planner-need-quantity:$stableId:Missing'),
+                missing: missing,
+              ),
+            ],
+          ),
       ],
     );
     return Row(
@@ -433,5 +557,60 @@ class PlannerIngredientIdentity extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+class CompactPlannerAction extends StatelessWidget {
+  const CompactPlannerAction({
+    required this.label,
+    required this.icon,
+    required this.expanded,
+    required this.onPressed,
+    this.tooltip,
+    super.key,
+  });
+  final String label;
+  final Widget icon;
+  final bool expanded;
+  final VoidCallback onPressed;
+  final String? tooltip;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = context.visualTheme;
+    final button = Semantics(
+      expanded: expanded,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(
+          foregroundColor: theme.palette.text,
+          iconColor: theme.palette.primary,
+          backgroundColor: expanded
+              ? Color.alphaBlend(
+                  theme.palette.primary.withAlpha(35),
+                  theme.palette.surfaceRaised,
+                )
+              : theme.palette.surfaceInset.withAlpha(155),
+          side: BorderSide(
+            color: expanded
+                ? theme.palette.primary.withAlpha(155)
+                : theme.palette.trimBright.withAlpha(110),
+          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+          textStyle: theme.typography.body.copyWith(
+            fontSize: 14,
+            fontWeight: FontWeight.w600,
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          minimumSize: const Size(0, 36),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+        icon: icon,
+        label: Text(label),
+        onPressed: onPressed,
+      ),
+    );
+    return tooltip == null
+        ? button
+        : AppTooltip(message: tooltip!, child: button);
   }
 }

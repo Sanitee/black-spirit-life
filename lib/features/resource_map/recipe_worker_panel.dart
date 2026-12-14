@@ -17,7 +17,6 @@ class RecipeWorkerPanel extends StatefulWidget {
   const RecipeWorkerPanel({
     required this.controller,
     required this.artwork,
-    this.onGathering,
     this.checklist = false,
     this.hasSpot,
     this.onSpot,
@@ -29,7 +28,6 @@ class RecipeWorkerPanel extends StatefulWidget {
   });
   final RecipeWorkerController controller;
   final RecipeItemArtwork artwork;
-  final VoidCallback? onGathering;
   final bool checklist;
   final bool Function(String name)? hasSpot;
   final ValueChanged<String>? onSpot;
@@ -55,6 +53,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
   );
   String? _editingRecipe;
   final _collapsedGroups = <String>{};
+  final _collapsedMaterials = <String>{};
   final _scrolls = <String, ScrollController>{};
   final _recipeSearchAnchor = GlobalKey();
   final _denied = <String, int>{};
@@ -89,23 +88,14 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
     super.dispose();
   }
 
-  List<RecipeWorkerLeaf> get _manual => widget.controller.leaves.where((leaf) {
-    if (leaf.vendor) return false;
+  RecipeWorkerResources? _resources;
+
+  bool _isManual(RecipeWorkerLeaf leaf) {
     final data = widget.controller.data;
-    final resource = data == null
-        ? null
-        : RecipeWorkerCatalog.resourceFor(leaf, data);
-    if (resource != null &&
-        data!.workerNodesForResource(resource.id).isNotEmpty) {
-      return false;
-    }
-    return leaf.manual ||
-        widget.hasSpot?.call(leaf.name) == true ||
-        resource?.acquisitionModes.any(
-              (m) => m != BdoAcquisitionMode.workerNode,
-            ) ==
-            true;
-  }).toList();
+    if (data == null) return false;
+    if (_resources?.data != data) _resources = RecipeWorkerResources(data);
+    return _resources!.handGathered(leaf, widget.hasSpot);
+  }
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -114,7 +104,9 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
       final c = widget.controller;
       final p = context.mapChrome;
       final page = widget.checklist ? RecipeWorkerPage.recipe : c.page;
-      final manual = widget.checklist ? _manual : const <RecipeWorkerLeaf>[];
+      final manual = widget.checklist
+          ? c.leaves.where(_isManual).toList()
+          : const <RecipeWorkerLeaf>[];
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -124,12 +116,8 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
             const SizedBox(height: 10),
           ],
           if (!widget.checklist) ...[
-            _budgetRow(context, page),
-            const SizedBox(height: 12),
-          ],
-          if (!widget.checklist && page == RecipeWorkerPage.recipe) ...[
-            _planActions(context),
-            const SizedBox(height: 6),
+            _planControls(context, page),
+            SizedBox(height: page == RecipeWorkerPage.recipe ? 6 : 12),
           ],
           // These controls are outside the scrolling list, even in long plans.
           if (!widget.checklist && page == RecipeWorkerPage.nodes) ...[
@@ -138,167 +126,154 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
           ],
           Flexible(
             fit: FlexFit.loose,
-            child: ListView(
-              key: ValueKey(
-                'recipe-panel-${widget.checklist ? 'checklist' : page.name}-${page == RecipeWorkerPage.nodes ? _investedOpen : ''}',
-              ),
-              controller: _scroll(
-                widget.checklist
-                    ? 'checklist'
-                    : page == RecipeWorkerPage.nodes
-                    ? 'nodes-$_investedOpen'
-                    : page.name,
-              ),
-              shrinkWrap: true,
-              primary: false,
-              padding: const EdgeInsets.all(4),
-              children: [
-                if (page == RecipeWorkerPage.recipe) ...[
-                  if (widget.checklist)
-                    _recipeShelf(context)
-                  else if (_recipesExpanded)
-                    _expandedRecipes(context),
-                  if (_pickerOpen) _recipePicker(context),
-                  if (widget.checklist || _recipesExpanded || _pickerOpen)
-                    const SizedBox(height: 12),
-                ],
-                if (c.busy)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 10),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  ),
-                if (c.error case final error?) ...[
-                  Text(error, style: TextStyle(color: p.error)),
-                  TextButton.icon(
-                    onPressed: c.busy ? null : () => unawaited(c.reset()),
-                    icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Try again'),
-                  ),
-                ],
-                if (!widget.checklist && page == RecipeWorkerPage.items) ...[
-                  TextField(
-                    key: const ValueKey('recipe-workers-item-search'),
-                    controller: _itemSearchText,
-                    decoration: InputDecoration(
-                      hintText: 'Search items',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: MapSearchClear(
-                        controller: _itemSearchText,
-                        onClear: () {
-                          _itemSearchText.clear();
-                          setState(() => c.itemQuery = '');
-                        },
+            child: ResourceMapGlassPane.navigationViewport(
+              context,
+              sideInset: 14,
+              child: ListView(
+                key: ValueKey(
+                  'recipe-panel-${widget.checklist ? 'checklist' : page.name}-${page == RecipeWorkerPage.nodes ? _investedOpen : ''}',
+                ),
+                controller: _scroll(
+                  widget.checklist
+                      ? 'checklist'
+                      : page == RecipeWorkerPage.nodes
+                      ? 'nodes-$_investedOpen'
+                      : page.name,
+                ),
+                shrinkWrap: true,
+                primary: false,
+                padding: const EdgeInsets.all(4),
+                children: [
+                  if (page == RecipeWorkerPage.recipe) ...[
+                    if (widget.checklist)
+                      _recipeShelf(context)
+                    else if (_recipesExpanded)
+                      _expandedRecipes(context),
+                    if (_pickerOpen) _recipePicker(context),
+                    if (widget.checklist || _recipesExpanded || _pickerOpen)
+                      const SizedBox(height: 12),
+                  ],
+                  if (c.busy && c.plan == null)
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 10),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                  if (c.error case final error?) ...[
+                    Text(error, style: TextStyle(color: p.error)),
+                    TextButton.icon(
+                      onPressed: c.busy ? null : () => unawaited(c.reset()),
+                      icon: const Icon(Icons.refresh, size: 18),
+                      label: const Text('Try again'),
+                    ),
+                  ],
+                  if (!widget.checklist && page == RecipeWorkerPage.items) ...[
+                    TextField(
+                      key: const ValueKey('recipe-workers-item-search'),
+                      controller: _itemSearchText,
+                      decoration: InputDecoration(
+                        hintText: 'Search items',
+                        prefixIcon: const Icon(Icons.search),
+                        suffixIcon: MapSearchClear(
+                          controller: _itemSearchText,
+                          onClear: () {
+                            _itemSearchText.clear();
+                            setState(() => c.itemQuery = '');
+                          },
+                        ),
                       ),
+                      onChanged: (v) => setState(() => c.itemQuery = v),
                     ),
-                    onChanged: (v) => setState(() => c.itemQuery = v),
-                  ),
-                  const SizedBox(height: 10),
-                  for (final r in c.addableItems.where(
-                    (r) => r.name.toLowerCase().contains(
-                      c.itemQuery.toLowerCase(),
-                    ),
-                  ))
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _DeniedCard(
-                        attempt: _denied[r.id] ?? 0,
-                        child: _frame(
-                          context,
-                          child: Row(
-                            children: [
-                              _bay(context, r.name),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  r.name,
-                                  style: TextStyle(
-                                    color: p.text,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
+                    const SizedBox(height: 10),
+                    for (final r in c.addableItems.where(
+                      (r) => r.name.toLowerCase().contains(
+                        c.itemQuery.toLowerCase(),
+                      ),
+                    ))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _DeniedCard(
+                          attempt: _denied[r.id] ?? 0,
+                          child: _frame(
+                            context,
+                            child: Row(
+                              children: [
+                                _bay(context, r.name),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    r.name,
+                                    style: TextStyle(
+                                      color: p.text,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              QuietIconButton(
-                                key: ValueKey('recipe-extra-${r.id}'),
-                                tooltip: 'Add ${r.name} node',
-                                onPressed:
-                                    c.busy || _pendingBudget || c.plan == null
-                                    ? null
-                                    : () async {
-                                        final added = await c.addItem(r.id);
-                                        if (mounted && !added) _deny(r.id);
-                                      },
-                                icon: const Icon(
-                                  Icons.add_circle_outline,
-                                  size: 20,
+                                QuietIconButton(
+                                  key: ValueKey('recipe-extra-${r.id}'),
+                                  tooltip: 'Add ${r.name} node',
+                                  onPressed:
+                                      c.busy || _pendingBudget || c.plan == null
+                                      ? null
+                                      : () async {
+                                          final added = await c.addItem(r.id);
+                                          if (mounted && !added) _deny(r.id);
+                                        },
+                                  icon: const Icon(
+                                    Icons.add_circle_outline,
+                                    size: 20,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
                         ),
                       ),
-                    ),
-                ] else if (!widget.checklist &&
-                    page == RecipeWorkerPage.nodes) ...[
-                  for (final node in c.investmentNodes.where(
-                    (n) => c.investedNodeIds.contains(n.id) == _investedOpen,
-                  ))
-                    _nodeRow(context, node),
-                  if (!c.busy &&
-                      !c.investmentNodes.any(
-                        (n) =>
-                            c.investedNodeIds.contains(n.id) == _investedOpen,
-                      ))
+                  ] else if (!widget.checklist &&
+                      page == RecipeWorkerPage.nodes) ...[
+                    for (final node in c.investmentNodes.where(
+                      (n) => c.investedNodeIds.contains(n.id) == _investedOpen,
+                    ))
+                      _nodeRow(context, node),
+                    if (!c.busy &&
+                        !c.investmentNodes.any(
+                          (n) =>
+                              c.investedNodeIds.contains(n.id) == _investedOpen,
+                        ))
+                      Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(
+                          _investedOpen
+                              ? 'No invested nodes.'
+                              : c.investmentNodes.isEmpty
+                              ? 'No nodes selected.'
+                              : 'All checked.',
+                          style: TextStyle(color: p.muted),
+                        ),
+                      ),
+                  ] else if (widget.checklist)
+                    for (final leaf in manual) _gatherRow(context, leaf)
+                  else ...[
+                    for (final group in c.groups) _group(context, group),
+                  ],
+                  if (page == RecipeWorkerPage.recipe &&
+                      !c.busy &&
+                      (widget.checklist
+                          ? manual.isEmpty && !_pickerOpen && c.error == null
+                          : c.targets.isNotEmpty && c.demands.isEmpty))
                     Padding(
-                      padding: const EdgeInsets.all(12),
+                      padding: const EdgeInsets.symmetric(vertical: 18),
                       child: Text(
-                        _investedOpen
-                            ? 'No invested nodes.'
-                            : c.investmentNodes.isEmpty
-                            ? 'No nodes selected.'
-                            : 'All checked.',
-                        style: TextStyle(color: p.muted),
+                        widget.checklist
+                            ? 'Add a recipe to see what to gather.'
+                            : 'No worker-node ingredients.',
+                        style: TextStyle(color: p.muted, fontSize: 13),
                       ),
                     ),
-                ] else if (widget.checklist)
-                  for (final leaf in manual) _gatherRow(context, leaf)
-                else ...[for (final group in c.groups) _group(context, group)],
-                if (page == RecipeWorkerPage.recipe &&
-                    !c.busy &&
-                    c.targets.isNotEmpty &&
-                    (widget.checklist ? manual.isEmpty : c.demands.isEmpty))
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    child: Text(
-                      widget.checklist
-                          ? 'No hand-gathering ingredients.'
-                          : 'No worker-node ingredients.',
-                      style: TextStyle(color: p.muted, fontSize: 13),
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
-          if (!widget.checklist && page == RecipeWorkerPage.recipe)
-            Wrap(
-              alignment: WrapAlignment.end,
-              spacing: 8,
-              children: [
-                if (widget.onGathering != null)
-                  TextButton.icon(
-                    key: const ValueKey('recipe-workers-gathering'),
-                    onPressed: widget.onGathering,
-                    icon: const Icon(Icons.checklist_rounded, size: 19),
-                    label: const Text('Gathering checklist'),
-                  ),
-                if (widget.onSetup != null)
-                  QuietIconButton(
-                    tooltip: 'Worker settings',
-                    onPressed: widget.onSetup,
-                    icon: const Icon(Icons.settings_outlined, size: 19),
-                  ),
-              ],
-            ),
         ],
       );
     },
@@ -331,7 +306,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
             ),
           ),
         ),
-        if (widget.checklist)
+        if (widget.checklist && manual.isNotEmpty)
           Text(
             '${manual.where((l) => c.checkedItems.contains(l.name)).length} / ${manual.length}',
             style: TextStyle(fontSize: 13, color: p.muted),
@@ -346,109 +321,139 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
     );
   }
 
-  Widget _budgetRow(BuildContext context, RecipeWorkerPage page) =>
-      LayoutBuilder(
-        builder: (context, constraints) {
-          final c = widget.controller, p = context.mapChrome;
-          final width = math.min(
-            88 * MediaQuery.textScalerOf(context).scale(1),
-            (constraints.maxWidth - 10) / 2,
-          );
-          final hasRecipes = page == RecipeWorkerPage.recipe;
-          final inlineRecipes = constraints.maxWidth >= 2 * width + 20 + 76;
-          final fields = <Widget>[
-            SizedBox(
-              width: width,
-              child: _cpField(
-                context,
-                'CP budget',
-                TextField(
-                  key: const ValueKey('recipe-workers-budget'),
-                  controller: _budget,
-                  textAlign: TextAlign.center,
-                  keyboardType: TextInputType.number,
-                  inputFormatters: groupedNumberFormatters([
-                    FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
-                    LengthLimitingTextInputFormatter(7),
-                  ]),
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: p.text,
-                  ),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                    filled: false,
-                  ),
-                  onChanged: (text) {
-                    _debounce?.cancel();
-                    setState(() => _pendingBudget = true);
-                    final value = parseWholeQuantity(text);
-                    if (value != null && value >= 0 && value <= 999999) {
-                      _debounce = Timer(const Duration(milliseconds: 300), () {
-                        if (!mounted) return;
-                        setState(() => _pendingBudget = false);
-                        unawaited(c.setBudget(value));
-                      });
-                    }
-                  },
-                  onTapOutside: (_) {
-                    if (_budget.text.isEmpty) {
-                      _budget.text = formatQuantity(c.budget.toDouble());
-                      setState(() => _pendingBudget = false);
-                    }
-                  },
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: width,
-              child: _cpField(
-                context,
-                'CP left',
-                Text(
-                  c.busy || _pendingBudget
-                      ? '…'
-                      : '${c.plan?.remaining ?? c.budget}',
-                  key: const ValueKey('recipe-workers-remaining'),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w600,
-                    color: p.text,
-                  ),
-                ),
-              ),
-            ),
-          ];
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  ...fields,
-                  const Spacer(),
-                  if (hasRecipes && inlineRecipes) _recipeSummary(context),
-                ],
-              ),
-              if (hasRecipes && !inlineRecipes)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Align(
-                    alignment: Alignment.centerRight,
-                    child: _recipeSummary(context),
-                  ),
-                ),
-            ],
-          );
-        },
+  Widget _planControls(
+    BuildContext context,
+    RecipeWorkerPage page,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final c = widget.controller, p = context.mapChrome;
+      final scale = MediaQuery.textScalerOf(context).scale(1);
+      final hasRecipes = page == RecipeWorkerPage.recipe;
+      const recipeWidth = 76.0, gap = 12.0;
+      final inlineRecipes =
+          hasRecipes &&
+          constraints.maxWidth >= 2 * 68 * scale + 2 * gap + recipeWidth;
+      final width = math.min(
+        94 * scale,
+        (constraints.maxWidth - gap - (inlineRecipes ? recipeWidth + gap : 0)) /
+            2,
       );
+      final remaining = c.busy || _pendingBudget
+          ? '…'
+          : (c.plan?.remaining ?? c.budget).toString();
+      final numberStyle = TextStyle(
+        fontSize: 22,
+        fontWeight: FontWeight.w600,
+        color: p.text,
+      );
+      final fields = <Widget>[
+        SizedBox(
+          width: width,
+          child: _cpField(
+            context,
+            'CP budget',
+            TextField(
+              key: const ValueKey('recipe-workers-budget'),
+              controller: _budget,
+              textAlignVertical: TextAlignVertical.center,
+              keyboardType: TextInputType.number,
+              inputFormatters: groupedNumberFormatters([
+                FilteringTextInputFormatter.allow(RegExp(r'[0-9., ]')),
+                LengthLimitingTextInputFormatter(7),
+              ]),
+              style: numberStyle,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.zero,
+                border: InputBorder.none,
+                enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: p.muted.withValues(alpha: .5)),
+                ),
+                focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(color: p.accent, width: 2),
+                ),
+                filled: false,
+              ),
+              onChanged: (text) {
+                _debounce?.cancel();
+                setState(() => _pendingBudget = true);
+                final value = parseWholeQuantity(text);
+                if (value != null && value >= 0 && value <= 999999) {
+                  _debounce = Timer(const Duration(milliseconds: 300), () {
+                    if (!mounted) return;
+                    setState(() => _pendingBudget = false);
+                    unawaited(c.setBudget(value));
+                  });
+                }
+              },
+              onTapOutside: (_) {
+                if (_budget.text.isEmpty) {
+                  _budget.text = formatQuantity(c.budget.toDouble());
+                  setState(() => _pendingBudget = false);
+                }
+              },
+            ),
+          ),
+        ),
+        const SizedBox(width: gap),
+        SizedBox(
+          width: width,
+          child: _cpField(
+            context,
+            'CP left',
+            Semantics(
+              label: hasRecipes ? 'CP left, view planned nodes' : 'CP left',
+              child: InkWell(
+                key: const ValueKey('recipe-workers-nodes'),
+                onTap: hasRecipes
+                    ? () => c.showPage(RecipeWorkerPage.nodes)
+                    : null,
+                child: Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          remaining,
+                          key: const ValueKey('recipe-workers-remaining'),
+                          style: numberStyle,
+                        ),
+                      ),
+                    ),
+                    if (hasRecipes) ...[
+                      const SizedBox(width: 3),
+                      Icon(Icons.chevron_right, size: 17, color: p.muted),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ];
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              ...fields,
+              const Spacer(),
+              if (inlineRecipes) _recipeSummary(context),
+            ],
+          ),
+          if (hasRecipes) ...[
+            const SizedBox(height: 12),
+            _planActions(
+              context,
+              recipePicker: inlineRecipes ? null : _recipeSummary(context),
+            ),
+          ],
+        ],
+      );
+    },
+  );
 
   Widget _recipeSummary(BuildContext context) {
     final c = widget.controller, p = context.mapChrome;
@@ -478,7 +483,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
               child: AppTooltip(
                 message: [label, ...c.targets].join('\n'),
                 child: SizedBox(
-                  height: 38,
+                  height: 41,
                   child: TextButton(
                     key: const ValueKey('recipe-workers-summary'),
                     style: buttonStyle.copyWith(
@@ -512,7 +517,10 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
                                 i++
                               ) ...[
                                 if (i != 0) const SizedBox(width: 4),
-                                widget.artwork(c.targets[i], 30),
+                                widget.artwork(
+                                  c.targets[i],
+                                  c.targets.length == 1 ? 38 : 32,
+                                ),
                               ],
                             ],
                           ),
@@ -578,63 +586,60 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
     );
   }
 
-  Widget _planActions(BuildContext context) {
+  Widget _planActions(BuildContext context, {Widget? recipePicker}) {
     final c = widget.controller, p = context.mapChrome;
     final style = TextButton.styleFrom(
-      minimumSize: const Size(0, 32),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 5),
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      foregroundColor: p.text,
+      iconColor: p.accent,
       textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
-        fontSize: 13,
+        fontSize: 16,
         fontWeight: FontWeight.w600,
       ),
     );
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 4),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        key: const ValueKey('recipe-workers-actions'),
+        alignment: recipePicker == null
+            ? WrapAlignment.start
+            : WrapAlignment.spaceBetween,
+        spacing: 6,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Divider(height: 1, color: p.divider),
-          const SizedBox(height: 8),
-          SizedBox(
-            width: double.infinity,
-            child: Wrap(
-              key: const ValueKey('recipe-workers-actions'),
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ResourceMapPill(
-                  child: TextButton.icon(
-                    key: const ValueKey('recipe-workers-nodes'),
-                    style: style,
-                    onPressed: () => c.showPage(RecipeWorkerPage.nodes),
-                    icon: const Icon(Icons.checklist_rounded, size: 17),
-                    label: const Text('Nodes'),
-                  ),
-                ),
-                TextButton.icon(
-                  key: const ValueKey('recipe-workers-auto'),
-                  style: style,
-                  onPressed: c.busy || _pendingBudget || c.targets.isEmpty
-                      ? null
-                      : () => unawaited(c.reset()),
-                  icon: const Icon(Icons.restart_alt, size: 17),
-                  label: const Text('Auto'),
-                ),
-                TextButton.icon(
-                  key: const ValueKey('recipe-workers-add-items'),
-                  style: style,
-                  onPressed: c.plan == null || c.busy || _pendingBudget
-                      ? null
-                      : () => c.showPage(RecipeWorkerPage.items),
-                  icon: const Icon(Icons.add, size: 17),
-                  label: const Text('Add items'),
-                ),
-              ],
+          TextButton.icon(
+            key: const ValueKey('recipe-workers-auto'),
+            style: style.copyWith(
+              backgroundColor: WidgetStatePropertyAll(
+                p.accent.withValues(alpha: .10),
+              ),
             ),
+            onPressed: c.busy || _pendingBudget || c.targets.isEmpty
+                ? null
+                : () => unawaited(c.reset()),
+            icon: const Icon(Icons.restart_alt, size: 22),
+            label: const Text('Auto'),
           ),
+          ?recipePicker,
+          TextButton.icon(
+            key: const ValueKey('recipe-workers-add-items'),
+            style: style,
+            onPressed: c.plan == null || c.busy || _pendingBudget
+                ? null
+                : () => c.showPage(RecipeWorkerPage.items),
+            icon: const Icon(Icons.add, size: 22),
+            label: const Text('Add items'),
+          ),
+          // Compact map sheets have no desktop Plan header.
+          if (widget.onSetup != null)
+            QuietIconButton(
+              tooltip: 'Worker settings',
+              onPressed: widget.onSetup,
+              icon: const Icon(Icons.settings_outlined, size: 21),
+            ),
         ],
       ),
     );
@@ -775,20 +780,24 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
   Widget _recipeShelf(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final c = widget.controller, p = context.mapChrome;
+      final visibleTargets = c.targets
+          .where((name) => c.leavesByTarget[name]?.any(_isManual) == true)
+          .toList();
       final columns =
           (constraints.maxWidth /
                   (108 * MediaQuery.textScalerOf(context).scale(1)))
               .floor()
               .clamp(1, 3);
       final width = (constraints.maxWidth - (columns - 1) * 8) / columns;
-      final enabled = c.catalog != null && !c.busy && !_pendingBudget;
+      final enabled =
+          c.catalog != null && c.data != null && !c.busy && !_pendingBudget;
       final labelStyle = TextStyle(
         color: p.text,
         fontSize: 13,
         fontWeight: FontWeight.w600,
       );
       var labelHeight = 0.0;
-      for (final name in c.targets) {
+      for (final name in visibleTargets) {
         final measure = TextPainter(
           text: TextSpan(
             text: name,
@@ -803,86 +812,95 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Divider(height: 12, color: p.divider),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final name in c.targets)
-                SizedBox(
-                  width: width,
-                  child: _frame(
-                    context,
-                    leadingWidth: null,
-                    child: Stack(
-                      children: [
-                        InkWell(
-                          key: ValueKey('recipe-shelf-$name'),
-                          onTap: enabled ? () => _openRecipePicker(name) : null,
-                          borderRadius: BorderRadius.circular(7),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Container(
-                                decoration: BoxDecoration(
-                                  color: p.accent.withValues(
-                                    alpha: .12 * p.materialOpacity,
+          if (visibleTargets.isNotEmpty) ...[
+            Divider(height: 12, color: p.divider),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final name in visibleTargets)
+                  SizedBox(
+                    width: width,
+                    child: _frame(
+                      context,
+                      leadingWidth: null,
+                      child: Stack(
+                        children: [
+                          InkWell(
+                            key: ValueKey('recipe-shelf-$name'),
+                            onTap: enabled
+                                ? () => _openRecipePicker(name)
+                                : null,
+                            borderRadius: BorderRadius.circular(7),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: p.accent.withValues(
+                                      alpha: .12 * p.materialOpacity,
+                                    ),
+                                    borderRadius: const BorderRadius.vertical(
+                                      top: Radius.circular(7),
+                                    ),
                                   ),
-                                  borderRadius: const BorderRadius.vertical(
-                                    top: Radius.circular(7),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 9,
                                   ),
+                                  alignment: Alignment.center,
+                                  child: widget.artwork(name, 34),
                                 ),
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 9,
-                                ),
-                                alignment: Alignment.center,
-                                child: widget.artwork(name, 34),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 8, 8, 10),
-                                child: SizedBox(
-                                  height: labelHeight,
-                                  child: Center(
-                                    child: Text(
-                                      name,
-                                      textAlign: TextAlign.center,
-                                      style: labelStyle,
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    8,
+                                    8,
+                                    8,
+                                    10,
+                                  ),
+                                  child: SizedBox(
+                                    height: labelHeight,
+                                    child: Center(
+                                      child: Text(
+                                        name,
+                                        textAlign: TextAlign.center,
+                                        style: labelStyle,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          top: 0,
-                          right: 0,
-                          child: QuietIconButton(
-                            key: ValueKey('recipe-remove-$name'),
-                            tooltip: 'Remove $name',
-                            constraints: const BoxConstraints(
-                              minWidth: 28,
-                              minHeight: 28,
+                              ],
                             ),
-                            padding: const EdgeInsets.all(4),
-                            onPressed: enabled
-                                ? () {
-                                    setState(() => _pickerOpen = false);
-                                    unawaited(c.removeRecipe(name));
-                                  }
-                                : null,
-                            icon: const Icon(Icons.close, size: 15),
                           ),
-                        ),
-                      ],
+                          Positioned(
+                            top: 0,
+                            right: 0,
+                            child: QuietIconButton(
+                              key: ValueKey('recipe-remove-$name'),
+                              tooltip: 'Remove $name',
+                              constraints: const BoxConstraints(
+                                minWidth: 28,
+                                minHeight: 28,
+                              ),
+                              padding: const EdgeInsets.all(4),
+                              onPressed: enabled
+                                  ? () {
+                                      setState(() => _pickerOpen = false);
+                                      unawaited(c.removeRecipe(name));
+                                    }
+                                  : null,
+                              icon: const Icon(Icons.close, size: 15),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
+              ],
+            ),
+            const SizedBox(height: 8),
+          ],
           Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
@@ -911,11 +929,30 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
 
   Widget _recipePicker(BuildContext context) {
     final c = widget.controller;
+    if (!widget.checklist) return _recipeChoices(context);
+    return FutureBuilder<Map<String, List<RecipeWorkerLeaf>>>(
+      future: c.checklistCandidates,
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Text('Could not load gathering recipes.');
+        }
+        return _recipeChoices(context, candidates: snapshot.data);
+      },
+    );
+  }
+
+  Widget _recipeChoices(
+    BuildContext context, {
+    Map<String, List<RecipeWorkerLeaf>>? candidates,
+  }) {
+    final c = widget.controller;
+    final selected = c.targets.toSet();
     final choices = (c.catalog?.targets ?? <String>[])
         .where(
           (name) =>
-              (!c.targets.contains(name) || name == _editingRecipe) &&
-              name.toLowerCase().contains(_recipeQuery.toLowerCase()),
+              (!selected.contains(name) || name == _editingRecipe) &&
+              name.toLowerCase().contains(_recipeQuery.toLowerCase()) &&
+              (!widget.checklist || candidates?[name]?.any(_isManual) == true),
         )
         .toList();
     return Padding(
@@ -952,35 +989,45 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
               onChanged: (v) => setState(() => _recipeQuery = v),
             ),
           ),
-          SizedBox(
-            height: math.min(
-              240,
-              choices.length * 64.0 * MediaQuery.textScalerOf(context).scale(1),
+          if (widget.checklist && candidates == null)
+            const LinearProgressIndicator(minHeight: 2)
+          else if (widget.checklist && choices.isEmpty)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: Text('No matching recipes with gathering tasks.'),
+            )
+          else
+            SizedBox(
+              height: math.min(
+                240,
+                choices.length *
+                    64.0 *
+                    MediaQuery.textScalerOf(context).scale(1),
+              ),
+              child: ListView.builder(
+                key: const ValueKey('recipe-workers-inline-recipes'),
+                primary: false,
+                itemCount: choices.length,
+                itemBuilder: (context, index) {
+                  final name = choices[index];
+                  return ListTile(
+                    leading: widget.artwork(name, 32),
+                    title: Text(name),
+                    onTap: c.busy || _pendingBudget
+                        ? null
+                        : () {
+                            final oldName = _editingRecipe;
+                            setState(() => _pickerOpen = false);
+                            unawaited(
+                              oldName == null
+                                  ? c.addRecipe(name)
+                                  : c.replaceRecipe(oldName, name),
+                            );
+                          },
+                  );
+                },
+              ),
             ),
-            child: ListView.builder(
-              key: const ValueKey('recipe-workers-inline-recipes'),
-              primary: false,
-              itemCount: choices.length,
-              itemBuilder: (context, index) {
-                final name = choices[index];
-                return ListTile(
-                  leading: widget.artwork(name, 32),
-                  title: Text(name),
-                  onTap: c.busy || _pendingBudget
-                      ? null
-                      : () {
-                          final oldName = _editingRecipe;
-                          setState(() => _pickerOpen = false);
-                          unawaited(
-                            oldName == null
-                                ? c.addRecipe(name)
-                                : c.replaceRecipe(oldName, name),
-                          );
-                        },
-                );
-              },
-            ),
-          ),
         ],
       ),
     );
@@ -1008,7 +1055,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
                 child: Row(
                   children: [
                     if (group.id.startsWith('recipe:'))
-                      widget.artwork(group.title, 25)
+                      widget.artwork(group.title, 40)
                     else
                       Icon(
                         group.id == 'shared'
@@ -1023,7 +1070,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
                         group.title,
                         style: TextStyle(
                           color: p.text,
-                          fontSize: 14,
+                          fontSize: 18,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -1045,7 +1092,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
                     const SizedBox(width: 8),
                     Text(
                       '${group.demands.length}',
-                      style: TextStyle(color: p.muted, fontSize: 12),
+                      style: TextStyle(color: p.muted, fontSize: 14),
                     ),
                     const SizedBox(width: 4),
                     Icon(
@@ -1191,112 +1238,483 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
     );
   }
 
-  Widget _workerRow(
+  Widget _workerRow(BuildContext context, BdoWorkerRecipeDemand demand) {
+    final c = widget.controller, p = context.mapChrome;
+    final grouped = demand.resourceUnits.length > 1;
+    final available = c.available(demand.id);
+    final choices = c.materialChoices(demand);
+    final open = !_collapsedMaterials.contains(demand.id);
+    final title = Row(
+      children: [
+        _bay(context, choices.firstOrNull?.resource.name ?? demand.name),
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  demand.name,
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: p.text,
+                  ),
+                ),
+                if (available == 0 || !grouped)
+                  Text(
+                    available == 0
+                        ? 'No baseline data'
+                        : '$available nodes available',
+                    style: TextStyle(fontSize: 14, color: p.muted),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (choices.isNotEmpty)
+          Icon(
+            open ? Icons.expand_more : Icons.chevron_right,
+            size: 18,
+            color: p.muted,
+          ),
+        const SizedBox(width: 4),
+      ],
+    );
+    final header = choices.isEmpty
+        ? _sourceLink(demand, null, title, enabled: available > 0)
+        : Semantics(
+            button: true,
+            expanded: open,
+            child: InkWell(
+              key: ValueKey('recipe-material-group-${demand.id}'),
+              onTap: () => setState(() {
+                if (!_collapsedMaterials.remove(demand.id)) {
+                  _collapsedMaterials.add(demand.id);
+                }
+              }),
+              child: title,
+            ),
+          );
+    return _DeniedCard(
+      attempt: _denied[demand.id] ?? 0,
+      child: ResourceMapPill(
+        highlightAsUnit: false,
+        leadingWidth: grouped ? null : 52,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(right: 5),
+              child: _materialLine(
+                context,
+                header,
+                _nodeControls(context, demand),
+              ),
+            ),
+            if (open || choices.isEmpty) _sourceDetails(context, demand, null),
+            if (open && choices.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 5, 5),
+                child: Column(
+                  children: [
+                    Divider(height: 1, color: p.divider),
+                    for (final (resource: r, :label) in choices) ...[
+                      _materialLine(
+                        context,
+                        _sourceLink(
+                          demand,
+                          r,
+                          Row(
+                            children: [
+                              ExcludeSemantics(
+                                child: widget.artwork(r.name, 36),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  label,
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    color: p.text,
+                                    decoration: widget.onNode == null
+                                        ? null
+                                        : TextDecoration.underline,
+                                    decorationStyle: TextDecorationStyle.dotted,
+                                    decorationColor: p.muted.withValues(
+                                      alpha: .55,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          label: label,
+                        ),
+                        _nodeControls(
+                          context,
+                          demand,
+                          resource: r,
+                          label: label,
+                        ),
+                      ),
+                      _sourceDetails(context, demand, r),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _visitSource(
+    BdoWorkerRecipeDemand demand,
+    BdoResourceDefinition? resource, {
+    String? nodeId,
+  }) {
+    final id = widget.controller.visitSource(
+      demand.id,
+      resource?.id,
+      mapCenter: BdoResourceMap.visibleCenterOf(context),
+      nodeId: nodeId,
+    );
+    if (id != null) widget.onNode?.call(id);
+  }
+
+  Widget _sourceLink(
+    BdoWorkerRecipeDemand demand,
+    BdoResourceDefinition? resource,
+    Widget child, {
+    bool enabled = true,
+    bool count = false,
+    String? label,
+  }) {
+    if (!enabled || widget.onNode == null) return child;
+    final id = resource?.id, name = label ?? resource?.name ?? demand.name;
+    final open = widget.controller.sourcePreview(demand.id, id) != null;
+    return Semantics(
+      button: true,
+      expanded: open,
+      label: '$name worker locations',
+      child: InkWell(
+        key: ValueKey(
+          'worker-source-${count ? 'count' : 'label'}-${demand.id}/$id',
+        ),
+        borderRadius: BorderRadius.circular(4),
+        onTap: open
+            ? () => widget.controller.closeSourcePreview(demand.id, id)
+            : () => _visitSource(demand, resource),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 42),
+          child: Align(
+            alignment: count ? Alignment.center : Alignment.centerLeft,
+            widthFactor: 1,
+            child: count
+                ? child
+                : Row(
+                    children: [
+                      Expanded(child: child),
+                      Icon(
+                        open ? Icons.expand_less : Icons.expand_more,
+                        size: 18,
+                        color: context.mapChrome.muted,
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sourceDetails(
     BuildContext context,
     BdoWorkerRecipeDemand demand,
-  ) => LayoutBuilder(
-    builder: (context, constraints) {
-      final c = widget.controller;
-      final p = context.mapChrome;
-      final stacked =
-          constraints.maxWidth <
-          255 * MediaQuery.textScalerOf(context).scale(1);
-      final controls = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          QuietIconButton(
-            key: ValueKey('recipe-workers-minus-${demand.id}'),
-            tooltip: 'Remove ${demand.name} node',
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-            padding: EdgeInsets.zero,
-            onPressed: !_pendingBudget && c.canRemove(demand.id)
-                ? () => unawaited(c.adjust(demand.id, add: false))
-                : null,
-            icon: const Icon(Icons.remove, size: 18),
-          ),
-          SizedBox(
-            width: 26 * MediaQuery.textScalerOf(context).scale(1),
-            child: Text(
-              '${c.plan?.nodesFor(demand.id).length ?? 0}',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: p.text,
+    BdoResourceDefinition? resource,
+  ) {
+    final c = widget.controller;
+    final preview = c.sourcePreview(demand.id, resource?.id);
+    if (preview == null || widget.onNode == null) {
+      return const SizedBox.shrink();
+    }
+    final p = context.mapChrome;
+    Widget position(int number) => Text(
+      '$number/${preview.total}',
+      semanticsLabel: 'Node $number of ${preview.total}',
+      maxLines: 1,
+      style: TextStyle(color: p.muted, fontSize: 14),
+    );
+    Widget siteRow(BdoWorkerNode site, {Widget? trailing}) => _sourceSite(
+      context,
+      site,
+      () => _visitSource(demand, resource, nodeId: site.id),
+      selected: preview.focused && site.id == preview.node.id,
+      trailing: trailing,
+    );
+
+    final controls = [
+      if (preview.total > 1) ...[
+        Semantics(
+          button: true,
+          expanded: preview.expanded,
+          label: 'Worker node list',
+          child: InkWell(
+            key: const ValueKey('recipe-worker-source-list'),
+            onTap: () => c.toggleSourceList(demand.id, resource?.id),
+            borderRadius: BorderRadius.circular(4),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minWidth: 38, minHeight: 42),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!preview.expanded) position(preview.number),
+                  Icon(
+                    preview.expanded ? Icons.expand_less : Icons.expand_more,
+                    size: 18,
+                    color: p.muted,
+                  ),
+                ],
               ),
             ),
           ),
-          GestureDetector(
-            onTap:
-                !_pendingBudget &&
-                    !c.busy &&
-                    !c.canAdd(demand.id) &&
-                    (c.plan?.nodesFor(demand.id).length ?? 0) <
-                        c.available(demand.id)
-                ? () => _deny(demand.id)
-                : null,
-            child: QuietIconButton(
-              key: ValueKey('recipe-workers-plus-${demand.id}'),
-              tooltip: c.canAdd(demand.id)
-                  ? 'Add ${demand.name} node'
-                  : c.plan?.nodesFor(demand.id).length == c.available(demand.id)
-                  ? 'All available nodes selected'
-                  : 'Not enough CP for another node',
-              constraints: const BoxConstraints(minWidth: 32, minHeight: 36),
-              padding: EdgeInsets.zero,
-              onPressed: !_pendingBudget && c.canAdd(demand.id)
-                  ? () => unawaited(c.adjust(demand.id, add: true))
-                  : null,
-              icon: const Icon(Icons.add, size: 18),
-            ),
+        ),
+        QuietIconButton(
+          key: const ValueKey('recipe-worker-next-source'),
+          tooltip: 'Next worker node',
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size(38, 42)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
-        ],
-      );
-      return _DeniedCard(
-        attempt: _denied[demand.id] ?? 0,
-        child: _frame(
-          context,
-          child: Row(
-            children: [
-              _bay(context, demand.name),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+          padding: EdgeInsets.zero,
+          onPressed: () => _visitSource(demand, resource),
+          icon: const Icon(Icons.chevron_right, size: 18),
+        ),
+      ],
+    ];
+    return Container(
+      key: ValueKey('recipe-worker-sources-${demand.id}/${resource?.id}'),
+      margin: const EdgeInsets.fromLTRB(2, 2, 4, 5),
+      padding: const EdgeInsetsDirectional.fromSTEB(2, 0, 2, 0),
+      decoration: BoxDecoration(
+        color: p.accent.withValues(alpha: .08),
+        borderRadius: BorderRadius.circular(5),
+      ),
+      child: preview.expanded && preview.total > 1
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        demand.name,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: p.text,
-                        ),
-                      ),
-                      Text(
-                        c.available(demand.id) == 0
-                            ? 'No baseline data'
-                            : '${c.available(demand.id)} nodes available',
-                        style: TextStyle(fontSize: 12, color: p.muted),
-                      ),
-                      if (stacked)
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: controls,
-                        ),
+                      for (final (index, site) in preview.sites.indexed)
+                        siteRow(site, trailing: position(index + 1)),
                     ],
                   ),
                 ),
-              ),
-              if (!stacked) controls,
-              const SizedBox(width: 5),
-            ],
+                const SizedBox(width: 2),
+                Column(mainAxisSize: MainAxisSize.min, children: controls),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(
+                  child: siteRow(
+                    preview.node,
+                    trailing: preview.total == 1 ? position(1) : null,
+                  ),
+                ),
+                ...controls,
+              ],
+            ),
+    );
+  }
+
+  Widget _sourceSite(
+    BuildContext context,
+    BdoWorkerNode node,
+    VoidCallback onTap, {
+    required bool selected,
+    Widget? trailing,
+  }) {
+    final p = context.mapChrome;
+    final radius = BorderRadius.circular(4);
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: InkWell(
+        key: ValueKey('recipe-worker-focus-${node.id}'),
+        onTap: onTap,
+        borderRadius: radius,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: selected ? p.accent.withValues(alpha: .15) : null,
+            borderRadius: radius,
+          ),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 42),
+            child: Row(
+              children: [
+                Container(
+                  width: 3,
+                  height: 22,
+                  margin: const EdgeInsetsDirectional.only(end: 3),
+                  decoration: BoxDecoration(
+                    color: selected ? p.accent : null,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+                BdoNodeTypeImage(
+                  sourceIconType:
+                      node.supportedSourceIconType ??
+                      bdoWorkerActivitySourceIconType(node.activity),
+                  size: 30,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    node.siteName,
+                    style: TextStyle(
+                      color: p.text,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                if (trailing != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 4, end: 6),
+                    child: trailing,
+                  ),
+              ],
+            ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _materialLine(BuildContext context, Widget label, Widget controls) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          if (constraints.maxWidth <
+              220 * MediaQuery.textScalerOf(context).scale(1)) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                label,
+                Align(alignment: Alignment.centerRight, child: controls),
+              ],
+            );
+          }
+          return Row(
+            children: [
+              Expanded(child: label),
+              controls,
+            ],
+          );
+        },
       );
-    },
-  );
+
+  Widget _nodeControls(
+    BuildContext context,
+    BdoWorkerRecipeDemand demand, {
+    BdoResourceDefinition? resource,
+    String? label,
+  }) {
+    final c = widget.controller, p = context.mapChrome;
+    final id = demand.id, r = resource?.id;
+    final name = label ?? resource?.name ?? demand.name;
+    final scope = r == null ? id : '$id/$r';
+    final selected = c.selected(id, resourceId: r),
+        available = c.available(id, resourceId: r);
+    final canAdd = c.canAdd(id, resourceId: r);
+    final grouped = demand.resourceUnits.length > 1;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        QuietIconButton(
+          key: ValueKey('recipe-workers-minus-$scope'),
+          tooltip: 'Remove $name node',
+          style: const ButtonStyle(
+            minimumSize: WidgetStatePropertyAll(Size(34, 42)),
+            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          ),
+          padding: EdgeInsets.zero,
+          onPressed: !_pendingBudget && c.canRemove(id, resourceId: r)
+              ? () => unawaited(c.adjust(id, add: false, resourceId: r))
+              : null,
+          icon: const Icon(Icons.remove, size: 20),
+        ),
+        _sourceLink(
+          demand,
+          resource,
+          Semantics(
+            label: '$selected of $available $name nodes selected',
+            excludeSemantics: true,
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minWidth:
+                    (grouped ? 36 : 26) *
+                    MediaQuery.textScalerOf(context).scale(1),
+              ),
+              child: Text.rich(
+                TextSpan(
+                  text: '$selected',
+                  children: [
+                    if (grouped)
+                      TextSpan(
+                        text: ' / $available',
+                        style: TextStyle(
+                          color: p.muted,
+                          fontSize: 14,
+                          fontWeight: FontWeight.normal,
+                        ),
+                      ),
+                  ],
+                ),
+                textAlign: TextAlign.center,
+                key: ValueKey('recipe-workers-count-$scope'),
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w600,
+                  color: p.text,
+                ),
+              ),
+            ),
+          ),
+          count: true,
+          label: label,
+          enabled: available > 0,
+        ),
+        GestureDetector(
+          onTap: !_pendingBudget && !c.busy && !canAdd && selected < available
+              ? () => _deny(id)
+              : null,
+          child: QuietIconButton(
+            key: ValueKey('recipe-workers-plus-$scope'),
+            tooltip: canAdd
+                ? 'Add $name node'
+                : selected == available
+                ? 'All available nodes selected'
+                : 'Not enough CP for another node',
+            style: const ButtonStyle(
+              minimumSize: WidgetStatePropertyAll(Size(34, 42)),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            padding: EdgeInsets.zero,
+            onPressed: !_pendingBudget && canAdd
+                ? () => unawaited(c.adjust(id, add: true, resourceId: r))
+                : null,
+            icon: const Icon(Icons.add, size: 20),
+          ),
+        ),
+      ],
+    );
+  }
 
   Widget _cpField(
     BuildContext context,
@@ -1306,7 +1724,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
     builder: (context, constraints) {
       final style = DefaultTextStyle.of(
         context,
-      ).style.copyWith(fontSize: 12, color: context.mapChrome.muted);
+      ).style.copyWith(fontSize: 14, color: context.mapChrome.muted);
       final measure = TextPainter(
         text: TextSpan(text: 'CP budget', style: style),
         textDirection: Directionality.of(context),
@@ -1329,20 +1747,10 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
               ),
             ),
           ),
-          const SizedBox(height: 6),
-          _frame(
-            context,
-            leadingWidth: null,
-            child: SizedBox(
-              key: ValueKey('recipe-workers-cp-field-$label'),
-              height: 38 * MediaQuery.textScalerOf(context).scale(1),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: value,
-                ),
-              ),
-            ),
+          SizedBox(
+            key: ValueKey('recipe-workers-cp-field-$label'),
+            height: 38 * MediaQuery.textScalerOf(context).scale(1),
+            child: Align(alignment: Alignment.centerLeft, child: value),
           ),
         ],
       );
@@ -1359,7 +1767,7 @@ class _RecipeWorkerPanelState extends State<RecipeWorkerPanel> {
       width: 52,
       constraints: const BoxConstraints(minHeight: 58),
       alignment: Alignment.center,
-      child: widget.artwork(name, 36),
+      child: widget.artwork(name, 44),
     );
   }
 }

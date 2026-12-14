@@ -1,4 +1,3 @@
-import 'package:bdo_map_core/src/widgets/resource_map_glass_pane.dart';
 import 'dart:io';
 import 'dart:convert';
 import 'dart:ui' as ui;
@@ -729,6 +728,58 @@ void resourceMapNavigationGlassTests({
     );
   }
 
+  testWidgets('mainland opens behind independent menu and tools glass', (
+    tester,
+  ) async {
+    const viewport = Size(1566, 944);
+    await open(tester, size: viewport, onUiOpacityChanged: (_) {});
+    final camera = tester
+        .widget<BdoMapCanvas>(find.byType(BdoMapCanvas))
+        .cameraController;
+    expect(camera.camera.zoom, closeTo(3.75, .001));
+    for (final name in ['Velia', 'Calpheon', 'Altinova']) {
+      final town = dataset.workerNodes.firstWhere((node) => node.name == name);
+      final point = camera.worldToScreen(town.location.mapPoint, viewport);
+      expect(point.dx, inInclusiveRange(650, 1480), reason: name);
+      expect(point.dy, inInclusiveRange(80, 500), reason: name);
+    }
+    final nav = find.byKey(const ValueKey('resource-map-navigation-glass'));
+    final tools = find.byKey(const ValueKey('resource-map-tools-glass'));
+    final slider = find.byKey(const ValueKey('resource-map-ui-opacity-slider'));
+    final start = tester.getRect(tools);
+    final track = tester.getRect(slider);
+    expect(start.top, greaterThan(tester.getRect(nav).bottom));
+    expect(start.left, tester.getRect(nav).left + 12);
+    expect(start.right, tester.getRect(nav).right - 12);
+    expect(start.bottom, viewport.height - 12);
+    expect(tester.widget<ResourceMapGlassPane>(tools).docked, isFalse);
+    final disclosure = find.byKey(
+      const ValueKey('resource-map-home-more-tools'),
+    );
+    expect(
+      tester.getRect(disclosure).top - start.top,
+      inInclusiveRange(12, 20),
+    );
+    final readingPlane = find.descendant(
+      of: tools,
+      matching: find.byType(ResourceMapReadingPlane),
+    );
+    expect(tester.getRect(readingPlane).top, start.top + 12);
+    expect(start.contains(track.center), isTrue);
+    await tap(tester, 'resource-map-home-more-tools');
+    expect(tester.getRect(tools).top, lessThan(start.top));
+    expect(tester.getRect(tools).bottom, start.bottom);
+    expect(tester.getRect(slider), track);
+    expect(find.text('Your setup').hitTestable(), findsOneWidget);
+    expect(camera.camera.zoom, closeTo(3.75, .001));
+    await tap(tester, 'resource-map-full-world');
+    expect(camera.camera.zoom, lessThan(3));
+    final visible = camera.visibleWorldBounds(viewport);
+    final world = BdoTileSource.workermanCommunity.worldBounds;
+    expect(visible.width, greaterThanOrEqualTo(world.width));
+    expect(visible.height, greaterThanOrEqualTo(world.height));
+  });
+
   testWidgets('one search-first home leads directly into tasks', (
     tester,
   ) async {
@@ -969,7 +1020,7 @@ void resourceMapNavigationGlassTests({
       );
       await tap(tester, 'resource-map-search-result-workerNode-${node.id}');
       final inspector = tester.getRect(find.byType(ResourceMapJourneySurface));
-      expect(inspector.left, greaterThan(railBounds.right + 250));
+      expect(inspector.left, railBounds.right + 16);
       expect(inspector.right, lessThanOrEqualTo(1112));
       expect(
         find.byKey(const ValueKey('resource-map-full-world')).hitTestable(),

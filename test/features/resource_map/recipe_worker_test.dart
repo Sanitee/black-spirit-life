@@ -58,6 +58,46 @@ void main() {
     expect(plan.remaining, 0);
     expect(allocator.add(plan), isNull);
   });
+  test('fixed and interchangeable slots share each physical output once', () {
+    final map = workerMap();
+    final demands = RecipeWorkerCatalog.workerDemands([
+      const RecipeWorkerLeaf('A', 1, 1, false, false),
+      const RecipeWorkerLeaf(
+        'A',
+        2,
+        1,
+        false,
+        false,
+        alternativeUnits: {'B': 0.5},
+      ),
+    ], map);
+    final fixed = demands.singleWhere((d) => d.resourceUnits.length == 1);
+    final interchangeable = demands.singleWhere(
+      (d) => d.resourceUnits.length == 2,
+    );
+    expect(fixed.resourceUnits, {'A': 1});
+    expect(interchangeable.resourceUnits, {'A': 1, 'B': 0.5});
+    final allocator = BdoRecipeWorkerAllocator(
+      data: map,
+      economics: workerEconomics(),
+      demands: demands,
+    );
+    final single = BdoRecipeWorkerAllocator(
+      data: map,
+      economics: workerEconomics(),
+      demands: [fixed],
+    );
+    final a = allocator.rates['A0']!;
+    expect(
+      a[fixed.id]! + a[interchangeable.id]!,
+      closeTo(single.rates['A0']![fixed.id]!, 1e-12),
+    );
+    expect(allocator.rates['B0'], isNot(contains(fixed.id)));
+    expect(
+      allocator.rates['B0']![interchangeable.id],
+      closeTo(single.rates['A0']![fixed.id]! * 0.5, 1e-12),
+    );
+  });
   test('slow B nodes receive more slots despite smaller recipe demand', () {
     final allocator = BdoRecipeWorkerAllocator(
       data: workerMap(),

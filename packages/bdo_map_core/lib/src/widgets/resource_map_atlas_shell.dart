@@ -218,6 +218,75 @@ class ResourceMapAtlasNavigator extends StatelessWidget {
   }
 }
 
+/// Keep one live surface during a quick close/reopen, including its focus and
+/// scroll controllers. Clip the sliding glass at the edge of the fixed rail.
+class ResourceMapTaskDrawer extends StatefulWidget {
+  const ResourceMapTaskDrawer({required this.child, super.key});
+
+  final Widget? child;
+
+  @override
+  State<ResourceMapTaskDrawer> createState() => _ResourceMapTaskDrawerState();
+}
+
+class _ResourceMapTaskDrawerState extends State<ResourceMapTaskDrawer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _slide;
+
+  @override
+  void initState() {
+    super.initState();
+    _slide = AnimationController(
+      vsync: this,
+      value: widget.child == null ? 0 : 1,
+      duration: ResourceMapAtlasMotion.settle,
+      reverseDuration: ResourceMapAtlasMotion.enter,
+    );
+  }
+
+  late final _offset = Tween<Offset>(
+    begin: const Offset(-1, 0),
+    end: Offset.zero,
+  ).chain(CurveTween(curve: Curves.easeInOutCubic)).animate(_slide);
+  Widget? _outgoing;
+
+  @override
+  void didUpdateWidget(ResourceMapTaskDrawer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.child == null) == (widget.child == null)) return;
+    if (widget.child == null) {
+      _outgoing = oldWidget.child;
+      _slide.reverse().then((_) {
+        if (mounted && widget.child == null) setState(() => _outgoing = null);
+      });
+    } else {
+      _outgoing = null;
+      _slide.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _slide.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final content = widget.child ?? _outgoing;
+    if (content == null) return const SizedBox.shrink();
+    return ClipRect(
+      child: IgnorePointer(
+        ignoring: widget.child == null,
+        child: ExcludeFocus(
+          excluding: widget.child == null,
+          child: SlideTransition(position: _offset, child: content),
+        ),
+      ),
+    );
+  }
+}
+
 /// A single place for discovery, results and the current task. Navigation
 /// changes the content, rather than adding another floating menu to the map.
 class ResourceMapJourneySurface extends StatelessWidget {
@@ -230,8 +299,14 @@ class ResourceMapJourneySurface extends StatelessWidget {
     this.onHome,
     this.onSearch,
     this.onMinimize,
+    this.onWorkerSettings,
+    this.headerAction,
+    this.pageKey,
+    this.pageWidth,
+    this.returning = false,
     this.unframed = false,
     this.framedBody = true,
+    this.sidebarFade = false,
     super.key,
   });
 
@@ -243,8 +318,14 @@ class ResourceMapJourneySurface extends StatelessWidget {
   final VoidCallback? onHome;
   final VoidCallback? onSearch;
   final VoidCallback? onMinimize;
+  final VoidCallback? onWorkerSettings;
+  final Widget? headerAction;
+  final Key? pageKey;
+  final double? pageWidth;
+  final bool returning;
   final bool unframed;
   final bool framedBody;
+  final bool sidebarFade;
 
   static double headerHeight(BuildContext context) => math.max(
     44,
@@ -310,6 +391,14 @@ class ResourceMapJourneySurface extends StatelessWidget {
                         ),
                   ),
                 ),
+                ?headerAction,
+                if (onWorkerSettings != null)
+                  _AtlasCompactButton(
+                    key: const ValueKey('resource-map-worker-settings'),
+                    tooltip: 'Worker settings',
+                    onPressed: onWorkerSettings!,
+                    icon: Icons.settings_outlined,
+                  ),
                 if (onSearch != null)
                   _AtlasCompactButton(
                     key: const ValueKey('resource-map-search-button'),
@@ -372,9 +461,36 @@ class ResourceMapJourneySurface extends StatelessWidget {
         ),
       ],
     );
-    return framedBody
-        ? ResourceMapGlassPane(radius: chrome.surfaceRadius, child: panel)
-        : panel;
+    if (!framedBody) return panel;
+    // Keep the backdrop stable and animate only the new page. Retaining two
+    // old/new pages would mount the same focus and scroll controllers twice.
+    final duration = ResourceMapAtlasMotion.resolve(
+      context,
+      ResourceMapAtlasMotion.enter,
+    );
+    final page = SizedBox(width: pageWidth, child: panel);
+    return ResourceMapGlassPane(
+      radius: chrome.surfaceRadius,
+      sidebarFade: sidebarFade,
+      child: pageKey == null || duration == Duration.zero
+          ? KeyedSubtree(key: pageKey, child: page)
+          : AnimatedSize(
+              alignment: Alignment.topLeft,
+              duration: duration,
+              curve: ResourceMapAtlasMotion.curve,
+              child: TweenAnimationBuilder<double>(
+                key: pageKey,
+                duration: duration,
+                curve: ResourceMapAtlasMotion.curve,
+                tween: Tween(begin: 0.0, end: 1.0),
+                child: page,
+                builder: (context, progress, child) => Transform.translate(
+                  offset: Offset((returning ? -32 : 32) * (1 - progress), 0),
+                  child: Opacity(opacity: progress, child: child),
+                ),
+              ),
+            ),
+    );
   }
 }
 
