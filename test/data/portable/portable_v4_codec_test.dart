@@ -15,6 +15,32 @@ const _iconDataUri = 'data:image/png;base64,AA==';
 void main() {
   const codec = PortableV4Codec();
 
+  test('utensil seconds transfer with settings only', () {
+    final base = buildStateFixture();
+    final source = base.copyWith(
+      afkWeightProfile: base.afkWeightProfile.copyWith(
+        alchemySeconds: 1.1,
+        cookingSeconds: 2.45,
+      ),
+    );
+    final settings = codec.export(
+      source,
+      scopes: const PortableScopes(settings: true),
+    );
+    expect(
+      codec.import(base, settings).state.afkWeightProfile.toJson(),
+      source.afkWeightProfile.copyWith(extensions: const {}).toJson(),
+    );
+    final plans = codec.export(
+      source,
+      scopes: const PortableScopes(plans: true),
+    );
+    expect(
+      codec.import(base, plans).state.afkWeightProfile.toJson(),
+      base.afkWeightProfile.toJson(),
+    );
+  });
+
   test('loading spirit travels with settings and only with settings', () {
     final smoke = buildStateFixture();
     final blossom = smoke.copyWith(

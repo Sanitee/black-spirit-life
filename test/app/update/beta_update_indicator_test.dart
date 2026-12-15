@@ -5,6 +5,7 @@ import 'package:bdo_craft_planner_flutter/app/update/beta_update_indicator.dart'
 import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/standard/standard_spec.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -17,161 +18,96 @@ void main() {
     expect(find.byKey(BetaUpdateIndicator.buttonKey), findsNothing);
   });
 
-  testWidgets('shows the tight title-bar update control', (tester) async {
+  testWidgets('sidebar offer is keyboard and semantics actionable', (
+    tester,
+  ) async {
     final semantics = tester.ensureSemantics();
     final fixture = _Fixture();
-    var updateCalls = 0;
     addTearDown(fixture.dispose);
-
-    await tester.pumpWidget(
-      _host(fixture.controller, onUpdateNow: () async => updateCalls += 1),
-    );
-    fixture.emit(
-      const BetaUpdateSnapshot(
-        phase: BetaUpdatePhase.available,
-        currentVersion: '0.1.0-beta.5',
-        targetVersion: '0.1.0-beta.6',
-        sizeBytes: 2610822,
-        fullSizeBytes: 66854193,
-        deltaCount: 1,
-      ),
-    );
-    await tester.pump();
-
-    expect(find.text('Update'), findsOneWidget);
-    expect(
-      tester.getSize(find.byKey(BetaUpdateIndicator.buttonKey)),
-      const Size(BetaUpdateIndicator.expandedWidth, 36),
-    );
-    expect(
-      find.bySemanticsLabel(
-        'Update to version 0.1.0-beta.6 · 2.5 MB patch · '
-        'Installs and restarts automatically',
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(BetaUpdateIndicator.petalRainKey), findsNothing);
-    expect(find.byKey(BetaUpdateIndicator.savingsKey), findsNothing);
-    expect(find.byKey(BetaUpdateIndicator.arrowKey), findsNothing);
-
-    await tester.tap(find.byKey(BetaUpdateIndicator.buttonKey));
-    await tester.pump();
-    expect(updateCalls, 1);
-    semantics.dispose();
-  });
-
-  testWidgets('breathes slowly while an update is available', (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-
-    await tester.pumpWidget(_host(fixture.controller));
-    fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.available));
-    await tester.pump();
-
-    final paintFinder = find.descendant(
-      of: find.byKey(BetaUpdateIndicator.availableContentKey),
-      matching: find.byType(CustomPaint),
-    );
-    final before = tester.widgetList<CustomPaint>(paintFinder).first.painter;
-    await tester.pump(const Duration(milliseconds: 1300));
-    final after = tester.widgetList<CustomPaint>(paintFinder).first.painter;
-
-    expect(after, isNot(same(before)));
-  });
-
-  testWidgets('reduced motion keeps the glow still', (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-
-    await tester.pumpWidget(_host(fixture.controller, disableAnimations: true));
-    fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.available));
-    await tester.pump();
-
-    final paintFinder = find.descendant(
-      of: find.byKey(BetaUpdateIndicator.availableContentKey),
-      matching: find.byType(CustomPaint),
-    );
-    final before = tester.widgetList<CustomPaint>(paintFinder).first.painter;
-    await tester.pump(const Duration(milliseconds: 2600));
-    final after = tester.widgetList<CustomPaint>(paintFinder).first.painter;
-
-    expect(after, same(before));
-  });
-
-  testWidgets('uses an icon-only compact control on narrow layouts', (
-    tester,
-  ) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-
-    await tester.pumpWidget(_host(fixture.controller, width: 360));
-    fixture.emit(
-      const BetaUpdateSnapshot(
-        phase: BetaUpdatePhase.available,
-        targetVersion: '0.1.0-beta.6',
-      ),
-    );
-    await tester.pump();
-
-    expect(tester.takeException(), isNull);
-    expect(find.text('Update'), findsNothing);
-    expect(
-      tester.getSize(find.byKey(BetaUpdateIndicator.buttonKey)),
-      const Size(BetaUpdateIndicator.compactWidth, 36),
-    );
-    expect(find.byKey(BetaUpdateIndicator.iconKey), findsOneWidget);
-  });
-
-  testWidgets('hidden ticker mode pauses breathing and resumes when visible', (
-    tester,
-  ) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-    await tester.pumpWidget(_host(fixture.controller));
-    fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.available));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 600));
-    await tester.pumpWidget(_host(fixture.controller, tickerEnabled: false));
-    final paints = find.descendant(
-      of: find.byKey(BetaUpdateIndicator.availableContentKey),
-      matching: find.byType(CustomPaint),
-    );
-    final paused = tester.widgetList<CustomPaint>(paints).first.painter;
-    await tester.pump(const Duration(seconds: 3));
-    expect(tester.widgetList<CustomPaint>(paints).first.painter, same(paused));
-    await tester.pumpWidget(_host(fixture.controller, tickerEnabled: true));
-    final resumed = tester.widgetList<CustomPaint>(paints).first.painter;
-    await tester.pump(const Duration(milliseconds: 2288));
-    expect(
-      tester.widgetList<CustomPaint>(paints).first.painter,
-      isNot(same(resumed)),
-    );
-    fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.upToDate));
-    await tester.pumpAndSettle();
-    expect(find.byKey(BetaUpdateIndicator.buttonKey), findsNothing);
-    await tester.pumpWidget(const SizedBox.shrink());
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('uses compact mode at enlarged text scale', (tester) async {
-    final fixture = _Fixture();
-    addTearDown(fixture.dispose);
-
+    var calls = 0;
     await tester.pumpWidget(
       _host(
         fixture.controller,
-        width: 900,
-        textScaler: const TextScaler.linear(1.5),
+        onUpdateNow: () async {
+          calls++;
+        },
+      ),
+    );
+    fixture.emit(
+      const BetaUpdateSnapshot(
+        phase: BetaUpdatePhase.available,
+        targetVersion: '1.2.3',
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Update available'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Version 1.2.3.*restarts automatically')),
+      findsOneWidget,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(calls, 1);
+    semantics.dispose();
+  });
+
+  testWidgets(
+    'the same loop continues across progress and honors reduced motion and offstage',
+    (tester) async {
+      final fixture = _Fixture();
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(_host(fixture.controller));
+      fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.available));
+      await tester.pump();
+      final art = find.byKey(BetaUpdateIndicator.iconKey);
+      final element = tester.element(art);
+      String asset() =>
+          (tester.widget<Image>(art).image as AssetImage).assetName;
+      expect(asset(), BetaUpdateIndicator.loop);
+      fixture.emit(
+        const BetaUpdateSnapshot(
+          phase: BetaUpdatePhase.downloading,
+          preparing: true,
+        ),
+      );
+      await tester.pump();
+      expect(identical(element, tester.element(art)), isTrue);
+      expect(asset(), BetaUpdateIndicator.loop);
+      expect(find.text('Preparing update'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      for (final reduced in [true, false]) {
+        await tester.pumpWidget(
+          _host(
+            fixture.controller,
+            disableAnimations: reduced,
+            tickerEnabled: reduced,
+          ),
+        );
+        expect(asset(), BetaUpdateIndicator.still);
+      }
+      await tester.pumpWidget(_host(fixture.controller));
+      expect(asset(), BetaUpdateIndicator.loop);
+    },
+  );
+
+  testWidgets('short bay keeps a readable action at large text sizes', (
+    tester,
+  ) async {
+    final fixture = _Fixture();
+    addTearDown(fixture.dispose);
+    await tester.pumpWidget(
+      _host(
+        fixture.controller,
+        height: 48,
+        textScaler: const TextScaler.linear(1.8),
       ),
     );
     fixture.emit(const BetaUpdateSnapshot(phase: BetaUpdatePhase.available));
     await tester.pump();
-
+    expect(find.text('Update now'), findsOneWidget);
+    expect(find.byKey(BetaUpdateIndicator.iconKey), findsNothing);
     expect(tester.takeException(), isNull);
-    expect(
-      tester.getSize(find.byKey(BetaUpdateIndicator.buttonKey)),
-      const Size(BetaUpdateIndicator.compactWidth, 36),
-    );
   });
 
   testWidgets('shows progress without accepting another click', (tester) async {
@@ -185,13 +121,21 @@ void main() {
     fixture.emit(
       const BetaUpdateSnapshot(
         phase: BetaUpdatePhase.downloading,
-        progress: .42,
+        progress: .70,
+        sizeBytes: 12000000,
+        downloadedBytes: 5000000,
         targetVersion: '0.1.0-beta.6',
       ),
     );
     await tester.pump();
 
-    expect(find.text('42%'), findsOneWidget);
+    expect(find.text('5.0 / 12.0 MB'), findsOneWidget);
+    expect(
+      tester
+          .widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator))
+          .value,
+      5 / 12,
+    );
     expect(find.byKey(BetaUpdateIndicator.progressKey), findsOneWidget);
     expect(
       tester.widget<InkWell>(find.byKey(BetaUpdateIndicator.buttonKey)).onTap,
@@ -217,7 +161,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Restart'), findsOneWidget);
+    expect(find.text('Ready to restart'), findsOneWidget);
     await tester.tap(find.byKey(BetaUpdateIndicator.buttonKey));
     await tester.pump();
     expect(updateCalls, 1);
@@ -229,7 +173,7 @@ void main() {
       ),
     );
     await tester.pump();
-    expect(find.text('Updating'), findsOneWidget);
+    expect(find.text('Restarting'), findsOneWidget);
     expect(
       tester.widget<InkWell>(find.byKey(BetaUpdateIndicator.buttonKey)).onTap,
       isNull,
@@ -276,7 +220,8 @@ Widget _host(
   BetaUpdateController controller, {
   bool disableAnimations = false,
   bool tickerEnabled = true,
-  double width = 900,
+  double width = 202,
+  double height = 340,
   TextScaler textScaler = TextScaler.noScaling,
   Future<void> Function()? onUpdateNow,
 }) {
@@ -296,9 +241,13 @@ Widget _host(
             alignment: Alignment.topRight,
             child: TickerMode(
               enabled: tickerEnabled,
-              child: BetaUpdateIndicator(
-                controller: controller,
-                onUpdateNow: onUpdateNow ?? () async {},
+              child: SizedBox(
+                width: width,
+                height: height,
+                child: BetaUpdateIndicator(
+                  controller: controller,
+                  onUpdateNow: onUpdateNow ?? () async {},
+                ),
               ),
             ),
           ),

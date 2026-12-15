@@ -661,6 +661,8 @@ AfkWeightProfile _portableAfkWeightProfile(Object? value, String path) {
     'currentCarriedWeightLt',
     'safetyBufferLt',
     'featheryStepsLevel',
+    'cookingSeconds',
+    'alchemySeconds',
   }, path);
   final featheryStepsLevel = _portableNonnegativeInteger(
     _caseRequiredValue(source, 'featheryStepsLevel', path),
@@ -686,6 +688,14 @@ AfkWeightProfile _portableAfkWeightProfile(Object? value, String path) {
       '$path.safetyBufferLt',
     ),
     featheryStepsLevel: featheryStepsLevel,
+    alchemySeconds: _portableNonnegativeNumber(
+      _caseValueOptional(source, 'alchemySeconds') ?? 0,
+      '$path.alchemySeconds',
+    ),
+    cookingSeconds: _portableNonnegativeNumber(
+      _caseValueOptional(source, 'cookingSeconds') ?? 0,
+      '$path.cookingSeconds',
+    ),
   );
 }
 

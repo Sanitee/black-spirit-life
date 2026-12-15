@@ -8,17 +8,61 @@ import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dar
 import 'package:bdo_craft_planner_flutter/features/planner/planner_keys.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_quantity_layout.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_shared.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/processing_method_label.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_switch_controls.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/native_preview_fonts.dart';
 import 'planner_review_projection_test.dart' as fixture;
 
 void main() {
-  setUpAll(loadNativePreviewFonts);
+  setUpAll(() async {
+    await loadNativePreviewFonts();
+    await (FontLoader(
+      'BSLProcessing',
+    )..addFont(rootBundle.load('assets/fonts/processing.otf'))).load();
+  });
+  test('processing menu glyphs are distinct and scoped to menu methods', () {
+    const menu = [
+      'Shaking',
+      'Grinding',
+      'Chopping',
+      'Drying',
+      'Filtering',
+      'Heating',
+      'Repair',
+      'Simple Alchemy',
+      'Simple Cooking',
+      'Imperial Cooking',
+      'Imperial Alchemy',
+      'Guild Processing',
+      'Manufacture',
+    ];
+    expect(
+      menu.map((method) => ProcessingMethodLabel.iconFor(method)?.codePoint),
+      List.generate(menu.length, (index) => 0xe001 + index),
+    );
+    expect(
+      ProcessingMethodLabel.iconFor('Thinning'),
+      ProcessingMethodLabel.iconFor('Filtering'),
+    );
+    expect(
+      ProcessingMethodLabel.iconFor('simple_alchemy'),
+      ProcessingMethodLabel.iconFor('Simple Alchemy'),
+    );
+    for (final other in [
+      'Cooking',
+      'Residence Alchemy',
+      'NPC Exchange',
+      'Other',
+    ]) {
+      expect(ProcessingMethodLabel.iconFor(other), isNull);
+    }
+  });
   final catalog = const BundledCatalogParser().parse(
     File('assets/data/app-data.json').readAsStringSync(),
   );
@@ -29,7 +73,11 @@ void main() {
       (600.0, 2.0),
       (460.0, 2.0),
     ]) {
-      for (final target in ['Berserk Draught', 'Seafood Cron Meal']) {
+      for (final target in [
+        'Berserk Draught',
+        'Seafood Cron Meal',
+        'Crystal Extraction Tool',
+      ]) {
         testWidgets('compact queue $target ${theme.id} $view', (tester) async {
           tester.view.physicalSize = const Size(1200, 1600);
           tester.view.devicePixelRatio = 1;
@@ -124,8 +172,19 @@ void main() {
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
           final title = find.text(target).first;
-          final method = find.text(
-            target == 'Berserk Draught' ? 'Simple Alchemy' : 'Simple Cooking',
+          final label = target == 'Seafood Cron Meal'
+              ? 'Simple Cooking'
+              : 'Simple Alchemy';
+          final method = find.text(label);
+          final glyph = find.byIcon(ProcessingMethodLabel.iconFor(label)!);
+          expect(glyph, findsOneWidget);
+          expect(
+            tester.getRect(glyph).right,
+            lessThan(tester.getRect(method).left),
+          );
+          expect(
+            tester.getRect(glyph).center.dy,
+            closeTo(tester.getRect(method).center.dy, 1),
           );
           final batch = find.text('Batch');
           expect(batch, findsOneWidget);

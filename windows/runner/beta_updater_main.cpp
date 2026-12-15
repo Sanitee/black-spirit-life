@@ -6,7 +6,13 @@
 
 #include "../shared/beta_maintenance_gate.h"
 
+#include "download_meter.h"
+
 #include <algorithm>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
+#include <chrono>
 #include <array>
 #include <cstdint>
 #include <fstream>
@@ -56,6 +62,8 @@ struct Snapshot {
   std::uint64_t full_size_bytes = 0;
   std::uint32_t delta_count = 0;
   double progress = 0;
+  std::uint64_t downloaded_bytes = 0;
+  bool preparing = false;
   std::string message;
 };
 
@@ -154,6 +162,8 @@ void Emit(const Snapshot &snapshot) {
        << ",\"downloadSizeBytes\":" << snapshot.download_size_bytes
        << ",\"fullSizeBytes\":" << snapshot.full_size_bytes
        << ",\"deltaCount\":" << snapshot.delta_count
+       << ",\"downloadedBytes\":" << snapshot.downloaded_bytes
+       << ",\"preparing\":" << (snapshot.preparing ? "true" : "false")
        << ",\"progress\":" << snapshot.progress << ",\"message\":\""
        << JsonEscape(snapshot.message) << "\"}\n";
   WriteStdout(json.str());
@@ -497,15 +507,74 @@ bool ValidateUpdate(const Request &request, const vpkc_update_info_t *update,
   return true;
 }
 
-void DownloadProgress(void *user_data, std::size_t progress) {
-  auto *snapshot = static_cast<Snapshot *>(user_data);
-  if (snapshot == nullptr)
-    return;
-  snapshot->status = "downloading";
-  snapshot->progress = std::min<std::size_t>(100, progress) / 100.0;
-  snapshot->message = "Downloading the Black Spirit Life update.";
-  Emit(*snapshot);
-}
+// Keep transfer sampling separate from the SDK callback, which is silent
+// while an individual delta downloads. Only this object emits in-flight state.
+class TransferReporter {
+ public:
+  TransferReporter(const std::wstring &directory, const vpkc_update_info_t *update,
+                   Snapshot &snapshot)
+      : snapshot_(snapshot), meter_(MakeMeter(directory, update)) {}
+
+  static void Progress(void *context, std::size_t progress) {
+    auto &reporter = *static_cast<TransferReporter *>(context);
+    std::lock_guard<std::mutex> guard(reporter.lock_);
+    reporter.meter_.Callback(progress);
+    reporter.snapshot_.progress = std::min<std::size_t>(progress, 100) / 100.0;
+    reporter.Publish(true);
+  }
+
+  bool Download(vpkc_update_manager_t *manager, vpkc_update_info_t *update) {
+    std::thread observer([this]() {
+      std::unique_lock<std::mutex> guard(lock_);
+      while (!wake_.wait_for(guard, std::chrono::milliseconds(125),
+                             [this] { return done_; })) Publish(false);
+    });
+    const bool success = vpkc_download_updates(manager, update, Progress, this);
+    {
+      std::lock_guard<std::mutex> guard(lock_);
+      done_ = true;
+    }
+    wake_.notify_one();
+    observer.join();
+    return success;
+  }
+
+ private:
+  static bsl::updates::DownloadMeter MakeMeter(const std::wstring &directory,
+                                              const vpkc_update_info_t *update) {
+    const auto packages = std::filesystem::path(directory).parent_path() / L"packages";
+    const auto *full = update->TargetFullRelease;
+    std::vector<bsl::updates::PackageFile> patches;
+    if (update->BaseRelease) {
+      for (std::size_t i = 0; i < update->DeltasToTargetCount; ++i) {
+        const auto *delta = update->DeltasToTarget[i];
+        if (delta) patches.emplace_back(packages, delta->FileName, delta->Size);
+      }
+    }
+    return {{packages, full->FileName, full->Size}, std::move(patches)};
+  }
+
+  void Publish(bool force) {
+    meter_.Sample();
+    const auto old_count = snapshot_.delta_count;
+    if (meter_.full_transfer) {
+      snapshot_.delta_count = 0;
+      snapshot_.download_size_bytes = snapshot_.full_size_bytes;
+    }
+    if (!force && snapshot_.downloaded_bytes == meter_.received &&
+        snapshot_.preparing == meter_.preparing && old_count == snapshot_.delta_count) return;
+    snapshot_.downloaded_bytes = meter_.received;
+    snapshot_.preparing = meter_.preparing;
+    snapshot_.message = meter_.preparing ? "Preparing update." : "Downloading update.";
+    Emit(snapshot_);
+  }
+
+  Snapshot &snapshot_;
+  bsl::updates::DownloadMeter meter_;
+  std::mutex lock_;
+  std::condition_variable wake_;
+  bool done_ = false;
+};
 
 int Run(const Request &request) {
   vpkc_set_logger(VelopackLog, nullptr);
@@ -663,13 +732,16 @@ int Run(const Request &request) {
   snapshot.status = "downloading";
   snapshot.message = "Downloading the Black Spirit Life update.";
   Emit(snapshot);
-  if (!vpkc_download_updates(manager, update, DownloadProgress, &snapshot)) {
+  TransferReporter transfer(executable_directory, update, snapshot);
+  if (!transfer.Download(manager, update)) {
     snapshot.status = FailureStatus(request.source);
     snapshot.message = LastVelopackError();
     Emit(snapshot);
     return 0;
   }
   snapshot.status = "ready";
+  snapshot.preparing = false;
+  snapshot.downloaded_bytes = snapshot.download_size_bytes;
   snapshot.progress = 1;
   snapshot.message = "The update is ready to install.";
   Emit(snapshot);

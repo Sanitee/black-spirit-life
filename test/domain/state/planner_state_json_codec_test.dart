@@ -13,6 +13,23 @@ import 'state_test_fixture.dart';
 void main() {
   const codec = PlannerStateJsonCodec();
 
+  test('utensil times survive weight edits and old saves start unset', () {
+    final original = buildStateFixture();
+    final initial = codec.decode(codec.encode(original)).afkWeightProfile;
+    expect(initial.toJson(), isNot(contains('cookingSeconds')));
+    expect(initial.cookingSeconds, 0);
+    expect(initial.alchemySeconds, 0);
+    final edited = original.copyWith(
+      afkWeightProfile: initial
+          .copyWith(cookingSeconds: 1.25, alchemySeconds: 3.5)
+          .copyWith(safetyBufferLt: 12),
+    );
+    final profile = codec.decode(codec.encode(edited)).afkWeightProfile;
+    expect(profile.cookingSeconds, 1.25);
+    expect(profile.alchemySeconds, 3.5);
+    expect(profile.safetyBufferLt, 12);
+  });
+
   test(
     'loading spirit survives reload and defaults for missing or unknown names',
     () {

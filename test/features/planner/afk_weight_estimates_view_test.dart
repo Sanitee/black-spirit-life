@@ -62,6 +62,10 @@ void main() {
         expect(find.text('Estimated batch'), findsOneWidget);
         expect(find.text('Expected finish'), findsNothing);
         expect(find.text('Keep free'), findsNothing);
+        expect(
+          find.byKey(const ValueKey('profile-vector-icon:hourglass')),
+          mode == CraftMode.processing ? findsNothing : findsOneWidget,
+        );
         if (mode == CraftMode.processing) {
           expect(value(tester, 'planner-afk-safe-attempts'), '×19.291');
         }
@@ -100,6 +104,125 @@ void main() {
         await controller.dispose();
       },
     );
+  }
+
+  testWidgets('a timer uses the active batch without completing crafts', (
+    tester,
+  ) async {
+    final controller = await pumpPlan(
+      tester,
+      mode: CraftMode.alchemy,
+      alchemySeconds: 0,
+    );
+    final inventory = controller.active.state.value.inventory;
+    const durationKey = 'afk-batch-duration';
+    final hourglass = find.byKey(
+      const ValueKey('profile-vector-icon:hourglass'),
+    );
+    expect(find.byKey(const ValueKey(durationKey)), findsNothing);
+    expect(hourglass, findsNothing);
+    controller.setUtensilSeconds(CraftMode.alchemy, 1.5);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('utensil-seconds:alchemy')), findsNothing);
+    final needed = value(tester, durationKey)!;
+    final crafts = int.parse(
+      value(tester, 'planner-afk-needed-attempts')!.substring(1),
+    );
+    expect(needed, '${(crafts * 1.5).round()}s');
+    Future<void> tapControl(Finder control) async {
+      await tester.tap(control);
+      await tester.pump();
+    }
+
+    expect(find.byIcon(Icons.replay_rounded), findsNothing);
+    await tapControl(hourglass);
+    await tester.pump(const Duration(seconds: 2));
+    await tapControl(find.byIcon(Icons.pause_rounded));
+    final paused = value(tester, durationKey);
+    expect(paused, '${(crafts * 1.5).round() - 2}s');
+    await tester.pump(const Duration(seconds: 5));
+    expect(value(tester, durationKey), paused);
+    await tapControl(find.byIcon(Icons.play_arrow_rounded));
+    await tester.pump(const Duration(minutes: 1));
+    expect(value(tester, durationKey), '0s');
+    await tapControl(find.byIcon(Icons.replay_rounded));
+    expect(value(tester, durationKey), needed);
+    await tapControl(find.byKey(const ValueKey(durationKey)));
+    await tester.tap(find.byKey(const ValueKey('planner-afk-mode-maximum')));
+    await tester.pumpAndSettle();
+    expect(value(tester, durationKey), isNot(needed));
+    expect(hourglass, findsOneWidget);
+    expect(find.byIcon(Icons.pause_rounded), findsNothing);
+    expect(controller.active.state.value.inventory, inventory);
+    controller.setUtensilSeconds(CraftMode.alchemy, 0);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey(durationKey)), findsNothing);
+    await controller.dispose();
+  });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('Beer times mass cooks and aligns both numbers at ${scale}x', (
+      tester,
+    ) async {
+      final controller = await pumpPlan(
+        tester,
+        mode: CraftMode.cooking,
+        cookingMastery: 2000,
+        scale: scale,
+      );
+      expect(controller.active.state.value.target, 'Beer');
+      final step = controller.active.plan.value.steps.singleWhere(
+        (s) => s.name == 'Beer',
+      );
+      final crafts = step.count.toInt();
+      expect(crafts, greaterThanOrEqualTo(10));
+      expect(step.produced, greaterThan(crafts));
+      expect(value(tester, 'planner-afk-needed-attempts'), '×$crafts');
+      // At 2000 mastery every full group of ten consumes one action.
+      final actions = crafts ~/ 10 + crafts % 10;
+      expect(
+        value(tester, 'afk-batch-duration'),
+        '${(actions * 1.2).round()}s',
+      );
+      for (final mode in ['needed', 'maximum']) {
+        if (mode == 'maximum') {
+          await tester.tap(
+            find.byKey(const ValueKey('planner-afk-mode-maximum')),
+          );
+          await tester.pumpAndSettle();
+        }
+        final count = find.byKey(
+          ValueKey(
+            mode == 'needed'
+                ? 'planner-afk-needed-attempts'
+                : 'planner-afk-safe-attempts',
+          ),
+        );
+        final time = find.byKey(const ValueKey('afk-batch-duration'));
+        final icon = find.byKey(
+          const ValueKey('profile-vector-icon:hourglass'),
+        );
+        double baseline(Finder finder) {
+          final box = tester.renderObject<RenderBox>(finder);
+          return tester.getTopLeft(finder).dy +
+              box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+        }
+
+        expect(baseline(time), closeTo(baseline(count), .5));
+        expect(
+          tester.getCenter(icon).dy,
+          closeTo(tester.getCenter(count).dy, 1),
+        );
+        expect(
+          tester.getRect(count).right,
+          lessThan(tester.getRect(icon).left),
+        );
+        expect(tester.getRect(icon).right, lessThan(tester.getRect(time).left));
+        await capture(tester, 'beer-$scale-$mode');
+      }
+      expect(tester.takeException(), isNull);
+      await controller.dispose();
+    });
   }
 
   testWidgets(
@@ -314,6 +437,8 @@ Future<PlannerApplicationController> pumpPlan(
   Size size = const Size(1500, 940),
   double scale = 1,
   ThemeSpec? theme,
+  int cookingMastery = 1900,
+  double alchemySeconds = 1.5,
 }) async {
   await setPlannerTestSize(tester, size);
   final spec = theme ?? SakuraNightGardenSpec.theme;
@@ -321,7 +446,7 @@ Future<PlannerApplicationController> pumpPlan(
     target: target,
     want: 100,
     bonusTarget: '',
-    cookingMastery: 1900,
+    cookingMastery: cookingMastery,
     alchemyMastery: 1900,
     processingMastery: 1767,
     useMassProcessing: false,
@@ -342,6 +467,8 @@ Future<PlannerApplicationController> pumpPlan(
       showDeleteTools: false,
       afkWeightProfile: AfkWeightProfile(
         maximumWeightLt: 4024,
+        cookingSeconds: 1.2,
+        alchemySeconds: alchemySeconds,
         currentCarriedWeightLt: 107.1,
         safetyBufferLt: 100,
         featheryStepsLevel: 5,

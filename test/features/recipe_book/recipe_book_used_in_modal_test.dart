@@ -7,6 +7,7 @@ import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dar
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_used_in_panel.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/mode_item_icon.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/processing_method_label.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_switch_controls.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
@@ -1026,7 +1027,16 @@ void main() {
         );
         expect(outputRect.top, greaterThan(methodRect.bottom));
         expect(outputRect.bottom, lessThan(targetRect.top));
-        expect(outputRect.left, closeTo(methodRect.left, .1));
+        final glyphRect = tester.getRect(
+          find.descendant(
+            of: card,
+            matching: find.byIcon(ProcessingMethodLabel.iconFor('Heating')!),
+          ),
+        );
+        expect(glyphRect.right, lessThan(methodRect.left));
+        expect(glyphRect.center.dy, closeTo(methodRect.center.dy, 1));
+        expect(outputRect.top, greaterThan(glyphRect.bottom));
+        expect(outputRect.left, closeTo(glyphRect.left, .1));
         _expectContained(cardRect, outputRect);
         expect(
           tester.renderObject<RenderParagraph>(stockText).didExceedMaxLines,

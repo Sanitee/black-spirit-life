@@ -116,6 +116,53 @@ void main() {
     await controller.dispose();
   });
 
+  testWidgets(
+    'resizing Craft Profile keeps edits and stacks only when needed',
+    (tester) async {
+      final controller = _controller();
+      await _pump(tester, controller, size: const Size(1060, 786));
+      Finder keyed(String key) => find.byKey(ValueKey(key));
+      Finder input(String key) =>
+          find.descendant(of: keyed(key), matching: find.byType(TextField));
+      final mastery = input('D01');
+      final carry = input('profile-carry-item-weight');
+      await tester.enterText(carry, '0,01');
+      await tester.enterText(mastery, '1827');
+      final editing = tester.widget<TextField>(mastery).controller!;
+      final formatted = editing.text;
+      editing.selection = const TextSelection.collapsed(offset: 2);
+      for (final width in [1060.0, 927.0, 800.0, 1227.0]) {
+        tester.view.physicalSize = Size(width, 786);
+        await tester.pumpAndSettle();
+        final craft = tester.getRect(keyed('data-craft-output-card'));
+        final market = tester.getRect(keyed('data-market-sale-card'));
+        final afk = tester.getRect(keyed('data-afk-load-card'));
+        if (width == 800) {
+          expect(market.top, greaterThan(afk.bottom));
+          expect(market.width, closeTo(craft.width, 1));
+        } else {
+          expect(market.left, greaterThan(craft.right));
+          expect(market.top, closeTo(craft.top, 1));
+          expect(
+            tester.getTopLeft(input('D03')).dy,
+            closeTo(tester.getTopLeft(mastery).dy, 1),
+          );
+        }
+        expect(tester.widget<TextField>(mastery).focusNode!.hasFocus, isTrue);
+        expect(tester.widget<TextField>(mastery).controller, same(editing));
+        expect(editing.text, formatted);
+        expect(editing.selection.baseOffset, 2);
+        final carryEdit = tester.widget<EditableText>(
+          find.descendant(of: carry, matching: find.byType(EditableText)),
+        );
+        expect(carryEdit.controller.text, '0,01');
+        expect(tester.takeException(), isNull);
+      }
+      await tester.pumpWidget(const SizedBox.shrink());
+      await controller.dispose();
+    },
+  );
+
   testWidgets('Tab finishes the Mastery card before moving to another card', (
     tester,
   ) async {
@@ -151,6 +198,16 @@ void main() {
     await tester.pump();
     expect(masteryField('D03').focusNode?.hasFocus, isTrue);
 
+    for (final skill in ['alchemy', 'cooking']) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pump();
+      final field = find.byKey(ValueKey('utensil-seconds:$skill'));
+      expect(tester.widget<TextField>(field).focusNode?.hasFocus, isTrue);
+      await tester.enterText(field, skill == 'cooking' ? '1,2' : '1.55');
+      await tester.pump();
+    }
+    expect(controller.documentSnapshot.afkWeightProfile.cookingSeconds, 1.2);
+    expect(controller.documentSnapshot.afkWeightProfile.alchemySeconds, 1.55);
     expect(controller.documentSnapshot.processing.useMassProcessing, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
     await tester.pump();
@@ -374,7 +431,7 @@ void main() {
     ('Illuminated Ledger', RetainedThemeRegistry.illuminatedLedger),
   ]) {
     testWidgets(
-      '${variant.$1} Data option controls keep Avalonia intrinsic geometry',
+      '${variant.$1} Craft Profile adapts its market summary to the space available',
       (tester) async {
         final controller = _controller();
 
@@ -412,24 +469,24 @@ void main() {
           );
           final cardInset = variant.$2.usesDenseSplitLayout ? 13.0 : 15.0;
 
-          final processingOutput = tester.getRect(
-            find.byKey(const ValueKey('profile-output:processing')),
+          final processingGroup = tester.getRect(
+            find.byKey(const ValueKey('craft-skill:Processing')),
           );
-          final processingValue = tester.getRect(
-            find.byKey(const ValueKey('profile-result:processing')),
+          expect(processingGroup.contains(massProcessing.center), isTrue);
+          final processingField = tester.getRect(
+            find.byKey(const ValueKey('D03')),
           );
-          expect(processingOutput.contains(massProcessing.center), isTrue);
           expect(
             massProcessing.top,
-            greaterThanOrEqualTo(processingValue.bottom),
+            greaterThanOrEqualTo(processingField.bottom),
           );
-          final processingNumber = tester.getRect(
-            find.descendant(
-              of: find.byKey(const ValueKey('profile-result:processing')),
-              matching: find.byType(Text),
-            ),
-          );
-          expect(massProcessing.left, closeTo(processingNumber.left, 1));
+          for (final skill in ['alchemy', 'cooking']) {
+            final timing = tester.getRect(
+              find.byKey(ValueKey('utensil-seconds:$skill')),
+            );
+            expect(timing.center.dy, closeTo(massProcessing.center.dy, 2));
+            expect(timing.right, lessThan(massProcessing.left));
+          }
           expect(massProcessing.width, lessThan(craft.width - cardInset * 2));
           expect(deleteTools.left - editor.left, closeTo(cardInset, 1));
           expect(
@@ -471,17 +528,18 @@ void main() {
           );
           expect(familyFame.top, greaterThan(ring.top));
           expect(netReturn.height, greaterThan(familyFame.height));
-          expect(netReturn.left, greaterThan(familyFame.right));
-          expect(
-            marketSale.height,
-            lessThanOrEqualTo(300),
-            reason:
-                '${variant.$1} market settings must stay compact and readable '
-                'at $viewportWidth px',
-          );
+          expect(marketSale.left, greaterThan(craft.right));
+          expect(marketSale.top, closeTo(craft.top, 1));
+          expect(editor.left, closeTo(craft.left, 1));
+          expect(editor.top, greaterThan(marketSale.bottom));
           if (viewportWidth == 927) {
-            expect(editor.left, closeTo(craft.left, 1));
-            expect(editor.top, greaterThan(marketSale.bottom));
+            expect(craft.width, greaterThan(marketSale.width));
+            expect(netReturn.top, greaterThan(familyFame.bottom));
+            expect(netReturn.width, closeTo(familyFame.width, 1));
+            expect(netReturn.height, lessThan(110));
+          } else {
+            expect(netReturn.left, greaterThan(familyFame.right));
+            expect(marketSale.height, lessThanOrEqualTo(300));
           }
           await tester.pumpWidget(const SizedBox.shrink());
         }
@@ -578,7 +636,7 @@ void main() {
           'Current weight',
           'Keep free',
           'Room for ingredients',
-          'Maximum you can carry',
+          'AFK weight limit',
         ]) {
           expectTextStyle(find.text(label), 12, secondary);
         }
@@ -1055,7 +1113,7 @@ void main() {
       expect(find.text('1.850 LT'), findsOneWidget);
       expect(find.text('1.975 LT'), findsOneWidget);
       expect(find.text('Room for ingredients'), findsOneWidget);
-      expect(find.text('Maximum you can carry'), findsOneWidget);
+      expect(find.text('AFK weight limit'), findsOneWidget);
 
       expect(
         find.byKey(const ValueKey<String>('data-afk-maximum-weight')),
@@ -1072,7 +1130,7 @@ void main() {
         controller.documentSnapshot.afkWeightProfile.currentCarriedWeightLt,
         125,
       );
-      expect(find.byType(ProfileIcon), findsNWidgets(7));
+      expect(find.byType(ProfileIcon), findsNWidgets(9));
       expect(find.byIcon(Icons.scale_outlined), findsNothing);
       expect(tester.takeException(), isNull);
       await controller.dispose();

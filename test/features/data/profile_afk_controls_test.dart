@@ -15,10 +15,10 @@ void main() {
         matching: find.byType(TextField),
       );
       for (final (input, expected) in [
-        ('0,10', '14.500 items'),
-        ('0.25', '5.800 items'),
-        ('1450', '1 item'),
-        ('1451', '0 items'),
+        ('0,10', '2 × 12.975'),
+        ('0.25', '2 × 5.190'),
+        ('2595', '1'),
+        ('2596', '0'),
         ('0', '—'),
         ('abc', '—'),
         ('', '—'),
@@ -39,45 +39,107 @@ void main() {
           featheryStepsLevel: 1,
         ),
       );
-      expect(find.text('50 items'), findsOneWidget);
+      expect(find.text('800'), findsOneWidget);
+      expect(find.textContaining(' LT free'), findsNothing);
       expect(tester.takeException(), isNull);
       await _pump(tester, width: 320, profile: AfkWeightProfile());
       expect(find.text('—'), findsOneWidget);
     },
   );
 
-  test('Feathery Steps changes AFK room but leaves shopping unchanged', () {
+  testWidgets('vendor results show only the amounts to enter', (tester) async {
+    final profile = AfkWeightProfile(
+      maximumWeightLt: 4574,
+      currentCarriedWeightLt: 114.4,
+      safetyBufferLt: 20,
+    );
+    await _pump(tester, width: 900, profile: profile);
+    final field = find.descendant(
+      of: find.byKey(const ValueKey('profile-carry-item-weight')),
+      matching: find.byType(TextField),
+    );
+    await tester.enterText(field, '0,01');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('766.140'), findsNothing);
+    expect(find.text('Weight per item'), findsNothing);
+    expect(find.textContaining('Inventory limit'), findsNothing);
+    final heading = tester.getRect(find.text('Max Vendor | Storage'));
+    final input = tester.getRect(field);
+    final result = tester.getRect(find.text('2 × 383.070'));
+    expect(heading.right, lessThan(input.left));
+    expect(input.right, lessThan(result.left));
+    expect(heading.center.dy, closeTo(input.center.dy, 1));
+    expect(result.center.dy, closeTo(input.center.dy, 1));
+
+    // The test font is wider than the desktop font. At this width the
+    // input and quantity fit together on a second line under the heading.
+    await _pump(tester, width: 520, profile: profile);
+    final wrapped = tester.getRect(field);
+    final split = tester.getRect(find.text('2 × 383.070'));
+    expect(
+      wrapped.top,
+      greaterThan(tester.getRect(find.text('Max Vendor | Storage')).bottom),
+    );
+    expect(wrapped.right, lessThan(split.left));
+    expect(split.center.dy, closeTo(wrapped.center.dy, 1));
+    expect(find.textContaining('764.140'), findsNothing);
+    expect(find.textContaining(' LT free'), findsNothing);
+    await tester.enterText(field, '1000');
+    await tester.pumpAndSettle();
+    expect(find.text('7 items'), findsNothing);
+    expect(find.text('4 + 3'), findsOneWidget);
+    expect(find.textContaining(' LT free'), findsNothing);
+    await tester.enterText(field, '4000');
+    await tester.pumpAndSettle();
+    expect(find.text('1'), findsOneWidget);
+    expect(find.text('1 item'), findsNothing);
+    expect(find.text('4 + 3'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('shopping uses the inventory cap at every fairy rank', () {
     for (var rank = 0; rank <= 5; rank++) {
       final profile = AfkWeightProfile(
-        maximumWeightLt: 4124,
-        currentCarriedWeightLt: 178,
+        maximumWeightLt: 4574,
+        currentCarriedWeightLt: 114.4,
         safetyBufferLt: 20,
         featheryStepsLevel: rank,
       );
-      expect(profile.itemsThatFit(.1), 39260);
-      expect(profile.safeLimitLt, closeTo(3926 + 4124 * .05 * rank, 1e-8));
+      expect(profile.itemsThatFit(.01), 766140);
+      expect(profile.itemsThatFit(.01, keepFree: true), 764140);
+      expect(profile.safeLimitLt, closeTo(4439.6 + 4574 * .05 * rank, 1e-8));
     }
-    final full = AfkWeightProfile(
-      maximumWeightLt: 100,
-      currentCarriedWeightLt: 85,
+  });
+
+  test('separate purchases consume room even above the AFK threshold', () {
+    AfkWeightProfile afterBuying(int items) => AfkWeightProfile(
+      maximumWeightLt: 4574,
+      currentCarriedWeightLt: 114.4 + items * .01,
       safetyBufferLt: 20,
       featheryStepsLevel: 5,
     );
-    expect(full.itemsThatFit(.1), 0);
-    expect(full.safeLimitLt, 20);
+    expect(afterBuying(400000).itemsThatFit(.01), 366140);
+    final loaded = afterBuying(700000);
+    expect(loaded.safeLimitLt, 0);
+    expect(loaded.itemsThatFit(.01), 66140);
+    expect(loaded.itemsThatFit(.01, keepFree: true), 64140);
+    expect(afterBuying(766139).itemsThatFit(.01), 1);
+    expect(afterBuying(766139).itemsThatFit(.01, keepFree: true), 0);
+    expect(afterBuying(766140).itemsThatFit(.01), 0);
+    expect(afterBuying(766141).itemsThatFit(.01), 0);
   });
 
   test('carry calculator rounds down except for exact decimal fits', () {
     AfkWeightProfile room(double maximum) =>
         AfkWeightProfile(maximumWeightLt: maximum, safetyBufferLt: 0);
-    expect(room(.3).itemsThatFit(.1), 3);
-    expect(room(.299999).itemsThatFit(.1), 2);
-    expect(room(1).itemsThatFit(.3), 3);
+    expect(room(.3).itemsThatFit(.17), 3);
+    expect(room(.299999).itemsThatFit(.17), 2);
+    expect(room(1).itemsThatFit(.5), 3);
     expect(
       AfkWeightProfile(
         maximumWeightLt: 10,
-        safetyBufferLt: 12,
-      ).itemsThatFit(.1),
+        safetyBufferLt: 18,
+      ).itemsThatFit(.1, keepFree: true),
       0,
     );
     for (final invalid in [null, 0.0, -1.0, double.nan, double.infinity]) {

@@ -602,6 +602,14 @@ class PlannerStateJsonCodec {
         '$path.safetyBufferLt',
       ),
       featheryStepsLevel: featheryStepsLevel,
+      alchemySeconds: _nonnegativeNumber(
+        reader.takeOptional('alchemySeconds') ?? 0,
+        '$path.alchemySeconds',
+      ),
+      cookingSeconds: _nonnegativeNumber(
+        reader.takeOptional('cookingSeconds') ?? 0,
+        '$path.cookingSeconds',
+      ),
       extensions: reader.extensions(),
     );
   }

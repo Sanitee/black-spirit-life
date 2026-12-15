@@ -74,6 +74,8 @@ class AfkWeightProfile {
     this.currentCarriedWeightLt = 0,
     this.safetyBufferLt = 20,
     this.featheryStepsLevel = 0,
+    this.alchemySeconds = 0,
+    this.cookingSeconds = 0,
     Map<String, Object?> extensions = const {},
   }) : extensions = immutableExtensions(extensions);
 
@@ -81,6 +83,10 @@ class AfkWeightProfile {
   final double currentCarriedWeightLt;
   final double safetyBufferLt;
   final int featheryStepsLevel;
+
+  /// Seconds for one action at the utensil, after buffs. Zero means unset.
+  final double alchemySeconds;
+  final double cookingSeconds;
   final Map<String, Object?> extensions;
 
   bool get isConfigured => maximumWeightLt.isFinite && maximumWeightLt > 0;
@@ -98,21 +104,28 @@ class AfkWeightProfile {
     return remaining.isFinite && remaining > 0 ? remaining : 0;
   }
 
-  /// Shopping uses normal weight. Feathery Steps only affects AFK batches.
-  int? itemsThatFit(double? unitWeightLt) {
+  /// The inventory ceiling is independent of the AFK penalty threshold.
+  static const inventoryLimitPercent = 170;
+
+  /// Additional whole items by weight. A player can reserve space below
+  /// the ceiling without changing the maximum reported by the game.
+  int? itemsThatFit(double? unitWeightLt, {bool keepFree = false}) {
     if (!isConfigured ||
         unitWeightLt == null ||
         !unitWeightLt.isFinite ||
         unitWeightLt <= 0) {
       return null;
     }
-    final room = maximumWeightLt - currentCarriedWeightLt - safetyBufferLt;
+    final capacity = maximumWeightLt * inventoryLimitPercent / 100;
+    if (!capacity.isFinite) return null;
+    final room =
+        capacity - currentCarriedWeightLt - (keepFree ? safetyBufferLt : 0);
     if (!room.isFinite || room <= 0) return 0;
     final units = room / unitWeightLt;
     if (!units.isFinite || units > 9007199254740991) return null;
     final next = units.ceil();
     // Decimal LT values can put an exact fit just below an integer in binary.
-    final roundingErrorLt = maximumWeightLt * 4.440892098500626e-16;
+    final roundingErrorLt = capacity * 4.440892098500626e-16;
     if (next - units < 0.000001 &&
         next * unitWeightLt - room <= roundingErrorLt) {
       return next;
@@ -125,6 +138,8 @@ class AfkWeightProfile {
     'currentCarriedWeightLt': currentCarriedWeightLt,
     'safetyBufferLt': safetyBufferLt,
     'featheryStepsLevel': featheryStepsLevel,
+    if (alchemySeconds > 0) 'alchemySeconds': alchemySeconds,
+    if (cookingSeconds > 0) 'cookingSeconds': cookingSeconds,
     if (extensions.isNotEmpty) 'extensions': extensions,
   };
 }

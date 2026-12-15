@@ -69,7 +69,7 @@ void main() {
               find.byKey(const ValueKey('data-afk-load-toggle')),
               findsNothing,
             );
-            expect(find.byType(ProfileIcon), findsNWidgets(7));
+            expect(find.byType(ProfileIcon), findsNWidgets(9));
             final bounds = tester.getRect(maximum);
             if (scale == 1) {
               expect(bounds.width, inInclusiveRange(124, 160));
@@ -91,7 +91,9 @@ void main() {
               expect(field.left, greaterThanOrEqualTo(afk.left));
               expect(field.right, lessThanOrEqualTo(afk.right));
             }
-            for (final artwork in ProfileArtwork.values) {
+            for (final artwork in ProfileArtwork.values.where(
+              (item) => item != ProfileArtwork.hourglass,
+            )) {
               expect(
                 tester.getSize(
                   find.byKey(ValueKey('profile-inlay:${artwork.name}')),
@@ -118,7 +120,8 @@ void main() {
                 find.byKey(ValueKey('profile-vector-icon:${artwork.name}')),
                 findsNWidgets(
                   artwork == ProfileArtwork.alchemy ||
-                          artwork == ProfileArtwork.processing
+                          artwork == ProfileArtwork.processing ||
+                          artwork == ProfileArtwork.hourglass
                       ? 2
                       : 1,
                 ),

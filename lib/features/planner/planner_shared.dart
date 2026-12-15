@@ -15,6 +15,7 @@ import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/models/catalog_models.dart';
+import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/afk_weight_calculator.dart';
 import '../../domain/planner/ingredient_quality.dart';
 import '../../domain/planner/planner_models.dart';
@@ -34,11 +35,13 @@ import '../recipe_book/recipe_book_item_info_view.dart';
 import '../shared/market_region_selector.dart';
 import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
+import '../shared/processing_method_label.dart';
 import '../shared/profile_game_icon.dart';
 import '../shared/quality_grade_button.dart';
 import '../shared/recipe_variant_selector.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
+import 'afk_batch_time.dart';
 import 'need_material_order.dart';
 import 'planner_choice_market.dart';
 import 'planner_completed_projection.dart';
@@ -2985,19 +2988,51 @@ class _AfkLoadCardState extends State<_AfkLoadCard> {
     final perAttemptQuantities = _perAttemptQuantities();
     final spec = context.visualTheme;
     final formattedCrafts = formatQuantity(crafts.toDouble());
+    // The recipe determines the utensil. Simple Cooking and Simple Alchemy
+    // are processing recipes even when nested in a cooking plan.
+    final skill = switch (recipe.type) {
+      'cooking' => CraftMode.cooking,
+      'alchemy' => CraftMode.alchemy,
+      _ => null,
+    };
     final count = Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          '×$formattedCrafts',
-          semanticsLabel: '$formattedCrafts crafts in this batch',
-          key: ValueKey(
-            needed
-                ? 'planner-afk-needed-attempts'
-                : 'planner-afk-safe-attempts',
+        DefaultTextStyle(
+          style: spec.typography.body.copyWith(
+            fontSize: 18,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          style: spec.typography.display.copyWith(fontSize: 24, height: 1.1),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 18,
+            runSpacing: 4,
+            children: [
+              Text(
+                '×$formattedCrafts',
+                semanticsLabel: '$formattedCrafts crafts in this batch',
+                key: ValueKey(
+                  needed
+                      ? 'planner-afk-needed-attempts'
+                      : 'planner-afk-safe-attempts',
+                ),
+              ),
+              if (skill != null)
+                AfkBatchTime(
+                  key: ValueKey((batchKey, _mode, crafts)),
+                  skill: skill,
+                  crafts: crafts,
+                  cookingMastery:
+                      controller.owner.documentSnapshot.cooking.cookingMastery,
+                  seconds: skill == CraftMode.cooking
+                      ? profile.cookingSeconds
+                      : profile.alchemySeconds,
+                ),
+            ],
+          ),
         ),
         if (massCycles > 0)
           Text(
@@ -6322,8 +6357,8 @@ class _MarketDiagnostics extends StatelessWidget {
   }
 }
 
-class _StatusPill extends StatelessWidget {
-  const _StatusPill({required this.label, required this.tone});
+class _MethodTag extends StatelessWidget {
+  const _MethodTag({required this.label, required this.tone});
 
   final String label;
   final AppSurfaceTone tone;
@@ -6396,7 +6431,7 @@ class _StatusPill extends StatelessWidget {
           horizontal: standard ? 9 : 8,
           vertical: standard ? 4 : 2,
         ),
-        child: Text(
+        child: ProcessingMethodLabel(
           label,
           style: spec.typography.meta.copyWith(
             color: standard
@@ -6410,7 +6445,7 @@ class _StatusPill extends StatelessWidget {
                 : tone == AppSurfaceTone.neutral
                 ? spec.palette.textMuted
                 : color,
-            fontSize: 11,
+            fontSize: 12,
             fontWeight: FontWeight.w700,
             fontStyle: standard ? null : FontStyle.normal,
             height: standard ? null : 1.1,
@@ -6439,7 +6474,7 @@ class _MethodPill extends StatelessWidget {
     return Align(
       alignment: Alignment.centerLeft,
       widthFactor: inline ? 1 : null,
-      child: _StatusPill(
+      child: _MethodTag(
         label: label,
         tone: recipe?.type == 'processing'
             ? AppSurfaceTone.info

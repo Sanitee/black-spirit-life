@@ -11,6 +11,7 @@ import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/features/data/data.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
+import 'package:bdo_craft_planner_flutter/features/shell/shell.dart';
 import 'package:bdo_fishing_core/bdo_fishing_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -290,13 +291,15 @@ void main() {
         final update = find.byKey(BetaUpdateIndicator.buttonKey);
         expect(update, findsOneWidget);
         expect(
-          tester.getRect(update).bottom,
-          lessThan(tester.getRect(find.byType(DataView)).top),
+          tester.getRect(update).top,
+          greaterThanOrEqualTo(
+            tester.getRect(find.byKey(WorkspaceShellKeys.navigation)).bottom,
+          ),
         );
         await tester.tap(update);
         await tester.pump();
         for (var frame = 0; frame < 12; frame++) {
-          await tester.pump(const Duration(milliseconds: 160));
+          await tester.pump(const Duration(milliseconds: 700));
         }
         expect(find.byKey(BetaUpdateIndicator.buttonKey), findsNothing);
         expect(find.textContaining('Update test complete.'), findsOneWidget);
@@ -346,7 +349,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 80));
       }
 
-      expect(find.text('Update'), findsOneWidget);
+      expect(find.text('Update available'), findsOneWidget);
       expect(windowHost.bottomInsets, isEmpty);
 
       await tester.tap(find.byKey(BetaUpdateIndicator.buttonKey));

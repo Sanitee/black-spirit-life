@@ -19,7 +19,7 @@ void main() {
     configureApplicationTestSurface(
       tester,
       const Size(1200, 836),
-      disableAnimations: false,
+      disableAnimations: true,
     );
     const service = _GoldenUpdateService();
     final controller = BetaUpdateController(
@@ -44,18 +44,25 @@ void main() {
               alignment: Alignment.bottomCenter,
               child: RepaintBoundary(
                 key: goldenRoot,
-                child: BetaUpdateIndicator(
-                  controller: controller,
-                  onUpdateNow: () async {},
+                child: SizedBox(
+                  width: 202,
+                  height: 352,
+                  child: BetaUpdateIndicator(
+                    controller: controller,
+                    onUpdateNow: () async {},
+                  ),
                 ),
               ),
             ),
           ),
         ),
       );
-      for (var index = 0; index < 44; index++) {
-        await tester.pump(const Duration(milliseconds: 80));
-      }
+      final context = tester.element(find.byKey(goldenRoot));
+      await tester.runAsync(
+        () =>
+            precacheImage(const AssetImage(BetaUpdateIndicator.still), context),
+      );
+      await tester.pump();
 
       await expectLater(
         find.byKey(goldenRoot),

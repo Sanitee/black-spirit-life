@@ -10,7 +10,7 @@ void main() {
     IlluminatedLedgerSpec.theme,
   ]) {
     final themeName = spec.id;
-    for (final width in [280.0, 560.0, 670.0]) {
+    for (final width in [280.0, 340.0, 440.0, 560.0, 670.0]) {
       for (final scale in [1.0, 1.5, 2.0]) {
         testWidgets('framed strip $themeName $width text scale $scale', (
           tester,
@@ -59,10 +59,19 @@ void main() {
             for (final label in keys)
               tester.getRect(find.byKey(ValueKey('data-category:$label'))),
           ];
+          final inline = width - 28 >= 280 * scale && width - 28 < 500 * scale;
           for (final box in boxes) {
             expect(box.left, greaterThanOrEqualTo(14));
             expect(box.right, lessThanOrEqualTo(width - 14));
-            expect(box.height, greaterThanOrEqualTo(77));
+            expect(box.height, greaterThanOrEqualTo(inline ? 44 : 77));
+          }
+          if (inline) {
+            final icon = tester.getRect(
+              find.byIcon(Icons.star_outline_rounded),
+            );
+            final text = tester.getRect(find.text('Favourites'));
+            expect(icon.right, lessThan(text.left));
+            expect(icon.center.dy, closeTo(text.center.dy, 1));
           }
           expect(boxes[0].top, boxes[1].top);
           expect(boxes[0].height, boxes[1].height);

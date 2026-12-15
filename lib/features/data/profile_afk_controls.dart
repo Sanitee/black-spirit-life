@@ -78,7 +78,7 @@ class ProfileAfkControls extends StatelessWidget {
     final fullControlsWidth = _bay + _gap + fieldWidth * 3 + _gap * 2;
     final summaryWidth = math.max(
       184.0,
-      _measure(context, 'Maximum you can carry', labelStyle).width + 28,
+      _measure(context, 'Room for ingredients', labelStyle).width + 34,
     );
 
     return LayoutBuilder(
@@ -91,7 +91,7 @@ class ProfileAfkControls extends StatelessWidget {
         return Wrap(
           key: const ValueKey('profile-afk-controls'),
           spacing: 18,
-          runSpacing: 16,
+          runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
@@ -107,7 +107,7 @@ class ProfileAfkControls extends StatelessWidget {
                     values: values,
                     commits: commits,
                   ),
-                  const SizedBox(height: 18),
+                  const SizedBox(height: 10),
                   _fairyControls(context),
                 ],
               ),
@@ -214,26 +214,23 @@ class ProfileAfkControls extends StatelessWidget {
     );
   }
 
-  Widget _fairyControls(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _fairyControls(BuildContext context) => Row(
     children: [
-      Padding(
-        padding: const EdgeInsets.only(left: _bay + _gap),
-        child: Text('Feathery Steps', style: ProfileTypography.group(context)),
-      ),
-      const SizedBox(height: 5),
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          const ProfileIconInlay(artwork: ProfileArtwork.featherySteps),
-          const SizedBox(width: _gap),
-          Expanded(
-            child: ConstrainedBox(
-              key: const ValueKey('profile-afk-rank-track'),
-              constraints: const BoxConstraints(minHeight: _bay),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Wrap(
+      const ProfileIconInlay(artwork: ProfileArtwork.featherySteps),
+      const SizedBox(width: _gap),
+      Expanded(
+        child: ConstrainedBox(
+          key: const ValueKey('profile-afk-rank-track'),
+          constraints: const BoxConstraints(minHeight: _bay),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                Text('Feathery Steps', style: ProfileTypography.group(context)),
+                Wrap(
                   key: const ValueKey('data-afk-feathery-steps'),
                   spacing: 4,
                   runSpacing: 4,
@@ -266,10 +263,10 @@ class ProfileAfkControls extends StatelessWidget {
                       ),
                   ],
                 ),
-              ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     ],
   );
@@ -287,14 +284,30 @@ class _CarryCalculator extends StatefulWidget {
 class _CarryCalculatorState extends State<_CarryCalculator> {
   double? _itemWeight;
 
+  // A shop may reject a heavy order even when the full stack fits. Offer
+  // a split only when both purchases fit within the base weight individually.
+  String? _suggestedSplit(int? count) {
+    final unit = _itemWeight;
+    if (count == null || unit == null || count < 2) return null;
+    final base = widget.profile.maximumWeightLt;
+    final smaller = count ~/ 2;
+    final larger = count - smaller;
+    if (count * unit <= base || larger * unit > base) return null;
+    final first = formatQuantity(larger.toDouble());
+    return smaller == larger
+        ? '2 × $first'
+        : '$first + ${formatQuantity(smaller.toDouble())}';
+  }
+
   @override
   Widget build(BuildContext context) {
-    final count = widget.profile.itemsThatFit(_itemWeight);
-    final value = count == null
-        ? '—'
-        : '${formatQuantity(count.toDouble())} ${count == 1 ? 'item' : 'items'}';
+    final profile = widget.profile;
+    final count = profile.itemsThatFit(_itemWeight);
+    final split = _suggestedSplit(count);
+    final total = count == null ? '—' : formatQuantity(count.toDouble());
+    final amount = split ?? total;
     return Container(
-      padding: const EdgeInsets.only(top: 14),
+      padding: const EdgeInsets.only(top: 10),
       decoration: BoxDecoration(
         border: Border(
           top: BorderSide(
@@ -302,23 +315,19 @@ class _CarryCalculatorState extends State<_CarryCalculator> {
           ),
         ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Wrap(
+        spacing: 16,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          Text(
-            'How much can I carry?',
-            style: ProfileTypography.group(context),
-          ),
-          const SizedBox(height: 8),
-          Text('Weight per item', style: ProfileTypography.label(context)),
-          const SizedBox(height: 4),
+          Text('Max Vendor | Storage', style: ProfileTypography.group(context)),
           Wrap(
             spacing: 16,
-            runSpacing: 6,
+            runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: MediaQuery.textScalerOf(context).scale(142),
+                width: MediaQuery.textScalerOf(context).scale(124),
                 child: AppTextField(
                   key: const ValueKey('profile-carry-item-weight'),
                   semanticLabel: 'Weight per item in LT',
@@ -331,26 +340,39 @@ class _CarryCalculatorState extends State<_CarryCalculator> {
                     widthFactor: 1,
                     child: Padding(
                       padding: const EdgeInsets.only(right: 10),
-                      child: Text('LT', style: ProfileTypography.label(context)),
+                      child: Text(
+                        'LT',
+                        style: ProfileTypography.label(context),
+                      ),
                     ),
                   ),
-                  textStyle: ProfileTypography.input(context),
+                  textStyle: ProfileTypography.input(
+                    context,
+                  ).copyWith(color: context.visualTheme.palette.primaryBright),
                   onChanged: (text) =>
                       setState(() => _itemWeight = parsePlannerNumber(text)),
                 ),
               ),
               Semantics(
                 liveRegion: true,
-                label: count == null ? 'Carry quantity unavailable' : value,
+                label: count == null
+                    ? 'Carry quantity unavailable'
+                    : [
+                        '$total ${count == 1 ? 'item' : 'items'}',
+                        ?split,
+                      ].join(', '),
                 excludeSemantics: true,
                 child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 150),
                   child: Text(
-                    value,
-                    key: ValueKey(value),
-                    style: ProfileTypography.result(context),
+                    amount,
+                    key: ValueKey(amount),
+                    style: ProfileTypography.result(context).copyWith(
+                      fontSize: 21,
+                      color: context.visualTheme.palette.primaryBright,
+                    ),
                   ),
                 ),
               ),
@@ -371,7 +393,7 @@ class _WeightSummary extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ProfileResultFrame(
     key: const ValueKey('profile-afk-result-frame'),
-    padding: const EdgeInsets.all(14),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
     child: Semantics(
       liveRegion: true,
       child: LayoutBuilder(
@@ -397,7 +419,7 @@ class _WeightSummary extends StatelessWidget {
               .toDouble();
           final limit = _metric(
             context,
-            label: 'Maximum you can carry',
+            label: 'AFK weight limit',
             value: profile.isConfigured
                 ? formatQuantity(safeStop)
                 : 'Not calculated',

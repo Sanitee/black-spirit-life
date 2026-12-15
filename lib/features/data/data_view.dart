@@ -19,6 +19,7 @@ import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/transactions/state_transactions.dart';
 import '../../visual/visual.dart';
+import '../shared/utensil_seconds_field.dart';
 import '../shared/workshop_presentation.dart';
 import 'market_bonus_icon.dart';
 import 'personal_data_panel.dart';
@@ -469,7 +470,10 @@ class _DataViewState extends State<DataView> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: _changes,
     builder: (context, _) => AppSurface(
-      padding: const EdgeInsets.all(14),
+      padding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: MediaQuery.sizeOf(context).height < 800 ? 8 : 14,
+      ),
       semanticLabel: 'Craft profile',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -503,54 +507,54 @@ class _DataViewState extends State<DataView> {
                       final developerBackup = widget.showDeveloperBackup
                           ? _portableSharing()
                           : null;
-                      if (constraints.maxWidth < 1080) {
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: <Widget>[
-                            craftOutput,
-                            const SizedBox(height: 14),
-                            afkLoad,
-                            const SizedBox(height: 14),
-                            marketSale,
-                            const SizedBox(height: 14),
-                            personalData,
-                            if (editorSettings != null) ...<Widget>[
-                              const SizedBox(height: 14),
-                              editorSettings,
-                            ],
-                            if (developerBackup != null) ...<Widget>[
-                              const SizedBox(height: 14),
-                              developerBackup,
-                            ],
-                          ],
-                        );
-                      }
-                      return Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: <Widget>[
-                          Expanded(
+                      // Give the three mastery inputs first claim on space.
+                      // Market and Personal data can use their compact layouts.
+                      final scaler = MediaQuery.textScalerOf(context);
+                      final width = constraints.maxWidth;
+                      final minCraft =
+                          ProfileMasteryControls.minimumRowWidth(scaler) + 32;
+                      // Allow for the switch, artwork and insets, plus the
+                      // text column at the user's chosen reading size.
+                      final minMarket = 120 + scaler.scale(196);
+                      const gap = 18.0;
+                      final split = width >= minCraft + gap + minMarket;
+                      final craftWidth = split
+                          ? ((width - gap) / 2).clamp(minCraft, width)
+                          : width;
+                      // Keep the same widget parents while resizing so a
+                      // focused field keeps its caret and uncommitted text.
+                      return Wrap(
+                        spacing: gap,
+                        runSpacing: 14,
+                        children: [
+                          SizedBox(
+                            width: craftWidth,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
+                              children: [
                                 craftOutput,
                                 const SizedBox(height: 14),
                                 afkLoad,
-                                if (editorSettings != null) ...<Widget>[
+                                if (split && editorSettings != null) ...[
                                   const SizedBox(height: 14),
                                   editorSettings,
                                 ],
                               ],
                             ),
                           ),
-                          const SizedBox(width: 18),
-                          Expanded(
+                          SizedBox(
+                            width: split ? width - craftWidth - gap : width,
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: <Widget>[
+                              children: [
                                 marketSale,
                                 const SizedBox(height: 14),
                                 personalData,
-                                if (developerBackup != null) ...<Widget>[
+                                if (!split && editorSettings != null) ...[
+                                  const SizedBox(height: 14),
+                                  editorSettings,
+                                ],
+                                if (developerBackup != null) ...[
                                   const SizedBox(height: 14),
                                   developerBackup,
                                 ],
@@ -613,6 +617,14 @@ class _DataViewState extends State<DataView> {
               ),
               immediate: true,
             ),
+        timeBuilder: (skill) => UtensilSecondsField(
+          skill: skill,
+          seconds: skill == CraftMode.cooking
+              ? document.afkWeightProfile.cookingSeconds
+              : document.afkWeightProfile.alchemySeconds,
+          onChanged: (seconds) =>
+              widget.controller.setUtensilSeconds(skill, seconds),
+        ),
         fieldBuilder: (mode, value) => _CommitNumberField(
           key: ValueKey<String>(switch (mode) {
             CraftMode.alchemy => 'D01',
@@ -698,6 +710,7 @@ class _DataViewState extends State<DataView> {
     return _DataEditorCard(
       key: const ValueKey<String>('data-market-sale-card'),
       title: 'Market Sales',
+      refinedProfile: true,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
@@ -721,7 +734,7 @@ class _DataViewState extends State<DataView> {
                   ),
                 ),
               ),
-              const SizedBox(height: 4),
+              if (wide) const SizedBox(height: 4),
               AppTooltip(
                 message: 'Adds the Rich Merchant’s Ring collection bonus.',
                 child: AppToggle(
@@ -738,7 +751,7 @@ class _DataViewState extends State<DataView> {
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
+              SizedBox(height: wide ? 10 : 4),
               AppTooltip(
                 message:
                     'Family Fame tiers: 1,000–3,999 grants +0.5%, '
@@ -766,11 +779,14 @@ class _DataViewState extends State<DataView> {
               ),
             ],
           );
-          final result = _MarketReturnSummary(tax: tax);
+          final result = _MarketReturnSummary(
+            tax: tax,
+            horizontal: !wide && constraints.maxWidth >= 280 * textScale,
+          );
           if (!wide) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[options, const SizedBox(height: 12), result],
+              children: <Widget>[options, const SizedBox(height: 8), result],
             );
           }
           return IntrinsicHeight(
@@ -1063,12 +1079,16 @@ class _DataEditorCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
-    final denseLayout = spec.usesDenseSplitLayout;
+    final inset = spec.usesDenseSplitLayout ? 12.0 : 14.0;
+    final short = MediaQuery.sizeOf(context).height < 800;
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(secondary: WidgetOrderTraversalPolicy()),
       child: AppSurface(
         role: AppSurfaceRole.row,
-        padding: EdgeInsets.all(denseLayout ? 12 : 14),
+        padding: EdgeInsets.symmetric(
+          horizontal: inset,
+          vertical: short ? 7 : inset,
+        ),
         semanticLabel: title,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1085,7 +1105,10 @@ class _DataEditorCard extends StatelessWidget {
                     ),
             ),
             Padding(
-              padding: EdgeInsets.only(top: 4, bottom: refinedProfile ? 14 : 5),
+              padding: EdgeInsets.only(
+                top: 4,
+                bottom: refinedProfile && !short ? 9 : 5,
+              ),
               child: const WorkshopSectionRule(emphasis: true),
             ),
             child,
@@ -1225,9 +1248,10 @@ class _DataOptionPill extends StatelessWidget {
 }
 
 class _MarketReturnSummary extends StatelessWidget {
-  const _MarketReturnSummary({required this.tax});
+  const _MarketReturnSummary({required this.tax, required this.horizontal});
 
   final MarketTax tax;
+  final bool horizontal;
 
   @override
   Widget build(BuildContext context) {
@@ -1235,79 +1259,106 @@ class _MarketReturnSummary extends StatelessWidget {
     final netRate = marketNetRate(tax);
     final netLabel = _formatMarketPercent(netRate);
     final detail = '${_formatMarketPercent(1 - netRate)} deducted';
-    return AppSurface(
-      key: const ValueKey<String>('data-market-net-summary'),
-      role: AppSurfaceRole.panel,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-      semanticLabel: 'Net sale return $netLabel; $detail',
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              Icon(
-                Icons.account_balance_wallet_outlined,
-                size: 17,
-                color: spec.palette.primaryBright,
-              ),
-              const SizedBox(width: 7),
-              Text(
-                'YOU RECEIVE',
-                style: spec.typography.label.copyWith(
-                  color: _dataStatLabelColor(spec),
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Text(
-            netLabel,
-            key: const ValueKey<String>('data-market-net-value'),
-            style: spec.typography.body.copyWith(
-              color: spec.palette.text,
-              fontSize: 25,
+    final heading = Row(
+      children: <Widget>[
+        Icon(
+          Icons.account_balance_wallet_outlined,
+          size: 17,
+          color: spec.palette.primaryBright,
+        ),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            'YOU RECEIVE',
+            style: spec.typography.label.copyWith(
+              color: _dataStatLabelColor(spec),
+              fontSize: 10,
               fontWeight: FontWeight.w800,
               height: 1.1,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            'of the listed price',
-            style: spec.typography.meta.copyWith(
-              color: _dataStatDetailColor(spec),
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              height: 1.15,
-            ),
-          ),
-          const SizedBox(height: 9),
-          Container(
-            padding: const EdgeInsets.only(top: 8),
-            decoration: BoxDecoration(
-              border: Border(
-                top: BorderSide(color: spec.palette.trim.withAlpha(105)),
-              ),
-            ),
-            child: Text(
-              detail,
-              key: const ValueKey<String>('data-market-net-detail'),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: spec.typography.meta.copyWith(
-                color: _dataStatDetailColor(spec),
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                height: 1.2,
-              ),
-            ),
-          ),
-        ],
+        ),
+      ],
+    );
+    final amount = Text(
+      netLabel,
+      key: const ValueKey<String>('data-market-net-value'),
+      style: spec.typography.body.copyWith(
+        color: spec.palette.text,
+        fontSize: 25,
+        fontWeight: FontWeight.w800,
+        height: 1.1,
       ),
+    );
+    final caption = Text(
+      horizontal ? 'from the listed price' : 'of the listed price',
+      style: spec.typography.meta.copyWith(
+        color: _dataStatDetailColor(spec),
+        fontSize: 11,
+        fontWeight: FontWeight.w600,
+        height: 1.15,
+      ),
+    );
+    final deduction = Text(
+      detail,
+      key: const ValueKey<String>('data-market-net-detail'),
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: spec.typography.meta.copyWith(
+        color: _dataStatDetailColor(spec),
+        fontSize: 11,
+        fontWeight: FontWeight.w700,
+        height: 1.2,
+      ),
+    );
+    final divider = BorderSide(color: spec.palette.trim.withAlpha(105));
+    return AppSurface(
+      key: const ValueKey<String>('data-market-net-summary'),
+      role: AppSurfaceRole.panel,
+      padding: EdgeInsets.symmetric(
+        horizontal: 14,
+        vertical: horizontal ? 7 : 14,
+      ),
+      semanticLabel: 'Net sale return $netLabel; $detail',
+      child: horizontal
+          ? Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [heading, const SizedBox(height: 4), amount],
+                  ),
+                ),
+                Expanded(
+                  child: Container(
+                    padding: const EdgeInsets.only(left: 12, top: 6, bottom: 6),
+                    decoration: BoxDecoration(border: Border(left: divider)),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [deduction, const SizedBox(height: 3), caption],
+                    ),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                heading,
+                const SizedBox(height: 7),
+                amount,
+                const SizedBox(height: 4),
+                caption,
+                const SizedBox(height: 9),
+                Container(
+                  padding: const EdgeInsets.only(top: 8),
+                  decoration: BoxDecoration(border: Border(top: divider)),
+                  child: deduction,
+                ),
+              ],
+            ),
     );
   }
 }

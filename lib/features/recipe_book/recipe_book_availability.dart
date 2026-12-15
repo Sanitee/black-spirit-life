@@ -322,7 +322,7 @@ extension RecipeBookAvailabilityController on RecipeBookController {
   RecipeBookAvailability availabilityFor(String name) {
     _prepareAvailability();
     final variant = selectedRecipeVariantId(name);
-    final key = '$name:$variant:$searchByIngredient:$_search';
+    final key = '$name:$variant:$searchByIngredient:$search';
     return _availabilityCache.putIfAbsent(key, () {
       final recipe = recipeFor(name);
       if (recipe == null || !recipe.isCraftable) {

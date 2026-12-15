@@ -4,7 +4,8 @@ import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/app/update/beta_update.dart';
 import 'package:bdo_craft_planner_flutter/app/update/beta_update_indicator.dart';
-import 'package:bdo_craft_planner_flutter/app/window/app_title_bar.dart';
+import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
+import 'package:bdo_craft_planner_flutter/features/shell/shell.dart';
 import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/illuminated_ledger/ledger_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/sakura_night_garden/sakura_spec.dart';
@@ -14,8 +15,6 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-const _root = ValueKey('native-update-capture');
-
 void main() {
   setUpAll(_loadFonts);
   for (final entry in <String, ThemeSpec>{
@@ -23,91 +22,68 @@ void main() {
     'standard': StandardSpec.theme,
     'ledger': IlluminatedLedgerSpec.theme,
   }.entries) {
-    testWidgets('${entry.key} native title-bar motion frames', (tester) async {
-      tester.view.physicalSize = const Size(1000, 100);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      final service = _MotionService();
-      final controller = BetaUpdateController(service: service, source: '');
-      await tester.pumpWidget(_host(controller, entry.value));
-      await tester.runAsync(() async {
-        await Future<void>.delayed(const Duration(milliseconds: 100));
-      });
-      await tester.pumpAndSettle();
-      controller.showTestUpdate(currentVersion: '0.1.13');
-      await tester.pump();
-      await tester.pump();
-      final buttonRect = tester.getRect(
-        find.byKey(BetaUpdateIndicator.buttonKey),
-      );
-      final iconRect = tester.getRect(find.byKey(BetaUpdateIndicator.iconKey));
-      final rest = await _capture(tester, '${entry.key}-rest');
-      // Exact peak of the approved 5.2s cycle; no geometry may move.
-      await tester.pump(const Duration(milliseconds: 2288));
-      final peak = await _capture(tester, '${entry.key}-peak');
-      expect(
-        tester.getRect(find.byKey(BetaUpdateIndicator.buttonKey)),
-        buttonRect,
-      );
-      expect(tester.getRect(find.byKey(BetaUpdateIndicator.iconKey)), iconRect);
-      expect(peak, isNot(orderedEquals(rest)));
-      // A running timer alone passed the old, barely visible implementation.
-      // Verify the actual crest lights up, not only pixels behind its face.
-      final crest = iconRect.deflate(3);
-      final restLight = _meanLight(rest, crest);
-      final peakLight = _meanLight(peak, crest);
-      if (entry.value.brightness == Brightness.dark) {
-        expect(peakLight, greaterThan(restLight * 1.12));
-      }
-      await tester.pump(const Duration(milliseconds: 2288));
-      final end = await _capture(tester, '${entry.key}-end');
-      expect(end, orderedEquals(rest));
-      expect(tester.takeException(), isNull);
-      if (entry.key == 'sakura' &&
-          Platform.environment.containsKey('BSL_UPDATE_CAPTURE_DIR')) {
-        await tester.pump(const Duration(milliseconds: 624));
-        for (var frame = 0; frame < 40; frame++) {
-          await _capture(
-            tester,
-            'motion-${frame.toString().padLeft(2, '0')}',
-            crop: true,
-          );
-          await tester.pump(const Duration(milliseconds: 130));
+    testWidgets(
+      '${entry.key} spirit moves in the bay and stays still with reduced motion',
+      (tester) async {
+        tester.view.physicalSize = const Size(1566, 991);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await const AssetImage(BetaUpdateIndicator.loop).evict();
+        final service = _MotionService();
+        final controller = BetaUpdateController(service: service, source: '');
+        addTearDown(() async {
+          controller.dispose();
+          await service.dispose();
+        });
+        await tester.pumpWidget(_host(controller, entry.value));
+        await tester.pumpAndSettle();
+        final nav = find.byKey(WorkspaceShellKeys.navigation);
+        final footer = find.byKey(ShellActionKeys.modeSelector);
+        final navBounds = tester.getRect(nav);
+        final footerBounds = tester.getRect(footer);
+        controller.showTestUpdate(currentVersion: 'test');
+        await tester.pump();
+        final art = find.byKey(BetaUpdateIndicator.iconKey);
+        final action = find.byKey(BetaUpdateIndicator.buttonKey);
+        expect(
+          tester.getRect(art).top,
+          greaterThanOrEqualTo(navBounds.bottom - .01),
+        );
+        expect(
+          tester.getRect(action).bottom,
+          lessThanOrEqualTo(footerBounds.top + .01),
+        );
+        Future<void> advance(int frames) async {
+          for (var i = 0; i < frames; i++) {
+            await tester.runAsync(
+              () => Future<void>.delayed(const Duration(milliseconds: 35)),
+            );
+            await tester.pump(const Duration(milliseconds: 40));
+          }
         }
-      }
-      await tester.pumpWidget(
-        _host(controller, entry.value, reducedMotion: true),
-      );
-      await tester.pump();
-      final still = await _capture(tester, '${entry.key}-reduced');
-      await tester.pump(const Duration(milliseconds: 2288));
-      expect(
-        await _capture(tester, '${entry.key}-reduced-later'),
-        orderedEquals(still),
-      );
-      await tester.pumpWidget(const SizedBox.shrink());
-      controller.dispose();
-      await service.dispose();
-      expect(tester.takeException(), isNull);
-    });
-  }
-}
 
-double _meanLight(Uint8List pixels, Rect region) {
-  var total = 0.0;
-  var count = 0;
-  for (var y = region.top.ceil(); y < region.bottom.floor(); y++) {
-    for (var x = region.left.ceil(); x < region.right.floor(); x++) {
-      final index = (y * 1000 + x) * 4;
-      total +=
-          pixels[index] * .2126 +
-          pixels[index + 1] * .7152 +
-          pixels[index + 2] * .0722;
-      count++;
-    }
+        await advance(12);
+        final rest = await _capture(tester, '${entry.key}-offer');
+        await advance(15);
+        final later = await _capture(tester, '${entry.key}-later');
+        expect(later, isNot(orderedEquals(rest)));
+        expect(tester.getRect(nav), navBounds);
+        expect(tester.getRect(footer), footerBounds);
+        await tester.pumpWidget(
+          _host(controller, entry.value, reducedMotion: true),
+        );
+        await advance(3);
+        final still = await _capture(tester, '${entry.key}-reduced');
+        await advance(3);
+        expect(
+          await _capture(tester, '${entry.key}-reduced-later'),
+          orderedEquals(still),
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(tester.takeException(), isNull);
+      },
+    );
   }
-  return total / count;
 }
 
 Widget _host(
@@ -118,45 +94,25 @@ Widget _host(
   theme: spec.materialTheme(),
   home: MediaQuery(
     data: MediaQueryData(
-      size: const Size(1000, 100),
+      size: const Size(1566, 991),
       disableAnimations: reducedMotion,
     ),
     child: ThemeSpecScope(
       spec: spec,
-      child: RepaintBoundary(
-        key: _root,
-        child: Scaffold(
-          backgroundColor: spec.palette.canvas,
-          body: AppTitleBar(
-            workspaceNavigation: AppTitleTabStrip(
-              tabs: [
-                AppTitleTab(
-                  tabKey: const ValueKey('planner'),
-                  label: 'Planner',
-                  selected: true,
-                  icon: Icons.menu_book,
-                  onPressed: () {},
-                ),
-                AppTitleTab(
-                  tabKey: const ValueKey('opportunities'),
-                  label: 'Opportunities',
-                  selected: false,
-                  icon: Icons.auto_awesome,
-                  onPressed: () {},
-                ),
-                AppTitleTab(
-                  tabKey: const ValueKey('settings'),
-                  label: 'Settings',
-                  selected: false,
-                  icon: Icons.settings,
-                  onPressed: () {},
-                ),
-              ],
-            ),
-            trailing: BetaUpdateIndicator(
+      child: Scaffold(
+        backgroundColor: spec.palette.canvas,
+        body: Padding(
+          padding: const EdgeInsets.only(top: 44),
+          child: WorkspaceShell(
+            mode: CraftMode.alchemy,
+            destination: ShellDestination.planner,
+            onModeChanged: (_) {},
+            onDestinationChanged: (_) {},
+            instrument: BetaUpdateIndicator(
               controller: controller,
               onUpdateNow: () async {},
             ),
+            child: const SizedBox.expand(),
           ),
         ),
       ),
@@ -164,25 +120,12 @@ Widget _host(
   ),
 );
 
-Future<Uint8List> _capture(
-  WidgetTester tester,
-  String name, {
-  bool crop = false,
-}) async {
+Future<Uint8List> _capture(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(
-    find.byKey(_root),
+    find.byKey(WorkspaceShellKeys.sidebar),
   );
-  final bounds = crop
-      ? tester
-            .getRect(find.byKey(BetaUpdateIndicator.buttonKey))
-            .inflate(12)
-            .intersect(Offset.zero & boundary.size)
-      : Offset.zero & boundary.size;
   return (await tester.runAsync(() async {
-    final image = await (boundary.debugLayer! as OffsetLayer).toImage(
-      bounds,
-      pixelRatio: crop ? 3 : 1,
-    );
+    final image = await boundary.toImage();
     try {
       final data = (await image.toByteData(
         format: ui.ImageByteFormat.rawRgba,

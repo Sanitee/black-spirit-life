@@ -46,6 +46,8 @@ class BetaUpdateSnapshot {
     this.fullSizeBytes = 0,
     this.deltaCount = 0,
     this.progress = 0,
+    this.downloadedBytes,
+    this.preparing = false,
     this.message = '',
     this.testOnly = false,
   });
@@ -88,6 +90,10 @@ class BetaUpdateSnapshot {
       ).toInt().clamp(0, 0x7fffffffffffffff),
       deltaCount: numberValue('deltaCount').toInt().clamp(0, 0x7fffffff),
       progress: numberValue('progress').toDouble().clamp(0, 1),
+      downloadedBytes: map['downloadedBytes'] is num
+          ? numberValue('downloadedBytes').toInt().clamp(0, 0x7fffffffffffffff)
+          : null,
+      preparing: boolValue('preparing', fallback: false),
       message: stringValue('message'),
     );
   }
@@ -103,6 +109,8 @@ class BetaUpdateSnapshot {
   final int fullSizeBytes;
   final int deltaCount;
   final double progress;
+  final int? downloadedBytes;
+  final bool preparing;
   final String message;
   final bool testOnly;
 
@@ -129,6 +137,8 @@ class BetaUpdateSnapshot {
         fullSizeBytes: fullSizeBytes,
         deltaCount: deltaCount,
         progress: progress,
+        downloadedBytes: downloadedBytes,
+        preparing: preparing,
         message: detail,
         testOnly: testOnly,
       );
@@ -145,6 +155,8 @@ class BetaUpdateSnapshot {
     int? fullSizeBytes,
     int? deltaCount,
     double? progress,
+    int? downloadedBytes,
+    bool? preparing,
     String? message,
     bool? testOnly,
   }) => BetaUpdateSnapshot(
@@ -159,6 +171,8 @@ class BetaUpdateSnapshot {
     fullSizeBytes: fullSizeBytes ?? this.fullSizeBytes,
     deltaCount: deltaCount ?? this.deltaCount,
     progress: progress ?? this.progress,
+    downloadedBytes: downloadedBytes ?? this.downloadedBytes,
+    preparing: preparing ?? this.preparing,
     message: message ?? this.message,
     testOnly: testOnly ?? this.testOnly,
   );
@@ -294,9 +308,11 @@ class BetaUpdateController extends ChangeNotifier {
   bool _disposed = false;
 
   BetaUpdateSnapshot get snapshot => _snapshot;
+  final _indicatorVisible = ValueNotifier(false);
+  ValueListenable<bool> get indicatorVisible => _indicatorVisible;
   bool get operationPending => _operationPending;
 
-  /// Shows the real update strip with an explicitly simulated offer.
+  /// Shows the sidebar updater with an explicitly simulated offer.
   ///
   /// A genuine active update is never replaced, and no service method is
   /// called by this developer-only path.
@@ -328,7 +344,7 @@ class BetaUpdateController extends ChangeNotifier {
 
   /// Exercises available -> downloading -> ready using only in-memory state.
   Future<bool> runTestUpdateDemo({
-    Duration stepDuration = const Duration(milliseconds: 160),
+    Duration stepDuration = const Duration(milliseconds: 700),
   }) async {
     if (_disposed ||
         !_snapshot.testOnly ||
@@ -343,11 +359,21 @@ class BetaUpdateController extends ChangeNotifier {
           offer.copyWith(
             phase: BetaUpdatePhase.downloading,
             progress: progress,
+            downloadedBytes: (offer.sizeBytes * progress).round(),
           ),
         );
         await Future<void>.delayed(stepDuration);
         if (_disposed) return false;
       }
+      _adopt(
+        offer.copyWith(
+          phase: BetaUpdatePhase.downloading,
+          downloadedBytes: offer.sizeBytes,
+          preparing: true,
+        ),
+      );
+      await Future<void>.delayed(stepDuration * 2);
+      if (_disposed) return false;
       _adopt(offer.copyWith(phase: BetaUpdatePhase.ready, progress: 1));
       await Future<void>.delayed(
         Duration(milliseconds: stepDuration.inMilliseconds * 2),
@@ -359,7 +385,7 @@ class BetaUpdateController extends ChangeNotifier {
           currentVersion: offer.currentVersion,
           installed: true,
           portable: false,
-          message: 'The update bar test completed.',
+          message: 'The update preview completed.',
         ),
       );
       return true;
@@ -468,6 +494,7 @@ class BetaUpdateController extends ChangeNotifier {
   void _adopt(BetaUpdateSnapshot next) {
     if (_disposed) return;
     _snapshot = next;
+    _indicatorVisible.value = next.showsIndicator;
     notifyListeners();
   }
 
@@ -476,6 +503,7 @@ class BetaUpdateController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     unawaited(_subscription.cancel());
+    _indicatorVisible.dispose();
     super.dispose();
   }
 }

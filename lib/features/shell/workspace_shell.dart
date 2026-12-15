@@ -30,6 +30,7 @@ class WorkspaceShell extends StatelessWidget {
     required this.onModeChanged,
     required this.onDestinationChanged,
     required this.child,
+    this.instrument,
     this.showAdvancedDestinations = false,
     this.transition = ShellContentTransition.slide,
     this.transitionSpeed = ShellContentTransitionSpeed.normal,
@@ -42,6 +43,7 @@ class WorkspaceShell extends StatelessWidget {
   final ValueChanged<CraftMode> onModeChanged;
   final ValueChanged<ShellDestination> onDestinationChanged;
   final Widget child;
+  final Widget? instrument;
   final bool showAdvancedDestinations;
   final ShellContentTransition transition;
   final ShellContentTransitionSpeed transitionSpeed;
@@ -62,6 +64,7 @@ class WorkspaceShell extends StatelessWidget {
       child: _WorkspaceSidebar(
         mode: mode,
         destination: destination,
+        instrument: instrument,
         compact: compact,
         showAdvancedDestinations: showAdvancedDestinations,
         onModeChanged: onModeChanged,
@@ -115,6 +118,7 @@ class _WorkspaceSidebar extends StatelessWidget {
     required this.mode,
     required this.destination,
     required this.compact,
+    required this.instrument,
     required this.showAdvancedDestinations,
     required this.onModeChanged,
     required this.onDestinationChanged,
@@ -122,6 +126,7 @@ class _WorkspaceSidebar extends StatelessWidget {
 
   final CraftMode mode;
   final ShellDestination destination;
+  final Widget? instrument;
   final bool compact;
   final bool showAdvancedDestinations;
   final ValueChanged<CraftMode> onModeChanged;
@@ -161,6 +166,11 @@ class _WorkspaceSidebar extends StatelessWidget {
     // visually open. Using one target keeps the navigation at the same height
     // instead of centring Atelier much lower in the entire sidebar.
     const lowerInstrumentBayExtent = 299.0;
+    final idle = ledger
+        ? const _LedgerSidebarMarginalia()
+        : sakura
+        ? const _SakuraSidebarBotanical()
+        : const SizedBox.shrink();
 
     return Semantics(
       container: true,
@@ -248,9 +258,12 @@ class _WorkspaceSidebar extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final middleHeight = constraints.maxHeight;
+                    final reserve = instrument == null
+                        ? 0.0
+                        : math.min(48.0, middleHeight);
                     final maximumGap = math.max(
                       0.0,
-                      middleHeight - navigationExtent,
+                      middleHeight - navigationExtent - reserve,
                     );
                     final targetCenter = math.max(
                       170.0,
@@ -269,38 +282,47 @@ class _WorkspaceSidebar extends StatelessWidget {
                           ? math.max(brandNavigationGap, authoredThemeGap)
                           : math.max(12.0, targetCenter - navigationExtent / 2),
                     );
+                    final roomForNavigation = math.max(
+                      0.0,
+                      middleHeight - leadingGap - reserve,
+                    );
+                    final navigation = Semantics(
+                      key: WorkspaceShellKeys.navigation,
+                      container: true,
+                      explicitChildNodes: true,
+                      label: 'Main navigation',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          for (final entry in visibleDestinations) ...<Widget>[
+                            _NavigationButton(
+                              destination: entry,
+                              selected: destination == entry,
+                              height: navigationHeight,
+                              onPressed: () => onDestinationChanged(entry),
+                            ),
+                            if (entry != visibleDestinations.last)
+                              SizedBox(height: navigationGap),
+                          ],
+                        ],
+                      ),
+                    );
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         SizedBox(height: leadingGap),
-                        Semantics(
-                          key: WorkspaceShellKeys.navigation,
-                          container: true,
-                          explicitChildNodes: true,
-                          label: 'Main navigation',
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: <Widget>[
-                              for (final entry
-                                  in visibleDestinations) ...<Widget>[
-                                _NavigationButton(
-                                  destination: entry,
-                                  selected: destination == entry,
-                                  height: navigationHeight,
-                                  onPressed: () => onDestinationChanged(entry),
-                                ),
-                                if (entry != visibleDestinations.last)
-                                  SizedBox(height: navigationGap),
-                              ],
-                            ],
-                          ),
-                        ),
-                        if (ledger)
-                          const Expanded(child: _LedgerSidebarMarginalia())
-                        else if (sakura)
-                          const Expanded(child: _SakuraSidebarBotanical())
+                        if (roomForNavigation < navigationExtent &&
+                            instrument != null)
+                          SizedBox(
+                            height: roomForNavigation,
+                            child: SingleChildScrollView(
+                              primary: false,
+                              child: navigation,
+                            ),
+                          )
                         else
-                          const Spacer(),
+                          navigation,
+                        Expanded(child: instrument ?? idle),
                       ],
                     );
                   },

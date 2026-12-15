@@ -790,7 +790,7 @@ void main() {
       await tester.tap(find.byKey(RecipeBookKeys.r04FavoritesOnly));
       await tester.pump();
       expect(book.snapshot.filteredCount, 1);
-      expect(find.text('1 favorites'), findsOneWidget);
+      expect(find.text('1 favorite'), findsOneWidget);
 
       await tapBookDetails(tester, 'Clear Liquid Reagent');
       await tester.pumpAndSettle();

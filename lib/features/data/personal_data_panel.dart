@@ -28,6 +28,7 @@ class PersonalDataPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.visualTheme.palette;
+    final short = MediaQuery.sizeOf(context).height < 800;
     final path = activePath?.trim();
     final available = path != null && path.isNotEmpty;
     return Column(
@@ -54,8 +55,8 @@ class PersonalDataPanel extends StatelessWidget {
           ],
         ),
         Container(
-          margin: const EdgeInsets.only(top: 19),
-          padding: const EdgeInsets.symmetric(vertical: 17),
+          margin: EdgeInsets.only(top: short ? 8 : 14),
+          padding: EdgeInsets.symmetric(vertical: short ? 8 : 12),
           decoration: BoxDecoration(
             border: Border.symmetric(
               horizontal: BorderSide(
@@ -78,6 +79,7 @@ class PersonalDataPanel extends StatelessWidget {
                         child: _CategoryTile(
                           label: _categories[index].$1,
                           icon: _categories[index].$2,
+                          inline: !wide && constraints.maxWidth >= 280 * scale,
                         ),
                       ),
                     ],
@@ -96,7 +98,7 @@ class PersonalDataPanel extends StatelessWidget {
             },
           ),
         ),
-        const SizedBox(height: 14),
+        SizedBox(height: short ? 8 : 14),
         Wrap(
           alignment: WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
@@ -192,13 +194,33 @@ class _FolderInlay extends StatelessWidget {
 }
 
 class _CategoryTile extends StatelessWidget {
-  const _CategoryTile({required this.label, required this.icon});
+  const _CategoryTile({
+    required this.label,
+    required this.icon,
+    required this.inline,
+  });
   final String label;
   final IconData icon;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.visualTheme.palette;
+    final symbol = Container(
+      width: inline ? 36 : null,
+      height: inline ? null : 35,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: _copperGradient(context),
+        borderRadius: inline
+            ? const BorderRadius.horizontal(left: Radius.circular(3))
+            : const BorderRadius.vertical(top: Radius.circular(3)),
+        border: inline
+            ? Border(right: BorderSide(color: palette.trimBright))
+            : Border(bottom: BorderSide(color: palette.trimBright)),
+      ),
+      child: Icon(icon, size: 22, color: palette.text),
+    );
     return Semantics(
       label: label,
       child: ExcludeSemantics(
@@ -226,22 +248,11 @@ class _CategoryTile extends StatelessWidget {
           ),
           child: Padding(
             padding: const EdgeInsets.all(1),
-            child: Column(
+            child: Flex(
+              direction: inline ? Axis.horizontal : Axis.vertical,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Container(
-                  height: 35,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    gradient: _copperGradient(context),
-                    borderRadius: const BorderRadius.vertical(
-                      top: Radius.circular(3),
-                    ),
-                    border: Border(
-                      bottom: BorderSide(color: palette.trimBright),
-                    ),
-                  ),
-                  child: Icon(icon, size: 22, color: palette.text),
-                ),
+                symbol,
                 Expanded(
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 42),
@@ -250,10 +261,13 @@ class _CategoryTile extends StatelessWidget {
                         horizontal: 7,
                         vertical: 8,
                       ),
-                      child: Center(
+                      child: Align(
+                        alignment: inline
+                            ? Alignment.centerLeft
+                            : Alignment.center,
                         child: Text(
                           label,
-                          textAlign: TextAlign.center,
+                          textAlign: inline ? TextAlign.left : TextAlign.center,
                           style: ProfileTypography.supporting(context).copyWith(
                             fontSize: 13,
                             fontWeight: FontWeight.w500,

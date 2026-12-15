@@ -366,6 +366,8 @@ extension AfkWeightProfileCopy on AfkWeightProfile {
     double? currentCarriedWeightLt,
     double? safetyBufferLt,
     int? featheryStepsLevel,
+    double? alchemySeconds,
+    double? cookingSeconds,
     Map<String, Object?>? extensions,
   }) => AfkWeightProfile(
     maximumWeightLt: maximumWeightLt ?? this.maximumWeightLt,
@@ -373,6 +375,8 @@ extension AfkWeightProfileCopy on AfkWeightProfile {
         currentCarriedWeightLt ?? this.currentCarriedWeightLt,
     safetyBufferLt: safetyBufferLt ?? this.safetyBufferLt,
     featheryStepsLevel: featheryStepsLevel ?? this.featheryStepsLevel,
+    alchemySeconds: alchemySeconds ?? this.alchemySeconds,
+    cookingSeconds: cookingSeconds ?? this.cookingSeconds,
     extensions: extensions ?? this.extensions,
   );
 }

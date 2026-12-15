@@ -58,7 +58,7 @@ final class RecipeBookController extends ChangeNotifier {
     this.checkPrices,
     DeleteRecipeBookSelection? deleteSelection,
   }) : allowedTargets = List<String>.unmodifiable(allowedTargets),
-       _search = initialSearch,
+       _query = _RecipeBookQuery(initialSearch),
        _deleteSelection =
            deleteSelection ??
            TransactionalRecipeBookDeletion(
@@ -78,7 +78,7 @@ final class RecipeBookController extends ChangeNotifier {
   final CheckPlannerPrices? checkPrices;
   final DeleteRecipeBookSelection _deleteSelection;
 
-  String _search;
+  _RecipeBookQuery _query;
   RecipeBookDensity _density = RecipeBookDensity.fourByThree;
   ProcessingRecipeGroup _group = ProcessingRecipeGroup.all;
   int _page = 0;
@@ -243,13 +243,13 @@ final class RecipeBookController extends ChangeNotifier {
         checkPrices: checkPrices,
       ).._routeHost = this;
     });
-    if (child._search != _search ||
+    if (child.search != search ||
         child._searchByIngredientOverride != searchByIngredient) {
       child._clearManualSearchSelections();
     }
     child
       ..connectAvailabilityMarket(_availabilityMarket)
-      .._search = _search
+      .._query = _query
       .._searchByIngredientOverride = searchByIngredient
       .._favoritesOnlyOverride = favoritesOnly
       .._density = _density
@@ -264,7 +264,7 @@ final class RecipeBookController extends ChangeNotifier {
   bool get _searchesAllModes =>
       _routeHost == null &&
       callingContext == RecipeBookCallingContext.planner &&
-      (_search.trim().isNotEmpty || favoritesOnly) &&
+      (search.trim().isNotEmpty || favoritesOnly) &&
       !showHidden &&
       !deleteSelectionMode;
 
@@ -360,7 +360,7 @@ final class RecipeBookController extends ChangeNotifier {
     return activation;
   }
 
-  String get search => _search;
+  String get search => _query.raw;
   RecipeBookDensity get density => _density;
   ProcessingRecipeGroup get group => _group;
   int get page => _page;
@@ -513,12 +513,6 @@ final class RecipeBookController extends ChangeNotifier {
           })
         : visibleRecipes;
     final pool = _poolNames(recipes);
-    final processingConsumers =
-        modeController.mode == CraftMode.processing &&
-            !searchByIngredient &&
-            _search.trim().isNotEmpty
-        ? _processingConsumers(recipes)
-        : const <String, List<String>>{};
     final processingGroups = _processingGroups(recipes);
     final favorites = _favoriteIdentities();
     final groupCounts = <ProcessingRecipeGroup, int>{
@@ -548,7 +542,7 @@ final class RecipeBookController extends ChangeNotifier {
           processingGroups[name] != _group) {
         continue;
       }
-      if (!_matchesSearch(name, recipe, processingConsumers)) continue;
+      if (!_evaluateSearch(name, recipe).matches) continue;
       if (!hidden &&
           _outOfStockOnly &&
           marketControlsVisible &&
@@ -1046,8 +1040,8 @@ final class RecipeBookController extends ChangeNotifier {
   }
 
   void setSearch(String value) {
-    if (_search == value) return;
-    _search = value;
+    if (search == value) return;
+    _query = _RecipeBookQuery(value);
     _clearManualSearchSelections();
     _resetPageAndScroll(notify: false);
     _scheduleSearchRefresh();
@@ -2089,19 +2083,17 @@ final class RecipeBookController extends ChangeNotifier {
   _RecipeIngredientSearchMatch? _ingredientSearchMatch(
     String name,
     Recipe recipe,
-  ) => _evaluateSearch(
-    name,
-    recipe,
-    const <String, List<String>>{},
-  ).ingredientContext;
+  ) => searchByIngredient
+      ? _evaluateSearch(name, recipe).ingredientContext
+      : null;
 
   RecipeBookUseEntry? _gradeSearchEntry(String name) {
     if (!searchByIngredient ||
-        _search.trim().isEmpty ||
+        search.trim().isEmpty ||
         _manualSearchVariantNames.contains(_fold(name))) {
       return null;
     }
-    for (final entry in usedInFor(_search.trim()).entries) {
+    for (final entry in usedInFor(search.trim()).entries) {
       if (entry.mode == modeController.mode &&
           _sameName(entry.name, name) &&
           !entry.hidden &&
@@ -2113,7 +2105,7 @@ final class RecipeBookController extends ChangeNotifier {
   }
 
   String? _methodSearchVariantId(Recipe recipe) {
-    final query = _fold(_search);
+    final query = _query.nameText;
     if (searchByIngredient ||
         query.isEmpty ||
         _manualSearchVariantNames.contains(_fold(recipe.name))) {
@@ -2282,21 +2274,16 @@ final class RecipeBookController extends ChangeNotifier {
     _manualSearchVariantNames.clear();
   }
 
-  bool _matchesSearch(
-    String name,
-    Recipe recipe,
-    Map<String, List<String>> processingConsumers,
-  ) => _evaluateSearch(name, recipe, processingConsumers).matches;
-
-  _RecipeSearchEvaluation _evaluateSearch(
-    String name,
-    Recipe recipe,
-    Map<String, List<String>> processingConsumers,
-  ) {
-    final query = _fold(_search);
+  _RecipeSearchEvaluation _evaluateSearch(String name, Recipe recipe) {
+    final query = searchByIngredient ? _query.folded : _query.nameText;
     if (query.isEmpty) return const _RecipeSearchEvaluation(matches: true);
+    // Match the recipe itself. Its inputs belong in Details, even when the
+    // input has a craftable recipe of its own.
+    if (!searchByIngredient && _query.matchesName(name)) {
+      return const _RecipeSearchEvaluation(matches: true);
+    }
     final direct = <String>[
-      name,
+      if (searchByIngredient) name,
       recipe.group ?? '',
       recipe.method ?? '',
       _typeLabel(recipe.type),
@@ -2315,11 +2302,9 @@ final class RecipeBookController extends ChangeNotifier {
       return const _RecipeSearchEvaluation(matches: true);
     }
     if (modeController.mode == CraftMode.processing &&
-        _processingTermsMatch(
-          _processingSearchTerms(name),
-          query,
-          requireAllTokens: searchByIngredient,
-        )) {
+        (searchByIngredient
+            ? _ingredientTermsMatch(_processingSearchTerms(name), query)
+            : _processingSearchTerms(name).any(_query.matchesName))) {
       return const _RecipeSearchEvaluation(matches: true);
     }
     if (searchByIngredient) {
@@ -2351,11 +2336,8 @@ final class RecipeBookController extends ChangeNotifier {
         }
         if (modeController.mode == CraftMode.processing &&
             values.any(
-              (value) => _processingTermsMatch(
-                _processingSearchTerms(value),
-                query,
-                requireAllTokens: true,
-              ),
+              (value) =>
+                  _ingredientTermsMatch(_processingSearchTerms(value), query),
             )) {
           ingredientVisible = true;
         }
@@ -2370,29 +2352,12 @@ final class RecipeBookController extends ChangeNotifier {
         ingredientContext: _concreteIngredientSearchMatch(name, recipe, query),
       );
     }
-    if (modeController.mode != CraftMode.processing) {
-      return const _RecipeSearchEvaluation(matches: false);
-    }
-    for (final consumer
-        in processingConsumers[_fold(name)] ?? const <String>[]) {
-      if (_sameName(consumer, name)) continue;
-      if (_fold(consumer).contains(query) ||
-          _processingTermsMatch(_processingSearchTerms(consumer), query)) {
-        return const _RecipeSearchEvaluation(matches: true);
-      }
-    }
     return const _RecipeSearchEvaluation(matches: false);
   }
 
   List<String> _marketRefreshNames() {
     final recipes = modeController.recipes;
     final pool = _poolNames(recipes);
-    final processingConsumers =
-        modeController.mode == CraftMode.processing &&
-            !searchByIngredient &&
-            _search.trim().isNotEmpty
-        ? _processingConsumers(recipes)
-        : const <String, List<String>>{};
     final processingGroups = _processingGroups(recipes);
     final favorites = _favoriteIdentities();
     final namesByFolded = <String, String>{};
@@ -2407,7 +2372,7 @@ final class RecipeBookController extends ChangeNotifier {
           processingGroups[name] != _group) {
         continue;
       }
-      if (!_matchesSearch(name, recipe, processingConsumers)) continue;
+      if (!_evaluateSearch(name, recipe).matches) continue;
       for (final marketName in _profitabilityCalculator.directMarketItemNames(
         recipe: recipe,
         recipes: recipes,
@@ -2473,7 +2438,7 @@ final class RecipeBookController extends ChangeNotifier {
   RecipeProfitabilityQuote _calculateProfitability(Recipe recipe) {
     _prepareAvailability();
     final key =
-        '${recipe.name}:${selectedRecipeVariantId(recipe.name)}:$searchByIngredient:$_search';
+        '${recipe.name}:${selectedRecipeVariantId(recipe.name)}:$searchByIngredient:$search';
     return _profitCache.putIfAbsent(
       key,
       () => _profitabilityCalculator.calculate(
@@ -2586,32 +2551,17 @@ final class RecipeBookController extends ChangeNotifier {
       _foldedValue(catalogRepository.snapshot.processing.searchAliases, name) ??
       '';
 
-  bool _processingTermsMatch(
-    Iterable<String> terms,
-    String query, {
-    bool requireAllTokens = false,
-  }) {
+  bool _ingredientTermsMatch(Iterable<String> terms, String query) {
     final tokens = query
         .split(RegExp(r'[\s\-_/:;,\.\[\]\(\)\\]+'))
         .where((token) => token.length >= 2)
         .toList(growable: false);
-    if (requireAllTokens) {
-      final aliases = terms
-          .map(_fold)
-          .where((term) => term.isNotEmpty)
-          .toList();
-      return aliases.any((term) => term.contains(query)) ||
-          (tokens.isNotEmpty &&
-              tokens.every(
-                (token) => aliases.any((term) => term.contains(token)),
-              ));
-    }
-    return terms.any((term) {
-      final folded = term.trim().toLowerCase();
-      if (folded.isEmpty) return false;
-      if (folded.contains(query) || query.contains(folded)) return true;
-      return tokens.any(folded.contains);
-    });
+    final aliases = terms.map(_fold).where((term) => term.isNotEmpty).toList();
+    return aliases.any((term) => term.contains(query)) ||
+        (tokens.isNotEmpty &&
+            tokens.every(
+              (token) => aliases.any((term) => term.contains(token)),
+            ));
   }
 
   void _resetPageAndScroll({bool notify = true}) {
@@ -2943,6 +2893,23 @@ final class _RecipeSearchFormula {
   final String? variantId;
   final String? variantRouteId;
   final List<Ingredient> ingredients;
+}
+
+final class _RecipeBookQuery {
+  _RecipeBookQuery(this.raw);
+
+  final String raw;
+  late final String folded = _fold(raw);
+  late final String nameText = folded
+      .replaceFirst(RegExp(r'\*+$'), '')
+      .trimRight()
+      .replaceAll(RegExp(r'\s+'), ' ');
+  late final List<String> _words = nameText.split(' ');
+
+  bool matchesName(String name) {
+    final display = itemDisplayName(name).toLowerCase();
+    return _words.every(display.contains);
+  }
 }
 
 final class _RecipeSearchEvaluation {

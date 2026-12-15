@@ -21,6 +21,7 @@ class ProfileMasteryControls extends StatelessWidget {
     required this.useMassProcessing,
     required this.onMassProcessingChanged,
     required this.fieldBuilder,
+    required this.timeBuilder,
     super.key,
   });
 
@@ -32,13 +33,24 @@ class ProfileMasteryControls extends StatelessWidget {
   final bool useMassProcessing;
   final VoidCallback onMassProcessingChanged;
   final ProfileMasteryFieldBuilder fieldBuilder;
+  final Widget Function(CraftMode) timeBuilder;
+
+  static const _minGap = 12.0;
+  static double _minimumGroupWidth(TextScaler scaler) =>
+      64 + 100 * (scaler.scale(16) / 16);
+  static double minimumRowWidth(TextScaler scaler) =>
+      3 * _minimumGroupWidth(scaler) + 2 * _minGap;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
-      final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
-      const gap = 18.0;
-      final minimumGroupWidth = 64 + 100 * scale;
+      final scaler = MediaQuery.textScalerOf(context);
+      final scale = scaler.scale(16) / 16;
+      final minimumGroupWidth = _minimumGroupWidth(scaler);
+      final gap = ((constraints.maxWidth - 3 * minimumGroupWidth) / 2).clamp(
+        _minGap,
+        18.0,
+      );
       final columns = ((constraints.maxWidth + gap) / (minimumGroupWidth + gap))
           .floor()
           .clamp(1, 3);
@@ -53,6 +65,49 @@ class ProfileMasteryControls extends StatelessWidget {
           processingMastery,
         ),
       ];
+      const stoneLabel = 'Mass processing stone';
+      final stoneStyle = ProfileTypography.label(context);
+      final stoneWidth = TextPainter.computeWidth(
+        text: TextSpan(text: stoneLabel, style: stoneStyle),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+      );
+      final stone = FocusTraversalOrder(
+        order: const NumericFocusOrder(4),
+        child: InkWell(
+          key: const ValueKey<String>('D05'),
+          onTap: onMassProcessingChanged,
+          child: Semantics(
+            label: stoneLabel,
+            checked: useMassProcessing,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 1),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    useMassProcessing
+                        ? Icons.check_box_outlined
+                        : Icons.check_box_outline_blank,
+                    size: 18,
+                    color: context.visualTheme.palette.primaryBright,
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text(
+                      stoneWidth + 25 <=
+                              math.min(groupWidth, 64 + scaler.scale(124))
+                          ? stoneLabel
+                          : 'Mass stone',
+                      style: stoneStyle,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
       final resultCells = <Widget>[
         _MasteryResult(
           artwork: ProfileArtwork.alchemy,
@@ -65,39 +120,6 @@ class ProfileMasteryControls extends StatelessWidget {
           label: 'Mass batch',
           value: useMassProcessing ? '$massBatch' : 'Off',
           unit: useMassProcessing ? 'recipes' : '',
-          control: FocusTraversalOrder(
-            order: const NumericFocusOrder(4),
-            child: InkWell(
-              key: const ValueKey<String>('D05'),
-              onTap: onMassProcessingChanged,
-              child: Semantics(
-                label: 'Mass processing stone',
-                checked: useMassProcessing,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      Icon(
-                        useMassProcessing
-                            ? Icons.check_box_outlined
-                            : Icons.check_box_outline_blank,
-                        size: 18,
-                        color: context.visualTheme.palette.primaryBright,
-                      ),
-                      const SizedBox(width: 7),
-                      Expanded(
-                        child: Text(
-                          'Mass processing stone',
-                          style: ProfileTypography.label(context),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
         ),
       ];
       return Column(
@@ -106,6 +128,8 @@ class ProfileMasteryControls extends StatelessWidget {
           Wrap(
             spacing: gap,
             runSpacing: 18,
+            // A wrapped skill name must not push its input below the others.
+            crossAxisAlignment: WrapCrossAlignment.end,
             children: [
               for (var index = 0; index < groups.length; index++)
                 SizedBox(
@@ -115,7 +139,7 @@ class ProfileMasteryControls extends StatelessWidget {
                     children: [
                       if (index % columns != 0)
                         Positioned(
-                          left: -9,
+                          left: -gap / 2,
                           top: 0,
                           bottom: 0,
                           child: ColoredBox(
@@ -128,6 +152,12 @@ class ProfileMasteryControls extends StatelessWidget {
                       _MasteryGroup(
                         title: groups[index].$2,
                         artwork: groups[index].$3,
+                        setting: groups[index].$1 == CraftMode.processing
+                            ? stone
+                            : FocusTraversalOrder(
+                                order: NumericFocusOrder(3.1 + index / 10),
+                                child: timeBuilder(groups[index].$1),
+                              ),
                         child: FocusTraversalOrder(
                           order: NumericFocusOrder((index + 1).toDouble()),
                           child: fieldBuilder(
@@ -141,9 +171,10 @@ class ProfileMasteryControls extends StatelessWidget {
                 ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 6),
           ProfileResultFrame(
             key: const ValueKey('profile-mastery-results'),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             child: LayoutBuilder(
               builder: (context, resultConstraints) {
                 if (resultConstraints.maxWidth < 380 * scale) {
@@ -178,11 +209,13 @@ class _MasteryGroup extends StatelessWidget {
     required this.title,
     required this.artwork,
     required this.child,
+    required this.setting,
   });
 
   final String title;
   final ProfileArtwork artwork;
   final Widget child;
+  final Widget setting;
 
   @override
   Widget build(BuildContext context) {
@@ -197,12 +230,12 @@ class _MasteryGroup extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title, style: ProfileTypography.group(context)),
-              const SizedBox(height: 5),
+              const SizedBox(height: 3),
               Text('Mastery', style: ProfileTypography.label(context)),
             ],
           ),
         ),
-        const SizedBox(height: 5),
+        const SizedBox(height: 3),
         SizedBox(
           height: math.max(52, scaler.scale(16) * 22 / 16 + 16),
           child: Row(
@@ -218,6 +251,21 @@ class _MasteryGroup extends StatelessWidget {
             ],
           ),
         ),
+        const SizedBox(height: 3),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: scaler.scale(32),
+              maxWidth: 64 + scaler.scale(124),
+            ),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              heightFactor: 1,
+              child: setting,
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -229,14 +277,12 @@ class _MasteryResult extends StatelessWidget {
     required this.label,
     required this.value,
     required this.unit,
-    this.control,
   });
 
   final ProfileArtwork artwork;
   final String label;
   final String value;
   final String unit;
-  final Widget? control;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -270,11 +316,6 @@ class _MasteryResult extends StatelessWidget {
           ),
         ],
       ),
-      if (control != null)
-        Padding(
-          padding: const EdgeInsets.only(left: 47, top: 3),
-          child: control,
-        ),
     ],
   );
 }

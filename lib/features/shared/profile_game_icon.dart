@@ -2,11 +2,18 @@ import 'package:flutter/material.dart';
 
 import '../../visual/visual.dart';
 
-enum ProfileArtwork { alchemy, cooking, processing, weight, featherySteps }
+enum ProfileArtwork {
+  alchemy,
+  cooking,
+  processing,
+  weight,
+  featherySteps,
+  hourglass,
+}
 
 /// Compact cream profile symbols matching the user's in-game reference.
 ///
-/// The four monochrome symbols are native vector recreations, not extracted
+/// The five monochrome symbols are native vector recreations, not extracted
 /// client artwork. Feathery Steps alone uses the original bundled skill image.
 class ProfileIcon extends StatelessWidget {
   const ProfileIcon({required this.artwork, this.size = 24, super.key});
@@ -156,6 +163,48 @@ class _ProfileSymbolPainter extends CustomPainter {
         );
         canvas.drawPath(body, paint);
         canvas.drawPath(ring, paint);
+      case ProfileArtwork.hourglass:
+        for (final y in [1.5, 20.25]) {
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(
+              Rect.fromLTWH(3.9, y, 16.2, 2.25),
+              const Radius.circular(.85),
+            ),
+            paint,
+          );
+        }
+        final glass = Path()
+          ..moveTo(6, 3.2)
+          ..cubicTo(6, 7.7, 7.7, 9.2, 10.1, 11)
+          ..quadraticBezierTo(11.4, 12, 10.1, 13)
+          ..cubicTo(7.7, 14.8, 6, 16.3, 6, 20.8)
+          ..lineTo(18, 20.8)
+          ..cubicTo(18, 16.3, 16.3, 14.8, 13.9, 13)
+          ..quadraticBezierTo(12.6, 12, 13.9, 11)
+          ..cubicTo(16.3, 9.2, 18, 7.7, 18, 3.2)
+          ..close();
+        canvas.drawPath(
+          glass,
+          Paint()
+            ..color = paint.color
+            ..style = PaintingStyle.stroke
+            ..strokeJoin = StrokeJoin.round
+            ..strokeWidth = 1.65,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(8.7, 7)
+            ..lineTo(15.3, 7)
+            ..quadraticBezierTo(14.8, 8.6, 12, 10.8)
+            ..quadraticBezierTo(9.2, 8.6, 8.7, 7)
+            ..close()
+            ..moveTo(7.7, 20.5)
+            ..quadraticBezierTo(8.2, 18.7, 12, 16.8)
+            ..quadraticBezierTo(15.8, 18.7, 16.3, 20.5)
+            ..close(),
+          paint,
+        );
+        canvas.drawCircle(const Offset(12, 14.3), .8, paint);
       case ProfileArtwork.featherySteps:
         break;
     }

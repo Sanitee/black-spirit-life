@@ -109,7 +109,7 @@ void main() {
         await tester.tap(star);
         await tester.pumpAndSettle();
         expect(book.snapshot.entries.single.name, party);
-        expect(find.text('1 favorites'), findsOneWidget);
+        expect(find.text('1 favorite'), findsOneWidget);
         await tester.tap(find.byKey(RecipeBookKeys.r04FavoritesOnly));
         await tester.enterText(search, harmony);
         await tester.pumpAndSettle();

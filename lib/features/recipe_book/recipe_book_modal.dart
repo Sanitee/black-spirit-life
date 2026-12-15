@@ -25,6 +25,7 @@ import '../planner/planner_contracts.dart';
 import '../planner/planner_map_quick_lookup.dart';
 import '../shared/market_region_selector.dart';
 import '../shared/npc_source_marker.dart';
+import '../shared/processing_method_label.dart';
 import '../shared/recipe_variant_selector.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
@@ -1189,9 +1190,9 @@ class _RecipeBookMeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
-    final noun = controller.favoritesOnly ? 'favorites' : 'recipes';
+    final noun = controller.favoritesOnly ? 'favorite' : 'recipe';
     final count = Text(
-      '${snapshot.filteredCount} $noun',
+      '${snapshot.filteredCount} $noun${snapshot.filteredCount == 1 ? '' : 's'}',
       style: spec.usesDenseSplitLayout
           ? spec.typography.body.copyWith(
               fontSize: 13,
@@ -1558,15 +1559,14 @@ class _RecipeCard extends StatelessWidget {
                                         ),
                                       ),
                                       const SizedBox(height: 4),
-                                      Text(
+                                      ProcessingMethodLabel(
                                         _recipeProductionMethodLabel(
                                           displayedRecipe,
                                         ),
-                                        key: RecipeBookKeys.productionMethod(
+                                        textKey: RecipeBookKeys.productionMethod(
                                           entry.name,
                                         ),
                                         maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
                                         style: spec.typography.meta.copyWith(
                                           fontSize: 14,
                                           fontWeight: FontWeight.w400,
@@ -2205,7 +2205,7 @@ class _RecipePreviewOverlay extends StatelessWidget {
                                               crossAxisAlignment:
                                                   WrapCrossAlignment.center,
                                               children: [
-                                                Text(
+                                                ProcessingMethodLabel(
                                                   _recipeProductionMethodLabel(
                                                     recipe,
                                                   ),

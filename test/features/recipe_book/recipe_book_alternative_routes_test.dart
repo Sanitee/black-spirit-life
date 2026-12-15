@@ -485,6 +485,42 @@ void main() {
   });
 
   test(
+    'recipe name narrows partial words across modes without listing inputs',
+    () {
+      for (final query in [
+        'extrac',
+        'crystal extra',
+        '  CRYSTAL   extra  ',
+        'crystal extra*',
+        'extr crys',
+        'Crystal Extraction Tool',
+      ]) {
+        book.setSearch(query);
+        final entries = book.snapshot.entries;
+        expect(entries.map((entry) => entry.name), [
+          'Crystal Extraction Tool',
+        ], reason: query);
+        expect(entries.single.mode, CraftMode.processing);
+      }
+
+      book.setSearch('crystal nonexistent');
+      expect(book.snapshot.entries, isEmpty);
+      book.setSearch('fru jui');
+      expect(
+        book.snapshot.entries.map((entry) => entry.name),
+        contains('Fruit Juice'),
+      );
+    },
+  );
+
+  test('processing aliases respect every word of a recipe name search', () {
+    book.setSearch('ekleta neck');
+    expect(book.snapshot.entries.map((entry) => entry.name), [
+      'Causality Shardstone - Necklace',
+    ]);
+  });
+
+  test(
     'method search includes a method recorded only on an alternate route',
     () {
       book.setSearch('Simple Alchemy');

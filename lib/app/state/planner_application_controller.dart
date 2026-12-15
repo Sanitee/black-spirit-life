@@ -155,6 +155,21 @@ final class PlannerApplicationController {
     _scheduleSave(immediate: true);
   }
 
+  /// Both Craft Profile and the AFK batch view edit the same utensil time.
+  void setUtensilSeconds(CraftMode skill, double seconds) {
+    if (skill == CraftMode.processing || !seconds.isFinite || seconds < 0) {
+      return;
+    }
+    updateDocument((document) {
+      final profile = document.afkWeightProfile;
+      return document.copyWith(
+        afkWeightProfile: skill == CraftMode.cooking
+            ? profile.copyWith(cookingSeconds: seconds)
+            : profile.copyWith(alchemySeconds: seconds),
+      );
+    });
+  }
+
   void updateDocument(
     PlannerState Function(PlannerState current) update, {
     bool immediate = false,

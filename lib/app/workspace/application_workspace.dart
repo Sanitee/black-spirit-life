@@ -913,7 +913,6 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
                         opportunitiesMaximum: _opportunitiesMaximum,
                         opportunitiesController: _opportunitiesController,
                         updateController: _updateController,
-                        onUpdateNow: _updateNow,
                         onOpenPlannerSize: _openPlannerSize,
                         windowHost: widget.windowHost,
                         beforeClose: _flushBeforeClose,
@@ -1086,6 +1085,8 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
       onMovePersonalData: widget.bundle.personalDataLocation.moveSupported
           ? _movePersonalData
           : null,
+      updateController: _updateController,
+      onUpdateNow: _updateNow,
       onTestUpdate: AppIdentity.developerUpdateTestEnabled
           ? _showTestUpdate
           : null,
@@ -1993,7 +1994,7 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
         final completed = await _updateController.runTestUpdateDemo();
         if (mounted && completed) {
           _showToast(
-            'Update test complete. Real updates use this same title-bar button and install automatically.',
+            'Update test complete. Real updates save your work and restart automatically.',
           );
         }
         return;
@@ -2031,8 +2032,8 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
     );
     _showToast(
       shown
-          ? 'Test update shown. Click Update in the title bar to run the safe demo.'
-          : 'A real update is already active. Finish it before testing the bar.',
+          ? 'Click Update now beneath the spirit in the Craft Planner sidebar.'
+          : 'A real update is already active. Finish it before running the preview.',
       error: !shown,
     );
   }
@@ -2383,7 +2384,6 @@ class _ApplicationTitleStrip extends StatelessWidget {
     required this.opportunitiesMaximum,
     required this.opportunitiesController,
     required this.updateController,
-    required this.onUpdateNow,
     required this.windowHost,
     required this.beforeClose,
     required this.onCloseError,
@@ -2401,7 +2401,6 @@ class _ApplicationTitleStrip extends StatelessWidget {
   final ValueListenable<double> opportunitiesMaximum;
   final OpportunitiesController? opportunitiesController;
   final BetaUpdateController updateController;
-  final Future<void> Function() onUpdateNow;
   final VoidCallback onOpenPlannerSize;
   final WindowHostService windowHost;
   final Future<void> Function() beforeClose;
@@ -2457,19 +2456,19 @@ class _ApplicationTitleStrip extends StatelessWidget {
                   windowHost: windowHost,
                   beforeClose: beforeClose,
                   onCloseError: onCloseError,
-                  workspaceNavigation: _WorkspaceNavigation(
-                    active: activeWorkspace,
-                    onChanged: onWorkspaceChanged,
-                    returnDestination: returnDestination,
-                    onReturn: onReturn,
+                  workspaceNavigation: ValueListenableBuilder<bool>(
+                    valueListenable: updateController.indicatorVisible,
+                    builder: (context, visible, _) => _WorkspaceNavigation(
+                      updateVisible: visible,
+                      active: activeWorkspace,
+                      onChanged: onWorkspaceChanged,
+                      returnDestination: returnDestination,
+                      onReturn: onReturn,
+                    ),
                   ),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      BetaUpdateIndicator(
-                        controller: updateController,
-                        onUpdateNow: onUpdateNow,
-                      ),
                       if (activeWorkspace ==
                               _TopWorkspaceDestination.resourceMap ||
                           activeWorkspace == _TopWorkspaceDestination.gathering)
@@ -2550,11 +2549,14 @@ class _ActivityDataFolderTitleAction extends StatelessWidget {
 
 class _WorkspaceNavigation extends StatelessWidget {
   const _WorkspaceNavigation({
+    required this.updateVisible,
     required this.active,
     required this.onChanged,
     required this.returnDestination,
     required this.onReturn,
   });
+
+  final bool updateVisible;
 
   static const plannerKey = ValueKey<String>('top-workspace-tab-planner');
   static const resourceMapKey = ValueKey<String>(
@@ -2590,7 +2592,9 @@ class _WorkspaceNavigation extends StatelessWidget {
           inactiveArtworkAssetPath: active == _TopWorkspaceDestination.market
               ? null
               : 'packages/bdo_map_core/assets/images/node_icons/gray/14.png',
-          label: 'Craft Planner',
+          label: updateVisible && active != _TopWorkspaceDestination.planner
+              ? 'Craft Planner · Update'
+              : 'Craft Planner',
           selected: active == _TopWorkspaceDestination.planner,
           onPressed: () => onChanged(_TopWorkspaceDestination.planner),
         ),
@@ -2665,6 +2669,8 @@ class _ModeWorkspace extends StatefulWidget {
     required this.personalDataPath,
     required this.onMovePersonalData,
     required this.onTestUpdate,
+    required this.updateController,
+    required this.onUpdateNow,
     required this.fileDialogs,
     required this.iconStore,
     required this.iconBridge,
@@ -2684,6 +2690,8 @@ class _ModeWorkspace extends StatefulWidget {
   final String personalDataPath;
   final Future<void> Function(String destinationPath)? onMovePersonalData;
   final VoidCallback? onTestUpdate;
+  final BetaUpdateController updateController;
+  final Future<void> Function() onUpdateNow;
   final NativeFileDialogService fileDialogs;
   final CustomIconStore iconStore;
   final PortableCustomIconBridge iconBridge;
@@ -2839,18 +2847,8 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
       backgroundId: _appearance.background,
     );
     final reducedMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final shell = WorkspaceShell(
-      mode: widget.modeController.mode,
-      destination: _destination,
-      showAdvancedDestinations: _showAdvancedDestinations,
-      transition: _transitionFor(_appearance),
-      transitionSpeed: _transitionSpeedFor(_appearance),
-      reduceMotion: reducedMotion,
-      onModeChanged: (mode) {
-        AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
-        widget.appController.switchMode(mode);
-      },
-      onDestinationChanged: _selectDestination,
+    final shell = ValueListenableBuilder<bool>(
+      valueListenable: widget.updateController.indicatorVisible,
       child: Stack(
         fit: StackFit.expand,
         children: <Widget>[
@@ -2873,6 +2871,26 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
                 ),
               ),
         ],
+      ),
+      builder: (context, visible, content) => WorkspaceShell(
+        instrument: visible
+            ? BetaUpdateIndicator(
+                controller: widget.updateController,
+                onUpdateNow: widget.onUpdateNow,
+              )
+            : null,
+        mode: widget.modeController.mode,
+        destination: _destination,
+        showAdvancedDestinations: _showAdvancedDestinations,
+        transition: _transitionFor(_appearance),
+        transitionSpeed: _transitionSpeedFor(_appearance),
+        reduceMotion: reducedMotion,
+        onModeChanged: (mode) {
+          AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
+          widget.appController.switchMode(mode);
+        },
+        onDestinationChanged: _selectDestination,
+        child: content!,
       ),
     );
     // Avalonia's Recipe Book is a client-area modal: it dims and spans both
