@@ -12,6 +12,7 @@ import '../../visual/sakura_night_garden/sakura_botanical_assets.dart';
 import '../../visual/sakura_night_garden/sakura_material_painters.dart';
 import '../../visual/sakura_night_garden/sakura_spec.dart';
 import '../../visual/standard/standard_spec.dart';
+import '../../visual/water/water_themes.dart';
 import 'app_title_bar_visual.dart';
 import 'window_host_service.dart';
 
@@ -525,7 +526,7 @@ BorderRadius _tabRadius(ThemeSpec spec, {AppTitleBarVisual? visual}) {
       switch (spec.family) {
         RetainedVisualFamily.illuminatedLedger => 3.0,
         RetainedVisualFamily.sakuraNightGarden => 7.0,
-        RetainedVisualFamily.standard => 8.0,
+        RetainedVisualFamily.water || RetainedVisualFamily.standard => 8.0,
       };
   return BorderRadius.only(
     topLeft: Radius.circular(radius),
@@ -547,6 +548,9 @@ Color _tabForeground(
         : hovered
         ? visual.tabHoverForeground
         : visual.tabForeground;
+  }
+  if (spec.isWater) {
+    return selected || hovered ? spec.palette.text : spec.palette.textMuted;
   }
   if (spec.family == RetainedVisualFamily.illuminatedLedger) {
     return selected
@@ -604,6 +608,16 @@ _TitleTabPalette _tabPalette(
     );
   }
   switch (spec.family) {
+    case RetainedVisualFamily.water:
+      final p = spec.palette;
+      return _TitleTabPalette(
+        accent: p.primary,
+        surface: p.surfaceInset,
+        selectedSurface: p.surfaceRaised,
+        hoverSurface: Color.alphaBlend(p.primary.withAlpha(35), p.surface),
+        pressedSurface: p.canvasDeep,
+        divider: p.trim,
+      );
     case RetainedVisualFamily.standard:
       final settings = context.standardVisual;
       final accent = StandardSpec.accentBrush(
@@ -810,6 +824,10 @@ class _AppTitleBarState extends State<AppTitleBar> {
               opacity: .42,
             ),
           ),
+          RetainedVisualFamily.water => BoxDecoration(
+            gradient: spec!.materials.canvas,
+            border: Border(bottom: BorderSide(color: spec.palette.trim)),
+          ),
           RetainedVisualFamily.standard => BoxDecoration(
             gradient: StandardSpec.titleStripGradient(
               context.standardVisual.backgroundId,
@@ -822,6 +840,7 @@ class _AppTitleBarState extends State<AppTitleBar> {
           RetainedVisualFamily.illuminatedLedger => const Color(0xFFEAD8A4),
           RetainedVisualFamily.sakuraNightGarden =>
             SakuraNightGardenSpec.warmIvory,
+          RetainedVisualFamily.water => spec!.palette.text,
           RetainedVisualFamily.standard => const Color(0xFFFFF0D0),
         };
     final iconBorder =
@@ -829,6 +848,7 @@ class _AppTitleBarState extends State<AppTitleBar> {
         switch (family) {
           RetainedVisualFamily.sakuraNightGarden =>
             SakuraNightGardenSpec.copperHighlight.withAlpha(146),
+          RetainedVisualFamily.water => spec!.palette.trim,
           _ => const Color(0xFF375F4F),
         };
     return SizedBox(
@@ -869,6 +889,18 @@ class _AppTitleBarState extends State<AppTitleBar> {
                         child: Stack(
                           fit: StackFit.expand,
                           children: <Widget>[
+                            if (visual == null &&
+                                family == RetainedVisualFamily.water)
+                              Positioned(
+                                top: 4,
+                                right: 10,
+                                child: WaterOrnament(
+                                  spec!,
+                                  'bar',
+                                  width: 175,
+                                  height: 31,
+                                ),
+                              ),
                             if (visual == null &&
                                 family ==
                                     RetainedVisualFamily.sakuraNightGarden)
@@ -1034,6 +1066,15 @@ class _CaptionButtonState extends State<_CaptionButton> {
             ? visual.captionHoverSurface
             : Colors.transparent,
       );
+    } else if (family == RetainedVisualFamily.water) {
+      final p = spec!.palette;
+      decoration = BoxDecoration(
+        color: (_pressed || _hovered)
+            ? (widget.destructive ? p.danger : p.primary).withAlpha(
+                _pressed ? 96 : 62,
+              )
+            : Colors.transparent,
+      );
     } else if (family == RetainedVisualFamily.illuminatedLedger) {
       decoration = BoxDecoration(
         color: _hovered
@@ -1096,6 +1137,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
               switch (family) {
                 RetainedVisualFamily.sakuraNightGarden =>
                   SakuraNightGardenSpec.warmIvory,
+                RetainedVisualFamily.water => spec!.palette.text,
                 _ => const Color(0xFFFFF8EA),
               };
     return AppTooltip(

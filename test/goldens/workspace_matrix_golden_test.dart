@@ -116,7 +116,6 @@ void main() {
                 for (final key in [
                   BonusActionKeys.b03,
                   BonusActionKeys.b04,
-                  BonusActionKeys.b05,
                 ]) {
                   final bounds = tester.getRect(find.byKey(key));
                   expect(

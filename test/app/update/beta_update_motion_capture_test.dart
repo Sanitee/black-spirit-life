@@ -10,6 +10,7 @@ import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/illuminated_ledger/ledger_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/sakura_night_garden/sakura_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/standard/standard_spec.dart';
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -21,6 +22,7 @@ void main() {
     'sakura': SakuraNightGardenSpec.theme,
     'standard': StandardSpec.theme,
     'ledger': IlluminatedLedgerSpec.theme,
+    for (final spec in WaterThemes.all) spec.id: spec,
   }.entries) {
     testWidgets(
       '${entry.key} spirit moves in the bay and stays still with reduced motion',
@@ -28,7 +30,9 @@ void main() {
         tester.view.physicalSize = const Size(1566, 991);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
-        await const AssetImage(BetaUpdateIndicator.loop).evict();
+        if (!entry.value.isWater) {
+          await const AssetImage(BetaUpdateIndicator.loop).evict();
+        }
         final service = _MotionService();
         final controller = BetaUpdateController(service: service, source: '');
         addTearDown(() async {

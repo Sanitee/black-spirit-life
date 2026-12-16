@@ -1,8 +1,10 @@
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
 import '../illuminated_ledger/ledger_ornament_painters.dart';
 import '../sakura_night_garden/sakura_botanical_assets.dart';
+import '../sakura_night_garden/sakura_motion.dart';
 import 'section_header_flow.dart';
 
 /// Theme-aware section title with a restrained retained-system divider.
@@ -15,6 +17,7 @@ class SectionHeader extends StatelessWidget {
     this.trailing,
     this.padding = EdgeInsets.zero,
     this.prioritizeTitle = false,
+    this.animatedRule,
     this.titleBuilder,
     super.key,
   });
@@ -26,6 +29,7 @@ class SectionHeader extends StatelessWidget {
   final Widget? trailing;
   final EdgeInsetsGeometry padding;
   final bool prioritizeTitle;
+  final SakuraLayer? animatedRule;
   final Widget Function(Widget label)? titleBuilder;
 
   static const Key titleKey = ValueKey<String>('section-header-title');
@@ -37,10 +41,10 @@ class SectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = spec ?? context.visualTheme;
     final manuscript = tokens.family == RetainedVisualFamily.illuminatedLedger;
-    final sakura = tokens.family == RetainedVisualFamily.sakuraNightGarden;
+    final illustrated = tokens.isIllustrated;
     final sectionFontSize = manuscript
         ? (tokens.typography.section.fontSize ?? 25)
-        : sakura
+        : illustrated
         ? (tokens.typography.section.fontSize ?? 25)
         : 28.0;
     final textScale =
@@ -63,12 +67,12 @@ class SectionHeader extends StatelessWidget {
         style: (switch (tokens.family) {
           RetainedVisualFamily.illuminatedLedger =>
             tokens.typography.section.copyWith(color: tokens.palette.primary),
-          RetainedVisualFamily.sakuraNightGarden =>
-            tokens.typography.section.copyWith(
-              color: tokens.palette.text,
-              fontFamily: 'Georgia',
-              fontWeight: FontWeight.w600,
-            ),
+          RetainedVisualFamily.sakuraNightGarden ||
+          RetainedVisualFamily.water => tokens.typography.section.copyWith(
+            color: tokens.palette.text,
+            fontFamily: 'Georgia',
+            fontWeight: FontWeight.w600,
+          ),
           RetainedVisualFamily.standard => tokens.typography.section.copyWith(
             color: const Color(0xFFFFF1BB),
             fontFamily: 'Georgia',
@@ -99,14 +103,14 @@ class SectionHeader extends StatelessWidget {
               fontWeight: FontWeight.w600,
               fontStyle: FontStyle.normal,
             ),
-          RetainedVisualFamily.sakuraNightGarden =>
-            tokens.typography.meta.copyWith(
-              color: tokens.palette.textMuted,
-              fontFamily: 'Segoe UI',
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              fontStyle: FontStyle.normal,
-            ),
+          RetainedVisualFamily.sakuraNightGarden ||
+          RetainedVisualFamily.water => tokens.typography.meta.copyWith(
+            color: tokens.palette.textMuted,
+            fontFamily: 'Segoe UI',
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            fontStyle: FontStyle.normal,
+          ),
           RetainedVisualFamily.standard => tokens.typography.meta.copyWith(
             color: const Color(0xFFAEEEDF),
             fontFamily: 'Segoe UI',
@@ -250,12 +254,23 @@ class SectionHeader extends StatelessWidget {
             ],
           );
 
-    final sakuraRule = SizedBox(
+    final illustratedRule = SizedBox(
       key: ruleKey,
-      height: 18,
-      child: const SakuraSectionRuleAsset(),
+      height: tokens.isWater ? 27 : 18,
+      child: tokens.isWater
+          ? WaterOrnament(
+              tokens,
+              title == 'Need First' ? 'right' : 'line',
+              height: 27,
+            )
+          : animatedRule == null
+          ? const SakuraSectionRuleAsset()
+          : SakuraDecoration(
+              animatedRule!,
+              child: const SakuraSectionRuleAsset(),
+            ),
     );
-    final prioritizedSakuraTitle = LayoutBuilder(
+    final prioritizedIllustratedTitle = LayoutBuilder(
       builder: (context, constraints) {
         final label = titleLabel();
         final measure = TextPainter(
@@ -272,12 +287,12 @@ class SectionHeader extends StatelessWidget {
           children: [
             SizedBox(width: titleWidth, child: label),
             const SizedBox(width: 10),
-            Expanded(child: sakuraRule),
+            Expanded(child: illustratedRule),
           ],
         );
       },
     );
-    final sakuraHeader = ConstrainedBox(
+    final illustratedHeader = ConstrainedBox(
       key: coreKey,
       constraints: const BoxConstraints(minHeight: 36),
       child: enlargedText
@@ -298,7 +313,7 @@ class SectionHeader extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: <Widget>[
-                    Expanded(child: sakuraRule),
+                    Expanded(child: illustratedRule),
                     if (meta case final value?) ...<Widget>[
                       const SizedBox(width: 12),
                       metaLabel(value),
@@ -327,11 +342,11 @@ class SectionHeader extends StatelessWidget {
                 // decorative branch win a few pixels over the real heading,
                 // causing a visible ellipsis even though the row had room.
                 if (prioritizeTitle)
-                  Expanded(child: prioritizedSakuraTitle)
+                  Expanded(child: prioritizedIllustratedTitle)
                 else ...[
                   Flexible(flex: 4, fit: FlexFit.loose, child: titleLabel()),
                   const SizedBox(width: 10),
-                  Expanded(flex: 5, child: sakuraRule),
+                  Expanded(flex: 5, child: illustratedRule),
                 ],
                 if (meta case final value?) ...<Widget>[
                   const SizedBox(width: 12),
@@ -347,7 +362,8 @@ class SectionHeader extends StatelessWidget {
 
     Widget header = switch (tokens.family) {
       RetainedVisualFamily.illuminatedLedger => ledgerHeader,
-      RetainedVisualFamily.sakuraNightGarden => sakuraHeader,
+      RetainedVisualFamily.sakuraNightGarden ||
+      RetainedVisualFamily.water => illustratedHeader,
       RetainedVisualFamily.standard => standardHeader,
     };
     if (prioritizeTitle && trailing != null) {

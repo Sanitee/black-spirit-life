@@ -11,6 +11,36 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/application_test_harness.dart';
 
 void main() {
+  testWidgets('a saved water theme opens on its own loading artwork', (
+    tester,
+  ) async {
+    final pending = Completer<ApplicationBundle>();
+    for (final (hint, asset) in [
+      ('blue-below/theme', 'water-stage-blue-below'),
+      ('koi-rain/theme', 'water-stage-koi-rain'),
+      ('stillwater/theme', 'water-stage-stillwater'),
+      ('stillwater/blossom', 'scenes/market-courier'),
+      ('invalid/theme', 'scenes/market-smoke'),
+    ]) {
+      await tester.pumpWidget(
+        BdoCraftPlannerApp(
+          enableOpportunityAutoCheck: false,
+          startupArtwork: Future.value(hint),
+          applicationFuture: pending.future,
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.byKey(
+          ValueKey(
+            asset.startsWith('water-stage-') ? asset : 'assets/$asset.webp',
+          ),
+        ),
+        findsOneWidget,
+      );
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
   testWidgets('a cold launch draws and advances the shared smoke loop', (
     tester,
   ) async {

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../visual/visual.dart';
+import '../../visual/water/water_scenery.dart';
 import 'beta_update.dart';
 
 /// The updater shares the sidebar ornament's space with the idle theme artwork.
@@ -81,6 +82,8 @@ class _BetaUpdateIndicatorState extends State<BetaUpdateIndicator> {
       final reduced =
           MediaQuery.disableAnimationsOf(context) ||
           !TickerMode.valuesOf(context).enabled;
+      const loop = BetaUpdateIndicator.loop;
+      const rest = BetaUpdateIndicator.still;
       final accent = spec.family == RetainedVisualFamily.sakuraNightGarden
           ? const Color(0xffddb08a)
           : spec.palette.primaryBright;
@@ -212,52 +215,95 @@ class _BetaUpdateIndicatorState extends State<BetaUpdateIndicator> {
               ),
             ),
           );
-          if (compact) return label;
-          return Column(
-            children: [
-              Expanded(
-                child: Center(
-                  child: LayoutBuilder(
-                    builder: (context, room) {
-                      final size = math.min(
-                        room.maxHeight,
-                        math.min(266.0, room.maxWidth * 266 / 202),
-                      );
-                      return OverflowBox(
-                        maxWidth: size,
-                        minWidth: size,
-                        minHeight: size,
-                        maxHeight: size,
-                        child: IgnorePointer(
-                          child: RepaintBoundary(
-                            child: Image.asset(
-                              reduced
-                                  ? BetaUpdateIndicator.still
-                                  : BetaUpdateIndicator.loop,
-                              key: BetaUpdateIndicator.iconKey,
-                              excludeFromSemantics: true,
-                              gaplessPlayback: true,
-                              frameBuilder: (context, image, frame, sync) =>
-                                  frame != null || sync || reduced
-                                  ? image
+          Widget bay(Widget child) {
+            if (!spec.isWater) return child;
+            final shade = spec.palette.canvasDeep;
+            return Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                Positioned(
+                  left: -11,
+                  right: -11,
+                  top: 0,
+                  bottom: 0,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0, .15, .66, .91, 1],
+                        colors: [
+                          shade.withAlpha(0),
+                          shade.withAlpha(238),
+                          shade.withAlpha(250),
+                          shade.withAlpha(235),
+                          shade.withAlpha(0),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                child,
+              ],
+            );
+          }
+
+          if (compact) return bay(label);
+          return bay(
+            Column(
+              children: [
+                Expanded(
+                  child: Center(
+                    child: LayoutBuilder(
+                      builder: (context, room) {
+                        final size = math.min(
+                          room.maxHeight,
+                          spec.isWater
+                              ? room.maxWidth * 1.18
+                              : math.min(266.0, room.maxWidth * 266 / 202),
+                        );
+                        return OverflowBox(
+                          maxWidth: size,
+                          minWidth: size,
+                          minHeight: size,
+                          maxHeight: size,
+                          child: IgnorePointer(
+                            child: RepaintBoundary(
+                              child: spec.isWater
+                                  ? WaterEmblem(
+                                      key: BetaUpdateIndicator.iconKey,
+                                      spec: spec,
+                                      still: reduced,
+                                    )
                                   : Image.asset(
-                                      BetaUpdateIndicator.still,
+                                      reduced ? rest : loop,
+                                      key: BetaUpdateIndicator.iconKey,
                                       excludeFromSemantics: true,
+                                      gaplessPlayback: true,
+                                      frameBuilder:
+                                          (context, image, frame, sync) =>
+                                              frame != null || sync || reduced
+                                              ? image
+                                              : Image.asset(
+                                                  rest,
+                                                  excludeFromSemantics: true,
+                                                ),
                                     ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(
-                height: math.min(96 * textScale, bounds.maxHeight * .48),
-                child: label,
-              ),
-              SizedBox(height: math.min(12.0, bounds.maxHeight * .03)),
-            ],
+                SizedBox(
+                  height: math.min(96 * textScale, bounds.maxHeight * .48),
+                  child: label,
+                ),
+                SizedBox(height: math.min(12.0, bounds.maxHeight * .03)),
+              ],
+            ),
           );
         },
       );

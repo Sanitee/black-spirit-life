@@ -5,6 +5,8 @@ import '../models/catalog_models.dart';
 import '../models/craft_mode.dart';
 import 'planner_content_scale.dart';
 import 'planner_state.dart';
+import 'sakura_motion_settings.dart';
+import 'water_motion_settings.dart';
 
 class PlannerStateFormatException implements Exception {
   const PlannerStateFormatException(this.path, this.message);
@@ -87,6 +89,10 @@ class PlannerStateJsonCodec {
       plannerContentScale: PlannerContentScale.normalize(
         reader.takeOptional('plannerContentScale'),
       ),
+      sakuraMotion: SakuraMotionSettings.read(
+        reader.takeOptional('sakuraMotion'),
+      ),
+      waterMotion: WaterMotionSettings.read(reader.takeOptional('waterMotion')),
       extensions: reader.extensions(),
     );
   }

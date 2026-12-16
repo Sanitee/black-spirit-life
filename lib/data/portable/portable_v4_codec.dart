@@ -7,7 +7,9 @@ import '../../domain/state/inventory_storage.dart';
 import '../../domain/state/planner_content_scale.dart';
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/planner_state_json_codec.dart';
+import '../../domain/state/sakura_motion_settings.dart';
 import '../../domain/state/state_copy.dart';
+import '../../domain/state/water_motion_settings.dart';
 
 typedef PortableIconExporter = String Function(CustomIconReference icon);
 typedef PortableIconImporter =
@@ -173,6 +175,8 @@ class PortableV4Codec {
       data['processingYields'] = state.processingYields;
       data['marketLoadingSpirit'] = state.marketLoadingSpirit.name;
       data['plannerContentScale'] = state.plannerContentScale;
+      data['sakuraMotion'] = state.sakuraMotion.toJson();
+      data['waterMotion'] = state.waterMotion.toJson();
       data['afkWeightProfile'] = _withoutExtensions(
         state.afkWeightProfile.toJson(),
       );
@@ -254,6 +258,8 @@ class PortableV4Codec {
       'marketTax',
       'afkWeightProfile',
       'plannerContentScale',
+      'sakuraMotion',
+      'waterMotion',
       'marketLoadingSpirit',
     }, r'$.data');
 
@@ -353,6 +359,14 @@ class PortableV4Codec {
       result = result.copyWith(marketLoadingSpirit: spirit);
     }
     final plannerContentScale = _caseValueOptional(data, 'plannerContentScale');
+    final motion = _caseValueOptional(data, 'sakuraMotion');
+    if (scopes.settings && motion is Map) {
+      result = result.copyWith(sakuraMotion: SakuraMotionSettings.read(motion));
+    }
+    final water = _caseValueOptional(data, 'waterMotion');
+    if (scopes.settings && water is Map) {
+      result = result.copyWith(waterMotion: WaterMotionSettings.read(water));
+    }
     if (scopes.settings && plannerContentScale != null) {
       result = result.copyWith(
         plannerContentScale: PlannerContentScale.normalize(plannerContentScale),

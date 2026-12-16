@@ -30,6 +30,7 @@ import '../../domain/planner/planner_models.dart' show PlannerRules;
 import '../../domain/state/planner_state.dart' show MarketLoadingSpirit;
 import '../../visual/components/app_tooltip.dart';
 import '../../visual/visual.dart';
+import '../../visual/water/water_motion.dart';
 import '../appearance/appearance_scene_backdrop.dart';
 import '../opportunities/opportunities_visuals.dart';
 import '../opportunities/opportunity_silver_amount.dart';
@@ -1506,6 +1507,7 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     fit: StackFit.expand,
     children: [
       switch (spec.family) {
+        RetainedVisualFamily.water => WaterScene(spec, active: widget.active),
         RetainedVisualFamily.sakuraNightGarden => const SakuraBackdrop(),
         RetainedVisualFamily.illuminatedLedger => const LedgerBackdrop(
           showCenterFold: false,
@@ -1526,7 +1528,21 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 20, 0, 18),
-            child: SizedBox(width: 226, child: rail()),
+            child: SizedBox(
+              width: 226,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (spec.isWater)
+                    WaterScene.rail(
+                      spec,
+                      active: widget.active,
+                      transparentStill: true,
+                    ),
+                  rail(),
+                ],
+              ),
+            ),
           ),
           SizedBox(width: craftOrSell ? 14 : 10),
           Expanded(

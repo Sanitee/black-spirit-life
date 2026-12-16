@@ -939,7 +939,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
   Widget _buildItemPane({required bool stacked}) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     final denseLayout = spec.usesDenseSplitLayout;
     final projection = RecipeEditorProjection.fromController(widget.controller);
     final filtered = projection.filtered(_session.search);
@@ -996,7 +996,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
                             ? selected
                                   ? const Color(0xFFF7EAC7)
                                   : spec.palette.text
-                            : sakura
+                            : illustrated
                             ? spec.palette.text
                             : const Color(0xFFFFF0CD),
                         fontFamily: ledger
@@ -1017,7 +1017,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
                             ? selected
                                   ? const Color(0xFFF7EAC7)
                                   : spec.palette.text
-                            : sakura
+                            : illustrated
                             ? spec.palette.textMuted
                             : const Color(0xFFAFC1BA),
                         fontFamily: ledger
@@ -1658,7 +1658,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
   Widget _editorCard(String title, Widget child, {bool denseGeometry = false}) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -1671,7 +1671,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
                 : spec.palette.text,
             fontFamily: ledger
                 ? 'Georgia'
-                : sakura
+                : illustrated
                 ? spec.typography.section.fontFamily
                 : 'Segoe UI',
             fontSize: 17,
@@ -1816,7 +1816,7 @@ class _EditorHeading extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     if (spec.usesDenseSplitLayout) {
       return SizedBox(
         height: 38,
@@ -1835,7 +1835,7 @@ class _EditorHeading extends StatelessWidget {
                       : spec.typography.section.fontFamily,
                   fontSize: 28,
                   fontWeight: FontWeight.w700,
-                  letterSpacing: sakura ? .35 : null,
+                  letterSpacing: illustrated ? .35 : null,
                   height: 1.08,
                 ),
               ),
@@ -1922,7 +1922,7 @@ class _EditorFieldShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -1934,7 +1934,7 @@ class _EditorFieldShell extends StatelessWidget {
           style: TextStyle(
             color: ledger
                 ? const Color(0xFF806633)
-                : sakura
+                : illustrated
                 ? spec.palette.trimBright
                 : const Color(0xFFD7C783),
             fontFamily: ledger ? 'Georgia' : spec.typography.label.fontFamily,
@@ -2023,19 +2023,17 @@ class _EditorTextFieldState extends State<_EditorTextField> {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     final denseLayout = spec.usesDenseSplitLayout;
     final standard = spec.isStandard ? context.standardVisual : null;
     final fieldHeight = widget.height ?? (denseLayout ? 34.0 : 32.0);
     final borderColor = _focused
         ? ledger
               ? const Color(0xFF0078D4)
-              : sakura
-              ? spec.palette.primaryBright
               : spec.palette.primaryBright
         : _hovered
         ? spec.palette.trimBright.withAlpha(220)
-        : sakura
+        : illustrated
         ? (widget.accented
               ? spec.palette.primary.withAlpha(166)
               : spec.palette.trim.withAlpha(164))
@@ -2057,12 +2055,12 @@ class _EditorTextFieldState extends State<_EditorTextField> {
             ? _focused
                   ? const Color(0xFFFFFCF4)
                   : spec.palette.surfaceRaised.withAlpha(212)
-            : sakura
+            : illustrated
             ? spec.palette.surfaceInset.withAlpha(232)
             : null,
         gradient: ledger
             ? null
-            : sakura
+            : illustrated
             ? spec.materials.surfaceRaised
             : widget.accented
             ? StandardSpec.accentGlass(
@@ -2132,7 +2130,7 @@ class _EditorTextFieldState extends State<_EditorTextField> {
                     ? const EdgeInsets.fromLTRB(10, 7, 10, 6)
                     : ledger
                     ? const EdgeInsets.fromLTRB(10, 12, 10, 0)
-                    : sakura
+                    : illustrated
                     ? const EdgeInsets.fromLTRB(10, 10, 10, 0)
                     : EdgeInsets.fromLTRB(
                         10,
@@ -2780,7 +2778,7 @@ class _EditorIcon extends StatelessWidget {
         style: TextStyle(
           color: ledger
               ? const Color(0xFFEAD8A4)
-              : spec.isSakuraNightGarden
+              : spec.isIllustrated
               ? spec.palette.primaryBright
               : const Color(0xFFFFE9A8),
           fontFamily: ledger ? 'Georgia' : spec.typography.body.fontFamily,

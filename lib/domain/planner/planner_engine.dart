@@ -468,6 +468,17 @@ final class _PlannerContext {
         return (savedBase == null || _isSameName(savedBase, pick.baseName)) &&
             (grade == null || grade == pick.grade);
       }).toList();
+      // A manual swap can choose an ungraded item (e.g. Big Dwarf
+      // Mushroom) while the previous base still has a saved green grade.
+      // Honour the swap, retaining the grade for when the user swaps back.
+      if (preferred.isEmpty && savedBase != null) {
+        preferred.addAll(
+          candidates.where(
+            (pick) =>
+                _isSameName(savedBase, pick.baseName) && pick.grade == 'normal',
+          ),
+        );
+      }
       if (preferred.isNotEmpty) {
         // A deliberate choice remains inspectable even when sold out. Only
         // automatic selection should replace it with a stocked alternative.
@@ -518,13 +529,8 @@ final class _PlannerContext {
       }
 
       add(base, 'normal', quantity);
-      if (recipeHasAuthoritativeQualityVariants(parentName) ||
-          ingredientQualityProfile(
-                rules: rules,
-                parentIsProcessing: parentIsProcessing,
-                ingredientName: base,
-              ).family ==
-              IngredientQualityFamily.none) {
+      if (parentIsProcessing ||
+          recipeHasAuthoritativeQualityVariants(parentName)) {
         continue;
       }
       for (final alternative in ingredientQualityAlternatives(

@@ -206,7 +206,7 @@ const _controllerChoices = ActionAssertion(
   testPath: 'test/app/state/planner_application_controller_test.dart',
   testName: 'substitute, grade, reset, bonus target, and mode restore work',
   proves:
-      'Choice, grade, reset, bonus transfer, and mode repair mutate exact fields.',
+      'Choice, grade, reset, bonus amount, and mode repair mutate exact fields.',
 );
 const _marketRows = ActionAssertion(
   testPath: 'test/features/planner/planner_view_test.dart',
@@ -216,9 +216,9 @@ const _marketRows = ActionAssertion(
 );
 const _bonusPrimary = ActionAssertion(
   testPath: 'test/features/planner/bonus_view_test.dart',
-  testName: 'bonus uses only quest pool and can move the result to Planner',
+  testName: 'bonus uses only the quest pool and keeps the main plan unchanged',
   proves:
-      'Bonus amount, book context, quest pool, and Planner transfer are asserted.',
+      'Bonus amount, book context, quest pool, and independent Planner values are asserted.',
 );
 const _bonusEmpty = ActionAssertion(
   testPath: 'test/features/planner/bonus_view_test.dart',
@@ -814,13 +814,6 @@ final List<ActionEvidence> actionEvidenceManifest = <ActionEvidence>[
     'Bonus rebuild is deterministic and has no completion semantics.',
     _bonusPrimary,
     ActionStateContract.session,
-  ),
-  _e(
-    'B05',
-    'Use As Target copies bonus values, clears completion, and opens Planner.',
-    _bonusPrimary,
-    ActionStateContract.persisted,
-    state: _stateRoundTrip,
   ),
   _e(
     'B06',

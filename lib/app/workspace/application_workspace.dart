@@ -62,7 +62,9 @@ import '../../features/shared/npc_source_marker.dart';
 import '../../features/shell/shell.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../shared/overlays/draggable_overlay_surface.dart';
+import '../../visual/sakura_night_garden/sakura_motion.dart';
 import '../../visual/visual.dart';
+import '../../visual/water/water_motion.dart';
 import '../application_bootstrap.dart';
 import '../market/market_refresh_coordinator.dart';
 import '../state/planner_application_controller.dart';
@@ -872,7 +874,10 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
                 _showCopyToast(message, region: region),
             child: ValueListenableBuilder<ApplicationWorkspacePresentation>(
               valueListenable: _presentation,
-              child: _buildOverlayHost(active, restartPending),
+              child: WaterMotionScope(
+                notifier: _controller.waterMotion,
+                child: _buildOverlayHost(active, restartPending),
+              ),
               builder: (context, presentation, child) {
                 final spec = _appearanceTheme.value;
                 return ThemeSpecScope(
@@ -1749,11 +1754,13 @@ class _ApplicationWorkspaceState extends State<ApplicationWorkspace>
                 : null,
           );
         }
-      } on Object {
-        if (mounted && !cancellation.token.isCancelled) {
-          _showToast(
-            'Market check failed. Cached values were kept.',
-            error: true,
+      } on Object catch (error, stack) {
+        // Automatic price maintenance has no user-facing action to report.
+        // Keep the existing readings. Explicit checks report in Need First.
+        if (kDebugMode && !cancellation.token.isCancelled) {
+          debugPrintStack(
+            label: 'Planner cache refresh: $error',
+            stackTrace: stack,
           );
         }
       } finally {
@@ -2884,7 +2891,7 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
         showAdvancedDestinations: _showAdvancedDestinations,
         transition: _transitionFor(_appearance),
         transitionSpeed: _transitionSpeedFor(_appearance),
-        reduceMotion: reducedMotion,
+        reduceMotion: reducedMotion || (spec.isWater && _recipeBook != null),
         onModeChanged: (mode) {
           AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
           widget.appController.switchMode(mode);
@@ -2951,6 +2958,10 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
             ),
             RetainedVisualFamily.sakuraNightGarden =>
               const SakuraNightGardenBackdrop(),
+            RetainedVisualFamily.water => WaterScene(
+              spec,
+              active: _recipeBook == null,
+            ),
             RetainedVisualFamily.standard => appearanceSceneBackdrop(
               _appearance,
               reducedMotion: reducedMotion,
@@ -2973,7 +2984,11 @@ class _ModeWorkspaceState extends State<_ModeWorkspace> {
           data: spec.materialTheme(),
           child: Builder(
             key: _dialogContextKey,
-            builder: (context) => backdrop,
+            builder: (context) => SakuraMotionHost(
+              active: spec.isSakuraNightGarden && _recipeBook == null,
+              settings: widget.appController.sakuraMotion,
+              child: backdrop,
+            ),
           ),
         ),
       ),

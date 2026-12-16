@@ -13,6 +13,7 @@ class ContentSizeTitleAction extends StatefulWidget {
     required this.scale,
     required this.label,
     this.heading,
+    this.icon = Icons.search_rounded,
     required this.overlayId,
     required this.triggerKey,
     required this.popoverKeys,
@@ -22,10 +23,13 @@ class ContentSizeTitleAction extends StatefulWidget {
     required this.maximum,
     this.onOpen,
     this.popoverBuilder,
+    this.popoverMaxHeight = 360,
     super.key,
   });
 
   final ValueListenable<double> scale;
+  final double popoverMaxHeight;
+  final IconData icon;
   final String label;
   final String? heading;
   final String overlayId;
@@ -89,7 +93,7 @@ class _ContentSizeTitleActionState extends State<ContentSizeTitleAction> {
       child: AnchoredPopover(
         overlayId: widget.overlayId,
         preferredWidth: 260,
-        maximumHeight: 360,
+        maximumHeight: widget.popoverMaxHeight,
         alignEnd: true,
         gap: 6,
         onOpenChanged: _openChanged,
@@ -141,7 +145,7 @@ class _ContentSizeTitleActionState extends State<ContentSizeTitleAction> {
                       ? Duration.zero
                       : spec.motion.interactionDuration,
                 ),
-                icon: const Icon(Icons.search_rounded, size: 18),
+                icon: Icon(widget.icon, size: 18),
               ),
             ),
           ),

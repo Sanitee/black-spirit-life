@@ -485,6 +485,8 @@ class _CommandLabel extends StatelessWidget {
       style: spec.typography.label.copyWith(
         color: ledger
             ? const Color(0xFF6F501F)
+            : spec.isWater
+            ? spec.palette.primaryBright
             : spec.isSakuraNightGarden
             ? spec.palette.trimBright
             : const Color(0xFFD7C783),

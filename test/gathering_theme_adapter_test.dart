@@ -17,6 +17,8 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final themes = {
+    for (final theme in RetainedThemeRegistry.themes.where((t) => t.isWater))
+      theme.id: theme,
     'sakura': RetainedThemeRegistry.sakuraNightGarden,
     'ledger': RetainedThemeRegistry.illuminatedLedger,
     'forest': applicationThemeForAppearance(

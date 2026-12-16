@@ -651,31 +651,36 @@ void _ensureQualityAlternatives(
   final conversions = _map(supporting['qualityConversions']);
   final blueElixirMap = _stringMap(supporting['blueElixirMap']);
   final cookingSpecialMap = _map(supporting['cookingSpecialMap']);
-  final rules = const PlannerAssembly().plannerRules(supporting);
-  final knownIds = _map(supporting['marketNameIds']);
-  final qualityBases = <String>[];
-
-  void addQualityBase(String name) {
-    if (name.trim().isEmpty ||
-        qualityBases.any((candidate) => _fold(candidate) == _fold(name))) {
-      return;
-    }
-    qualityBases.add(name);
-  }
-
+  // Only grade rules are needed here. Avoid rebuilding the entire price,
+  // acquisition and weight catalogs just to classify the available bases.
+  final rules = const PlannerAssembly().plannerRules({
+    'qualityConversions': conversions,
+    'qualityIngredients': supporting['qualityIngredients'],
+    'blueElixirMap': blueElixirMap,
+    'cookingSpecialMap': cookingSpecialMap,
+  });
+  final rawIds = supporting['marketNameIds'];
+  final knownIds = rawIds is Map<String, Object?> ? rawIds : _map(rawIds);
+  final names = <String, String>{};
   for (final name in items.keys) {
-    if (ingredientQualityProfile(
-          rules: rules,
-          parentIsProcessing: false,
-          ingredientName: name,
-        ).family ==
-        IngredientQualityFamily.material) {
-      addQualityBase(name);
-    }
+    names.putIfAbsent(_fold(name), () => name);
   }
+  final qualityBases = [
+    for (final name in names.values)
+      if (name.trim().isNotEmpty &&
+          ingredientQualityProfile(
+                rules: rules,
+                parentIsProcessing: false,
+                ingredientName: name,
+              ).family ==
+              IngredientQualityFamily.material)
+        name,
+  ];
 
   void add(String name, String baseName, String? group, String grade) {
-    if (name.trim().isEmpty || _foldedKey(items, name) != null) return;
+    final folded = _fold(name);
+    if (folded.isEmpty || names.containsKey(folded)) return;
+    names[folded] = name;
     items[name] = Recipe(
       name: name,
       type: 'gathered',
@@ -685,7 +690,9 @@ void _ensureQualityAlternatives(
       ingredients: const [],
       // Generated choices must carry the same exact identity as their stock
       // badges and price requests. Do not broaden eligibility of other items.
-      marketId: _trimmed(_string(_foldedValue(knownIds, name))),
+      marketId: _trimmed(
+        _string(knownIds[folded] ?? _foldedValue(knownIds, name)),
+      ),
       sourceNote: null,
       vendor: null,
       location: null,
@@ -698,9 +705,7 @@ void _ensureQualityAlternatives(
   }
 
   for (final baseName in qualityBases) {
-    final key = _foldedKey(items, baseName);
-    if (key == null) continue;
-    final base = items[key]!;
+    final base = items[baseName]!;
     final conversion = _map(_foldedValue(conversions, baseName));
     final high = _map(conversion['high']);
     final special = _map(conversion['special']);
@@ -718,11 +723,11 @@ void _ensureQualityAlternatives(
     );
   }
   for (final entry in blueElixirMap.entries) {
-    final key = _foldedKey(items, entry.key);
+    final key = names[_fold(entry.key)];
     if (key != null) add(entry.value, entry.key, items[key]!.group, 'blue');
   }
   for (final entry in cookingSpecialMap.entries) {
-    final key = _foldedKey(items, entry.key);
+    final key = names[_fold(entry.key)];
     final name = _string(_map(entry.value)['name']);
     if (key != null && name != null) {
       add(name, entry.key, items[key]!.group ?? 'Cooking', 'blue');
@@ -796,8 +801,9 @@ Set<String> _stringSet(Object? value) => value is Iterable
     : const {};
 
 Object? _foldedValue(Map<String, Object?> map, String name) {
+  final folded = _fold(name);
   for (final entry in map.entries) {
-    if (_fold(entry.key) == _fold(name)) return entry.value;
+    if (_fold(entry.key) == folded) return entry.value;
   }
   return null;
 }

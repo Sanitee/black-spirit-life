@@ -119,8 +119,8 @@ void main() {
       );
       // Insectivore Plant Root and bound Khan's Dim Magic now have their own
       // reviewed identities rather than inferred aliases or missing weights.
-      expect(rules.itemWeightIds, hasLength(1770));
-      expect(rules.itemWeightsLtById, hasLength(1769));
+      expect(rules.itemWeightIds, hasLength(1810));
+      expect(rules.itemWeightsLtById, hasLength(1808));
       expect(rules.itemWeightIdFor("Khan's Dim Magic"), '45517');
       expect(rules.itemWeightLtFor("Khan's Dim Magic"), 0.1);
       for (final entry in const {

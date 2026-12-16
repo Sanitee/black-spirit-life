@@ -11,7 +11,12 @@ extension SmallCapsHeading on TextStyle {
 /// Complete visual identities. Feature widgets should consume semantic tokens
 /// and layout capabilities from [ThemeSpec]; only visual primitives should
 /// branch on a family to select family-owned material and ornament.
-enum RetainedVisualFamily { standard, illuminatedLedger, sakuraNightGarden }
+enum RetainedVisualFamily {
+  standard,
+  illuminatedLedger,
+  sakuraNightGarden,
+  water,
+}
 
 /// Screen geometry is independent from material identity.
 ///
@@ -204,6 +209,8 @@ final class ThemeSpec {
       ? const Color(0xFF302310)
       : const Color(0xFFFFFFFF);
 
+  bool get isIllustrated => isSakuraNightGarden || isWater;
+  bool get isWater => family == RetainedVisualFamily.water;
   bool get isStandard => family == RetainedVisualFamily.standard;
   bool get isIlluminatedLedger =>
       family == RetainedVisualFamily.illuminatedLedger;
@@ -222,7 +229,7 @@ final class ThemeSpec {
   ThemeData _buildMaterialTheme() {
     final ledger = isIlluminatedLedger;
     final sakura = isSakuraNightGarden;
-    final fullTheme = ledger || sakura;
+    final fullTheme = ledger || sakura || isWater;
     final menuShape = RoundedRectangleBorder(
       borderRadius: BorderRadius.circular(ledger ? 2 : geometry.fieldRadius),
       side: BorderSide(

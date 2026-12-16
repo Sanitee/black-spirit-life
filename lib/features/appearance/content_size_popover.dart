@@ -14,6 +14,7 @@ class ContentSizePopover extends StatefulWidget {
     required this.label,
     required this.keys,
     this.heading,
+    this.additionalControls,
     required this.value,
     required this.maximum,
     required this.onChanged,
@@ -26,6 +27,7 @@ class ContentSizePopover extends StatefulWidget {
   final String label;
   final ContentSizePopoverKeys keys;
   final String? heading;
+  final Widget? additionalControls;
   final double value;
   final double maximum;
   final ValueChanged<double> onChanged;
@@ -173,19 +175,22 @@ class _ContentSizePopoverState extends State<ContentSizePopover> {
                       child: slider,
                     ),
                   const SizedBox(height: 8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: AppButton.label(
-                      'Reset 100%',
-                      key: widget.keys.reset,
-                      minimumSize: const Size(0, 34),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 7,
+                  if (widget.additionalControls != null)
+                    widget.additionalControls!
+                  else
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: AppButton.label(
+                        'Reset 100%',
+                        key: widget.keys.reset,
+                        minimumSize: const Size(0, 34),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 7,
+                        ),
+                        onPressed: widget.value == 1 ? null : widget.onReset,
                       ),
-                      onPressed: widget.value == 1 ? null : widget.onReset,
                     ),
-                  ),
                 ],
               ),
             ),

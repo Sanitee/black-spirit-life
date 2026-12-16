@@ -120,9 +120,16 @@ void main() {
               expect(mode.state.value.inventory, inventory);
               expect(tester.takeException(), isNull);
             }
-            expect(requests.length, 4);
-            expect(requests.every((r) => r.forceRefresh), isTrue);
-            expect(requests[0].namesForRefresh, contains('High-Quality Onion'));
+            if (prices) {
+              expect(requests.length, 4);
+              expect(requests.every((r) => r.forceRefresh), isTrue);
+              expect(
+                requests[0].namesForRefresh,
+                contains('High-Quality Onion'),
+              );
+            } else {
+              expect(requests, isEmpty);
+            }
             await tester.pumpWidget(const SizedBox.shrink());
           },
         );

@@ -282,6 +282,7 @@ void main() {
 
     expect(result.origin, PlannerStateLoadOrigin.fresh);
     expect(result.state.alchemy.target, 'Alchemy Target');
+    expect(result.state.sakuraMotion.animated, isTrue);
     expect(result.state.alchemy.alchemyMastery, 0);
     expect(
       result.state.alchemy.compatibility.alchemyYield,

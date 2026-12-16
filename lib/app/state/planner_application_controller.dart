@@ -27,8 +27,10 @@ import '../../domain/state/planner_content_scale.dart';
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/recipe_search_recents.dart';
 import '../../domain/state/reopened_crafts.dart';
+import '../../domain/state/sakura_motion_settings.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/user_source_notes.dart';
+import '../../domain/state/water_motion_settings.dart';
 import '../first_run_setup.dart';
 import '../planning/planner_assembly.dart';
 import 'mode_content_listenable.dart';
@@ -61,6 +63,8 @@ final class PlannerApplicationController {
        afkWeightProfile = ValueNotifier(initialState.afkWeightProfile),
        marketLoadingSpirit = ValueNotifier(initialState.marketLoadingSpirit),
        plannerContentScale = ValueNotifier(initialState.plannerContentScale),
+       sakuraMotion = ValueNotifier(initialState.sakuraMotion),
+       waterMotion = ValueNotifier(initialState.waterMotion),
        resourceMapFavoriteIds = ValueNotifier(
          _resourceMapFavoriteIdsFrom(initialState),
        ),
@@ -100,6 +104,8 @@ final class PlannerApplicationController {
   final ValueNotifier<AfkWeightProfile> afkWeightProfile;
   final ValueNotifier<MarketLoadingSpirit> marketLoadingSpirit;
   final ValueNotifier<double> plannerContentScale;
+  final ValueNotifier<SakuraMotionSettings> sakuraMotion;
+  final ValueNotifier<WaterMotionSettings> waterMotion;
   final ValueNotifier<Set<String>> resourceMapFavoriteIds;
   final ValueNotifier<BdoNodeNetworkPreferences>
   resourceMapNodeNetworkPreferences;
@@ -204,6 +210,8 @@ final class PlannerApplicationController {
       plannerContentScale.value = next.plannerContentScale;
     }
     marketLoadingSpirit.value = next.marketLoadingSpirit;
+    sakuraMotion.value = next.sakuraMotion;
+    waterMotion.value = next.waterMotion;
     _syncResourceMapFavoriteIds(next);
     _syncResourceMapNodeNetworkPreferences(next);
     _syncResourceMapGatherChecklist(next);
@@ -224,6 +232,23 @@ final class PlannerApplicationController {
       }
     }
     _scheduleSave(immediate: immediate);
+  }
+
+  /// Never invalidate plans or rebuild the workspace on a petal slider drag.
+  void setSakuraMotion(SakuraMotionSettings settings) {
+    if (_disposed || _mutationsFrozen) return;
+    _document = _document.copyWith(sakuraMotion: settings);
+    sakuraMotion.value = settings;
+    _scheduleSave(immediate: false);
+  }
+
+  /// Keep water animation adjustments independent of plan calculation.
+  void setWaterMotion(String id, WaterMotion motion) {
+    if (_disposed || _mutationsFrozen) return;
+    final settings = _document.waterMotion.withTheme(id, motion);
+    _document = _document.copyWith(waterMotion: settings);
+    waterMotion.value = settings;
+    _scheduleSave(immediate: false);
   }
 
   /// Updates only the Planner's reading surface while the slider is moving.
@@ -497,6 +522,8 @@ final class PlannerApplicationController {
     }
     marketLoadingSpirit.value = state.marketLoadingSpirit;
     plannerContentScale.value = state.plannerContentScale;
+    sakuraMotion.value = state.sakuraMotion;
+    waterMotion.value = state.waterMotion;
     _syncResourceMapFavoriteIds(state);
     _syncResourceMapNodeNetworkPreferences(state);
     _syncResourceMapGatherChecklist(state);
@@ -595,6 +622,8 @@ final class PlannerApplicationController {
     afkWeightProfile.dispose();
     marketLoadingSpirit.dispose();
     plannerContentScale.dispose();
+    sakuraMotion.dispose();
+    waterMotion.dispose();
     resourceMapFavoriteIds.dispose();
     resourceMapNodeNetworkPreferences.dispose();
     resourceMapGatherChecklist.dispose();
@@ -2105,21 +2134,6 @@ final class ModeFeatureController {
     }
     final sorted = favorites.toList()..sort(_compareNames);
     _commit(state.value.copyWith(favoriteRecipes: sorted), immediate: true);
-  }
-
-  void useBonusAsTarget() {
-    final bonusTarget = state.value.bonusTarget;
-    if (bonusTarget.trim().isEmpty) return;
-    expandedSteps.value = const <String>{};
-    _commit(
-      state.value.copyWith(
-        target: bonusTarget,
-        want: state.value.bonusWant,
-        view: 'plan',
-        completedSteps: const <String>{},
-      ),
-      immediate: true,
-    );
   }
 
   void recalculate() =>

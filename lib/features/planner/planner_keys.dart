@@ -39,7 +39,6 @@ abstract final class BonusActionKeys {
   static const b02 = ValueKey<String>('B02');
   static const b03 = ValueKey<String>('B03');
   static const b04 = ValueKey<String>('B04');
-  static const b05 = ValueKey<String>('B05');
   static const b06 = ValueKey<String>('B06');
   static const b07 = ValueKey<String>('B07');
 }

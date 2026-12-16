@@ -73,11 +73,7 @@ void main() {
   testWidgets(
     'transition controls form a compact aligned pair in every theme',
     (tester) async {
-      for (final spec in <ThemeSpec>[
-        RetainedThemeRegistry.standard,
-        RetainedThemeRegistry.illuminatedLedger,
-        RetainedThemeRegistry.sakuraNightGarden,
-      ]) {
+      for (final spec in RetainedThemeRegistry.themes) {
         for (final size in const <Size>[Size(1200, 752), Size(1500, 940)]) {
           final controller = _controller();
           await _pump(tester, controller, size, spec: spec);
@@ -109,11 +105,7 @@ void main() {
   testWidgets(
     '200% text stacks complete transition controls without clipping',
     (tester) async {
-      for (final spec in <ThemeSpec>[
-        RetainedThemeRegistry.standard,
-        RetainedThemeRegistry.illuminatedLedger,
-        RetainedThemeRegistry.sakuraNightGarden,
-      ]) {
+      for (final spec in RetainedThemeRegistry.themes) {
         final controller = _controller();
         await _pump(
           tester,
@@ -305,6 +297,125 @@ void main() {
 
     expect(nativeCalls, isEmpty);
     await controller.dispose();
+  });
+
+  testWidgets(
+    'each water card starts its own motion and selects all craft modes',
+    (tester) async {
+      final controller = _controller();
+      await _pump(tester, controller, const Size(1200, 752));
+      for (final theme in WaterThemes.all) {
+        final card = find.byKey(ValueKey('A02:${theme.id}'));
+        await tester.ensureVisible(card);
+        await tester.pumpAndSettle();
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        final motion = controller.waterMotion.value.forTheme(theme.id);
+        expect(motion.animated, isTrue);
+        expect(motion.paused, isFalse);
+        expect(motion.speed, theme == WaterThemes.stillwater ? 60 : 50);
+        expect(motion.strength, theme == WaterThemes.koiRain ? 40 : 60);
+        for (final mode in CraftMode.values) {
+          final appearance = controller.documentSnapshot
+              .forMode(mode)
+              .appearance;
+          expect(appearance.background, theme.id);
+          expect(
+            appearance.accentHue,
+            closeTo(HSVColor.fromColor(theme.palette.primary).hue, .01),
+          );
+        }
+        expect(tester.takeException(), isNull);
+      }
+      await controller.dispose();
+    },
+  );
+
+  testWidgets(
+    'Animate selects a water theme and Stop affects only that theme',
+    (tester) async {
+      final controller = _controller();
+      addTearDown(controller.dispose);
+      controller.setSakuraMotion(
+        controller.sakuraMotion.value.copyWith(animated: true, speed: 48),
+      );
+      await _pump(tester, controller, const Size(1200, 752));
+      final originalSakura = controller.sakuraMotion.value;
+      for (final theme in WaterThemes.all) {
+        final button = find.byKey(ValueKey('${theme.id}-animated'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        for (final mode in CraftMode.values) {
+          expect(
+            controller.documentSnapshot.forMode(mode).appearance.background,
+            theme.id,
+          );
+        }
+        expect(
+          controller.waterMotion.value.forTheme(theme.id).animated,
+          isTrue,
+        );
+        expect(
+          find.descendant(
+            of: button,
+            matching: find.byIcon(Icons.stop_rounded),
+          ),
+          findsOneWidget,
+        );
+      }
+      await tester.tap(find.byKey(const ValueKey('koi-rain-animated')));
+      await tester.pumpAndSettle();
+      expect(
+        controller.waterMotion.value.forTheme('koi-rain').animated,
+        isFalse,
+      );
+      expect(
+        controller.waterMotion.value.forTheme('blue-below').animated,
+        isTrue,
+      );
+      expect(controller.sakuraMotion.value, same(originalSakura));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets('reselecting stopped and paused themes resumes custom motion', (
+    tester,
+  ) async {
+    final controller = _controller();
+    addTearDown(controller.dispose);
+    await _pump(tester, controller, const Size(1200, 752));
+    Future<void> tap(String key) async {
+      final target = find.byKey(ValueKey(key));
+      await tester.ensureVisible(target);
+      await tester.pumpAndSettle();
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+    }
+
+    await tap('A02:sakura-night-garden');
+    expect(controller.sakuraMotion.value.animated, isTrue);
+    await tap('sakura-animated');
+    expect(controller.sakuraMotion.value.animated, isFalse);
+    await tap('A02:blue-below');
+    const id = 'blue-below';
+    final settings = controller.waterMotion.value.forTheme(id);
+    controller.setWaterMotion(id, settings.copyWith(speed: 42, strength: 57));
+    await tester.pumpAndSettle();
+    await tap('blue-below-animated');
+    expect(controller.waterMotion.value.forTheme(id).animated, isFalse);
+    await tap('A02:blue-below');
+    final resumed = controller.waterMotion.value.forTheme(id);
+    expect([resumed.animated, resumed.speed, resumed.strength], [true, 42, 57]);
+    controller.setWaterMotion(id, resumed.copyWith(paused: true));
+    await tester.pumpAndSettle();
+    await tap('A02:sakura-night-garden');
+    expect(controller.sakuraMotion.value.animated, isTrue);
+    await tap('A02:blue-below');
+    expect(controller.waterMotion.value.forTheme(id).toJson(), resumed.toJson());
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('theme selection and transition controls persist', (

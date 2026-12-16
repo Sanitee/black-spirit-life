@@ -5,6 +5,7 @@ import 'package:bdo_craft_planner_flutter/app/workspace/application_appearance_t
 import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace_presentation.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/features/fishing/fish_map_workspace.dart';
+import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_visuals.dart';
 import 'package:bdo_craft_planner_flutter/visual/foundations/application_theme.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:bdo_fishing_core/bdo_fishing_core.dart';
@@ -26,6 +27,7 @@ void main() {
       for (final background in [
         'sakura-night-garden',
         'illuminated-ledger',
+        for (final water in WaterThemes.all) water.id,
         ...StandardSpec.scenes.keys,
         ...StandardSpec.plainBackgrounds.keys,
       ]) {
@@ -46,9 +48,20 @@ void main() {
                   app.active.state.value.appearance,
                 );
           expect(value.spec, same(expected));
+          if (destination == ApplicationWorkspaceDestination.opportunities) {
+            final exchanges = OpportunitiesVisualSpec.forAppearance(value.spec);
+            expect(exchanges.palette, same(value.spec.palette));
+          }
           if (destination == ApplicationWorkspaceDestination.fishMap) {
             final css = fishAppearanceForTheme(value.spec);
             expect(css['color-scheme'], value.spec.brightness.name);
+            if (value.spec.isWater) {
+              String hex(Color c) =>
+                  '#${c.toARGB32().toRadixString(16).substring(2)}';
+              expect(css['--surface'], hex(value.spec.palette.surface));
+              expect(css['--gold'], hex(value.spec.palette.primary));
+              expect(css['--host-trim'], hex(value.spec.palette.trim));
+            }
             expect(
               css['--map-heading-rule'],
               value.spec.isSakuraNightGarden

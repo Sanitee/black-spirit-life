@@ -47,6 +47,77 @@ Finder quality(Finder parent, String label) => find.descendant(
 );
 
 void main() {
+  const warning = 'Market check failed. Previous prices were kept.';
+
+  testWidgets(
+    'hidden grades skip forced checks and manual failures still warn',
+    (tester) async {
+      await setPlannerTestSize(tester, const Size(1500, 940));
+      final requests = <PlannerMarketRequest>[];
+      final harness = PlannerTestHarness(
+        sunriseNpcPrice: 0,
+        supportingDataOverrides: _ids,
+        checkPrices: (request) async {
+          requests.add(request);
+          throw StateError('Test market unavailable');
+        },
+      );
+      addTearDown(harness.controller.dispose);
+      await tester.pumpWidget(harness.plannerHost());
+      await tester.pumpAndSettle();
+      final queue = find.byKey(
+        PlannerActionKeys.row('P14', 'Intermediate Reagent:Sunrise Herb'),
+      );
+      await tester.tap(quality(queue, 'High Grade'));
+      await tester.pumpAndSettle();
+      expect(find.text(warning), findsNothing);
+      expect(requests, isEmpty);
+      expect(harness.controller.active.priceRowsVisible.value, isFalse);
+      expect(
+        harness.controller.active.plan.value.missing.single.name,
+        'High-Quality Sunrise Herb',
+      );
+      await tester.tap(find.byKey(PlannerActionKeys.p15));
+      await tester.pumpAndSettle();
+      expect(requests.single.forceRefresh, isFalse);
+      expect(find.text(warning), findsOneWidget);
+    },
+  );
+
+  testWidgets('failed choice updates stay quiet and preserve the last prices', (
+    tester,
+  ) async {
+    await setPlannerTestSize(tester, const Size(1500, 940));
+    final pending = Completer<PlannerMarketRefresh>();
+    final harness = PlannerTestHarness(
+      sunriseNpcPrice: 0,
+      supportingDataOverrides: _ids,
+      checkPrices: (request) async =>
+          request.forceRefresh ? pending.future : _market,
+    );
+    addTearDown(harness.controller.dispose);
+    await tester.pumpWidget(harness.plannerHost());
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(PlannerActionKeys.p15));
+    await tester.pumpAndSettle();
+    final queue = find.byKey(
+      PlannerActionKeys.row('P14', 'Intermediate Reagent:Sunrise Herb'),
+    );
+    await tester.tap(quality(queue, 'Special Grade'));
+    await tester.pump();
+    expect(harness.marketRequest!.forceRefresh, isTrue);
+    pending.completeError(StateError('Test market unavailable'));
+    await tester.pumpAndSettle();
+    expect(find.text(warning), findsNothing);
+    final mode = harness.controller.active;
+    expect(mode.state.value.market.prices, _market.prices);
+    expect(mode.state.value.market.stock, _market.stock);
+    expect(mode.plan.value.missing.single.name, 'Special Sunrise Herb');
+    await tester.tap(find.byKey(PlannerActionKeys.p16));
+    await tester.pumpAndSettle();
+    expect(mode.priceRowsVisible.value, isFalse);
+  });
+
   for (final spec in [
     StandardSpec.theme,
     IlluminatedLedgerSpec.theme,
@@ -72,7 +143,10 @@ void main() {
         await tester.pumpAndSettle();
         final mode = harness.controller.active;
         // Auto prefers enough listed supply over a cheaper partial listing.
-        expect(mode.plan.value.missing.single.name, 'High-Quality Sunrise Herb');
+        expect(
+          mode.plan.value.missing.single.name,
+          'High-Quality Sunrise Herb',
+        );
         final queue = find.byKey(
           PlannerActionKeys.row('P14', 'Intermediate Reagent:Sunrise Herb'),
         );
@@ -127,7 +201,10 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(mode.plan.value.missing.single.name, 'High-Quality Sunrise Herb');
+        expect(
+          mode.plan.value.missing.single.name,
+          'High-Quality Sunrise Herb',
+        );
         expect(tester.takeException(), isNull);
       },
     );

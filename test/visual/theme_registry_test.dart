@@ -3,6 +3,7 @@ import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/illuminated_ledger/ledger_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/sakura_night_garden/sakura_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/standard/standard_spec.dart';
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,13 +87,14 @@ void main() {
     test('registers Sakura as its own dense full-interface family', () {
       const sakura = SakuraNightGardenSpec.theme;
 
-      expect(RetainedThemeRegistry.themes, hasLength(3));
+      expect(RetainedThemeRegistry.themes, hasLength(6));
       expect(
         RetainedThemeRegistry.themes,
-        orderedEquals(const <ThemeSpec>[
+        orderedEquals(<ThemeSpec>[
           RetainedThemeRegistry.sakuraNightGarden,
           RetainedThemeRegistry.illuminatedLedger,
           RetainedThemeRegistry.standard,
+          ...WaterThemes.all,
         ]),
       );
       expect(

@@ -1,3 +1,4 @@
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
@@ -42,11 +43,70 @@ class AppSurface extends StatelessWidget {
   final int? ornamentIndex;
   final Clip clipBehavior;
 
+  Widget _buildWater(ThemeSpec spec) {
+    final p = spec.palette;
+    final floating =
+        role == AppSurfaceRole.modal ||
+        role == AppSurfaceRole.popup ||
+        role == AppSurfaceRole.tooltip;
+    final layout =
+        role == AppSurfaceRole.layout || role == AppSurfaceRole.commandBand;
+    final card = role == AppSurfaceRole.card;
+    final border = tone == AppSurfaceTone.neutral ? p.trim : p.forTone(tone);
+    final radius = BorderRadius.circular(
+      card && spec.id == 'blue-below' ? 13 : spec.geometry.panelRadius,
+    );
+    final content = DefaultTextStyle.merge(
+      style: spec.typography.body,
+      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+    );
+    return Container(
+      key: materialKey,
+      clipBehavior: clipBehavior,
+      decoration: layout
+          ? const BoxDecoration()
+          : BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: border.withAlpha(floating ? 234 : 178)),
+              gradient: floating
+                  ? spec.materials.surfaceRaised
+                  : LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        Color.alphaBlend(p.specular, p.surface),
+                        p.surface.withAlpha(250),
+                        p.surfaceInset.withAlpha(246),
+                      ],
+                      stops: const [0, .38, 1],
+                    ),
+              boxShadow: floating
+                  ? spec.materials.highShadow
+                  : spec.materials.lowShadow,
+            ),
+      child: card && ornamentIndex != null
+          ? Stack(
+              children: [
+                content,
+                Positioned(
+                  right: 2,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: WaterOrnament(spec, 'tip', width: 40, height: 23),
+                  ),
+                ),
+              ],
+            )
+          : content,
+    );
+  }
+
   static const Key materialKey = ValueKey<String>('app-surface-material');
 
   @override
   Widget build(BuildContext context) {
     final tokens = spec ?? context.visualTheme;
+    if (tokens.isWater) return _withSemantics(_buildWater(tokens));
     if (tokens.isSakuraNightGarden) {
       return _withSemantics(_buildSakura(tokens));
     }

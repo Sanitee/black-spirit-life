@@ -1,3 +1,4 @@
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/material.dart';
 
@@ -7,8 +8,9 @@ import '../../visual/foundations/theme_spec.dart';
 import '../../visual/sakura_night_garden/sakura_botanical_assets.dart';
 import '../shared/shared_silver_amount.dart';
 
-Widget? mapHeaderOrnament(ThemeSpec? theme) =>
-    theme?.isSakuraNightGarden == true
+Widget? mapHeaderOrnament(ThemeSpec? theme) => theme?.isWater == true
+    ? WaterOrnament(theme!, 'under', width: 192, height: 30)
+    : theme?.isSakuraNightGarden == true
     ? const SizedBox(
         width: 192,
         child: FittedBox(

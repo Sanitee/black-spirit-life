@@ -1459,6 +1459,9 @@ class AvaloniaV1Migration {
     const retained = {
       'illuminated-ledger',
       'sakura-night-garden',
+      'stillwater',
+      'blue-below',
+      'koi-rain',
       'greenhouse',
       'orrery',
       'hearth',

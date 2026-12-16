@@ -113,7 +113,7 @@ void main() {
                 of: appearance,
                 matching: find.byType(PlannerView),
               ),
-              findsNWidgets(3),
+              findsNWidgets(RetainedThemeRegistry.themes.length),
             );
             await _capture(tester, spec.id, scale, 'appearance');
             await navigate(ShellDestination.data);

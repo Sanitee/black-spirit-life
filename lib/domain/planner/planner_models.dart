@@ -171,6 +171,23 @@ final class PlannerRules {
   final Map<String, double> npcPurchasePrices;
   final Map<String, ItemAcquisitionRule> acquisitionInfo;
 
+  // The rule collections are immutable. Index them once for the many
+  // ingredient lookups during recipe assembly and price comparisons.
+  late final _blueIngredientNames = {
+    'oatmeal',
+    for (final name in blueElixirMap.keys) name.toLowerCase(),
+    for (final name in cookingSpecialMap.keys) name.toLowerCase(),
+  };
+  late final _materialIngredientNames = {
+    for (final name in qualityIngredients) name.toLowerCase(),
+    for (final name in qualityConversions.keys) name.toLowerCase(),
+  };
+
+  bool hasBlueGrade(String name) =>
+      _blueIngredientNames.contains(name.toLowerCase());
+  bool hasMaterialGrades(String name) =>
+      _materialIngredientNames.contains(name.toLowerCase());
+
   String? itemWeightIdFor(String itemName, {String? itemId}) {
     final explicitId = itemId?.trim();
     if (explicitId != null &&

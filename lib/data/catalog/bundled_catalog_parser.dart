@@ -7,8 +7,8 @@ import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
 
 const productionCatalogSha256 =
-    'a59291e8baa534666d500ac395af71af831567de40092fa5885a4c8a9927380e';
-const productionCatalogByteCount = 31624742;
+    '70bf6f8722ce651eac032471e509c8dd756ffc68f7dc3d11b701f66fe2e581e6';
+const productionCatalogByteCount = 31634288;
 
 class CatalogFormatException implements Exception {
   const CatalogFormatException(this.message);
@@ -369,7 +369,7 @@ class BundledCatalogParser {
       'case collisions': snapshot.collisions.length,
     };
     const expected = <String, int>{
-      'alchemy items': 367,
+      'alchemy items': 368,
       'alchemy craftable': 113,
       'alchemy ingredients': 472,
       'cooking items': 610,
@@ -378,7 +378,7 @@ class BundledCatalogParser {
       'processing items': 717,
       'processing craftable': 681,
       'processing ingredients': 1745,
-      'total items': 1694,
+      'total items': 1695,
       'total ingredients': 2875,
       'case collisions': 20,
     };

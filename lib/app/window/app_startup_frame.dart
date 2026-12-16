@@ -4,6 +4,7 @@ import '../../visual/foundations/theme_spec.dart';
 import '../../visual/sakura_night_garden/sakura_backdrop.dart';
 import '../../visual/standard/standard_backdrop.dart';
 import '../../visual/standard/standard_spec.dart';
+import '../../visual/water/water_themes.dart';
 import 'app_title_bar.dart';
 
 /// Native client-area frame shared by loading, failure, and first-launch
@@ -35,6 +36,11 @@ class AppStartupFrame extends StatelessWidget {
                   ? ColoredBox(color: backgroundColor!, child: content)
                   : spec.isSakuraNightGarden
                   ? SakuraNightGardenBackdrop(child: content)
+                  : spec.isWater
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [WaterBackdrop(spec), content],
+                    )
                   : StandardBackdrop(
                       backgroundId: context.standardVisual.backgroundId,
                       child: content,

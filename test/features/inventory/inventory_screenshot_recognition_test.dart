@@ -580,6 +580,13 @@ void main() {
     expect(catalog.itemIds['meat pie'], 9265);
     expect(catalog.itemIds['refined oatmeal'], 9276);
     expect(catalog.itemIds['big fortune mushroom'], 5426);
+    expect(catalog.itemIds['big dwarf mushroom'], 5428);
+    expect(catalog.itemIds['high-quality dwarf mushroom'], 5452);
+    expect(
+      catalog.itemOrderGroups['high-quality dwarf mushroom'],
+      isNot('mushroom:big'),
+    );
+    expect(catalog.itemOrderGroups['big dwarf mushroom'], 'mushroom:big');
     expect(
       catalog.itemIds['waragon blood'],
       6215,

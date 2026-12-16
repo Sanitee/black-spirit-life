@@ -2,8 +2,8 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
-import 'package:bdo_craft_planner_flutter/features/market/market_spirit_scene.dart';
 import 'package:bdo_craft_planner_flutter/features/fishing/fish_map_workspace.dart';
+import 'package:bdo_craft_planner_flutter/features/market/market_spirit_scene.dart';
 import 'package:bdo_fishing_core/bdo_fishing_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -36,12 +36,12 @@ void main() {
   });
 
   for (final (name, width, height, count, ms) in [
-    ('market-courier', 864, 480, 540, 20),
-    ('market-smoke', 720, 400, 560, 25),
+    ('scenes/market-courier', 864, 480, 540, 20),
+    ('scenes/market-smoke', 720, 400, 560, 25),
   ]) {
     test('$name plays its full loop and provides a still', () async {
       final codec = await ui.instantiateImageCodec(
-        await File('assets/scenes/$name.webp').readAsBytes(),
+        await File('assets/$name.webp').readAsBytes(),
       );
       addTearDown(codec.dispose);
       expect(codec.repetitionCount, -1);
@@ -68,7 +68,7 @@ void main() {
         }
       }
       final rest = await ui.instantiateImageCodec(
-        await File('assets/scenes/$name-rest.webp').readAsBytes(),
+        await File('assets/$name-rest.webp').readAsBytes(),
       );
       addTearDown(rest.dispose);
       expect(rest.frameCount, 1);

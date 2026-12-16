@@ -11,7 +11,7 @@ void main() {
       final expected = <String>{
         ..._ids('S', 16),
         ..._ids('P', 22),
-        ..._ids('B', 7),
+        ..._ids('B', 7).where((id) => id != 'B05'),
         ..._ids('R', 20),
         ..._ids('I', 14),
         ..._ids('E', 18),
@@ -22,8 +22,8 @@ void main() {
       final entries = actionEvidenceManifest;
       final actual = entries.map((entry) => entry.id).toList(growable: false);
 
-      expect(expected, hasLength(148));
-      expect(actual, hasLength(148));
+      expect(expected, hasLength(147));
+      expect(actual, hasLength(147));
       expect(actual.toSet(), hasLength(actual.length));
       expect(actual.toSet(), expected);
 

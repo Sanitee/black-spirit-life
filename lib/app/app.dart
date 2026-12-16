@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import '../app_identity.dart';
 import '../data/persistence/planner_state_repository.dart';
 import '../domain/market/market_price_gateway.dart';
+import '../domain/state/planner_state.dart' show MarketLoadingSpirit;
 import '../features/fishing/fish_map_workspace.dart';
 import '../features/market/market_spirit_scene.dart';
 import '../features/resource_map/resource_map_workspace.dart';
@@ -19,6 +20,7 @@ import '../visual/foundations/app_scroll_behavior.dart';
 import '../visual/foundations/theme_spec.dart';
 import '../visual/sakura_night_garden/sakura_spec.dart';
 import '../visual/standard/standard_spec.dart';
+import '../visual/water/water_themes.dart';
 import 'application_bootstrap.dart';
 import 'first_launch_migration_view.dart';
 import 'first_run_setup.dart';
@@ -118,6 +120,7 @@ Directory applicationFishReferenceCacheDirectory({
 class BdoCraftPlannerApp extends StatelessWidget {
   const BdoCraftPlannerApp({
     required this.applicationFuture,
+    this.startupArtwork,
     this.marketGateway,
     this.resourceMapConfiguration = const ResourceMapWorkspaceConfiguration(),
     this.fishCompanionRuntimeHost,
@@ -139,6 +142,7 @@ class BdoCraftPlannerApp extends StatelessWidget {
        );
 
   final Future<ApplicationBundle> applicationFuture;
+  final Future<String?>? startupArtwork;
   final MarketPriceGateway? marketGateway;
   final ResourceMapWorkspaceConfiguration resourceMapConfiguration;
   final FishCompanionRuntimeHost? fishCompanionRuntimeHost;
@@ -168,6 +172,7 @@ class BdoCraftPlannerApp extends StatelessWidget {
         ),
         child: _BootstrapGate(
           applicationFuture: applicationFuture,
+          startupArtwork: startupArtwork,
           marketGateway: marketGateway,
           resourceMapConfiguration: resourceMapConfiguration,
           fishCompanionRuntimeHost: fishCompanionRuntimeHost,
@@ -191,6 +196,7 @@ class BdoCraftPlannerApp extends StatelessWidget {
 class _BootstrapGate extends StatefulWidget {
   const _BootstrapGate({
     required this.applicationFuture,
+    required this.startupArtwork,
     required this.marketGateway,
     required this.resourceMapConfiguration,
     required this.fishCompanionRuntimeHost,
@@ -206,6 +212,7 @@ class _BootstrapGate extends StatefulWidget {
   });
 
   final Future<ApplicationBundle> applicationFuture;
+  final Future<String?>? startupArtwork;
   final MarketPriceGateway? marketGateway;
   final ResourceMapWorkspaceConfiguration resourceMapConfiguration;
   final FishCompanionRuntimeHost? fishCompanionRuntimeHost;
@@ -296,7 +303,33 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       }
       final bundle = _resolvedBundle ?? snapshot.data;
       if (bundle == null) {
-        return _withPrewarmedFishMap(const _StartupLoading());
+        final hint = widget.startupArtwork;
+        return _withPrewarmedFishMap(
+          hint == null
+              ? const _StartupLoading()
+              : FutureBuilder<String?>(
+                  future: hint,
+                  builder: (context, result) {
+                    if (result.connectionState == ConnectionState.waiting) {
+                      return AppStartupFrame(
+                        backgroundColor: context.visualTheme.palette.canvasDeep,
+                        child: const SizedBox.expand(),
+                      );
+                    }
+                    final fields = result.data?.split('/');
+                    final theme = WaterThemes.all
+                        .where((spec) => spec.id == fields?.first)
+                        .firstOrNull;
+                    if (theme == null) return const _StartupLoading();
+                    return ThemeSpecScope(
+                      spec: theme,
+                      child: _StartupLoading(
+                        selected: MarketLoadingSpirit.fromName(fields?.last),
+                      ),
+                    );
+                  },
+                ),
+        );
       }
       if (_migrationOutcome case final outcome?) {
         return _withPrewarmedFishMap(
@@ -657,7 +690,8 @@ class _BootstrapGateState extends State<_BootstrapGate> {
 }
 
 class _StartupLoading extends StatelessWidget {
-  const _StartupLoading();
+  const _StartupLoading({this.selected});
+  final MarketLoadingSpirit? selected;
 
   @override
   Widget build(BuildContext context) {
@@ -667,7 +701,14 @@ class _StartupLoading extends StatelessWidget {
         key: const ValueKey<String>('startup-loading-indicator'),
         liveRegion: true,
         label: 'Loading the complete BDO catalog and planner state',
-        child: const Center(child: ApplicationLoadingSpirit()),
+        child: Center(
+          child: selected == null
+              ? const ApplicationLoadingSpirit()
+              : FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: MarketSpiritScene(spirit: selected!, preview: true),
+                ),
+        ),
       ),
     );
   }

@@ -2468,6 +2468,13 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
 
   Widget _animationSettings(MarketLoadingSpirit selectedSpirit) {
     final app = market.widget.app;
+    final spec = market.spec;
+    final motion = spec.isWater
+        ? app.waterMotion.value.forTheme(spec.id)
+        : null;
+    final selected = motion == null
+        ? selectedSpirit
+        : MarketLoadingSpirit.fromName(motion.loader);
     return MenuAnchor(
       controller: _spiritMenu,
       alignmentOffset: const Offset(0, 5),
@@ -2496,35 +2503,49 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
           padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
           child: Text('Loading animation', style: market.small),
         ),
-        for (final spirit in MarketLoadingSpirit.values)
+        for (final spirit in <MarketLoadingSpirit?>[
+          if (motion != null) null,
+          ...MarketLoadingSpirit.values,
+        ])
           Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               SizedBox(
-                width: 145,
+                width: motion == null ? 145 : 183,
                 child: Semantics(
-                  selected: spirit == selectedSpirit,
+                  selected: spirit == selected,
                   child: MenuItemButton(
                     leadingIcon: SizedBox.square(
                       dimension: 18,
-                      child: spirit == selectedSpirit
+                      child: spirit == selected
                           ? const Icon(Icons.check_rounded, size: 17)
                           : null,
                     ),
                     onPressed: () {
-                      if (spirit == app.marketLoadingSpirit.value) return;
+                      if (spirit == selected) return;
+                      if (motion != null) {
+                        app.setWaterMotion(
+                          spec.id,
+                          motion.copyWith(loader: spirit?.name ?? 'theme'),
+                        );
+                        return;
+                      }
+                      if (spirit == null) return;
                       app.updateDocument(
                         (document) =>
                             document.copyWith(marketLoadingSpirit: spirit),
                         immediate: true,
                       );
                     },
-                    child: Text(spirit.label, style: market.body),
+                    child: Text(
+                      spirit?.label ?? spec.displayName,
+                      style: market.body,
+                    ),
                   ),
                 ),
               ),
               QuietIconButton(
-                tooltip: 'Preview ${spirit.label}',
+                tooltip: 'Preview ${spirit?.label ?? spec.displayName}',
                 icon: const Icon(Icons.play_arrow_rounded, size: 19),
                 onPressed: () {
                   _spiritMenu.close();
@@ -2537,7 +2558,7 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
     );
   }
 
-  void _previewSpirit(MarketLoadingSpirit spirit) {
+  void _previewSpirit(MarketLoadingSpirit? spirit) {
     final spec = market.spec;
     final titleStyle = market.sectionTitle;
     showDialog<void>(
@@ -2557,7 +2578,12 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
                 padding: const EdgeInsets.fromLTRB(18, 8, 8, 0),
                 child: Row(
                   children: [
-                    Expanded(child: Text(spirit.label, style: titleStyle)),
+                    Expanded(
+                      child: Text(
+                        spirit?.label ?? spec.displayName,
+                        style: titleStyle,
+                      ),
+                    ),
                     QuietIconButton(
                       tooltip: 'Close preview',
                       icon: const Icon(Icons.close, size: 20),
@@ -2569,7 +2595,11 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
               Flexible(
                 child: AspectRatio(
                   aspectRatio: MarketSpiritScene.size.aspectRatio,
-                  child: MarketSpiritScene(spirit: spirit, preview: true),
+                  child: MarketSpiritScene(
+                    spirit: spirit ?? MarketLoadingSpirit.defaultValue,
+                    preview: true,
+                    waterPreview: spirit == null ? spec : null,
+                  ),
                 ),
               ),
             ],
@@ -2697,7 +2727,12 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
           children: [
             ValueListenableBuilder<MarketLoadingSpirit>(
               valueListenable: market.widget.app.marketLoadingSpirit,
-              builder: (_, spirit, _) => _animationSettings(spirit),
+              builder: (_, spirit, _) => market.spec.isWater
+                  ? ListenableBuilder(
+                      listenable: market.widget.app.waterMotion,
+                      builder: (_, _) => _animationSettings(spirit),
+                    )
+                  : _animationSettings(spirit),
             ),
             market.regionSwitch,
             MarketRefreshMenu(

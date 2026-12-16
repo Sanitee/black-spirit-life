@@ -60,9 +60,7 @@ void main() {
                   ? <String?>[null]
                   : recipe.variants.map((v) => v.id)) {
             final formula = recipe.resolveVariant(variant);
-            final variants = <String, String>{
-              recipe.name: ?variant,
-            };
+            final variants = <String, String>{recipe.name: ?variant};
             final preview = app.engine.prepareIngredientPreview(
               recipes: recipes,
               rules: rules,
@@ -143,6 +141,105 @@ void main() {
       );
     },
   );
+  test('catalog grade buttons point to the matching item grades', () {
+    final rules = app.plannerRules(catalog.supportingData);
+    final iconGrades = catalog.supportingData['itemIconGrades'] as Map;
+    final groups = (catalog.alchemy.metadata['substituteWorthGroups'] as Map)
+        .values
+        .cast<Map<String, Object?>>();
+    final families = <String>{};
+    for (final entry in rules.qualityConversions.entries) {
+      final base = entry.key;
+      final high = entry.value.high;
+      if (high == null) continue;
+      final special = entry.value.special!;
+      expect(iconGrades[high.name.toLowerCase()], 1, reason: high.name);
+      expect(iconGrades[special.name.toLowerCase()], 2, reason: special.name);
+      if (!base.endsWith(' Mushroom')) continue;
+      final big = 'Big ${base.replaceFirst('Fortune Teller', 'Fortune')}';
+      families.add(big);
+      expect(catalog.alchemy.items[big]!.qualityGrade, isNull);
+      expect(catalog.alchemy.items[high.name]!.qualityGrade, 'high');
+      expect(iconGrades[big.toLowerCase()], 0);
+      expect(groups.any((g) => g[base] == 1 && g[big] == 3), isTrue);
+      final names = [base, big, high.name, special.name];
+      expect(
+        names.map((n) => rules.marketIds[n]).whereType<String>().toSet(),
+        hasLength(4),
+      );
+      for (final name in names) {
+        expect(rules.itemWeightLtFor(name), .1, reason: name);
+      }
+    }
+    expect(families, hasLength(13));
+    expect(rules.qualityConversions, isNot(contains('Dry Mane Gras')));
+  });
+
+  test('Elixir of Fury keeps Big separate from the green Dwarf Mushroom', () {
+    const mode = CraftMode.alchemy;
+    const target = 'Elixir of Fury';
+    const base = 'Dwarf Mushroom';
+    const big = 'Big Dwarf Mushroom';
+    final rules = app.plannerRules(catalog.supportingData);
+    final recipes = app.assembleRecipes(
+      catalog: catalog.alchemy,
+      mode: mode,
+      state: fresh(mode),
+      supportingData: catalog.supportingData,
+    );
+    final input = recipes[target]!.ingredients.firstWhere(
+      (i) => i.name == base,
+    );
+    expect(input.options, [base, big]);
+    final preview = app.engine.prepareIngredientPreview(
+      recipes: recipes,
+      rules: rules,
+      state: planner.PlannerState(target: target),
+    );
+    for (final (option, grade, expected, id, quantity) in [
+      (base, 'normal', base, '5409', 4),
+      (base, 'high', 'High-Quality Dwarf Mushroom', '5452', 1),
+      (base, 'special', 'Special Dwarf Mushroom', '5472', 1),
+      (big, 'normal', big, '5428', 2),
+      (big, 'high', big, '5428', 2),
+    ]) {
+      final pick = preview.preview(
+        state: planner.PlannerState(
+          target: target,
+          substituteChoices: {
+            app.engine.substituteChoiceKey(target, input): option,
+          },
+          ingredientGrades: {app.engine.gradeChoiceKey(target, base): grade},
+        ),
+        parentName: target,
+        ingredient: input,
+      );
+      expect(pick.name, expected);
+      expect(rules.marketIds[pick.name], id);
+      expect(pick.need, quantity);
+    }
+
+    // Auto compares the price for a full craft at each item's own stock.
+    const high = 'High-Quality Dwarf Mushroom';
+    const special = 'Special Dwarf Mushroom';
+    for (final (bigStock, highStock, expected) in [
+      (2.0, 1.0, big),
+      (1.0, 1.0, high),
+      (1.0, 0.0, special),
+    ]) {
+      final pick = preview.preview(
+        state: planner.PlannerState(
+          target: target,
+          marketPrices: const {base: 1000, big: 300, high: 700, special: 900},
+          marketStock: {base: 4, big: bigStock, high: highStock, special: 1},
+        ),
+        parentName: target,
+        ingredient: input,
+      );
+      expect(pick.name, expected);
+    }
+  });
+
   test(
     'two Cheese Gratin crafts require six Potato Dough, or ten Wheat Dough',
     () {

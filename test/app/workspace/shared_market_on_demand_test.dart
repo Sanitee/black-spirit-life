@@ -19,6 +19,56 @@ import 'package:flutter_test/flutter_test.dart';
 import '../../support/application_test_harness.dart';
 
 void main() {
+  testWidgets('hidden mushroom choices reuse fresh active plan prices', (
+    tester,
+  ) async {
+    const target = 'Elixir of Fury';
+    const base = 'Dwarf Mushroom';
+    final f = await _Fixture.mount(tester, target: target);
+    final mode = f.controller;
+    final input = mode
+        .selectedRecipe(target)!
+        .ingredients
+        .firstWhere((item) => item.name == base);
+    void choose(String item) => mode.selectSubstitute(
+      parentName: target,
+      ingredient: input,
+      selection: item,
+    );
+    choose(base);
+    await tester.tap(find.byKey(PlannerActionKeys.p04));
+    await f.settleCheck(tester);
+    expect(
+      mode.state.value.market.prices,
+      contains('High-Quality Dwarf Mushroom'),
+    );
+    expect(mode.state.value.market.prices, contains('Big Dwarf Mushroom'));
+    final initial = List.of(f.transport.ids);
+    expect(initial, isNotEmpty);
+    // Let the broker's brief overlap protection expire within the cache hour.
+    f.now = f.now.add(const Duration(minutes: 10));
+    final step = mode.plan.value.steps.singleWhere((s) => s.name == target);
+    mode.selectNeededIngredientGrade(
+      step.ingredients.where((item) => item.original == base),
+      'high',
+    );
+    await f.settleCheck(tester);
+    expect(
+      mode.plan.value.missing.map((row) => row.name),
+      contains('High-Quality Dwarf Mushroom'),
+    );
+    choose('Big Dwarf Mushroom');
+    await f.settleCheck(tester);
+    expect(
+      mode.plan.value.missing.map((row) => row.name),
+      contains('Big Dwarf Mushroom'),
+    );
+    expect(mode.priceRowsVisible.value, isFalse);
+    expect(find.textContaining('Market check failed'), findsNothing);
+    expect(f.transport.ids, initial);
+    await f.dispose(tester);
+  });
+
   testWidgets(
     'saved inventory prepares Market Picks from Planner after opening',
     (tester) async {

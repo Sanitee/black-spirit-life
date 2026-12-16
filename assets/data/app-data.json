@@ -100,6 +100,62 @@
         "High-Quality Sunrise Herb": 6,
         "Pile of Sunrise Herbs": 6,
         "Special Sunrise Herb": 36
+      },
+      "BDO group 54": {
+        "Fortune Mushroom": 1,
+        "Big Fortune Mushroom": 3
+      },
+      "BDO group 54 (Fortune Teller)": {
+        "Fortune Teller Mushroom": 1,
+        "Big Fortune Mushroom": 3
+      },
+      "BDO group 56": {
+        "Fog Mushroom": 1,
+        "Big Fog Mushroom": 3
+      },
+      "BDO group 57": {
+        "Amanita Mushroom": 1,
+        "Big Amanita Mushroom": 3
+      },
+      "BDO group 58": {
+        "Hump Mushroom": 1,
+        "Big Hump Mushroom": 3
+      },
+      "BDO group 59": {
+        "Bluffer Mushroom": 1,
+        "Big Bluffer Mushroom": 3
+      },
+      "BDO group 60": {
+        "Tiger Mushroom": 1,
+        "Big Tiger Mushroom": 3
+      },
+      "BDO group 61": {
+        "Dwarf Mushroom": 1,
+        "Big Dwarf Mushroom": 3
+      },
+      "BDO group 62": {
+        "Emperor Mushroom": 1,
+        "Big Emperor Mushroom": 3
+      },
+      "BDO group 64": {
+        "Ancient Mushroom": 1,
+        "Big Ancient Mushroom": 3
+      },
+      "BDO group 65": {
+        "Ghost Mushroom": 1,
+        "Big Ghost Mushroom": 3
+      },
+      "BDO group 66": {
+        "Sky Mushroom": 1,
+        "Big Sky Mushroom": 3
+      },
+      "BDO group 67": {
+        "Arrow Mushroom": 1,
+        "Big Arrow Mushroom": 3
+      },
+      "BDO group 68": {
+        "Cloud Mushroom": 1,
+        "Big Cloud Mushroom": 3
       }
     },
     "substituteWorthSources": {
@@ -109,7 +165,21 @@
       "Blood Group 4": "https://bdocodex.com/us/materialgroup/802/",
       "Blood Group 5": "https://bdocodex.com/us/materialgroup/804/",
       "Fruit Group 6007": "https://bdocodex.com/us/materialgroup/6007/",
-      "Sunrise Herb Group 3001": "https://bdocodex.com/us/materialgroup/3001/"
+      "Sunrise Herb Group 3001": "https://bdocodex.com/us/materialgroup/3001/",
+      "BDO group 54": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 54 (Fortune Teller)": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 56": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 57": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 58": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 59": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 60": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 61": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 62": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 64": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 65": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 66": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 67": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups",
+      "BDO group 68": "https://bdolytics.com/api/trpc/calculator.getMaterialGroups"
     },
     "substituteWorthReviewedAt": "2026-08-22",
     "bloodGroupsPreferred": {
@@ -139,6 +209,15 @@
     }
   },
   "items": {
+    "High-Quality Fog Mushroom": {
+      "type": "gathered",
+      "baseOutput": 1,
+      "qualityBase": "Fog Mushroom",
+      "qualityGrade": "high",
+      "ingredients": [],
+      "group": "Mushrooms",
+      "marketId": "5458"
+    },
     "Harmony Draught": {
       "type": "simple_alchemy",
       "baseOutput": 10,
@@ -3576,10 +3655,11 @@
     "High-Quality Dwarf Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Dwarf Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5452"
     },
     "Special Dwarf Mushroom": {
       "type": "gathered",
@@ -3593,10 +3673,11 @@
     "High-Quality Ghost Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Ghost Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5457"
     },
     "Special Ghost Mushroom": {
       "type": "gathered",
@@ -3610,10 +3691,11 @@
     "High-Quality Cloud Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Cloud Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5453"
     },
     "Special Cloud Mushroom": {
       "type": "gathered",
@@ -3627,10 +3709,11 @@
     "High-Quality Fortune Teller Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Fortune Teller Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5450"
     },
     "Special Fortune Teller Mushroom": {
       "type": "gathered",
@@ -3643,10 +3726,11 @@
     "High-Quality Tiger Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Tiger Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5455"
     },
     "Special Tiger Mushroom": {
       "type": "gathered",
@@ -3660,10 +3744,11 @@
     "High-Quality Arrow Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Arrow Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5451"
     },
     "Special Arrow Mushroom": {
       "type": "gathered",
@@ -3677,10 +3762,11 @@
     "High-Quality Bluffer Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Bluffer Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5460"
     },
     "Special Bluffer Mushroom": {
       "type": "gathered",
@@ -3694,10 +3780,11 @@
     "High-Quality Ancient Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Ancient Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5461"
     },
     "Special Ancient Mushroom": {
       "type": "gathered",
@@ -3711,10 +3798,11 @@
     "High-Quality Hump Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Hump Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5459"
     },
     "Special Hump Mushroom": {
       "type": "gathered",
@@ -3728,10 +3816,11 @@
     "High-Quality Amanita Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Amanita Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5462"
     },
     "Special Amanita Mushroom": {
       "type": "gathered",
@@ -3745,10 +3834,11 @@
     "High-Quality Emperor Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Emperor Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5456"
     },
     "Special Emperor Mushroom": {
       "type": "gathered",
@@ -3762,10 +3852,11 @@
     "High-Quality Sky Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
-      "group": null,
+      "group": "Mushrooms",
       "qualityBase": "Sky Mushroom",
       "qualityGrade": "high",
-      "ingredients": []
+      "ingredients": [],
+      "marketId": "5454"
     },
     "Special Sky Mushroom": {
       "type": "gathered",
@@ -6177,45 +6268,35 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5438",
-      "qualityBase": "Amanita Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5438"
     },
     "Big Ancient Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5437",
-      "qualityBase": "Ancient Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5437"
     },
     "Big Arrow Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5427",
-      "qualityBase": "Arrow Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5427"
     },
     "Big Bluffer Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5436",
-      "qualityBase": "Bluffer Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5436"
     },
     "Big Cloud Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5429",
-      "qualityBase": "Cloud Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5429"
     },
     "High-Quality Delotia": {
       "type": "gathered",
@@ -6267,27 +6348,21 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5428",
-      "qualityBase": "Dwarf Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5428"
     },
     "Big Emperor Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5432",
-      "qualityBase": "Emperor Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5432"
     },
     "Big Fog Mushroom": {
       "type": "gathered",
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5434",
-      "qualityBase": "Fog Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5434"
     },
     "Special Fog Mushroom": {
       "type": "gathered",
@@ -6303,9 +6378,7 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5426",
-      "qualityBase": "Fortune Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5426"
     },
     "Special Fortune Mushroom": {
       "type": "gathered",
@@ -6321,9 +6394,7 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5433",
-      "qualityBase": "Ghost Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5433"
     },
     "High-Quality Grape": {
       "type": "gathered",
@@ -6348,9 +6419,7 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5435",
-      "qualityBase": "Hump Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5435"
     },
     "High-quality Red-spotted Amanita": {
       "type": "gathered",
@@ -6375,9 +6444,7 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5430",
-      "qualityBase": "Sky Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5430"
     },
     "High-Quality Strawberry": {
       "type": "gathered",
@@ -6402,9 +6469,7 @@
       "baseOutput": 1,
       "group": "Mushrooms",
       "ingredients": [],
-      "marketId": "5431",
-      "qualityBase": "Tiger Mushroom",
-      "qualityGrade": "high"
+      "marketId": "5431"
     },
     "Perfume of Verdure": {
       "type": "alchemy",
@@ -6863,6 +6928,7 @@
     }
   },
   "itemIcons": {
+    "High-Quality Fog Mushroom": "data:image/webp;base64,UklGRiIEAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSHgBAAABkETbkiFb99m27W/btm3btv8f2rZt27ZtzOz4iKiOepxGxAQgK2kbk91DzzkuzkeyrdB78yuiDwe7ZVcIajJ511uiDxubBwLIMekpGTzRwoJSm36T/HNtr+Vk6Y3SRhaQ+bMEh5OUGi85M9sodV61BxBPqXUqgCKphgA4HE8td/B/g1XvTXm9qGO+mEJVckB0jK25zcDlrbuOvzQw0h6aO7nvzQDApsBG7gp0m3ILwXtzR5TqcMOECO60Unmur5DEnTenp1CPu6hU1ZIh3Dml+twQYSZ3QKk1N1u4yi1T6sht4YKJH6M0gLvI9RFqKC3kXtgxR4QwpX3c1+D/vL9zj6x0bB9yFP9fb+LXQTf0txD932NhrFIyiaEA2pNYVSlFygPYfhB+eSnlkYoCQ0k8BeXBwi9fVCW5i1lHUJgMBmq53ucqggzugnop5gHyGfjkqYe5v3/Tt2h0M1ASZgaHlAwHfH4Ig5Aah3ATkTpzj1m6bXF2ZFYBVlA4IIQCAACQDQCdASosACwAPm0skUakIiGhLjgLMIANiUATpmvgsv8notuAxw/619KvVA7qZUkO5ja/zv2Z/J/nt+pfRh6zJMSC0zGvZePqr0pusD596GdcMykcFh9hf/YwLl+iROl/j6ksuMXpb+b2XtXSPq2GoAR0+ZAA/vpepIabVzOcfjYw+H1oJUYQsQvizxlbTJVwcJJnxWTBekS950rbEf6nHhEPNXzwk1nLPS/ZQY6Lt1RjBHso9c3E4MbnIAj4k6XZhu0pK2aOsGSJ6EqPPpODQcflZcxQJ9E6iZS9Fb9POZ67I8Lv6lhcuov1vKSc7reVhGZUkXvUN58r8kkwZVjzCul4M8n/1hzg5vyq03Gbhii//32Df/+Rh3RtXKcvgqW1ftntcNn75Kxecu/Cz6aIDKqLdK5FfdZLiwWMFmS+bO5jbddp+AW/ai6Dt0x2HsGNAL5LXGB8yvspr5C1Cq/N1XrJe26ZXrXomQ/lKLdkxjfkb/sEpfwgacvw+2/24FROYnuuK3VyehUx5agY/cuzAsnZMMxpVKk6MvPz9VbwJNjhRJ7h0V1zdskGaXT2MSifsidz5InJpZk61Gb5FVe48HBIEYH1KOYi/93N28Pc0q7JxPR6s+ejAKexVewC9bcEtpmt+Fgi+HdJ6b7z8zcmQ1put5KX290/TAzpufc0fm92VaPU/9i6f+7ETY3ddEuCg/9LG/eXZR6fj8TpHLKQjhGRRaDpFqP54MXXnWREg1/fT2AXQeeXXGf2jljwCOl8Lk25fFyzfB+BR2p+cGi8Hrt3jY2JAclW577yivSNp/vsD3MgUV6D/tVf4oRTkMj2fp1Tj8WP5KOXUt84UpllQCPAAA==",
     "Khan's Dim Magic": "data:image/webp;base64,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",
     "Tenacious Origin of Life": "data:image/webp;base64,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",
     "Rough Opulent Crystal": "data:image/webp;base64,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",
@@ -17604,9 +17670,7 @@
         "baseOutput": 1,
         "group": "Mushrooms",
         "ingredients": [],
-        "marketId": "5426",
-        "qualityBase": "Fortune Mushroom",
-        "qualityGrade": "high"
+        "marketId": "5426"
       },
       "Special Fortune Mushroom": {
         "type": "gathered",
@@ -18534,7 +18598,6 @@
     "Delotia",
     "Dictyophora",
     "Drieghanese Meal",
-    "Dry Mane Gras",
     "Dry Mane Grass",
     "Dwarf Mushroom",
     "Eilton Specialty Meal",
@@ -18542,6 +18605,7 @@
     "Fire Flake Flower",
     "Fog Mushroom",
     "Fortune Mushroom",
+    "Fortune Teller Mushroom",
     "Garlic",
     "Ghost Mushroom",
     "Grape",
@@ -18569,6 +18633,16 @@
     "Wheat"
   ],
   "qualityConversions": {
+    "Fortune Teller Mushroom": {
+      "special": {
+        "name": "Special Fortune Teller Mushroom",
+        "ratio": 7
+      },
+      "high": {
+        "name": "High-Quality Fortune Teller Mushroom",
+        "ratio": 4
+      }
+    },
     "Sunrise Herb": {
       "high": {
         "name": "High-Quality Sunrise Herb",
@@ -18765,8 +18839,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Fortune Mushroom",
-        "ratio": 3
+        "name": "High-Quality Fortune Teller Mushroom",
+        "ratio": 4
       }
     },
     "Delotia": {
@@ -18785,8 +18859,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Fog Mushroom",
-        "ratio": 3
+        "name": "High-Quality Fog Mushroom",
+        "ratio": 4
       }
     },
     "Amanita Mushroom": {
@@ -18795,8 +18869,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Amanita Mushroom",
-        "ratio": 3
+        "name": "High-Quality Amanita Mushroom",
+        "ratio": 4
       }
     },
     "Hump Mushroom": {
@@ -18805,8 +18879,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Hump Mushroom",
-        "ratio": 3
+        "name": "High-Quality Hump Mushroom",
+        "ratio": 4
       }
     },
     "Bluffer Mushroom": {
@@ -18815,8 +18889,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Bluffer Mushroom",
-        "ratio": 3
+        "name": "High-Quality Bluffer Mushroom",
+        "ratio": 5
       }
     },
     "Tiger Mushroom": {
@@ -18825,8 +18899,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Tiger Mushroom",
-        "ratio": 3
+        "name": "High-Quality Tiger Mushroom",
+        "ratio": 4
       }
     },
     "Dwarf Mushroom": {
@@ -18835,8 +18909,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Dwarf Mushroom",
-        "ratio": 3
+        "name": "High-Quality Dwarf Mushroom",
+        "ratio": 4
       }
     },
     "Emperor Mushroom": {
@@ -18845,8 +18919,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Emperor Mushroom",
-        "ratio": 3
+        "name": "High-Quality Emperor Mushroom",
+        "ratio": 4
       }
     },
     "Ancient Mushroom": {
@@ -18855,8 +18929,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Ancient Mushroom",
-        "ratio": 3
+        "name": "High-Quality Ancient Mushroom",
+        "ratio": 4
       }
     },
     "Ghost Mushroom": {
@@ -18865,8 +18939,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Ghost Mushroom",
-        "ratio": 3
+        "name": "High-Quality Ghost Mushroom",
+        "ratio": 4
       }
     },
     "Sky Mushroom": {
@@ -18875,8 +18949,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Sky Mushroom",
-        "ratio": 3
+        "name": "High-Quality Sky Mushroom",
+        "ratio": 4
       }
     },
     "Arrow Mushroom": {
@@ -18885,8 +18959,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Arrow Mushroom",
-        "ratio": 3
+        "name": "High-Quality Arrow Mushroom",
+        "ratio": 18
       }
     },
     "Cloud Mushroom": {
@@ -18895,14 +18969,8 @@
         "ratio": 7
       },
       "high": {
-        "name": "Big Cloud Mushroom",
-        "ratio": 3
-      }
-    },
-    "Dry Mane Gras": {
-      "high": {
-        "name": "Bunch of Dry Mane Grass",
-        "ratio": 3
+        "name": "High-Quality Cloud Mushroom",
+        "ratio": 4
       }
     },
     "Dry Mane Grass": {
@@ -57943,6 +58011,7 @@
     }
   },
   "marketIds": {
+    "High-Quality Fog Mushroom": 5458,
     "Blessing of Mystic Beasts - Life Skill Mastery": "790781",
     "Trace of Nature": 5960,
     "Powder of Rifts": 4803,
@@ -135254,6 +135323,46 @@
     }
   },
   "itemWeightIds": {
+    "Big Amanita Mushroom": "5438",
+    "Big Ancient Mushroom": "5437",
+    "Big Arrow Mushroom": "5427",
+    "Big Bluffer Mushroom": "5436",
+    "Big Cloud Mushroom": "5429",
+    "Big Dwarf Mushroom": "5428",
+    "Big Emperor Mushroom": "5432",
+    "Big Fog Mushroom": "5434",
+    "Big Fortune Mushroom": "5426",
+    "Big Ghost Mushroom": "5433",
+    "Big Hump Mushroom": "5435",
+    "Big Sky Mushroom": "5430",
+    "Big Tiger Mushroom": "5431",
+    "High-Quality Amanita Mushroom": "5462",
+    "High-Quality Ancient Mushroom": "5461",
+    "High-Quality Arrow Mushroom": "5451",
+    "High-Quality Bluffer Mushroom": "5460",
+    "High-Quality Cloud Mushroom": "5453",
+    "High-Quality Dwarf Mushroom": "5452",
+    "High-Quality Emperor Mushroom": "5456",
+    "High-Quality Fog Mushroom": "5458",
+    "High-Quality Fortune Teller Mushroom": "5450",
+    "High-Quality Ghost Mushroom": "5457",
+    "High-Quality Hump Mushroom": "5459",
+    "High-Quality Sky Mushroom": "5454",
+    "High-Quality Tiger Mushroom": "5455",
+    "Special Amanita Mushroom": "5482",
+    "Special Ancient Mushroom": "5481",
+    "Special Arrow Mushroom": "5471",
+    "Special Bluffer Mushroom": "5480",
+    "Special Cloud Mushroom": "5473",
+    "Special Dwarf Mushroom": "5472",
+    "Special Emperor Mushroom": "5476",
+    "Special Fog Mushroom": "5478",
+    "Special Fortune Mushroom": "5470",
+    "Special Fortune Teller Mushroom": "5470",
+    "Special Ghost Mushroom": "5477",
+    "Special Hump Mushroom": "5479",
+    "Special Sky Mushroom": "5474",
+    "Special Tiger Mushroom": "5475",
     "Blessing of Mystic Beasts - Life Skill Mastery": "790781",
     "Verdure Draught": "791",
     "[Mix] Time-Training Elixir": "767",
@@ -137026,6 +137135,45 @@
     "Insectivore Plant Root": "5443"
   },
   "itemWeightsLtById": {
+    "5426": 0.1,
+    "5427": 0.1,
+    "5428": 0.1,
+    "5429": 0.1,
+    "5430": 0.1,
+    "5431": 0.1,
+    "5432": 0.1,
+    "5433": 0.1,
+    "5434": 0.1,
+    "5435": 0.1,
+    "5436": 0.1,
+    "5437": 0.1,
+    "5438": 0.1,
+    "5450": 0.1,
+    "5451": 0.1,
+    "5452": 0.1,
+    "5453": 0.1,
+    "5454": 0.1,
+    "5455": 0.1,
+    "5456": 0.1,
+    "5457": 0.1,
+    "5458": 0.1,
+    "5459": 0.1,
+    "5460": 0.1,
+    "5461": 0.1,
+    "5462": 0.1,
+    "5470": 0.1,
+    "5471": 0.1,
+    "5472": 0.1,
+    "5473": 0.1,
+    "5474": 0.1,
+    "5475": 0.1,
+    "5476": 0.1,
+    "5477": 0.1,
+    "5478": 0.1,
+    "5479": 0.1,
+    "5480": 0.1,
+    "5481": 0.1,
+    "5482": 0.1,
     "767": 0.2,
     "791": 0.2,
     "17572": 0.0001,
@@ -139235,6 +139383,7 @@
     ]
   },
   "itemIconGrades": {
+    "high-quality fog mushroom": 1,
     "bamboo sprout": 0,
     "blessing of mystic beasts - life skill mastery": 3,
     "mercenary's life (60 min) · 150%": 3,
@@ -143544,6 +143693,7 @@
     "7323": 1
   },
   "itemIconArtwork": {
+    "high-quality fog mushroom": "data:image/webp;base64,UklGRmwJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAP////////////////8AAAAAAAAAAAAAAAAAAAD/////////////////AP//////////////////////AAAAAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAA/////////////////////////////////////////////////wAAAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAP////////////////////////////////////////////////////8AAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8AAAAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////AAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////wAAAAAAAAD/////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAD//////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAAAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////wAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAP//////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////wAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////8AAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggtAEAADAJAJ0BKiwALAAQAEwAEEq1XljxGEY1YxlSJpjF/++oqaMiPD/chNNrmrlLyPp+vH2yySg3uVUlzcsIGLy4bBrSHuKiyEwHY/lvmm5KDM8lbgAA/rc2QdJj48DorjC2R3d5IWaisTzeLLA/tLxi218UU7buv+wGzu3Lu6FGBW7W/TrHlk5tfu+f1VPdmsYJqX0GYukMCSJscQP6h7fJ2TXDd68aFUZTac0fofnln+LRCL/vtX/oFmIY8l7yFzCeaCxLSabAe90isnC6H72o5/RRnt++g98fkjM2aknFkFEvTKR3Zg+XE+L1kaGtf4+XIoRp8af/usP3/br/w16kzepvvIiF/wyufJxv05i29eXoFnWbH/iQlTcm/LeI8471S7arJb/6oOKro8/r3/zQ019ZovdTGLW/id8Optz+EMn6WPFqQ+D1e32LXI2A1J3qpUV8lBdchf9FtVoZh88lucJlwNkda/IXhhd9YWgESS4/PtPVNALTEdZi11C8iq0tkdoQvRijMeNVfWKZvDoUZvSRBv4tKwRXVu/WRZkIIAHG9m04g0h0XTmuZfPvi5kwsIkIAAA=",
     "bamboo sprout": "data:image/webp;base64,UklGRqIJAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAA////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD//////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAAAP//AAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAD///8A/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAA////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8A/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/AAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8A/////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////////////AAAAAAAAAAAAAAAAAAAA//////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP///////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////AAD/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDgg6QEAABAJAJ0BKiwALAAQAEwDJFrDPaEJIe4A0AL9A41W2AsIOc3tvEAsgYyy4tAsbhKTwL5kDMR0j6+fOnKW4ADl4i12HW+04roeBwVFTMOd7Ka0iAD+9O160/kdnMnX/MN/F1lE9oX9dqVQ0vaab/TlTft9Q6WoJSsMJZ3aXYg3WyHDOj4IMOCXorpCd+/+l8B25SHAXa+lSPqlAZDcWvJpe56cAjMpWAWB8MM3oc4ksGDxeXS5sLvOtspunGbNVp+pgu4qIgLGtUHa64eLJcNHJiii2WirjbFUzIg/VrgozaSTMBxw7YaCTw5MiHZ1sC3X5VzdL3RxYFEFVR/2lH0KG0ri4+zTFy7ntoAFoQj13Rm7Wf+LDflGzW/1DrGtjUEklPf+u7BJPmBf/Ketc+WqF2Iln/YXb/bE1u83/O0P+Llo8VDG7rDnswTO+yoEWcXYE2vZ+KK9W0u3uzIv3HqSTNJWAsENkAWwupQcw//+Ku/vf/PnJ7aCMNcxw+jEbRheD5AOcdtEGmKrIADiGMN5/g9lEz7cRQRFo7Eo0cN+JGboZdRvFVq9on7T88VZ6JKXcVcl7pmSS3Q76Fwz3VziyEu3dx72f60waYZobjHNBoaBGgBdn+5H+X9fK4UzdBc9D65y6x6M+ymIAAA=",
     "blessing of mystic beasts - life skill mastery": "data:image/webp;base64,UklGRoQKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD///////8A////AAD///8AAP///wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA//////////////////////////////////////8AAAAAAAAAAAAAAAAAAP////////////////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////////wAAAAAAAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD//////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAAD///////////////////////////////////////////////////8AAAAAAAD//////////////////////////////////////////////////wAAAAAAAAD/////////////////////////////////////////////////AAAAAAAAAAD///////////////////////////////////////////////8AAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAAAAAD///////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAP////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////////////////wAAAAAAAAAAAAAA////AAD///8AAP////////////////////////////8AAAAAAAAAAAAAAAD//////////////////////////////////////////wAAAAAAAAAAAAAAAAD/////////////////////////////////////////AAAAAAAAAAAAAAAAAP///////////////////////////////////////wAAAAAAAAAAAAAAAAAA////////////////////////////////////////AAAAAAAAAAAAAAAAAAD//////////////////////////////////////wAAAAAAAAAAAAAAAAAAAP//////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAP////////////////////////////////////8AAAAAAAAAAAAAAAAAAAAA////////////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAP////////////////////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA////////AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggzAIAABAMAJ0BKiwALAAQAEwDJNFQ3IH+A8nKkA1pUbrw7/n/+/8nMYRL5QE4ZJgET1q97OQbcTQkuoz5Wb4Xq6jrgaVOZ35JHIArREFjlUs8r/703FBbEryAJo8r5x7VKBkSzp4PnaciawJomAD+0czfZJ/fuyPSn9shqE4ucx/aDOX7EuYSggvZSvZxe/xj+UHDw0mBdDWyrosj5xxHnO0nwNl3FXOVPgOZ9lVQdL4yDbf7riT+7hsgFd7rEOz9pxJ8r76+17O7VwBqF66zTaqz2x+YI09pY9oxXY1LamrUt7u9b6lyi6dQg0HMs9EHL+SomjvHm7UQR3MkXBqmBAh7Be2pKTq8ztBrfZf7rkzSu4j1bzzjq1tQY6olzLwZZ9b10ZMU4+VeufdoErmsXZ8LBGfu7dTR7ajjOngXOhDjA7AUCDEVUgtvCNBUhZz0gnbtQq7wrenVa0qzc/tZgHK+qUPNZx3aljbZt4QeaRnhgSXziHeFyPabIPZs9jp7uRYSEqGCOZQ6Ffja0I4406SX896SqjNW850AfbR0r+npG2M9hVoUkOhznnTGHw37Tac7TEFqiuflZ79Jp/1cnpexqf3He//7Omfp183xryqtav5S4WnCTP/QHZTuzeYh8dwxv/69Hydfmi2QHiJ61OO3v3t6znuKvpWPh6ynzl+JPQBPhsX8jbGGcV3u78eU714TNXv+zm3m4pN4eKTKfsVZYn9QNV292zSVaiu4Sg0h1RGQ1XzFfqoP5fVTfD1KFV/hjc/S5BlR+9VNc1XqmkkxnfbhObNi4rwLYYCBdZELILBa/XDhn5mP/+R7DMJhn1j6p6cz/beEYEGtdrkivrucERrgZg5meiD/6Glv1aCin4nP/j/dXzG94FvnLjgTS9cLMBx6oi6UKKCG5uS0CNcyFA1n9OCjnbfyxzpQS/5sx5axtIDH8qwJjx//vQAA",
     "mercenary's life (60 min) · 150%": "data:image/webp;base64,UklGRlgKAABXRUJQVlA4WAoAAAAQAAAAKwAAKwAAQUxQSJEHAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP8AAAAA//8AAAAAAAAAAAAAAAD//wAA//8AAAAAAAAAAAAAAAAAAAAAAAAAAAAA/////wAAAAAAAAAAAAAA//////8A/wAAAAAAAAAAAAAAAAAAAAD/AAAA/////////wAAAAAAAAAAAP///////////wAAAAAAAAAAAAAAAAAAAAAA/////////////wAAAAAAAAD//////////////////////////////////////////////////wAAAAAAAP//////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP////////////////////////////////////////////////////8AAAAA////////////////////////////////////////////////////AAAAAP////////////////////////////////////////////////////8AAAAA/////////////////////////////////////////////////////wAAAAD/////////////////////////////////////////////////////AAAAAP////////////////////////////////////////////////////8AAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA/////////////////////////////////////////////////////wAAAAD///////////////////////////////////////////////////8AAAAA/////////////////////////////////////////////////////wAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAA////////////////////////////////////////////////////AAAAAAD///////////////////////////////////////////////////8AAAAAAP///////////////////////////////////////////////////wAAAAAAAP//////////////////////////////////////////////////AAAAAAAA//////////////////////////////////////////////////8AAAAAAAAA//////////8AAP///////////////////////////////////wAAAAAAAAAA////AAAAAAAAAAAAAAAAAAAA//////////////////////8AAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//////////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//////////8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/wAA/////////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD//wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP//AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABWUDggnwIAAHAKAJ0BKiwALAAQAEwDIaP4pPMfB3+b/4D0C/zX+1f8fsTf1JESxlFWSMjQXLiWfrOaAD1Xnb/3jdXnB/rqaT8I0X9syny+sbryjKbxBmSfL4I/bPstJ16ONUAAAP7r0FenjvDs6kqGAmE6rlP/E2Xf9a+eU4RF+A+dgR5O/TWia7D9qFihMV6/faAvZonV26MgrBv3Q99XvpONLwZTyKdeD+zmXgpkcz2RgT6OYr4++G4pMdBlrvmTOZcfnjqehpf/r46djBeH1hxOY+xSqdH7/b6ozx73dBs0wyXnaxagy44yPKSY6+781PDrSMa96eIf+zwwJXfIQqmSrQjKDT7dX9HHa/RuevtOyoUsf+9eu5jwv8VeCxEZRg8EXae2mvNtt58Oo6DfkcuwNf94VwT4wvlGnp1iv0+1YQvtiqu6VcuTEmXLcoJV7So+dxDUE3KcZnF2qBGkKyKnjWomAH/xSc2/f41yunNkal/pqurMt+vVGxtIfY9Oj2PVj1oyZOr/vP4rv5nl/33//SVP2jJf9b8+XzBV/f+usqyfUaH8xnu3uaDsJdr4gf+IzlBVcS9zO/z/efiXXcSINnV7xrlQg5yv+rRneXiUIH5Dhf83P/LcqYPF+o8pC/fzyFeJj/1HE6etE9L64Go7/uQn/5l5cTX47/8xNApnaIp1/6m0UoOVmt0nw97PF/9Dc7P/++4OzxfMOjabk+vTmF8+e/F4a0/MuvYIfvkxxpVLpVn+gVSkIPwRe3ZyyiQ99ticrmZc6y3pniWXGFHORkWaWkhuvPMx065wiPN3Z9xY/tfn0trYFxzAsH9CpdVIw5I9yLZPBYh76kXQEzxYZBTQtNb2bZavKkapzj1OzvGVE/G8bxStMpq6e/UI5C6+EWAAAA==",

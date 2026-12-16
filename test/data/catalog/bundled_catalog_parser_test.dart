@@ -177,13 +177,13 @@ void main() {
 
     expect(catalog.sourceByteCount, productionCatalogByteCount);
     expect(catalog.sourceSha256, productionCatalogSha256);
-    expect(catalog.totalItemCount, 1694);
+    expect(catalog.totalItemCount, 1695);
     expect(catalog.totalCraftableCount, 966);
     expect(catalog.totalIngredientRowCount, 2875);
     expect(catalog.collisions, hasLength(20));
     // Includes the exact bound Khan's Dim Magic artwork added after the shared
     // exchange-art pass, without making that quest item marketable.
-    expect(catalog.alchemy.iconDataUris.length, 569);
+    expect(catalog.alchemy.iconDataUris.length, 570);
     expect(catalog.cooking.iconDataUris.length, 731);
     expect(catalog.processing.iconDataUris.length, 3586);
     expect(catalog.processing.iconDataUris['Bamboo Sprout'], isNotEmpty);
@@ -236,8 +236,8 @@ void main() {
         catalog.supportingData['itemWeightIds'] as Map<String, Object?>;
     final itemWeightsLtById =
         catalog.supportingData['itemWeightsLtById'] as Map<String, Object?>;
-    expect(itemWeightIds, hasLength(1770));
-    expect(itemWeightsLtById, hasLength(1769));
+    expect(itemWeightIds, hasLength(1810));
+    expect(itemWeightsLtById, hasLength(1808));
     expect(itemWeightIds["Khan's Dim Magic"], '45517');
     expect(itemWeightsLtById['45517'], 0.1);
     expect(itemWeightIds['Insectivore Plant Root'], '5443');

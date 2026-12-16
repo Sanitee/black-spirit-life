@@ -46,7 +46,7 @@ void main() {
           of: find.byWidgetPredicate(
             (w) => w is AppSearchClear && w.semanticLabel == 'Clear search',
           ),
-          matching: find.byType(IconButton),
+          matching: find.bySubtype<IconButton>(),
         );
         await tester.tap(clear);
         await tester.pumpAndSettle();

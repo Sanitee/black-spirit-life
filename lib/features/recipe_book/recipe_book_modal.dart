@@ -530,6 +530,8 @@ class _RecipeBookToolbar extends StatelessWidget {
     final searchLabelStyle = spec.typography.label.copyWith(
       color: ledger
           ? spec.palette.textMuted
+          : spec.isWater
+          ? spec.palette.primaryBright
           : spec.isSakuraNightGarden
           ? spec.palette.trimBright
           : const Color(0xFFD7C783),
@@ -1563,9 +1565,10 @@ class _RecipeCard extends StatelessWidget {
                                         _recipeProductionMethodLabel(
                                           displayedRecipe,
                                         ),
-                                        textKey: RecipeBookKeys.productionMethod(
-                                          entry.name,
-                                        ),
+                                        textKey:
+                                            RecipeBookKeys.productionMethod(
+                                              entry.name,
+                                            ),
                                         maxLines: 2,
                                         style: spec.typography.meta.copyWith(
                                           fontSize: 14,

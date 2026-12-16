@@ -219,7 +219,7 @@ class _BonusCommandBand extends StatelessWidget {
                 allowedTargets: List<String>.unmodifiable(pool),
               ),
             ),
-      child: _buttonContent('book', 'Recipes'),
+      child: _buttonContent('book', 'Recipes', scaleDown: compactDenseText),
     );
     final rebuild = denseLayout
         ? AppButton(
@@ -239,44 +239,18 @@ class _BonusCommandBand extends StatelessWidget {
             tooltip: 'Rebuild bonus plan',
             onPressed: pool.isEmpty ? null : onRebuild,
           );
-    final finalAction = pool.isEmpty
-        ? controller.advancedEditorEnabled
-              ? AppButton(
-                  key: BonusActionKeys.b06,
-                  minimumSize: const Size(
-                    0,
-                    plannerStandardCommandControlHeight,
-                  ),
-                  onPressed: () => controller.navigate('editor'),
-                  child: _buttonContent(
-                    'edit',
-                    'Recipe Editor',
-                    scaleDown: compactDenseText,
-                  ),
-                )
-              : const SizedBox.shrink()
-        : AppButton(
-            key: BonusActionKeys.b05,
-            role: AppButtonRole.primary,
+    final editor = pool.isEmpty && controller.advancedEditorEnabled
+        ? AppButton(
+            key: BonusActionKeys.b06,
             minimumSize: const Size(0, plannerStandardCommandControlHeight),
-            onPressed: () {
-              if (!_sameName(controller.state.value.bonusTarget, target)) {
-                onTargetSelected(target);
-              }
-              controller.useBonusAsTarget();
-              // The transfer contract includes navigation, not merely a state
-              // copy. Keep the public control's observable postcondition
-              // explicit even if a future controller implementation changes.
-              if (controller.state.value.view != 'plan') {
-                controller.navigate('plan');
-              }
-            },
+            onPressed: () => controller.navigate('editor'),
             child: _buttonContent(
-              'target',
-              'Use As Target',
+              'edit',
+              'Recipe Editor',
               scaleDown: compactDenseText,
             ),
-          );
+          )
+        : null;
     return AppSurface(
       role: AppSurfaceRole.commandBand,
       semanticLabel: 'Bonus recipe commands',
@@ -291,15 +265,15 @@ class _BonusCommandBand extends StatelessWidget {
           const amountColumnWidth = 86.0;
           const amountFieldWidth = 78.0;
           const rebuildWidth = 68.0;
-          const finalWidth = 206.0;
+          const editorWidth = 206.0;
           const spacing = 13.0;
           final referenceWidth =
               targetWidth +
               recipesWidth +
               amountColumnWidth +
               rebuildWidth +
-              finalWidth +
-              spacing * 4;
+              spacing * 3 +
+              (editor == null ? 0 : spacing + editorWidth);
           if (enlargedText) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -325,21 +299,26 @@ class _BonusCommandBand extends StatelessWidget {
                       child: recipes,
                     ),
                     ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 48),
+                      constraints: const BoxConstraints(
+                        minWidth: 48,
+                        minHeight: plannerStandardCommandControlHeight,
+                      ),
                       child: rebuild,
                     ),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(minWidth: 150),
-                      child: finalAction,
-                    ),
+                    if (editor != null)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(minWidth: 150),
+                        child: editor,
+                      ),
                   ],
                 ),
               ],
             );
           }
           final denseTargetWidth = fieldWidth + 70 + 122;
-          const denseRightWidth = 8 + 4 + 86 + 12 + 48 + 12 + 176;
-          if (constraints.maxWidth < 760 ||
+          final denseRightWidth =
+              8.0 + 4 + 86 + 12 + 48 + (editor == null ? 0 : 12 + 176);
+          if ((editor != null && constraints.maxWidth < 760) ||
               (denseLayout &&
                   constraints.maxWidth <
                       denseTargetWidth + 24 + denseRightWidth) ||
@@ -373,12 +352,14 @@ class _BonusCommandBand extends StatelessWidget {
                       height: plannerStandardCommandControlHeight,
                       child: rebuild,
                     ),
-                    const Spacer(),
-                    SizedBox(
-                      width: 156,
-                      height: plannerStandardCommandControlHeight,
-                      child: finalAction,
-                    ),
+                    if (editor != null) ...[
+                      const Spacer(),
+                      SizedBox(
+                        width: 156,
+                        height: plannerStandardCommandControlHeight,
+                        child: editor,
+                      ),
+                    ],
                   ],
                 ),
               ],
@@ -457,17 +438,20 @@ class _BonusCommandBand extends StatelessWidget {
                                 height: plannerStandardCommandControlHeight,
                                 child: rebuild,
                               ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.centerRight,
-                                  child: SizedBox(
-                                    width: 176,
-                                    height: plannerStandardCommandControlHeight,
-                                    child: finalAction,
+                              if (editor != null) ...[
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: SizedBox(
+                                      width: 176,
+                                      height:
+                                          plannerStandardCommandControlHeight,
+                                      child: editor,
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ),
@@ -513,12 +497,14 @@ class _BonusCommandBand extends StatelessWidget {
                   height: plannerStandardCommandControlHeight,
                   child: rebuild,
                 ),
-                const SizedBox(width: spacing),
-                SizedBox(
-                  width: finalWidth,
-                  height: plannerStandardCommandControlHeight,
-                  child: finalAction,
-                ),
+                if (editor != null) ...[
+                  const SizedBox(width: spacing),
+                  SizedBox(
+                    width: editorWidth,
+                    height: plannerStandardCommandControlHeight,
+                    child: editor,
+                  ),
+                ],
               ],
             ),
           );
@@ -625,7 +611,7 @@ class _BonusCommandBand extends StatelessWidget {
     style: context.visualTheme.typography.label.copyWith(
       color: context.visualTheme.isIlluminatedLedger
           ? const Color(0xFF806633)
-          : context.visualTheme.isSakuraNightGarden
+          : context.visualTheme.isIllustrated
           ? context.visualTheme.palette.trimBright
           : const Color(0xffd7c783),
       fontSize: 12,
@@ -680,7 +666,7 @@ class _NoBonusTarget extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 12),
         alignment: Alignment.centerLeft,
         decoration: BoxDecoration(
-          gradient: ledger
+          gradient: ledger || spec.isWater
               ? spec.materials.surfaceRaised
               : sakura
               ? SakuraNightGardenSpec.raisedSurfaceGradient
@@ -700,7 +686,7 @@ class _NoBonusTarget extends StatelessWidget {
           border: Border.all(
             color: ledger
                 ? spec.palette.trim.withAlpha(136)
-                : sakura
+                : sakura || spec.isWater
                 ? spec.palette.trim.withAlpha(176)
                 : StandardSpec.accentBrush(
                     standard.accentHue,

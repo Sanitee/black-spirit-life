@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../visual/visual.dart';
+import '../../visual/water/water_motion.dart';
 import 'opportunities_visuals.dart';
 
 /// The Codex workbench keeps its geometry while following app Appearance.
@@ -59,7 +60,11 @@ class OpportunitiesTheme extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              const Positioned.fill(child: OpportunityDeskBackdrop()),
+              Positioned.fill(
+                child: source.isWater
+                    ? WaterScene(source)
+                    : const OpportunityDeskBackdrop(),
+              ),
               Positioned.fill(
                 child: Material(
                   type: MaterialType.transparency,

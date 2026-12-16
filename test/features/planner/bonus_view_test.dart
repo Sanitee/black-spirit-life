@@ -42,13 +42,7 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.descendant(
-        of: find.byKey(BonusActionKeys.b05),
-        matching: _glyph('target'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Use As Target'), findsNothing);
 
     final targetGroup = tester.getRect(
       find.byKey(const ValueKey<String>('bonus-command-target')),
@@ -57,7 +51,6 @@ void main() {
     final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
     final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
     final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
-    final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
     final measuredTarget = plannerTargetFieldWidth(
       tester.element(find.byKey(BonusActionKeys.b01)),
       harness.controller.active.state.value.bonusTarget,
@@ -68,11 +61,9 @@ void main() {
     expect(recipes.width, 122);
     expect(amount.width, 78);
     expect(rebuild.width, 68);
-    expect(finalAction.width, 206);
     expect(recipes.left - targetGroup.right, 13);
     expect(amount.left - recipes.right, 13);
     expect(rebuild.left - (amount.left + 86), 13);
-    expect(finalAction.left - rebuild.right, 13);
     expect(
       _inputContainerRect(tester, find.byKey(BonusActionKeys.b01)),
       target,
@@ -93,16 +84,12 @@ void main() {
       _inputContainerRect(tester, find.byKey(BonusActionKeys.b02)),
       amount,
     );
-    for (final rect in <Rect>[target, recipes, amount, rebuild, finalAction]) {
+    for (final rect in <Rect>[target, recipes, amount, rebuild]) {
       expect(rect.height, plannerStandardCommandControlHeight);
       expect(rect.top, target.top);
       expect(rect.bottom, target.bottom);
     }
-    for (final action in <Key>[
-      BonusActionKeys.b03,
-      BonusActionKeys.b04,
-      BonusActionKeys.b05,
-    ]) {
+    for (final action in <Key>[BonusActionKeys.b03, BonusActionKeys.b04]) {
       expect(
         tester.getRect(
           find.descendant(
@@ -225,16 +212,12 @@ void main() {
     final recipesRect = tester.getRect(find.byKey(BonusActionKeys.b03));
     final amountRect = tester.getRect(find.byKey(BonusActionKeys.b02));
     final rebuildRect = tester.getRect(find.byKey(BonusActionKeys.b04));
-    final finalRect = tester.getRect(find.byKey(BonusActionKeys.b05));
     expect(recipesRect.size, const Size(112, 46));
     expect(amountRect.size, const Size(78, 38));
     expect(rebuildRect.size, const Size(48, 46));
-    expect(finalRect.width, greaterThan(140));
-    expect(finalRect.height, closeTo(46, .01));
     expect(amountGroup.top, closeTo(targetGroup.top, .01));
     expect(recipesRect.center.dy, closeTo(targetRect.center.dy, .01));
     expect(rebuildRect.center.dy, closeTo(amountRect.center.dy, .01));
-    expect(finalRect.center.dy, closeTo(amountRect.center.dy, .01));
 
     await harness.controller.dispose();
   });
@@ -278,7 +261,6 @@ void main() {
         ),
         'recipes': tester.getRect(find.byKey(BonusActionKeys.b03)),
         'rebuild': tester.getRect(find.byKey(BonusActionKeys.b04)),
-        'final': tester.getRect(find.byKey(BonusActionKeys.b05)),
         'queue': frameRects.first,
         'need': frameRects.last,
       };
@@ -372,14 +354,7 @@ void main() {
       final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
       final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
       final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
-      final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
-      for (final rect in <Rect>[
-        target,
-        recipes,
-        amount,
-        rebuild,
-        finalAction,
-      ]) {
+      for (final rect in <Rect>[target, recipes, amount, rebuild]) {
         expect(rect.height, plannerStandardCommandControlHeight);
         expect(rect.top, target.top);
         expect(rect.bottom, target.bottom);
@@ -404,11 +379,7 @@ void main() {
         _inputContainerRect(tester, find.byKey(BonusActionKeys.b02)),
         amount,
       );
-      for (final action in <Key>[
-        BonusActionKeys.b03,
-        BonusActionKeys.b04,
-        BonusActionKeys.b05,
-      ]) {
+      for (final action in <Key>[BonusActionKeys.b03, BonusActionKeys.b04]) {
         expect(
           tester.getRect(
             find.descendant(
@@ -424,7 +395,7 @@ void main() {
     },
   );
 
-  testWidgets('Ledger Use As Target keeps its full label at 1500x940', (
+  testWidgets('Ledger Recipes keeps its full label at 1500x940', (
     tester,
   ) async {
     await setPlannerTestSize(tester, const Size(1500, 940));
@@ -434,12 +405,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
 
     final label = find.descendant(
-      of: find.byKey(BonusActionKeys.b05),
-      matching: find.text('Use As Target'),
+      of: find.byKey(BonusActionKeys.b03),
+      matching: find.text('Recipes'),
     );
     final paragraph = tester.renderObject<RenderParagraph>(label);
     final labelRect = tester.getRect(label);
-    final buttonRect = tester.getRect(find.byKey(BonusActionKeys.b05));
+    final buttonRect = tester.getRect(find.byKey(BonusActionKeys.b03));
     expect(paragraph.didExceedMaxLines, isFalse);
     expect(labelRect.left, greaterThanOrEqualTo(buttonRect.left));
     expect(labelRect.top, greaterThanOrEqualTo(buttonRect.top));
@@ -474,21 +445,17 @@ void main() {
           final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
           final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
           final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
-          final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
 
           expect(recipes.size, const Size(112, 46), reason: '$size ${spec.id}');
           expect(rebuild.size, const Size(48, 46), reason: '$size ${spec.id}');
-          expect(finalAction.size, const Size(176, 46));
           expect(recipes.center.dy, closeTo(target.center.dy, .01));
           expect(rebuild.center.dy, closeTo(amount.center.dy, .01));
-          expect(finalAction.center.dy, closeTo(amount.center.dy, .01));
-          expect(finalAction.right, lessThanOrEqualTo(command.right));
-          expect(finalAction.bottom, lessThanOrEqualTo(command.bottom));
+          expect(rebuild.right, lessThanOrEqualTo(command.right));
+          expect(rebuild.bottom, lessThanOrEqualTo(command.bottom));
 
           for (final action in <Key>[
             BonusActionKeys.b03,
             BonusActionKeys.b04,
-            BonusActionKeys.b05,
           ]) {
             expect(
               tester.getRect(
@@ -577,24 +544,17 @@ void main() {
       final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
       final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
       final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
-      final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
 
       expect(amount.width, lessThan(220));
       expect(amount.top, greaterThan(target.bottom));
       expect(recipes.top, greaterThan(amount.bottom));
       expect(recipes.width, lessThan(command.width / 2));
       expect(rebuild.width, lessThan(100));
-      expect(finalAction.width, lessThan(command.width / 2));
-      for (final label in <String>['Recipes', 'Use As Target']) {
-        final paragraph = tester.renderObject<RenderParagraph>(
-          find.text(label),
-        );
-        expect(
-          paragraph.didExceedMaxLines,
-          isFalse,
-          reason: '$label ${spec.id}',
-        );
-      }
+      expect(find.text('Use As Target'), findsNothing);
+      final paragraph = tester.renderObject<RenderParagraph>(
+        find.text('Recipes'),
+      );
+      expect(paragraph.didExceedMaxLines, isFalse, reason: spec.id);
       expect(tester.takeException(), isNull);
       await harness.controller.dispose();
     }
@@ -614,11 +574,11 @@ void main() {
     final target = tester.getRect(find.byKey(BonusActionKeys.b01));
     final amount = tester.getRect(find.byKey(BonusActionKeys.b02));
     final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
-    final finalAction = tester.getRect(find.byKey(BonusActionKeys.b05));
+    final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
     expect(target.height, greaterThan(46));
     expect(amount.height, greaterThan(46));
     expect(recipes.height, greaterThanOrEqualTo(46));
-    expect(finalAction.height, greaterThanOrEqualTo(46));
+    expect(rebuild.height, greaterThanOrEqualTo(46));
     final recipesLabel = tester.getRect(
       find.descendant(
         of: find.byKey(BonusActionKeys.b03),
@@ -634,42 +594,45 @@ void main() {
     await harness.controller.dispose();
   });
 
-  testWidgets('bonus uses only quest pool and can move the result to Planner', (
-    tester,
-  ) async {
-    await setPlannerTestSize(tester, const Size(1200, 752));
-    final harness = PlannerTestHarness();
+  testWidgets(
+    'bonus uses only the quest pool and keeps the main plan unchanged',
+    (tester) async {
+      await setPlannerTestSize(tester, const Size(1200, 752));
+      final harness = PlannerTestHarness();
+      final before = harness.controller.active.state.value;
+      await tester.pumpWidget(harness.bonusHost());
+      await tester.pump(const Duration(milliseconds: 200));
 
-    await tester.pumpWidget(harness.bonusHost());
-    await tester.pump(const Duration(milliseconds: 200));
+      expect(find.byKey(BonusActionKeys.b01), findsOneWidget);
+      expect(find.byKey(BonusActionKeys.b07), findsOneWidget);
+      expect(find.textContaining('Done'), findsNothing);
 
-    expect(find.byKey(BonusActionKeys.b01), findsOneWidget);
-    expect(find.byKey(BonusActionKeys.b07), findsOneWidget);
-    expect(find.textContaining('Done'), findsNothing);
+      final amount = find.descendant(
+        of: find.byKey(BonusActionKeys.b02),
+        matching: find.byType(TextField),
+      );
+      await tester.enterText(amount, '14.9');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(harness.controller.active.state.value.bonusWant, 14);
 
-    final amount = find.descendant(
-      of: find.byKey(BonusActionKeys.b02),
-      matching: find.byType(TextField),
-    );
-    await tester.enterText(amount, '14.9');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(harness.controller.active.state.value.bonusWant, 14);
+      await tester.tap(find.byKey(BonusActionKeys.b03));
+      await tester.pump();
+      expect(harness.recipeRequests.single.allowedTargets, hasLength(3));
+      expect(harness.recipeRequests.single.context.name, 'bonus');
 
-    await tester.tap(find.byKey(BonusActionKeys.b03));
-    await tester.pump();
-    expect(harness.recipeRequests.single.allowedTargets, hasLength(3));
-    expect(harness.recipeRequests.single.context.name, 'bonus');
-
-    await tester.tap(find.byKey(BonusActionKeys.b05));
-    await tester.pump(const Duration(milliseconds: 200));
-    final state = harness.controller.active.state.value;
-    expect(state.target, state.bonusTarget);
-    expect(state.want, 14);
-    expect(state.view, 'plan');
-    expect(tester.takeException(), isNull);
-    await harness.controller.dispose();
-  });
+      expect(find.text('Use As Target'), findsNothing);
+      await tester.tap(find.byKey(BonusActionKeys.b04));
+      await tester.pump(const Duration(milliseconds: 200));
+      final state = harness.controller.active.state.value;
+      expect(state.bonusWant, 14);
+      expect(state.target, before.target);
+      expect(state.want, before.want);
+      expect(state.completedSteps, before.completedSteps);
+      expect(tester.takeException(), isNull);
+      await harness.controller.dispose();
+    },
+  );
 
   testWidgets(
     'empty quest pool hides editor actions until advanced tools are enabled',

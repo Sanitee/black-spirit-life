@@ -1,3 +1,4 @@
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
@@ -35,7 +36,8 @@ class AppBrandLockup extends StatelessWidget {
       child: ExcludeSemantics(
         child: switch (spec.family) {
           RetainedVisualFamily.illuminatedLedger => _LedgerBrand(spec: spec),
-          RetainedVisualFamily.sakuraNightGarden => _SakuraBrand(spec: spec),
+          RetainedVisualFamily.sakuraNightGarden ||
+          RetainedVisualFamily.water => _IllustratedBrand(spec: spec),
           RetainedVisualFamily.standard => _StandardBrand(spec: spec),
         },
       ),
@@ -174,8 +176,8 @@ class _LedgerBrand extends StatelessWidget {
   );
 }
 
-class _SakuraBrand extends StatelessWidget {
-  const _SakuraBrand({required this.spec});
+class _IllustratedBrand extends StatelessWidget {
+  const _IllustratedBrand({required this.spec});
 
   final ThemeSpec spec;
 
@@ -204,20 +206,67 @@ class _SakuraBrand extends StatelessWidget {
           height: 118,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Image.asset(
-              'assets/sakura/botanicals/book-title.png',
-              key: AppBrandLockup.sakuraTitleKey,
-              width: 187,
-              height: 118,
-              excludeFromSemantics: true,
-              filterQuality: FilterQuality.high,
-            ),
+            child: spec.isWater
+                ? _WaterTitle(spec: spec)
+                : Image.asset(
+                    'assets/sakura/botanicals/book-title.png',
+                    key: AppBrandLockup.sakuraTitleKey,
+                    width: 187,
+                    height: 118,
+                    excludeFromSemantics: true,
+                    filterQuality: FilterQuality.high,
+                  ),
           ),
         ),
         _BrandRule(spec: spec),
       ],
     ),
   );
+}
+
+class _WaterTitle extends StatelessWidget {
+  const _WaterTitle({required this.spec});
+  final ThemeSpec spec;
+  @override
+  Widget build(BuildContext context) {
+    final font = spec.typography.display.copyWith(
+      fontSize: 36,
+      height: 1,
+      fontWeight: FontWeight.w500,
+      shadows: [Shadow(color: spec.palette.canvasDeep, blurRadius: 5)],
+    );
+    return SizedBox(
+      width: 187,
+      height: 118,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            child: WaterOrnament(spec, 'b', width: 89, height: 89),
+          ),
+          Positioned(
+            left: 67,
+            top: 19,
+            child: Text(
+              'lack',
+              textScaler: TextScaler.noScaling,
+              style: font.copyWith(fontSize: 45),
+            ),
+          ),
+          Positioned(
+            bottom: 0,
+            child: Text(
+              'Spirit Life',
+              textScaler: TextScaler.noScaling,
+              style: font,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _BrandRule extends StatelessWidget {
@@ -228,6 +277,12 @@ class _BrandRule extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return switch (spec.family) {
+      RetainedVisualFamily.water => WaterOrnament(
+        spec,
+        'under',
+        width: 192,
+        height: 29,
+      ),
       RetainedVisualFamily.standard => Builder(
         builder: (context) {
           final standard = context.standardVisual;

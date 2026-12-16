@@ -287,6 +287,7 @@ final class InventoryOcrMaterialCatalog {
         addEligibleName(
           recipe.name,
           itemId: int.tryParse(recipe.marketId ?? ''),
+          qualityGrade: _isBigMushroom(recipe) ? 0 : null,
         );
       }
     }
@@ -298,13 +299,6 @@ final class InventoryOcrMaterialCatalog {
     final qualityConversions = catalog.supportingData['qualityConversions'];
     final qualityIngredients = catalog.supportingData['qualityIngredients'];
     final qualityBases = <String>{};
-    final uncoloredWorthTierNames = <String>{
-      for (final mode in CraftMode.values)
-        for (final recipe in catalog.forMode(mode).items.values)
-          if (_fold(recipe.group ?? '') == 'mushrooms' &&
-              recipe.qualityBase != null)
-            _fold(recipe.name),
-    };
     if (qualityIngredients is Iterable<Object?>) {
       for (final value in qualityIngredients.whereType<String>()) {
         qualityBases.add(value);
@@ -338,13 +332,9 @@ final class InventoryOcrMaterialCatalog {
         return fallback;
       }
 
-      final highName = tierName('high', 'High-Quality $baseName');
       addEligibleName(
-        highName,
-        // Big mushrooms have greater recipe worth but retain a normal item
-        // border. Their structured Mushroom recipe records distinguish that
-        // substitution tier from genuinely green High-Quality crops.
-        qualityGrade: uncoloredWorthTierNames.contains(_fold(highName)) ? 0 : 1,
+        tierName('high', 'High-Quality $baseName'),
+        qualityGrade: 1,
       );
       addEligibleName(
         tierName('special', 'Special $baseName'),
@@ -3101,6 +3091,14 @@ double _compareNormalizedVectors(List<double> left, List<double> right) {
   return ((product + 1) / 2).clamp(0.0, 1.0).toDouble();
 }
 
+// The 13 white-border Big mushrooms form a consecutive Auto Arrange group.
+// Their distinct artwork and IDs are independent of crop quality.
+bool _isBigMushroom(Recipe recipe) {
+  if (_fold(recipe.group ?? '') != 'mushrooms') return false;
+  final id = int.tryParse(recipe.marketId ?? '');
+  return id != null && id >= 5426 && id <= 5438;
+}
+
 Map<String, String> _inventoryOcrOrderGroups(CatalogSnapshot catalog) {
   final groups = <String, String>{};
 
@@ -3147,15 +3145,7 @@ Map<String, String> _inventoryOcrOrderGroups(CatalogSnapshot catalog) {
 
   for (final mode in CraftMode.values) {
     for (final recipe in catalog.forMode(mode).items.values) {
-      if (_fold(recipe.group ?? '') == 'mushrooms' &&
-          _fold(recipe.qualityGrade ?? '') == 'high' &&
-          int.tryParse(recipe.marketId ?? '') != null) {
-        // The game's Big mushrooms are reviewed high-tier mushroom items with
-        // their own consecutive canonical IDs. They are visually distinct at
-        // source resolution but small enough that the sealed 20 px atlas can
-        // confuse one with another material. Keeping this structured family
-        // lets Auto Arrange repair the sequence just like dried fish, meats,
-        // and bloods without inferring anything from the display name.
+      if (_isBigMushroom(recipe)) {
         assign(recipe.name, 'mushroom:big', authoritative: true);
       }
       if (mode == CraftMode.cooking &&

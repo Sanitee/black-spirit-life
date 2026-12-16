@@ -648,7 +648,38 @@ final class _AppButtonVisual {
     late Color border;
     var borderWidth = 1.0;
 
-    if (manuscript) {
+    if (spec.isWater) {
+      final p = spec.palette;
+      final accent = switch (role) {
+        AppButtonRole.danger => p.danger,
+        AppButtonRole.completion => p.success,
+        _ => p.primary,
+      };
+      final active =
+          activePrimary || selected || role == AppButtonRole.completion;
+      final nav = role == AppButtonRole.sidebarNavigation;
+      gradient = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: active
+            ? [
+                Color.alphaBlend(accent.withAlpha(58), p.surfaceRaised),
+                Color.alphaBlend(accent.withAlpha(20), p.surface),
+              ]
+            : [
+                p.surfaceRaised.withAlpha(nav ? 202 : 248),
+                p.surfaceInset.withAlpha(nav ? 209 : 250),
+              ],
+      );
+      foreground = role == AppButtonRole.danger
+          ? p.danger
+          : role == AppButtonRole.completion
+          ? p.text
+          : active
+          ? p.primaryBright
+          : p.text;
+      border = active ? accent.withAlpha(193) : p.trim.withAlpha(174);
+    } else if (manuscript) {
       if (role == AppButtonRole.modeSelector) {
         gradient = const LinearGradient(
           begin: Alignment.topCenter,
@@ -1000,7 +1031,7 @@ final class _AppButtonVisual {
       gradient: gradient,
       foreground: foreground,
       borderColor: focused && enabled
-          ? manuscript || sakura
+          ? manuscript || sakura || spec.isWater
                 ? spec.palette.primaryBright
                 : StandardSpec.accentBrush(
                     standard.accentHue,
@@ -1013,7 +1044,9 @@ final class _AppButtonVisual {
           ? 2
           : borderWidth,
       radius: radius,
-      shadows: manuscript
+      shadows: spec.isWater && enabled
+          ? spec.materials.lowShadow
+          : manuscript
           ? waxSeal ||
                     (role == AppButtonRole.sidebarNavigation && !selected) ||
                     !enabled

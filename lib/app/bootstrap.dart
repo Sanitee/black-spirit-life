@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'app.dart';
 import 'application_bootstrap.dart';
 import 'application_launch_options.dart';
+import 'window/startup_artwork.dart';
 import 'window/window_host_service.dart';
 
 void runBdoCraftPlanner({
@@ -22,12 +23,16 @@ void runBdoCraftPlanner({
   runZonedGuarded(() {
     final applicationDirectory = Completer<Directory>();
     Directory? runtimeDirectory;
+    final artwork = Completer<String?>();
     if (launchOptions.diagnosticDeferFishPrewarm) {
       // Startup already reports this error; deferred Fish may never await it.
       applicationDirectory.future.ignore();
     }
     final applicationFuture = const ApplicationBootstrapService().load(
-      onRuntimeDirectoryResolved: (directory) => runtimeDirectory = directory,
+      onRuntimeDirectoryResolved: (directory) {
+        runtimeDirectory = directory;
+        artwork.complete(StartupArtwork(directory).read());
+      },
       onApplicationDirectoryResolved: (directory) {
         if (!applicationDirectory.isCompleted) {
           applicationDirectory.complete(directory);
@@ -70,6 +75,7 @@ void runBdoCraftPlanner({
     runApp(
       BdoCraftPlannerApp(
         applicationFuture: applicationFuture,
+        startupArtwork: artwork.future,
         fishCompanionRuntimeHost: fishCompanionRuntimeHost,
         diagnosticDeferFishPrewarm: launchOptions.diagnosticDeferFishPrewarm,
       ),

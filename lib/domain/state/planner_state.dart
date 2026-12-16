@@ -3,6 +3,8 @@ import 'dart:collection';
 import '../models/catalog_models.dart';
 import '../models/craft_mode.dart';
 import 'planner_content_scale.dart';
+import 'sakura_motion_settings.dart';
+import 'water_motion_settings.dart';
 
 typedef JsonMap = Map<String, Object?>;
 
@@ -420,6 +422,8 @@ class PlannerState {
     AfkWeightProfile? afkWeightProfile,
     this.showDeleteTools = false,
     this.marketLoadingSpirit = MarketLoadingSpirit.defaultValue,
+    this.sakuraMotion = const SakuraMotionSettings(),
+    this.waterMotion = const WaterMotionSettings(),
     double plannerContentScale = PlannerContentScale.defaultValue,
     Map<String, Object?> extensions = const {},
   }) : processingYields = _immutableMap(processingYields),
@@ -444,6 +448,8 @@ class PlannerState {
   final AfkWeightProfile afkWeightProfile;
   final bool showDeleteTools;
   final MarketLoadingSpirit marketLoadingSpirit;
+  final SakuraMotionSettings sakuraMotion;
+  final WaterMotionSettings waterMotion;
   final double plannerContentScale;
   final Map<String, Object?> extensions;
 
@@ -466,6 +472,8 @@ class PlannerState {
     AfkWeightProfile? afkWeightProfile,
     bool? showDeleteTools,
     MarketLoadingSpirit? marketLoadingSpirit,
+    SakuraMotionSettings? sakuraMotion,
+    WaterMotionSettings? waterMotion,
     double? plannerContentScale,
     Map<String, Object?>? extensions,
   }) => PlannerState(
@@ -483,6 +491,8 @@ class PlannerState {
     afkWeightProfile: afkWeightProfile ?? this.afkWeightProfile,
     showDeleteTools: showDeleteTools ?? this.showDeleteTools,
     marketLoadingSpirit: marketLoadingSpirit ?? this.marketLoadingSpirit,
+    sakuraMotion: sakuraMotion ?? this.sakuraMotion,
+    waterMotion: waterMotion ?? this.waterMotion,
     plannerContentScale: plannerContentScale ?? this.plannerContentScale,
     extensions: extensions ?? this.extensions,
   );
@@ -501,6 +511,8 @@ class PlannerState {
     'afkWeightProfile': afkWeightProfile.toJson(),
     'showDeleteTools': showDeleteTools,
     'marketLoadingSpirit': marketLoadingSpirit.name,
+    'sakuraMotion': sakuraMotion.toJson(),
+    'waterMotion': waterMotion.toJson(),
     'plannerContentScale': plannerContentScale,
     if (extensions.isNotEmpty) 'extensions': extensions,
   };

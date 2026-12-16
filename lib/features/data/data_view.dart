@@ -1171,7 +1171,7 @@ class _DataOptionPill extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     final denseLayout = spec.usesDenseSplitLayout;
     final standard = spec.isStandard ? context.standardVisual : null;
     return AppButton(
@@ -1195,7 +1195,7 @@ class _DataOptionPill extends StatelessWidget {
                   ? (value
                         ? spec.materials.primary
                         : spec.materials.surfaceRaised)
-                  : sakura
+                  : illustrated
                   ? (value
                         ? spec.materials.secondary
                         : spec.materials.surfaceRaised)
@@ -1209,7 +1209,7 @@ class _DataOptionPill extends StatelessWidget {
               border: Border.all(
                 color: ledger
                     ? spec.palette.trim.withAlpha(value ? 220 : 88)
-                    : sakura
+                    : illustrated
                     ? (value
                           ? spec.palette.secondary
                           : spec.palette.trim.withAlpha(150))
@@ -1448,7 +1448,7 @@ class _DataNumberTextField extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final illustrated = spec.isIllustrated;
     final denseLayout = spec.usesDenseSplitLayout;
     final standard = spec.isStandard ? context.standardVisual : null;
     final border = OutlineInputBorder(
@@ -1456,7 +1456,7 @@ class _DataNumberTextField extends StatelessWidget {
       borderSide: BorderSide(
         color: ledger
             ? spec.palette.trim.withAlpha(138)
-            : sakura
+            : illustrated
             ? spec.palette.trim.withAlpha(176)
             : StandardSpec.accentBrush(
                 standard!.accentHue,
@@ -1490,10 +1490,10 @@ class _DataNumberTextField extends StatelessWidget {
         // Keep the painted field and baseline consistent across themes;
         // the host below grows with accessibility text size.
         isDense: false,
-        filled: ledger || sakura,
+        filled: ledger || illustrated,
         fillColor: ledger
             ? spec.palette.surfaceRaised.withAlpha(212)
-            : sakura
+            : illustrated
             ? spec.palette.surfaceInset.withAlpha(232)
             : null,
         contentPadding: const EdgeInsets.symmetric(horizontal: 12),
@@ -1510,7 +1510,7 @@ class _DataNumberTextField extends StatelessWidget {
           borderSide: BorderSide(
             color: ledger
                 ? spec.palette.primaryBright
-                : sakura
+                : illustrated
                 ? spec.palette.primaryBright
                 : StandardSpec.accentBrush(
                     standard!.accentHue,

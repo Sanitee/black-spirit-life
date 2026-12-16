@@ -6,6 +6,7 @@ import 'package:bdo_craft_planner_flutter/visual/foundations/theme_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/illuminated_ledger/ledger_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/sakura_night_garden/sakura_spec.dart';
 import 'package:bdo_craft_planner_flutter/visual/standard/standard_spec.dart';
+import 'package:bdo_craft_planner_flutter/visual/water/water_themes.dart';
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -16,6 +17,7 @@ void main() {
       SakuraNightGardenSpec.theme,
       IlluminatedLedgerSpec.theme,
       StandardSpec.theme,
+      ...WaterThemes.all,
     ]) {
       test(
         '${style.name} follows ${spec.id}, preserving geometry and alpha',
@@ -27,6 +29,9 @@ void main() {
             spec,
             interfaceStyle: style,
           );
+          if (spec.isWater) {
+            expect((mapHeaderOrnament(spec) as WaterOrnament).spec, same(spec));
+          }
           expect(chrome.primary, spec.palette.primary);
           expect(chrome.ink, spec.palette.text);
           expect(chrome.readingInk, spec.palette.text);

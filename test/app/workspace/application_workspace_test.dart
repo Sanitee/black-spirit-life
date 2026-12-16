@@ -676,8 +676,8 @@ void main() {
         find.byKey(const ValueKey<String>('bonus-plan-columns')),
       );
       final visibleColumns = columnsRect.intersect(contentRect);
-      final visibleFinalAction = tester
-          .getRect(find.byKey(BonusActionKeys.b05))
+      final visibleRebuild = tester
+          .getRect(find.byKey(BonusActionKeys.b04))
           .intersect(contentRect);
 
       expect(commandRect.height, lessThanOrEqualTo(100));
@@ -688,8 +688,8 @@ void main() {
       );
       expect(visibleColumns.width, greaterThan(0));
       expect(visibleColumns.height, greaterThan(300));
-      expect(visibleFinalAction.width, greaterThan(40));
-      expect(visibleFinalAction.height, greaterThan(0));
+      expect(visibleRebuild.width, greaterThan(40));
+      expect(visibleRebuild.height, greaterThan(0));
       expect(columnsRect.bottom, lessThanOrEqualTo(contentRect.bottom));
       expect(tester.takeException(), isNull);
       await _disposeWidgetHarness(tester, harness);
@@ -697,7 +697,7 @@ void main() {
   );
 
   testWidgets(
-    'Bonus Use As Target public control transfers and visibly opens Planner',
+    'Bonus rebuild keeps the existing Planner target and progress',
     (tester) async {
       configureApplicationTestSurface(tester, const Size(1500, 940));
       var harness = (await tester.runAsync(
@@ -727,22 +727,19 @@ void main() {
       await _pumpWorkspace(tester);
       expect(find.byType(BonusView), findsOneWidget);
 
-      await tester.tap(find.byKey(BonusActionKeys.b05));
+      expect(find.text('Use As Target'), findsNothing);
+      final before = harness.bundle.controller.active.state.value;
+      await tester.tap(find.byKey(BonusActionKeys.b04));
       await _pumpWorkspace(tester);
 
       final state = harness.bundle.controller.active.state.value;
-      expect(state.target, state.bonusTarget);
-      expect(state.want, 17);
-      expect(state.completedSteps, isEmpty);
-      expect(state.view, 'plan');
-      expect(find.byType(PlannerView), findsOneWidget);
-      expect(find.byType(BonusView), findsNothing);
-      expect(
-        tester
-            .widget<AppButton>(find.byKey(ShellDestination.planner.actionKey))
-            .selected,
-        isTrue,
-      );
+      expect(state.bonusWant, 17);
+      expect(state.target, before.target);
+      expect(state.want, before.want);
+      expect(state.completedSteps, before.completedSteps);
+      expect(state.view, 'bonus');
+      expect(find.byType(BonusView), findsOneWidget);
+      expect(find.byType(PlannerView), findsNothing);
       expect(tester.takeException(), isNull);
       await _disposeWidgetHarness(tester, harness);
     },

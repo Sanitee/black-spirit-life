@@ -59,7 +59,19 @@ void main() {
             expect(popup.right, lessThanOrEqualTo(1566));
             expect(popup.right, closeTo(trigger.right, 10));
             expect(popup.top, greaterThanOrEqualTo(trigger.bottom));
-            expect(popup.height, lessThan(360));
+            if (background == 'sakura-night-garden') {
+              // The animated default has three extra controls. Even at 200%
+              // text the final slider must fit without having to scroll.
+              expect(find.text('Falling petals'), findsOneWidget);
+              final sliders = find.descendant(
+                of: find.byKey(PlannerAppearancePopover.surfaceKey),
+                matching: find.byType(AppSlider),
+              );
+              expect(sliders.hitTestable(), findsNWidgets(4));
+              expect(popup.height, lessThan(originalContent.height / 2));
+            } else {
+              expect(popup.height, lessThan(360));
+            }
             expect(find.text('Full appearance settings'), findsNothing);
             final slider = tester.widget<AppSlider>(
               find.byKey(PlannerAppearancePopover.sliderKey),
@@ -346,7 +358,12 @@ void main() {
         await tester.tap(find.byKey(PlannerSizeTitleAction.triggerKey));
         await _settle(tester);
         expect(app.plannerContentScale.value, selected);
-        await tester.tap(find.byKey(PlannerAppearancePopover.resetKey));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(PlannerAppearancePopover.surfaceKey),
+            matching: find.byIcon(Icons.restart_alt_rounded),
+          ),
+        );
         await _settle(tester);
         expect(app.plannerContentScale.value, 1);
         expect(app.documentSnapshot.plannerContentScale, 1);

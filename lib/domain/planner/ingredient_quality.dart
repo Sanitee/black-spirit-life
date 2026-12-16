@@ -131,15 +131,12 @@ IngredientQualityProfile ingredientQualityProfile({
   required String ingredientName,
 }) {
   if (parentIsProcessing) return IngredientQualityProfile.none;
-  if (_containsMapKey(rules.blueElixirMap, ingredientName) ||
-      _sameName(ingredientName, 'Oatmeal') ||
-      _containsMapKey(rules.cookingSpecialMap, ingredientName)) {
+  if (rules.hasBlueGrade(ingredientName)) {
     return IngredientQualityProfile.blue;
   }
   // A name containing "mushroom" is not evidence that quality grades exist.
   // Only the recorded ingredient families may generate quality alternatives.
-  if (_containsName(rules.qualityIngredients, ingredientName) ||
-      _containsMapKey(rules.qualityConversions, ingredientName)) {
+  if (rules.hasMaterialGrades(ingredientName)) {
     return IngredientQualityProfile.material;
   }
   return IngredientQualityProfile.none;
@@ -183,12 +180,6 @@ bool _sameName(String left, String right) =>
 String _fold(String value) => value.trim().toLowerCase();
 
 String _foldName(String value) => value.toLowerCase();
-
-bool _containsName(Iterable<String> values, String name) =>
-    values.any((value) => _sameName(value, name));
-
-bool _containsMapKey<T>(Map<String, T> values, String name) =>
-    values.keys.any((value) => _sameName(value, name));
 
 T? _mapValue<T>(Map<String, T> values, String name) {
   for (final entry in values.entries) {

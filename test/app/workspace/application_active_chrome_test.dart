@@ -11,6 +11,7 @@ import 'package:bdo_craft_planner_flutter/data/market/shared_market_repository.d
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_cache_store.dart';
 import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_service.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/water_motion_settings.dart';
 import 'package:bdo_craft_planner_flutter/features/gathering/gathering_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/market/market_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_item_actions.dart';
@@ -21,6 +22,7 @@ import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/resource_map/resource_map_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/market_refresh_menu.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
+import 'package:bdo_craft_planner_flutter/visual/water/water_scenery.dart';
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -39,6 +41,71 @@ Finder get _toast => find.byKey(ApplicationCopyToastKeys.surface);
 
 void main() {
   setUpAll(_fonts);
+  _chromeTestWidgets(
+    'water scenery follows the active workspace and system reduced motion',
+    (tester) async {
+      final f = await _fixture(tester);
+      try {
+        final controller = f.harness.bundle.controller;
+        const id = 'stillwater';
+        controller.updateDocument(
+          (doc) => AppearanceActions.selectSharedBackground(doc, id),
+        );
+        final scenes = find.byType(WaterScenery, skipOffstage: false);
+        await tester.pumpWidget(_host(f, reduceMotion: false));
+        await _pump(tester);
+        expect(scenes, findsNWidgets(2));
+        for (final scene in tester.widgetList<WaterScenery>(scenes)) {
+          expect(scene.speed, .60);
+          expect(scene.strength, .60);
+        }
+        controller.setWaterMotion(
+          id,
+          const WaterMotion(animated: true, speed: 59, strength: 83),
+        );
+        await _pump(tester);
+        for (final tab in ['planner', 'market', 'opportunities', 'planner']) {
+          await _select(tester, tab);
+          await _pump(tester);
+          final visible = tester.widgetList<WaterScenery>(scenes).toList();
+          expect(
+            visible.where((scene) => !scene.rail),
+            hasLength(1),
+            reason: tab,
+          );
+          expect(
+            visible.where((scene) => scene.rail),
+            hasLength(tab == 'opportunities' ? 0 : 1),
+            reason: tab,
+          );
+          for (final scene in visible) {
+            expect(scene.spec.id, id);
+            expect(scene.speed, .59);
+            expect(scene.strength, .83);
+          }
+        }
+        controller.setWaterMotion(
+          id,
+          const WaterMotion(animated: true, paused: true),
+        );
+        await _pump(tester);
+        expect(scenes, findsNWidgets(2));
+        expect(
+          tester
+              .widgetList<WaterScenery>(scenes)
+              .every((scene) => scene.paused),
+          isTrue,
+        );
+        await tester.pumpWidget(_host(f));
+        await _pump(tester);
+        expect(scenes, findsNothing);
+        expect(find.byType(WaterBackdrop), findsOneWidget);
+        expect(controller.waterMotion.value.forTheme(id).animated, isTrue);
+      } finally {
+        await _dispose(tester, f);
+      }
+    },
+  );
   _chromeTestWidgets(
     'Market changes appearance without losing its selected page',
     (tester) async {
@@ -61,6 +128,7 @@ void main() {
           'illuminated-ledger',
           'greenhouse',
           'plain-rose',
+          for (final water in WaterThemes.all) water.id,
           'sakura-night-garden',
         ]) {
           f.harness.bundle.controller.updateDocument(
@@ -80,6 +148,8 @@ void main() {
                 ? find.byType(SakuraBackdrop)
                 : id == 'illuminated-ledger'
                 ? find.byType(LedgerBackdrop)
+                : RetainedThemeRegistry.resolve(backgroundId: id).isWater
+                ? find.byType(WaterBackdrop)
                 : find.byType(StandardBackdrop),
           );
           expect(backdrop, findsOneWidget);
@@ -724,13 +794,13 @@ Future<_Fixture> _fixture(WidgetTester tester) async {
   }))!;
 }
 
-Widget _host(_Fixture f) => RepaintBoundary(
+Widget _host(_Fixture f, {bool reduceMotion = true}) => RepaintBoundary(
   key: _capture,
   child: MaterialApp(
     debugShowCheckedModeBanner: false,
     theme: SakuraNightGardenSpec.theme.materialTheme(),
     builder: (context, child) => MediaQuery(
-      data: MediaQuery.of(context).copyWith(disableAnimations: true),
+      data: MediaQuery.of(context).copyWith(disableAnimations: reduceMotion),
       child: child!,
     ),
     home: ApplicationWorkspace(

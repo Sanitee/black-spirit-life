@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:bdo_number_input/bdo_number_input.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -27,6 +28,7 @@ import '../../shared/overlays/anchored_popover.dart';
 import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/components/app_number_fade.dart';
 import '../../visual/illuminated_ledger/ledger_ornament_painters.dart';
+import '../../visual/sakura_night_garden/sakura_motion.dart';
 import '../../visual/visual.dart';
 import '../opportunities/opportunity_silver_amount.dart';
 import '../recipe_book/recipe_book_controller.dart';
@@ -783,8 +785,7 @@ class PlannerTextField extends StatefulWidget {
     double textOpacity,
   ) {
     final spec = context.visualTheme;
-    final ledger = spec.isIlluminatedLedger;
-    final sakura = spec.isSakuraNightGarden;
+    final themedField = !spec.isStandard;
     final denseLayout = spec.usesDenseSplitLayout;
     final standard = context.standardVisual;
     final controlFontSize = fontSize ?? spec.typography.body.fontSize ?? 14.0;
@@ -801,7 +802,7 @@ class PlannerTextField extends StatefulWidget {
     final radius = spec.isStandard ? 6.0 : spec.geometry.fieldRadius;
     final enabledBorderColor = invalid
         ? spec.palette.danger
-        : ledger || sakura
+        : themedField
         ? spec.palette.trim.withAlpha(136)
         : StandardSpec.accentBrush(
             standard.accentHue,
@@ -884,8 +885,8 @@ class PlannerTextField extends StatefulWidget {
           minWidth: suffix == null ? 0 : 34,
           minHeight: minimumHeight ?? 34,
         ),
-        filled: ledger || sakura,
-        fillColor: ledger || sakura
+        filled: themedField,
+        fillColor: themedField
             ? spec.palette.surfaceInset.withAlpha(218)
             : null,
         enabledBorder: OutlineInputBorder(
@@ -895,7 +896,7 @@ class PlannerTextField extends StatefulWidget {
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
           borderSide: BorderSide(
-            color: ledger || sakura
+            color: themedField
                 ? invalid
                       ? spec.palette.danger
                       : spec.palette.primaryBright
@@ -1087,6 +1088,13 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
       if (!mounted || _marketLoading || _pendingChoiceRefresh.isEmpty) return;
       final keys = Set<String>.of(_pendingChoiceRefresh);
       _pendingChoiceRefresh.clear();
+      // Keep the keys through didUpdateWidget so the edited row stays put.
+      // The workspace already checks the active plan against the shared cache.
+      // Only request a fresh quote for an item whose price is on display.
+      if (!widget.allowMarketActions ||
+          !widget.controller.priceRowsVisible.value) {
+        return;
+      }
       final names = <String>{
         for (final step in widget.plan.steps)
           for (final ingredient in step.ingredients)
@@ -1236,23 +1244,23 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
     if (_marketLoading) return;
     final controller = widget.controller;
     final region = controller.state.value.market.region;
+    final fullCheck = selectedNames == null;
     setState(() {
-      _adoptMarketOrderWhenReady = selectedNames == null;
+      _adoptMarketOrderWhenReady = fullCheck;
       _marketLoading = true;
-      _marketMessage = 'Checking current market data…';
-      _marketRowDiagnostics =
-          const <String, List<PlannerMarketRowDiagnostic>>{};
+      if (fullCheck) {
+        _marketMessage = 'Checking current market data…';
+        _marketRowDiagnostics = const {};
+      }
     });
-    // A background choice refresh must not expand every card above the item
-    // being edited. Only an explicit Check Prices action reveals the prices.
-    if (selectedNames == null) widget.controller.setPricesVisible(true);
+    if (fullCheck) controller.setPricesVisible(true);
     try {
       final result = await widget.externalActions.checkPrices(
         PlannerMarketRequest(
           controller: widget.controller,
-          materials: selectedNames == null ? widget.plan.missing : const [],
-          forceRefresh: selectedNames != null,
-          includeAlternatives: selectedNames == null,
+          materials: fullCheck ? widget.plan.missing : const [],
+          forceRefresh: !fullCheck,
+          includeAlternatives: fullCheck,
           materialNames:
               selectedNames?.toList() ??
               widget.controller
@@ -1288,8 +1296,21 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
         _marketMessage = result.summary;
         _marketRowDiagnostics = result.rowDiagnostics;
       });
-    } on Object catch (error) {
-      if (!mounted) return;
+    } on Object catch (error, stack) {
+      if (!mounted ||
+          widget.controller != controller ||
+          controller.state.value.market.region != region) {
+        return;
+      }
+      if (!fullCheck || !controller.priceRowsVisible.value) {
+        if (kDebugMode) {
+          debugPrintStack(
+            label: 'Planner price refresh: $error',
+            stackTrace: stack,
+          );
+        }
+        return;
+      }
       setState(() {
         _adoptMarketOrderWhenReady = false;
         _marketMessage =
@@ -1700,6 +1721,7 @@ class _QueuePanelState extends State<_QueuePanel> {
           children: <Widget>[
             SectionHeader(
               key: const ValueKey('planner-queue-header'),
+              animatedRule: SakuraLayer.queue,
               title: title,
               meta: bonusPlan ? '${plan.steps.length} $countNoun' : null,
               trailing: trailing,
@@ -4735,6 +4757,7 @@ class _NeedPanel extends StatelessWidget {
               title: title,
               prioritizeTitle: true,
               trailing: headerActions,
+              animatedRule: SakuraLayer.need,
               titleBuilder: title == 'Need First'
                   ? (label) => PlannerShoppingList(
                       controller: controller,
@@ -5749,6 +5772,8 @@ class _InlineSubstituteChooserState extends State<_InlineSubstituteChooser> {
             )
           : sakura
           ? SakuraNightGardenSpec.surfaceGradient
+          : spec.isWater
+          ? spec.materials.surfaceRaised
           : StandardSpec.glassGradient(topAlpha: 54, bottomAlpha: 18),
       borderRadius: BorderRadius.circular(
         ledger
@@ -5760,7 +5785,7 @@ class _InlineSubstituteChooserState extends State<_InlineSubstituteChooser> {
       border: Border.all(
         color: ledger
             ? const Color(0x8EB9903E)
-            : sakura
+            : spec.isIllustrated
             ? spec.palette.trim.withAlpha(184)
             : const Color(0x406ED6A7),
       ),
@@ -5978,7 +6003,7 @@ class _SubstituteOptionState extends State<_SubstituteOption> {
         ? widget.selected
               ? const Color(0xFFD6B45A)
               : const Color(0x6FA77E2E)
-        : sakura
+        : spec.isIllustrated
         ? widget.selected
               ? spec.palette.primaryBright
               : spec.palette.trim.withAlpha(160)
@@ -5992,7 +6017,7 @@ class _SubstituteOptionState extends State<_SubstituteOption> {
     final border = _focused
         ? ledger
               ? spec.palette.primaryBright
-              : sakura
+              : spec.isIllustrated
               ? spec.palette.primaryBright
               : StandardSpec.accentBrush(
                   standard.accentHue,
@@ -6022,7 +6047,7 @@ class _SubstituteOptionState extends State<_SubstituteOption> {
                   ? widget.selected
                         ? const Color(0xFFF7EAC7)
                         : const Color(0xFF352516)
-                  : sakura
+                  : spec.isIllustrated
                   ? spec.palette.text
                   : const Color(0xFFFFF4D8),
               fontFamily: ledger ? 'Georgia' : 'Segoe UI',
@@ -6082,6 +6107,10 @@ class _SubstituteOptionState extends State<_SubstituteOption> {
                   ? widget.selected
                         ? SakuraNightGardenSpec.sakuraLacquerGradient
                         : SakuraNightGardenSpec.raisedSurfaceGradient
+                  : spec.isWater
+                  ? (widget.selected
+                        ? spec.materials.primary
+                        : spec.materials.surfaceRaised)
                   : StandardSpec.glassGradient(
                       topAlpha: widget.selected ? 96 : 42,
                       bottomAlpha: widget.selected ? 30 : 14,

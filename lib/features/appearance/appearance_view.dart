@@ -177,6 +177,50 @@ class _AppearanceViewState extends State<AppearanceView> {
     ),
   );
 
+  Widget _animatedOption({
+    required ThemeSpec theme,
+    required bool enabled,
+    required VoidCallback onPressed,
+  }) {
+    final sakura = theme.isSakuraNightGarden;
+    final accent = sakura
+        ? SakuraNightGardenSpec.paleBlossom
+        : theme.palette.primaryBright;
+    return Material(
+      color: sakura
+          ? const Color(0xf21e181e)
+          : theme.palette.canvasDeep.withAlpha(242),
+      borderRadius: BorderRadius.circular(7),
+      child: TextButton.icon(
+        key: ValueKey('${sakura ? 'sakura' : theme.id}-animated'),
+        icon: Icon(
+          enabled ? Icons.stop_rounded : Icons.play_arrow_rounded,
+          size: 17,
+        ),
+        label: Text(enabled ? 'Stop' : 'Animate'),
+        style: TextButton.styleFrom(
+          foregroundColor: enabled
+              ? accent
+              : sakura
+              ? const Color(0xfff0e5dc)
+              : theme.palette.text,
+          backgroundColor: accent.withAlpha(enabled ? 34 : 0),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(7),
+            side: BorderSide(color: accent.withAlpha(enabled ? 185 : 82)),
+          ),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          minimumSize: const Size(0, 32),
+          textStyle: theme.typography.button.copyWith(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        onPressed: onPressed,
+      ),
+    );
+  }
+
   Widget _themeChoices(AppearanceSettings appearance) {
     final ledgerSelected =
         appearance.background == IlluminatedLedgerSpec.backgroundId;
@@ -187,6 +231,25 @@ class _AppearanceViewState extends State<AppearanceView> {
         id: 'A02:${SakuraNightGardenSpec.backgroundId}',
         title: 'Sakura Night Garden',
         selected: sakuraSelected,
+        option: ValueListenableBuilder(
+          valueListenable: widget.controller.sakuraMotion,
+          builder: (context, motion, _) {
+            final enabled = sakuraSelected && motion.animated && !motion.paused;
+            return _animatedOption(
+              theme: SakuraNightGardenSpec.theme,
+              enabled: enabled,
+              onPressed: () {
+                if (!enabled) {
+                  _selectShared(SakuraNightGardenSpec.backgroundId);
+                  return;
+                }
+                widget.controller.setSakuraMotion(
+                  motion.copyWith(animated: false),
+                );
+              },
+            );
+          },
+        ),
         onPressed: () => _selectShared(SakuraNightGardenSpec.backgroundId),
         selectedBorder: SakuraNightGardenSpec.paleBlossom,
         restingBorder: SakuraNightGardenSpec.rosewood.withAlpha(190),
@@ -214,7 +277,9 @@ class _AppearanceViewState extends State<AppearanceView> {
       _themePreviewCard(
         id: 'A02:standard',
         title: 'Classic Atelier',
-        selected: !ledgerSelected && !sakuraSelected,
+        selected: RetainedThemeRegistry.resolve(
+          backgroundId: appearance.background,
+        ).isStandard,
         onPressed: () => _selectShared(StandardSpec.defaultBackgroundId),
         selectedBorder: StandardSpec.palette.primaryBright,
         restingBorder: StandardSpec.palette.trim.withAlpha(170),
@@ -225,6 +290,44 @@ class _AppearanceViewState extends State<AppearanceView> {
           accentHue: 158,
         ),
       ),
+      for (final theme in WaterThemes.all)
+        _themePreviewCard(
+          id: 'A02:${theme.id}',
+          title: theme.displayName,
+          selected: appearance.background == theme.id,
+          option: ValueListenableBuilder(
+            valueListenable: widget.controller.waterMotion,
+            builder: (context, settings, _) {
+              final motion = settings.forTheme(theme.id);
+              final enabled = appearance.background == theme.id &&
+                  motion.animated &&
+                  !motion.paused;
+              return _animatedOption(
+                theme: theme,
+                enabled: enabled,
+                onPressed: () {
+                  if (!enabled) {
+                    _selectShared(theme.id);
+                    return;
+                  }
+                  widget.controller.setWaterMotion(
+                    theme.id,
+                    motion.copyWith(animated: false),
+                  );
+                },
+              );
+            },
+          ),
+          onPressed: () => _selectShared(theme.id),
+          selectedBorder: theme.palette.primaryBright,
+          restingBorder: theme.palette.trim,
+          child: _liveThemePreview(
+            previewKey: ValueKey('${theme.id}-theme-preview'),
+            spec: theme,
+            backgroundId: theme.id,
+            accentHue: HSVColor.fromColor(theme.palette.primary).hue,
+          ),
+        ),
     ];
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -248,6 +351,7 @@ class _AppearanceViewState extends State<AppearanceView> {
   }
 
   Widget _themePreviewCard({
+    Widget? option,
     required String id,
     required String title,
     required bool selected,
@@ -291,6 +395,8 @@ class _AppearanceViewState extends State<AppearanceView> {
                     ),
                   ),
                 ),
+                if (option != null)
+                  Positioned(right: 10, bottom: 10, child: option),
                 if (selected)
                   Positioned(
                     top: 9,
@@ -356,6 +462,7 @@ class _AppearanceViewState extends State<AppearanceView> {
             ),
             RetainedVisualFamily.sakuraNightGarden =>
               const SakuraNightGardenBackdrop(),
+            RetainedVisualFamily.water => WaterBackdrop(spec),
             RetainedVisualFamily.standard => StandardBackdrop(
               backgroundId: backgroundId,
             ),

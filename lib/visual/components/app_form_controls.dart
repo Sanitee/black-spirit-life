@@ -89,8 +89,9 @@ class AppSelectionMarker extends StatelessWidget {
     } else {
       final standard = context.standardVisual;
       final usesDefaultAccent =
+          spec.isWater ||
           standard.accentHue == StandardVisualSettings.fallback.accentHue &&
-          !standard.neon;
+              !standard.neon;
       marker = DecoratedBox(
         decoration: BoxDecoration(
           gradient: selected
@@ -122,7 +123,9 @@ class AppSelectionMarker extends StatelessWidget {
                 child: AppVectorGlyph(
                   'check',
                   size: 10,
-                  color: const Color(0xFF03120E),
+                  color: spec.isWater
+                      ? spec.palette.text
+                      : const Color(0xFF03120E),
                 ),
               )
             : const SizedBox.expand(),
@@ -290,7 +293,9 @@ class AppTextField extends StatelessWidget {
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(spec.geometry.fieldRadius),
       borderSide: BorderSide(
-        color: ledger
+        color: spec.isWater
+            ? spec.palette.trim
+            : ledger
             ? spec.palette.trim.withAlpha(138)
             : sakura
             ? spec.palette.trim.withAlpha(
@@ -365,8 +370,12 @@ class AppTextField extends StatelessWidget {
         suffixIconConstraints: minimumHeight == null
             ? null
             : BoxConstraints(minWidth: 0, minHeight: minimumHeight!),
-        filled: ledger,
-        fillColor: ledger ? spec.palette.surfaceRaised.withAlpha(212) : null,
+        filled: ledger || spec.isWater,
+        fillColor: spec.isWater
+            ? spec.palette.surfaceInset
+            : ledger
+            ? spec.palette.surfaceRaised.withAlpha(212)
+            : null,
         labelStyle: spec.typography.label.copyWith(
           color: spec.palette.textMuted,
         ),
@@ -399,9 +408,7 @@ class AppTextField extends StatelessWidget {
         ),
         focusedBorder: border.copyWith(
           borderSide: BorderSide(
-            color: ledger
-                ? spec.palette.primaryBright
-                : sakura
+            color: ledger || spec.isIllustrated
                 ? spec.palette.primaryBright
                 : StandardSpec.accentBrush(
                     standard.accentHue,
@@ -740,6 +747,8 @@ class _AppSearchSelectState<T extends Object>
                     ? const Color(0xFFF0D99F)
                     : sakura
                     ? SakuraNightGardenSpec.raisedPlum
+                    : spec.isWater
+                    ? spec.palette.surface
                     : const Color.fromARGB(250, 7, 24, 19),
               ),
               surfaceTintColor: const WidgetStatePropertyAll<Color>(
@@ -760,7 +769,7 @@ class _AppSearchSelectState<T extends Object>
                 BorderSide(
                   color: ledger
                       ? spec.palette.trimBright
-                      : sakura
+                      : spec.isIllustrated
                       ? spec.palette.trim.withAlpha(224)
                       : StandardSpec.accentBrush(
                           standard.accentHue,
@@ -817,7 +826,7 @@ class _AppSearchSelectState<T extends Object>
                                             size: 13,
                                             color: ledger
                                                 ? const Color(0xFFFFE7A4)
-                                                : sakura
+                                                : spec.isIllustrated
                                                 ? spec.palette.primaryBright
                                                 : StandardSpec.accentBrush(
                                                     standard.accentHue,
@@ -988,7 +997,7 @@ class _AppSearchSelectState<T extends Object>
         if (ledger && selected) return const Color(0xFFFFEBC0);
         if (ledger) return const Color(0xFF412A17);
         if (sakura && selected) return SakuraNightGardenSpec.warmIvory;
-        if (sakura) return spec.palette.text;
+        if (spec.isIllustrated) return spec.palette.text;
         return const Color(0xFFFFF1D3);
       }),
       backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
@@ -1025,10 +1034,9 @@ class _AppSearchSelectState<T extends Object>
           }
           return Colors.transparent;
         }
-        final accent = StandardSpec.accentBrush(
-          standard.accentHue,
-          neon: standard.neon,
-        );
+        final accent = spec.isWater
+            ? spec.palette.primary
+            : StandardSpec.accentBrush(standard.accentHue, neon: standard.neon);
         if (selected) return accent.withAlpha(pressed ? 102 : 72);
         if (pressed) return accent.withAlpha(50);
         if (hovered) return accent.withAlpha(34);
@@ -1412,7 +1420,20 @@ final class _AppChoiceVisual {
     late Color border;
     late Color tooling;
     late double radius;
-    if (ledger) {
+    if (spec.isWater) {
+      final p = spec.palette;
+      gradient = selected
+          ? spec.materials.primary
+          : spec.materials.surfaceRaised;
+      foreground = selected ? p.primaryBright : p.text;
+      border = focused || selected
+          ? p.primary
+          : hovered
+          ? p.trimBright
+          : p.trim;
+      tooling = border.withAlpha(110);
+      radius = spec.geometry.buttonRadius;
+    } else if (ledger) {
       gradient = selected
           ? LinearGradient(
               begin: Alignment.topCenter,
@@ -2178,6 +2199,8 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
                     ? const Color(0xFFF0D99F)
                     : sakura
                     ? SakuraNightGardenSpec.raisedPlum
+                    : spec.isWater
+                    ? spec.palette.surface
                     : const Color.fromARGB(250, 7, 24, 19),
               ),
               surfaceTintColor: const WidgetStatePropertyAll<Color>(
@@ -2198,7 +2221,7 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
                 BorderSide(
                   color: ledger
                       ? spec.palette.trimBright
-                      : sakura
+                      : spec.isIllustrated
                       ? spec.palette.trim.withAlpha(224)
                       : StandardSpec.accentBrush(
                           standard.accentHue,
@@ -2245,7 +2268,7 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
                                   size: 13,
                                   color: ledger
                                       ? const Color(0xFFFFE7A4)
-                                      : sakura
+                                      : spec.isIllustrated
                                       ? spec.palette.primaryBright
                                       : StandardSpec.accentBrush(
                                           standard.accentHue,
@@ -2520,7 +2543,7 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
         if (ledger && selected) return const Color(0xFFFFEBC0);
         if (ledger) return const Color(0xFF412A17);
         if (sakura && selected) return SakuraNightGardenSpec.warmIvory;
-        if (sakura) return spec.palette.text;
+        if (spec.isIllustrated) return spec.palette.text;
         return const Color(0xFFFFF1D3);
       }),
       backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
@@ -2556,10 +2579,9 @@ class _AppSelectState<T> extends State<AppSelect<T>> {
           }
           return Colors.transparent;
         }
-        final accent = StandardSpec.accentBrush(
-          standard.accentHue,
-          neon: standard.neon,
-        );
+        final accent = spec.isWater
+            ? spec.palette.primary
+            : StandardSpec.accentBrush(standard.accentHue, neon: standard.neon);
         if (selected) return accent.withAlpha(pressed ? 102 : 72);
         if (pressed) return accent.withAlpha(50);
         if (hovered) return accent.withAlpha(34);
@@ -2626,7 +2648,7 @@ final class _AppSelectVisual {
     final ledger = spec.isIlluminatedLedger;
     final sakura = spec.isSakuraNightGarden;
     final active = expanded || focused;
-    final border = ledger
+    final border = ledger || spec.isWater
         ? active
               ? spec.palette.primary
               : hovered
@@ -2647,7 +2669,7 @@ final class _AppSelectVisual {
                 : .32,
             neon: standard.neon,
           );
-    final gradient = ledger
+    final gradient = ledger || spec.isWater
         ? spec.materials.surfaceRaised
         : sakura
         ? LinearGradient(

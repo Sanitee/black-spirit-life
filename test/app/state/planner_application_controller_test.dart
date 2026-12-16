@@ -2081,7 +2081,7 @@ void main() {
         (state) =>
             state.copyWith(bonusTarget: 'Potion', bonusWant: 7, view: 'bonus'),
       );
-      alchemy.useBonusAsTarget();
+
 
       expect(
         alchemy.state.value.substituteChoices.values,
@@ -2089,8 +2089,8 @@ void main() {
       );
       expect(alchemy.state.value.ingredientGrades.values, contains('high'));
       expect(alchemy.state.value.completedSteps, isEmpty);
-      expect(alchemy.state.value.want, 7);
-      expect(alchemy.state.value.view, 'plan');
+      expect(alchemy.state.value.bonusWant, 7);
+      expect(alchemy.state.value.view, 'bonus');
 
       controller.switchMode(CraftMode.processing);
       controller.modes[CraftMode.processing]!.navigate('bonus');

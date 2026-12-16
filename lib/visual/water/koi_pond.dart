@@ -1,0 +1,281 @@
+part of 'water_scenery.dart';
+
+// Only the banks of the pond are fixed. Each fish lays a new trail
+// through the water with fresh control points each time it passes.
+List<Offset> _banks(List<(double, double)> points) => [
+  for (final (x, y) in points) Offset(x, y),
+];
+final _railBanks = _banks([
+  (46, 590),
+  (42, 532),
+  (88, 483),
+  (149, 500),
+  (175, 562),
+  (153, 640),
+  (147, 689),
+  (104, 726),
+  (42, 699),
+  (38, 642),
+]);
+final _pondBanks = _banks([
+  (624, 97),
+  (660, 46),
+  (720, 43),
+  (782, 57),
+  (842, 48),
+  (905, 38),
+  (961, 58),
+  (986, 106),
+  (935, 145),
+  (856, 166),
+  (778, 159),
+  (702, 149),
+  (646, 149),
+]);
+final _deepBanks = _banks([
+  (76, 441),
+  (208, 248),
+  (501, 273),
+  (633, 564),
+  (337, 760),
+  (92, 744),
+]);
+final _lilyBanks = List.generate(
+  12,
+  (i) => const Offset(256, 256) + Offset.fromDirection(_tau * i / 12, 146),
+);
+double _angle(double radians) => (radians + math.pi) % _tau - math.pi;
+
+extension _KoiPond on _WaterPainter {
+  void _pond(Canvas c) {
+    final banks = rail ? _railBanks : _pondBanks;
+    final interval = rail ? 5.8 : 5.0;
+    final spread = rail ? 15.0 : 21.0;
+    if (!rail) {
+      _fish(
+        c,
+        'red',
+        SwimTrail(motion, 3, _deepBanks, t, 17, .19, 65),
+        1.08,
+        .37,
+      );
+    }
+    _fish(
+      c,
+      'red',
+      SwimTrail(motion, 1, banks, t, interval, rail ? .103 : .23, spread),
+      rail ? .91 : 1.03,
+      .91,
+    );
+    _fish(
+      c,
+      'gold',
+      SwimTrail(motion, 2, banks, t, interval, rail ? .6 : .73, spread),
+      rail ? .71 : .8,
+      .88,
+    );
+    layer(
+      c,
+      'light',
+      alpha: rail ? .55 : .47,
+      rect: Rect.fromLTWH(
+        -31 + math.sin(t * .21) * 14,
+        -30 + math.cos(t * .26) * 19,
+        width + 60,
+        _height + 50,
+      ),
+    );
+    final fleck = Paint();
+    for (var i = 1; i <= (rail ? 22 : 96); i++) {
+      final x = width * (i * .618034 % 1) + math.sin(t * .18 + i) * 5;
+      final y =
+          (rail ? 432 : 0) +
+          (rail ? 414 : 846) * (i * i * .07131 % 1) +
+          math.cos(t * .23 + i) * 4;
+      final warm = i % 5 == 1;
+      fleck.color = warm ? const Color(0xbeffc079) : const Color(0x82aeecf0);
+      c.drawOval(
+        Rect.fromCenter(
+          center: Offset(x, y),
+          width: warm ? 2.4 : 1.8,
+          height: warm ? 5 : 1.8,
+        ),
+        fleck,
+      );
+    }
+    layer(c, 'leaves');
+    _rain(c);
+  }
+
+  void _fish(
+    Canvas c,
+    String skin,
+    SwimTrail route,
+    double size,
+    double alpha,
+  ) {
+    final power = route.power, strokes = route.stroke;
+    final axis = route.heading(0);
+    final turn = _angle(route.heading(-11 * size) - route.heading(22 * size));
+    final bend = (turn.abs() * 1.6).clamp(0, 1);
+    var spine = route.head + Offset.fromDirection(axis, 20 * size);
+
+    // One textured strip per fish. Preserve a rigid skull while sending
+    // a traveling wave towards the tail, easing it back in tight turns.
+    const spacing = 3;
+    const sections = 60;
+    final positions = Float32List((sections + 1) * 4);
+    final uv = Float32List(positions.length);
+    for (var j = 0; j <= sections; j++) {
+      final u = j * spacing - 20;
+      final trace = route.heading(size * math.max(0, u + spacing / 2));
+      final along = axis + _angle(trace - axis) * _ease(u / 19);
+      final wave = strokes - .033 * u - .000033 * u * u;
+      final stroke =
+          (.081 + .234 * power) * (1 - .24 * bend) * math.sin(wave) +
+          .025 * math.sin(2 * wave + .8);
+      final angle = along + _ease((u - 12) / 121) * stroke;
+      final direction = Offset.fromDirection(angle, size);
+      final normal = Offset(-direction.dy, direction.dx);
+      if (j == 19) {
+        final center = spine + const Offset(3, 9);
+        final radius = size * 56;
+        final shadow = ui.Gradient.radial(center, radius, const [
+          Color(0x99001026),
+          Color(0x00001026),
+        ]);
+        c.drawCircle(center, radius, Paint()..shader = shadow);
+        shadow.dispose();
+      }
+      if (j == 21 || j == 35) {
+        _fins(c, spine, angle, size, alpha, j == 35, power, strokes, turn);
+      }
+      for (var k = 0; k < 2; k++) {
+        final p = spine + normal * (k == 0 ? -23 : 23);
+        final index = j * 4 + k * 2;
+        positions[index] = p.dx;
+        positions[index + 1] = p.dy;
+        uv[index] = k == 0 ? 66 : 158;
+        uv[index + 1] = j * spacing * 2.0;
+      }
+      spine -= direction * spacing.toDouble();
+    }
+    _mesh(c, texture(skin), positions, uv, alpha: alpha);
+  }
+
+  void _fins(
+    Canvas c,
+    Offset joint,
+    double angle,
+    double size,
+    double alpha,
+    bool rear,
+    double power,
+    double strokes,
+    double turn,
+  ) {
+    final fin = texture('fin');
+    final paint = Paint()
+      ..filterQuality = FilterQuality.low
+      ..color = _fade(0xffffff, alpha);
+    for (final flank in const [1.0, -1.0]) {
+      final beat = math.sin(strokes * .81 + .29 * flank - (rear ? 1.6 : 0));
+      final open =
+          flank * turn * .34 + beat * (.116 + .069 * (1 - power)) - .1 * power;
+      final span = rear ? .58 : 1.0;
+      c.save();
+      c.translate(joint.dx, joint.dy);
+      c.rotate(angle + math.pi / 2);
+      c.scale(size * flank, size);
+      c.translate(rear ? 5 : 10, 0);
+      c.rotate(-open);
+      c.scale(span * (.93 + .37 * open), span);
+      c.drawImageRect(
+        fin,
+        const Rect.fromLTWH(0, 0, 84, 90),
+        const Rect.fromLTWH(-7, -13, 42, 45),
+        paint,
+      );
+      c.restore();
+    }
+  }
+
+  void _rain(Canvas c) {
+    final from = rail ? 386.0 : 0.0;
+    final h = _height - from;
+    final brush = Paint()..style = PaintingStyle.stroke;
+    final clock = t * .87;
+    for (var i = 0; i < (rail ? 48 : 224); i++) {
+      final rate = .32 + .36 * (i * .718371 % 1);
+      final z = .47 + 1.18 * (i * .127491 % 1);
+      final now = clock * rate + i * i * .1378 % 1;
+      final turn = now.floor(), u = now % 1;
+      Offset impact(int n) => Offset(
+        width * motion.sample(1000 + i, n),
+        from + h * motion.sample(2000 + i, n),
+      );
+      final point = impact(turn);
+      final k = math.pow((point.dy - from) / h, .66).toDouble();
+      final stretch = (rail ? .51 : .16) + k * .13;
+      final r = (.23 + 1.54 * k) * z * (2 + u * (14 - 4 * u));
+      final bright = .4356 * (1 - u) * math.min(1, u * 7) * strength * z;
+      final ellipse = Rect.fromCenter(
+        center: point,
+        width: 2 * r,
+        height: 2 * r * stretch,
+      );
+      brush
+        ..color = _fade(0x99e3ee, bright)
+        ..strokeWidth = .48 + k * .53;
+      c.drawOval(ellipse, brush);
+      if (r > 6.67) {
+        brush.color = _fade(0x84d5e0, bright * .59);
+        c.drawArc(
+          Rect.fromCenter(
+            center: point,
+            width: 1.2 * r,
+            height: 1.2 * r * stretch,
+          ),
+          2.55,
+          3.88,
+          false,
+          brush,
+        );
+      }
+      final splash = u / (.152 * rate);
+      if (splash < 1) {
+        brush.color = _fade(0xc9f8ef, (1 - splash) * .54 * strength);
+        c.drawArc(
+          Rect.fromCenter(
+            center: point,
+            width: (2 + 3 * splash) * z,
+            height: 1.2 + k,
+          ),
+          .06,
+          2.9,
+          false,
+          brush,
+        );
+        if (z > 1.17) {
+          c.drawCircle(
+            point - Offset(splash, (2 + k) * 4 * splash * (1 - splash)),
+            .42,
+            brush,
+          );
+        }
+      }
+      final dt = (1 - u) / rate;
+      if (dt > .28 || z < .87) continue;
+      final distance = dt * (348 + 130 * z - 121 * dt);
+      final drift = .086 + .025 * math.sin(i + clock * .48);
+      final tip = impact(turn + 1) + Offset(drift * distance, -distance);
+      brush
+        ..strokeWidth = .35 + .21 * z
+        ..color = _fade(
+          0xbdeaff,
+          strength * _ease((.28 - dt) / .13) * (.08 + .13 * z),
+        );
+      c.drawLine(tip, tip + Offset(drift, -1) * (7.6 + z * 2.7), brush);
+    }
+  }
+}

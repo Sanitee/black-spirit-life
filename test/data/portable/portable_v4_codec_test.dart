@@ -202,6 +202,8 @@ void main() {
               'marketTax',
               'afkWeightProfile',
               'plannerContentScale',
+              'sakuraMotion',
+              'waterMotion',
               'marketLoadingSpirit',
             },
             includeMarketTax: false,

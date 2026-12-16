@@ -13,6 +13,7 @@ import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/mastery_yields.dart';
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/planner_state_json_codec.dart';
+import '../../domain/state/sakura_motion_settings.dart';
 import '../../domain/state/state_copy.dart';
 import 'atomic_file_store.dart';
 
@@ -775,6 +776,7 @@ final class PlannerStateRepository {
         isUtc: true,
       ),
       activeMode: CraftMode.alchemy,
+      sakuraMotion: const SakuraMotionSettings(animated: true),
       alchemy: stateFor(CraftMode.alchemy),
       cooking: stateFor(CraftMode.cooking),
       processing: stateFor(CraftMode.processing),

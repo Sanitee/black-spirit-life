@@ -1,4 +1,5 @@
 import 'package:bdo_craft_planner_flutter/app/state/planner_application_controller.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/water_motion_settings.dart';
 import 'package:bdo_craft_planner_flutter/features/appearance/planner_appearance_popover.dart';
 import 'package:bdo_craft_planner_flutter/features/appearance/planner_size_title_action.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
@@ -10,6 +11,93 @@ import 'package:flutter_test/flutter_test.dart';
 import '../planner/planner_test_fixture.dart';
 
 void main() {
+  testWidgets('water cog adjusts, pauses and resets only the current scene', (
+    tester,
+  ) async {
+    final controller = _controller();
+    final maximum = ValueNotifier(1.25);
+    addTearDown(controller.dispose);
+    addTearDown(maximum.dispose);
+    final original = controller.documentSnapshot.alchemy;
+    final theme = WaterThemes.koiRain;
+    const initial = WaterMotion(
+      animated: true,
+      loader: 'blossom',
+      speed: 100,
+      strength: 100,
+    );
+    WaterMotion current() =>
+        controller.documentSnapshot.waterMotion.forTheme(theme.id);
+    await tester.pumpWidget(_host(_action(controller, maximum), theme: theme));
+    expect(find.byIcon(Icons.search_rounded), findsOneWidget);
+    controller.setWaterMotion(theme.id, initial);
+    await tester.pump();
+    expect(find.byIcon(Icons.settings_outlined), findsOneWidget);
+    await tester.tap(find.byKey(PlannerSizeTitleAction.triggerKey));
+    await tester.pumpAndSettle();
+    expect(find.text('Water motion'), findsOneWidget);
+    expect(find.text('1.00×'), findsOneWidget);
+    for (final name in ['Speed', 'Strength']) {
+      await tester.tap(find.byKey(ValueKey('water-$name')));
+      await tester.pump();
+    }
+    expect(current().speed, lessThan(100));
+    expect(current().strength, lessThan(100));
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pump();
+    expect(current().paused, isTrue);
+    await tester.tap(find.byIcon(Icons.restart_alt_rounded));
+    await tester.pumpAndSettle();
+    expect(
+      current().toJson(),
+      initial.copyWith(speed: 50, strength: 40).toJson(),
+    );
+    expect(find.text('0.50×'), findsOneWidget);
+    expect(find.text('40%'), findsOneWidget);
+    expect(controller.documentSnapshot.alchemy, same(original));
+    expect(controller.sakuraMotion.value.animated, isFalse);
+    expect(
+      controller.waterMotion.value.forTheme('stillwater').animated,
+      isFalse,
+    );
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('Sakura cog controls petals without changing the plan', (
+    tester,
+  ) async {
+    final controller = _controller();
+    final maximum = ValueNotifier(1.25);
+    addTearDown(controller.dispose);
+    addTearDown(maximum.dispose);
+    final motion = controller.sakuraMotion;
+    controller.setSakuraMotion(motion.value.copyWith(animated: true));
+    final original = controller.documentSnapshot.alchemy;
+    await tester.pumpWidget(_host(_action(controller, maximum)));
+    await tester.tap(find.byKey(PlannerSizeTitleAction.triggerKey));
+    await tester.pumpAndSettle();
+    expect(find.text('0.20×'), findsOneWidget);
+    expect(find.text('130%'), findsOneWidget);
+    for (final name in ['Speed', 'Size', 'Amount']) {
+      await tester.tap(find.byKey(ValueKey('sakura-$name')));
+      await tester.pump();
+    }
+    expect(motion.value.speed, greaterThan(20));
+    expect(motion.value.size, greaterThan(130));
+    expect(motion.value.amount, lessThan(100));
+    await tester.tap(find.byIcon(Icons.pause_rounded));
+    await tester.pump();
+    expect(controller.documentSnapshot.sakuraMotion.paused, isTrue);
+    expect(controller.documentSnapshot.alchemy, same(original));
+    await tester.tap(find.byIcon(Icons.restart_alt_rounded));
+    await tester.pumpAndSettle();
+    final restored = motion.value;
+    expect([restored.speed, restored.size, restored.amount], [20, 130, 100]);
+    expect(restored.paused, isFalse);
+    expect(restored.animated, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('idle title action is icon-only and reveals live sizing', (
     tester,
   ) async {

@@ -1,3 +1,5 @@
+import 'package:flutter/painting.dart' show HSVColor;
+
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../visual/foundations/theme_registry.dart';
@@ -29,10 +31,25 @@ abstract final class AppearanceActions {
     String backgroundId,
   ) {
     if (!RetainedThemeRegistry.isKnownBackground(backgroundId)) return document;
+    final theme = RetainedThemeRegistry.resolve(backgroundId: backgroundId);
     ModeState apply(ModeState mode) => mode.copyWith(
       appearance: applySceneDefaults(mode.appearance, backgroundId),
     );
     return document.copyWith(
+      // Selecting a card always starts its scene. Loading a saved profile
+      // leaves an explicit stop or pause alone.
+      sakuraMotion: theme.isSakuraNightGarden
+          ? document.sakuraMotion.copyWith(animated: true, paused: false)
+          : document.sakuraMotion,
+      waterMotion: theme.isWater
+          ? document.waterMotion.withTheme(
+              theme.id,
+              document.waterMotion.forTheme(theme.id).copyWith(
+                animated: true,
+                paused: false,
+              ),
+            )
+          : document.waterMotion,
       alchemy: apply(document.alchemy),
       cooking: apply(document.cooking),
       processing: apply(document.processing),
@@ -274,6 +291,8 @@ String _sceneParticleStyle(String backgroundId) {
 double _sceneAccentHue(String backgroundId) {
   if (backgroundId == IlluminatedLedgerSpec.backgroundId) return 211;
   if (backgroundId == SakuraNightGardenSpec.backgroundId) return 341;
+  final theme = RetainedThemeRegistry.resolve(backgroundId: backgroundId);
+  if (theme.isWater) return HSVColor.fromColor(theme.palette.primary).hue;
   final scene = StandardSpec.scenes[backgroundId];
   if (scene != null) return scene.accentHue;
   return switch (backgroundId) {

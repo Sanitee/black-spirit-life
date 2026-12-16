@@ -40,14 +40,18 @@ Finder substituteBadge(String name) => find.descendant(
   matching: find.byKey(ValueKey('reference-source:$name')),
 );
 
-Finder substituteLabel(String name) => find.descendant(
-  of: substituteChooser(),
+// The chooser displays the name and quantity in separate Text widgets.
+Finder substituteLabel(String name) => find.ancestor(
+  of: find.descendant(
+    of: substituteChooser(),
+    matching: find.byWidgetPredicate(
+      (w) => w is Text && w.data?.toLowerCase() == name.toLowerCase(),
+    ),
+  ),
   matching: find.byWidgetPredicate(
     (w) =>
-        w is Text &&
-        (w.textSpan?.toPlainText().toLowerCase().startsWith(
-              '${name.toLowerCase()}  ×',
-            ) ??
-            false),
+        w is Row &&
+        w.children.lastOrNull is Text &&
+        ((w.children.last as Text).data?.startsWith('×') ?? false),
   ),
 );

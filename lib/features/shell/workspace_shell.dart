@@ -12,7 +12,10 @@ import '../../visual/illuminated_ledger/ledger_backdrop.dart';
 import '../../visual/illuminated_ledger/ledger_spec.dart';
 import '../../visual/sakura_night_garden/sakura_botanical_assets.dart';
 import '../../visual/sakura_night_garden/sakura_material_painters.dart';
+import '../../visual/sakura_night_garden/sakura_motion.dart';
 import '../../visual/sakura_night_garden/sakura_spec.dart';
+import '../../visual/water/water_motion.dart';
+import '../../visual/water/water_themes.dart';
 import 'shell_models.dart';
 
 /// Balanced Standard navigation label size within the retained 52 px rows.
@@ -66,6 +69,7 @@ class WorkspaceShell extends StatelessWidget {
         destination: destination,
         instrument: instrument,
         compact: compact,
+        reduceMotion: reduceMotion,
         showAdvancedDestinations: showAdvancedDestinations,
         onModeChanged: onModeChanged,
         onDestinationChanged: onDestinationChanged,
@@ -104,7 +108,15 @@ class WorkspaceShell extends StatelessWidget {
                 child: metrics.compact ? compactSidebar : regularSidebar,
               ),
               SizedBox(width: metrics.contentGap),
-              Expanded(child: content),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    const SakuraDecoration(SakuraLayer.petals),
+                    content,
+                  ],
+                ),
+              ),
             ],
           ),
         );
@@ -118,6 +130,7 @@ class _WorkspaceSidebar extends StatelessWidget {
     required this.mode,
     required this.destination,
     required this.compact,
+    required this.reduceMotion,
     required this.instrument,
     required this.showAdvancedDestinations,
     required this.onModeChanged,
@@ -128,6 +141,7 @@ class _WorkspaceSidebar extends StatelessWidget {
   final ShellDestination destination;
   final Widget? instrument;
   final bool compact;
+  final bool reduceMotion;
   final bool showAdvancedDestinations;
   final ValueChanged<CraftMode> onModeChanged;
   final ValueChanged<ShellDestination> onDestinationChanged;
@@ -171,6 +185,35 @@ class _WorkspaceSidebar extends StatelessWidget {
         : sakura
         ? const _SakuraSidebarBotanical()
         : const SizedBox.shrink();
+
+    Widget sidebarPanel({required EdgeInsets padding, required Widget child}) {
+      final controls = Padding(padding: padding, child: child);
+      if (!spec.isWater) return controls;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(1),
+            child: instrument == null
+                ? WaterScene.rail(spec, active: !reduceMotion)
+                : DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: spec.palette.canvasDeep,
+                      image: DecorationImage(
+                        image: AssetImage(
+                          'assets/water/${spec.id}-base-rail.webp',
+                        ),
+                        opacity: spec == WaterThemes.blueBelow ? .68 : .94,
+                        alignment: Alignment.bottomCenter,
+                        fit: BoxFit.cover,
+                      ),
+                    ),
+                  ),
+          ),
+          controls,
+        ],
+      );
+    }
 
     return Semantics(
       container: true,
@@ -231,12 +274,17 @@ class _WorkspaceSidebar extends StatelessWidget {
               opacity: .48,
             ),
           ),
+          RetainedVisualFamily.water => BoxDecoration(
+            color: spec.palette.canvasDeep,
+            border: Border.all(color: spec.palette.trim.withAlpha(160)),
+            boxShadow: spec.materials.lowShadow,
+          ),
           RetainedVisualFamily.standard => const BoxDecoration(
             color: Colors.transparent,
             border: Border(),
           ),
         },
-        child: Padding(
+        child: sidebarPanel(
           padding: EdgeInsets.fromLTRB(
             horizontalInset,
             denseLayout
@@ -420,18 +468,21 @@ class _SakuraSidebarBotanical extends StatelessWidget {
 
         return ClipRect(
           key: WorkspaceShellKeys.sakuraBotanicalHost,
-          child: OverflowBox(
-            alignment: Alignment.bottomCenter,
-            minWidth: 0,
-            maxWidth: SakuraSidebarBotanicalAsset.authoredSize.width,
-            minHeight: 0,
-            maxHeight: SakuraSidebarBotanicalAsset.authoredSize.height,
-            child: SizedBox(
-              width: drawWidth,
-              height: drawHeight,
-              child: const FittedBox(
-                fit: BoxFit.fill,
-                child: SakuraSidebarBotanicalAsset(),
+          child: SakuraDecoration(
+            SakuraLayer.branch,
+            child: OverflowBox(
+              alignment: Alignment.bottomCenter,
+              minWidth: 0,
+              maxWidth: SakuraSidebarBotanicalAsset.authoredSize.width,
+              minHeight: 0,
+              maxHeight: SakuraSidebarBotanicalAsset.authoredSize.height,
+              child: SizedBox(
+                width: drawWidth,
+                height: drawHeight,
+                child: const FittedBox(
+                  fit: BoxFit.fill,
+                  child: SakuraSidebarBotanicalAsset(),
+                ),
               ),
             ),
           ),

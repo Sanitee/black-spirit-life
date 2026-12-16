@@ -11,6 +11,7 @@ import '../domain/models/craft_mode.dart';
 import '../domain/state/planner_state.dart';
 import '../domain/state/state_copy.dart';
 import 'state/planner_application_controller.dart';
+import 'window/startup_artwork.dart';
 
 final class ApplicationBundle {
   const ApplicationBundle({
@@ -186,10 +187,17 @@ final class ApplicationBootstrapService {
       await location.sharedProfileGuard?.markInitialized(activeDirectory);
     }
     final startupState = _startupView(stateLoad.state);
+    final artwork = runtimeDirectory == null
+        ? null
+        : StartupArtwork(runtimeDirectory);
     final controller = PlannerApplicationController(
       catalog: catalog,
       initialState: startupState,
-      saveState: repository.save,
+      saveState: (state) async {
+        final saved = await repository.save(state);
+        await artwork?.remember(saved);
+        return saved;
+      },
     );
     final preview = stateLoad.migrationPreview;
     if (preview != null) {
