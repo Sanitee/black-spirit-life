@@ -337,6 +337,98 @@ void main() {
     });
   });
 
+  testWidgets('Treasure crafts shows both new skills and the bowl guide', (
+    tester,
+  ) async {
+    configureApplicationTestSurface(tester, const Size(1500, 950));
+    final harness = (await tester.runAsync(
+      () => ApplicationTestHarness.create(),
+    ))!;
+    final catalog = CatalogRepository.cached(harness.bundle.catalog);
+    final market = (await tester.runAsync(() async {
+      final repo = SharedMarketRepository(
+        cacheStore: OpportunityMarketCacheStore(
+          directory: harness.temporaryDirectory,
+        ),
+        transport: _BrowseTransport(catalog.bundledMarketId('Beer')!),
+        requestSpacing: Duration.zero,
+        orderBookRequestSpacing: Duration.zero,
+      );
+      await repo.ready;
+      return repo;
+    }))!;
+    const theme = SakuraNightGardenSpec.theme;
+    await tester.pumpWidget(
+      ThemeSpecScope(
+        spec: theme,
+        child: MaterialApp(
+          theme: theme.materialTheme(),
+          home: Scaffold(
+            body: MarketWorkspace(
+              app: harness.bundle.controller,
+              catalog: catalog,
+              market: market,
+              active: true,
+            ),
+          ),
+        ),
+      ),
+    );
+    Future<void> settle() async {
+      for (var i = 0; i < 8; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 25)),
+        );
+      }
+      expect(tester.takeException(), isNull);
+    }
+
+    await settle();
+    await tester.tap(find.widgetWithText(TextButton, 'Treasure crafts'));
+    await settle();
+    final search = find.descendant(
+      of: find.byKey(const ValueKey('treasure-search')),
+      matching: find.byType(TextField),
+    );
+    for (final (name, ingredient) in [
+      ('Skewer', 'Matsul'),
+      ('Broken Alchemy Stone Shard', 'Shining Powder'),
+    ]) {
+      await tester.enterText(search, name);
+      await settle();
+      final row = find.byKey(ValueKey('skill-recipe-$name'));
+      await tester.tap(find.descendant(of: row, matching: find.text(name)));
+      await settle();
+      if (name == 'Broken Alchemy Stone Shard') {
+        expect(find.text('Failed Alchemy Stone synthesis'), findsOneWidget);
+      }
+      expect(
+        find.byKey(ValueKey('treasure-ingredient-$ingredient')),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.text('Bowl recipe'));
+    await settle();
+    expect(find.text('Simple Cooking'), findsOneWidget);
+    expect(find.text('Crystal of Flavor'), findsOneWidget);
+    expect(find.text('Jar of Plenty'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+    var done = false;
+    final finish = market
+        .close()
+        .then((_) => harness.dispose())
+        .whenComplete(() => done = true);
+    for (var i = 0; i < 400 && !done; i++) {
+      await tester.pump(const Duration(milliseconds: 25));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+    }
+    expect(done, isTrue);
+    await finish;
+  });
+
   testWidgets(
     'Market opens from the title bar, uses inventory and regional quotes, and opens Craft or sell empty',
     (tester) async {
@@ -1183,10 +1275,15 @@ void main() {
       final cursorDays = graphsIn(detail).map((p) => p.dayIndex).toSet();
       expect(cursorDays, hasLength(1));
       expect(cursorDays.single, inInclusiveRange(44, 47));
-      await mouse.moveTo(Offset(tester.getTopRight(detail).dx - 4, chartTop.dy));
+      await mouse.moveTo(
+        Offset(tester.getTopRight(detail).dx - 4, chartTop.dy),
+      );
       await tester.pump();
       expect(graphsIn(detail).first.dayIndex, 90);
-      expect(find.descendant(of: detail, matching: find.text('100')), findsWidgets);
+      expect(
+        find.descendant(of: detail, matching: find.text('100')),
+        findsWidgets,
+      );
       await mouse.removePointer();
       await tester.pump();
       await capture('comparison-wide');
@@ -2113,7 +2210,8 @@ void main() {
       expect(longGraphs.length, 2);
       expect(
         longGraphs.every(
-          (p) => (p.data[p.mode] as List).length == (p.mode == 'sales' ? 90 : 91),
+          (p) =>
+              (p.data[p.mode] as List).length == (p.mode == 'sales' ? 90 : 91),
         ),
         isTrue,
       );
@@ -2260,7 +2358,14 @@ void main() {
         tester.widget<OpportunitySilverAmount>(totalKey).value,
         2 * 1800 + 250 + 350 + 6 * 450,
       );
-      expect(inCalc(find.text('Buy 2 · Preorder 6')), findsOneWidget);
+      expect(
+        inCalc(find.widgetWithText(BuyCountBadge, 'Buy 2')),
+        findsOneWidget,
+      );
+      expect(
+        inCalc(find.widgetWithText(PreorderCountBadge, 'Preorder 6')),
+        findsOneWidget,
+      );
       await tapVisible(inCalc(find.byTooltip('Close calculator')));
       await lionBook('250000-4-0', 4);
       final profitOnly = filterOption('profit');
@@ -2511,7 +2616,8 @@ void main() {
         findsNothing,
       );
       await tapVisible(find.text('Bowl recipe'));
-      expect(find.text('Simple Alchemy'), findsOneWidget);
+      expect(find.text('Simple Cooking'), findsOneWidget);
+      expect(find.text('Crystal of Flavor'), findsOneWidget);
       await tapVisible(find.text('Organic Feed'));
       final popup = find.byType(Dialog);
       expect(popup, findsOneWidget);

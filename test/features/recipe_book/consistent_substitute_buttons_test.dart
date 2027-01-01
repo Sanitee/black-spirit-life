@@ -211,7 +211,7 @@ void main() {
         if (scale == 1) {
           await capture(tester, '${spec.id}-chosen', key: 'card-capture');
         }
-        await tester.tap(find.text('Use recipe'));
+        await tester.tap(find.text('Set planner target'));
         await tester.pumpAndSettle();
         expect(app.active.state.value.target, 'Oatmeal');
         final committed = book.availabilityFor('Oatmeal').ingredients;

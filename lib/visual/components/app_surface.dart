@@ -7,6 +7,7 @@ import '../sakura_night_garden/sakura_botanical_assets.dart';
 import '../sakura_night_garden/sakura_material_painters.dart';
 import '../sakura_night_garden/sakura_spec.dart';
 import '../standard/standard_spec.dart';
+import 'studio_finish.dart';
 
 enum AppSurfaceRole {
   layout,
@@ -54,20 +55,39 @@ class AppSurface extends StatelessWidget {
     final card = role == AppSurfaceRole.card;
     final border = tone == AppSurfaceTone.neutral ? p.trim : p.forTone(tone);
     final radius = BorderRadius.circular(
-      card && spec.id == 'blue-below' ? 13 : spec.geometry.panelRadius,
+      studioTrial
+          ? (role == AppSurfaceRole.row ? 11 : 14)
+          : card && spec.id == 'blue-below'
+          ? 13
+          : spec.geometry.panelRadius,
     );
     final content = DefaultTextStyle.merge(
       style: spec.typography.body,
-      child: Padding(padding: padding ?? EdgeInsets.zero, child: child),
+      child: Padding(
+        padding:
+            padding ??
+            (studioTrial && role == AppSurfaceRole.row
+                ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+                : EdgeInsets.zero),
+        child: child,
+      ),
     );
     return Container(
       key: materialKey,
-      clipBehavior: clipBehavior,
+      clipBehavior: studioTrial && card ? Clip.antiAlias : clipBehavior,
       decoration: layout
           ? const BoxDecoration()
           : BoxDecoration(
               borderRadius: radius,
-              border: Border.all(color: border.withAlpha(floating ? 234 : 178)),
+              border: Border.all(
+                color: border.withAlpha(
+                  floating
+                      ? 234
+                      : studioTrial
+                      ? 119
+                      : 178,
+                ),
+              ),
               gradient: floating
                   ? spec.materials.surfaceRaised
                   : LinearGradient(
@@ -106,6 +126,29 @@ class AppSurface extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = spec ?? context.visualTheme;
+    final body = _surface(context, tokens);
+    if (!studioTrial ||
+        role == AppSurfaceRole.layout ||
+        role == AppSurfaceRole.tooltip ||
+        role == AppSurfaceRole.commandBand) {
+      return body;
+    }
+    return CustomPaint(
+      foregroundPainter: StudioRim(
+        tokens,
+        radius: tokens.isWater
+            ? (role == AppSurfaceRole.row ? 11 : 14)
+            : _sakuraRadius(tokens),
+        emphasis:
+            role == AppSurfaceRole.modal ||
+            role == AppSurfaceRole.card ||
+            role == AppSurfaceRole.popup,
+      ),
+      child: body,
+    );
+  }
+
+  Widget _surface(BuildContext context, ThemeSpec tokens) {
     if (tokens.isWater) return _withSemantics(_buildWater(tokens));
     if (tokens.isSakuraNightGarden) {
       return _withSemantics(_buildSakura(tokens));

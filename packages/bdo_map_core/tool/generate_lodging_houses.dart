@@ -97,10 +97,16 @@ Future<void> main(List<String> arguments) async {
   for (final key in includedHouseKeys) {
     final source = _object(allHouseInfo['$key'], 'houseinfo.$key');
     final regionId = _integer(source['affTown'], 'house $key affTown');
-    final prerequisiteKey = _integer(
+    final sourcePrerequisite = _integer(
       source['needHouseKey'],
       'house $key prerequisite',
     );
+    // NA/EU PC 2026-12-31. Alejandro Farm 1-2 now branches directly
+    // from 1-1, 1F. Keep 1-1, 2F independently available.
+    // https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=11049
+    final prerequisiteKey = key == 2205 && sourcePrerequisite == 2204
+        ? 2203
+        : sourcePrerequisite;
     if (prerequisiteKey != 0 && !includedHouseKeys.contains(prerequisiteKey)) {
       throw StateError(
         'House $key references omitted prerequisite $prerequisiteKey.',
@@ -164,10 +170,10 @@ Future<void> main(List<String> arguments) async {
     final house = <String, Object?>{
       'id': 'house:$key',
       'sourceKey': key,
-      'name': _nonEmptyLocalizedName(
-        houseNames['$key'],
-        fallback: 'House $key',
-      ),
+      // Preserve the December 3 English rename on regeneration.
+      'name': key == 2372
+          ? 'Falres Dairy Farm 1'
+          : _nonEmptyLocalizedName(houseNames['$key'], fallback: 'House $key'),
       'regionId': regionId,
       'townNodeId': '',
       'parentNodeId': '${_integer(source['parentNode'], 'parentNode')}',
@@ -274,8 +280,8 @@ Future<void> main(List<String> arguments) async {
     'schemaVersion': 2,
     'manifest': <String, Object?>{
       'datasetVersion':
-          '2026.07.30-workerman-${_sourceCommit.substring(0, 8)}-stable',
-      'generatedAt': '2026-07-30T00:00:00.000Z',
+          '2026.12.31-workerman-${_sourceCommit.substring(0, 8)}-naeu',
+      'generatedAt': '2026-12-31T00:00:00.000Z',
       'sourceRepository': 'https://github.com/shrddr/workermanjs',
       'sourceCommit': _sourceCommit,
       'sourceLicenseExpression': 'NOASSERTION',
@@ -294,8 +300,9 @@ Future<void> main(List<String> arguments) async {
       'assumptions': <String>[
         'The source lists one free base worker slot per worker town.',
         'Only houses listed by lodging_per_town.json add lodging capacity.',
-        'All source houses retain exact CP, coordinates, prerequisites, and '
-            'available usage types; non-lodging houses add no capacity.',
+        'All houses retain source CP and usage types. Non-lodging houses add no capacity.',
+        'NA/EU PC corrections include Falres Dairy Farm (Dec 3, 2026) and '
+            'the Alejandro Farm prerequisite for house 2205 (Dec 31, 2026).',
         'House coordinates are unmodified game-world coordinates.',
       ],
     },

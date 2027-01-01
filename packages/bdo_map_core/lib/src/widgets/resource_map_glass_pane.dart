@@ -62,6 +62,7 @@ class ResourceMapGlassPane extends StatelessWidget {
         willChange: footer,
         painter: _MapGlassPaint(
           tint: tint ?? chrome.chromeBase,
+          accent: chrome.finishAccent,
           light: Color.lerp(Colors.white, chrome.finishAccent, .22)!,
           opacity: opacity,
           docked: docked,
@@ -94,6 +95,7 @@ class ResourceMapGlassPane extends StatelessWidget {
 class _MapGlassPaint extends CustomPainter {
   const _MapGlassPaint({
     required this.tint,
+    required this.accent,
     required this.light,
     required this.opacity,
     required this.radius,
@@ -103,6 +105,7 @@ class _MapGlassPaint extends CustomPainter {
   });
 
   final Color tint;
+  final Color accent;
   final Color light;
   final double opacity;
   final double radius;
@@ -197,6 +200,36 @@ class _MapGlassPaint extends CustomPainter {
         brush,
       );
     }
+    if (const bool.fromEnvironment('BSL_ATELIER_TRIAL', defaultValue: true) &&
+        !footer &&
+        size.width >= 170 &&
+        size.height >= 76) {
+      // A fine glint on the rim, clear of the controls and the lower fade.
+      final center = Offset(size.width * .32, 1);
+      final pearl = Color.lerp(light, accent, .4)!;
+      final edgeLight = Paint()
+        ..shader = ui.Gradient.radial(center, 76, [
+          pearl.withValues(alpha: .93 * shine),
+          accent.withValues(alpha: 0),
+        ]);
+      canvas.drawRect(
+        Rect.fromCenter(center: center, width: 152, height: 2),
+        edgeLight,
+      );
+      edgeLight.shader = ui.Gradient.radial(center, 24, [
+        pearl.withValues(alpha: .34 * shine),
+        accent.withValues(alpha: 0),
+      ]);
+      canvas.drawCircle(center, 24, edgeLight);
+      canvas.drawPath(
+        Path()
+          ..moveTo(center.dx - 6, 1)
+          ..quadraticBezierTo(center.dx, 1, center.dx, 6)
+          ..quadraticBezierTo(center.dx, 1, center.dx + 6, 1)
+          ..close(),
+        Paint()..color = light.withValues(alpha: shine),
+      );
+    }
     if (footer) {
       final band = Rect.fromLTWH(0, 0, size.width, topFade);
       _fadeGlass(canvas, band, band.bottomLeft, band.topLeft);
@@ -210,6 +243,7 @@ class _MapGlassPaint extends CustomPainter {
   @override
   bool shouldRepaint(_MapGlassPaint old) =>
       tint != old.tint ||
+      accent != old.accent ||
       light != old.light ||
       opacity != old.opacity ||
       radius != old.radius ||

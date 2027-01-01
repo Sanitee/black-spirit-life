@@ -686,6 +686,7 @@ class BairogCalculatorSettings {
     this.minigameMode = BairogMinigameMode.normal,
     this.hedgehogTier = BairogHedgehogTier.none,
     this.agrisEnabled = false,
+    bool? bookOfMargahanCompleted,
     this.enabledExpenseItemIds = const <int>{589},
     this.displayMode = BairogDisplayMode.silverPerHour,
     this.yourEnergy = 500,
@@ -701,7 +702,7 @@ class BairogCalculatorSettings {
     this.hiddenDropItemTypeIds = const <int>{},
     this.customGathersPerHour = const <int, int>{},
     this.customItemPrices = const <int, double>{},
-  });
+  }) : bookOfMargahanCompleted = bookOfMargahanCompleted ?? agrisEnabled;
 
   static const schemaVersion = 2;
 
@@ -721,6 +722,10 @@ class BairogCalculatorSettings {
   final BairogMinigameMode minigameMode;
   final BairogHedgehogTier hedgehogTier;
   final bool agrisEnabled;
+  // Previously every enabled setup assumed the completed Book. Preserve
+  // those estimates. A new setup starts with Agris off and the normal rate.
+  final bool bookOfMargahanCompleted;
+  int get agrisBonusPercent => bookOfMargahanCompleted ? 300 : 200;
   final Set<int> enabledExpenseItemIds;
   final BairogDisplayMode displayMode;
   final double yourEnergy;
@@ -792,6 +797,10 @@ class BairogCalculatorSettings {
       minigameMode: BairogMinigameMode.parse(json['minigameMode']),
       hedgehogTier: BairogHedgehogTier.parse(json['hedgehogTier']),
       agrisEnabled: _asBool(json['agrisEnabled']),
+      bookOfMargahanCompleted: _asBool(
+        json['bookOfMargahanCompleted'],
+        fallback: _asBool(json['agrisEnabled']),
+      ),
       enabledExpenseItemIds: Set<int>.unmodifiable(expenses),
       displayMode: BairogDisplayMode.parse(json['displayMode']),
       yourEnergy: _finiteNonNegative(json['yourEnergy'], 500),
@@ -830,6 +839,8 @@ class BairogCalculatorSettings {
     'minigameMode': minigameMode.storageValue,
     'hedgehogTier': hedgehogTier.storageValue,
     'agrisEnabled': agrisEnabled,
+    if (agrisEnabled || bookOfMargahanCompleted)
+      'bookOfMargahanCompleted': bookOfMargahanCompleted,
     'expensesEnabled': <String, bool>{
       for (final expense in bairogEnergyExpenses)
         '${expense.bdoItemId}': enabledExpenseItemIds.contains(
@@ -879,6 +890,7 @@ class BairogCalculatorSettings {
     BairogMinigameMode? minigameMode,
     BairogHedgehogTier? hedgehogTier,
     bool? agrisEnabled,
+    bool? bookOfMargahanCompleted,
     Set<int>? enabledExpenseItemIds,
     BairogDisplayMode? displayMode,
     double? yourEnergy,
@@ -902,6 +914,8 @@ class BairogCalculatorSettings {
     minigameMode: minigameMode ?? this.minigameMode,
     hedgehogTier: hedgehogTier ?? this.hedgehogTier,
     agrisEnabled: agrisEnabled ?? this.agrisEnabled,
+    bookOfMargahanCompleted:
+        bookOfMargahanCompleted ?? this.bookOfMargahanCompleted,
     enabledExpenseItemIds: enabledExpenseItemIds ?? this.enabledExpenseItemIds,
     displayMode: displayMode ?? this.displayMode,
     yourEnergy: yourEnergy ?? this.yourEnergy,
@@ -1048,6 +1062,21 @@ class BairogGatheringTypeRatio {
   final double ratio;
 }
 
+// These routes were added after the fixed EU benchmarks. They have measured
+// speeds, but no historical EU silver totals or Bairog rotation videos.
+const bairogAdditionalGuides = {
+  54: (
+    spotId: 'edania-basalt-magnetite-bunnygirl-guide',
+    methodId: 'mining',
+    primaryItemId: 4006,
+  ),
+  55: (
+    spotId: 'navarn-steppe-ferrica',
+    methodId: 'tanning',
+    primaryItemId: 6025,
+  ),
+};
+
 class BairogRotation {
   const BairogRotation({
     required this.id,
@@ -1063,7 +1092,7 @@ class BairogRotation {
 
   final int id;
   final String name;
-  final Uri videoUrl;
+  final Uri? videoUrl;
   final int gatheringTypeId;
   final int averageGathersPerHour;
   final int sessionCount;
@@ -1199,8 +1228,13 @@ class BairogCalculatorData {
     final rotations = _requiredList(json, 'rotations')
         .map((raw) {
           final row = _object(raw, 'rotation');
-          final video = Uri.tryParse(_requiredString(row, 'rotation_video'));
-          if (video == null || !video.hasScheme) {
+          final video = row['rotation_video'] == null
+              ? null
+              : Uri.tryParse(_requiredString(row, 'rotation_video'));
+          if (row['rotation_video'] != null &&
+              (video == null ||
+                  video.scheme != 'https' ||
+                  video.host.isEmpty)) {
             throw FormatException(
               'Invalid video URL for rotation ${row['id']}.',
             );
@@ -1912,35 +1946,18 @@ _EffectiveDrop _effectiveDrop(
         itemType.multiDropFactor *
         (1 + rateBonus + settings.gatheringDropRatePercent / 100),
   );
-  var agrisExtra = 0.0;
-  if (agrisEnabled &&
-      itemType.affectedByAgris &&
-      drop.dropMin != null &&
-      drop.dropMax != null) {
-    final midpoint = (drop.dropMin! + drop.dropMax!) / 2;
-    if (midpoint > 0) {
-      agrisExtra =
-          drop.dropAmount *
-          (_averageAgrisResult(drop.dropMin!, drop.dropMax!) / midpoint);
-    }
-  }
+  // NA/EU PC 2026-12-24. Both bonuses are whole multiples of each base
+  // roll, so the same multiplier applies exactly to the base mean. Never
+  // multiply the mastery bonus or change the points spent for the Book.
+  final agrisExtra = agrisEnabled && itemType.affectedByAgris
+      ? drop.dropAmount * (settings.agrisBonusPercent / 100)
+      : 0.0;
   final minigameFactor = itemType.procsWithMinigame
       ? settings.minigameMode.expectedYieldFactor
       : 1 - settings.minigameMode.procChance;
   final effectiveAmount =
       (drop.dropAmount * (1 + amountBonus) + agrisExtra) * minigameFactor;
   return _EffectiveDrop(effectiveRate, effectiveAmount);
-}
-
-double _averageAgrisResult(double minimum, double maximum) {
-  final min = minimum.round();
-  final max = maximum.round();
-  if (min == max) return (min * 1.5).floorToDouble();
-  var total = 0.0;
-  for (var amount = min; amount <= max; amount++) {
-    total += (amount * 1.5).floor();
-  }
-  return total / (max - min + 1);
 }
 
 class _MutableProjectedYield {

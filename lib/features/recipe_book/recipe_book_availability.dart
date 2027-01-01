@@ -176,6 +176,7 @@ extension RecipeBookAvailabilityController on RecipeBookController {
     if (_marketSort.sortsAvailability ||
         _marketSort.sortsStock ||
         _marketSort.sortsProfit ||
+        _ingredientsAvailableOnly ||
         _profitableOnly) {
       _availabilityChanged();
     }
@@ -403,13 +404,15 @@ extension RecipeBookAvailabilityController on RecipeBookController {
           continue;
         }
         missing[row.name] = (missing[row.name] ?? 0) + need;
+        // Different aliases can draw from the very same market listing.
+        final listing = _cardIdentity(row.name).marketId ?? id;
         final stock = remainingMarket.putIfAbsent(
-          id,
+          listing,
           () => (row.stock ?? 0).toDouble(),
         );
         if (row.npc || stock >= need) {
           buyTypes++;
-          if (!row.npc) remainingMarket[id] = stock - need;
+          if (!row.npc) remainingMarket[listing] = stock - need;
         } else if (row.marketable && row.stock == null) {
           unknownTypes++;
         }

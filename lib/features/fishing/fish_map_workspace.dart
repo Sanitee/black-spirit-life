@@ -4,6 +4,22 @@ import 'package:flutter/widgets.dart';
 import '../../visual/foundations/theme_spec.dart';
 import '../market/market_spirit_scene.dart';
 
+export 'package:bdo_fishing_core/bdo_fishing_core.dart'
+    show FishDestination, FishLookup, FishPage;
+
+/// Keep the same WebView and document when a workspace shortcut is chosen.
+class FishPageScope extends InheritedWidget {
+  const FishPageScope({required this.page, required super.child, super.key});
+
+  final ValueNotifier<FishDestination?> page;
+
+  static ValueNotifier<FishDestination?>? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<FishPageScope>()?.page;
+
+  @override
+  bool updateShouldNotify(FishPageScope oldWidget) => oldWidget.page != page;
+}
+
 /// The accepted standalone Fish Companion beneath the shared application tabs.
 class FishMapWorkspace extends StatelessWidget {
   const FishMapWorkspace({
@@ -21,6 +37,7 @@ class FishMapWorkspace extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = ThemeSpecScope.maybeOf(context);
     return FishCompanionView(
+      page: FishPageScope.maybeOf(context),
       appearance: theme == null ? null : fishAppearanceForTheme(theme),
       runtimeHost: runtimeHost,
       loadingArtwork: const ApplicationLoadingSpirit(),

@@ -37,6 +37,7 @@ import 'package:http/testing.dart';
 
 import '../../../packages/bdo_map_core/test/support/map_menu_capture.dart';
 import '../../support/application_test_harness.dart';
+import '../../support/native_preview_fonts.dart';
 
 void main() {
   test('public identity uses the Stable state target', () {
@@ -46,7 +47,10 @@ void main() {
       'APPDATA': appDataRoot,
     });
 
-    expect(AppIdentity.displayName, 'Black Spirit Life');
+    expect(
+      AppIdentity.displayName,
+      AppIdentity.localBeta ? 'Black Spirit Life - Beta' : 'Black Spirit Life',
+    );
     expect(AppIdentity.releaseChannel, 'win-x64-stable');
     expect(
       AppIdentity.installerPackageId,
@@ -133,7 +137,7 @@ void main() {
   );
 
   testWidgets(
-    'deferred Fish diagnostic stays unmounted through first-run setup',
+    'deferred Fish stays unmounted when entering Planner on a fresh profile',
     (tester) async {
       configureApplicationTestSurface(tester, const Size(1500, 940));
       final harness = await _createHarness(tester, setupCompleted: false);
@@ -159,19 +163,21 @@ void main() {
       );
       await _pumpWorkspace(tester);
 
-      expect(find.byType(FirstRunSetupView), findsOneWidget);
-      expect(
-        find.byType(ApplicationWorkspace, skipOffstage: false),
-        findsNothing,
-      );
-      _expectNoMountedFish();
-      expect(serviceStarts, 0);
-      expect(readinessChecks, 0);
+      if (!AppIdentity.localBeta) {
+        expect(find.byType(FirstRunSetupView), findsOneWidget);
+        expect(
+          find.byType(ApplicationWorkspace, skipOffstage: false),
+          findsNothing,
+        );
+        _expectNoMountedFish();
+        expect(serviceStarts, 0);
+        expect(readinessChecks, 0);
 
-      final skip = find.byKey(const ValueKey('first-run-setup-skip'));
-      await tester.ensureVisible(skip);
-      await tester.tap(skip);
-      await _pumpWorkspace(tester);
+        final skip = find.byKey(const ValueKey('first-run-setup-skip'));
+        await tester.ensureVisible(skip);
+        await tester.tap(skip);
+        await _pumpWorkspace(tester);
+      }
       expect(find.byType(FirstRunSetupView), findsNothing);
       expect(find.byType(ApplicationWorkspace), findsOneWidget);
       expect(find.byType(PlannerView), findsOneWidget);
@@ -1952,6 +1958,9 @@ void main() {
   testWidgets('top tabs and map remain render-safe at 200% text scale', (
     tester,
   ) async {
+    // The test font makes every letter a full em wide. Measure the Windows
+    // title and region selector with the actual desktop fonts.
+    if (Platform.isWindows) await tester.runAsync(loadNativePreviewFonts);
     configureApplicationTestSurface(
       tester,
       const Size(1200, 752),
@@ -2406,22 +2415,24 @@ void main() {
         expect(_workspaceTab('Resource Map'), findsOneWidget);
         expect(_workspaceTab('Gathering'), findsOneWidget);
         expect(_workspaceTab('Fish Map'), findsOneWidget);
-        expect(
-          _visibleTabLabel(_workspaceTab('Craft Planner'), 'Craft Planner'),
-          mapSelected ? findsNothing : findsOneWidget,
+        // The strip can fit every label at desktop font widths. Check the
+        // complete set or the single active label, never a partial row.
+        final strip = tester.widget<AppTitleTabStrip>(
+          find.byType(AppTitleTabStrip),
         );
-        expect(
-          _visibleTabLabel(_workspaceTab('Resource Map'), 'Resource Map'),
-          mapSelected ? findsOneWidget : findsNothing,
-        );
-        expect(
-          _visibleTabLabel(_workspaceTab('Gathering'), 'Gathering'),
-          findsNothing,
-        );
-        expect(
-          _visibleTabLabel(_workspaceTab('Fish Map'), 'Fish Map'),
-          findsNothing,
-        );
+        final wide =
+            strip.showAllLabels == true &&
+            _visibleTabLabel(
+              _workspaceTab('Gathering'),
+              'Gathering',
+            ).evaluate().isNotEmpty;
+        final active = mapSelected ? 'Resource Map' : 'Craft Planner';
+        for (final tab in strip.tabs) {
+          expect(
+            _visibleTabLabel(_workspaceTab(tab.label), tab.label),
+            wide || tab.label == active ? findsOneWidget : findsNothing,
+          );
+        }
         expect(
           _isSelected(tester, _workspaceTab('Craft Planner')),
           !mapSelected,

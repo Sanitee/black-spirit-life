@@ -511,7 +511,10 @@ void _supportedFactCaptures() {
             }
             if (name.startsWith('Origin of ')) {
               expect(
-                find.descendant(of: card, matching: find.text('Use recipe')),
+                find.descendant(
+                  of: card,
+                  matching: find.text('Set planner target'),
+                ),
                 findsNothing,
               );
               final recycling = find.descendant(
@@ -547,7 +550,10 @@ void _supportedFactCaptures() {
             }
             if (RegExp(r'^(JIN|BON|WON) Magic Crystal - ').hasMatch(name)) {
               expect(
-                find.descendant(of: card, matching: find.text('Use recipe')),
+                find.descendant(
+                  of: card,
+                  matching: find.text('Set planner target'),
+                ),
                 findsNothing,
               );
               final result = find.descendant(
@@ -761,7 +767,10 @@ void _supportedFactCaptures() {
                 lessThanOrEqualTo(tester.getRect(card).bottom),
               );
               expect(
-                find.descendant(of: card, matching: find.text('Use recipe')),
+                find.descendant(
+                  of: card,
+                  matching: find.text('Set planner target'),
+                ),
                 findsNothing,
               );
               expect(tester.takeException(), isNull);

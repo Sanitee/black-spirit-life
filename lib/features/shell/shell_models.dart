@@ -11,6 +11,11 @@ enum ShellDestination {
     semanticLabel: 'Open Bonus Recipes',
     actionId: 'S08',
   ),
+  treasure(
+    label: 'Treasure',
+    semanticLabel: 'Open Treasure Crafts',
+    actionId: 'trial-treasure',
+  ),
   inventory(
     label: 'Inventory',
     semanticLabel: 'Open Inventory',
@@ -53,6 +58,9 @@ enum ShellDestination {
       this != ShellDestination.bonusRecipes || mode != CraftMode.processing;
 
   bool get isTemporarilyHidden =>
+      this == ShellDestination.treasure &&
+          !(const bool.fromEnvironment('BSL_IMPERIAL_PREVIEW', defaultValue: true) &&
+              const bool.fromEnvironment('BSL_MARKET_EXCHANGE_TRIAL', defaultValue: true)) ||
       this == ShellDestination.about && !AppIdentity.showAboutDestination;
 
   bool isVisibleFor(CraftMode mode, {required bool showAdvanced}) =>

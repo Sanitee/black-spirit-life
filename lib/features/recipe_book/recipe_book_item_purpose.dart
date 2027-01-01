@@ -648,13 +648,21 @@ _exactPurposes = <String, RecipeBookItemPurpose>{
   'jin dawn crystal - life exp': _removedDawnLifeExpPurpose,
   'bon dawn crystal - life exp': _removedDawnLifeExpPurpose,
   'won dawn crystal - life exp': _removedDawnLifeExpPurpose,
+  'distorted black stone of origin': const RecipeBookItemPurpose(
+    kind: 'Enhancement material',
+    description: "Complete Emma Bartali's Journal and talk to Cliff for two.",
+    uses: <String>[
+      'Guarantees enhancement of Slumbering Origin gear from Distorted to Silent.',
+      'Heating consumes one for 1,000 Cron Stones.',
+    ],
+  ),
   'cron stone': const RecipeBookItemPurpose(
     kind: 'Enhancement protection material',
     description:
         'A consumable that protects eligible gear from destruction or an enhancement-level drop.',
     uses: <String>[
       'Used during eligible gear enhancement and Courser Awakening.',
-      'Also obtained by Heating supported hammers, Ancient Black Stones, and bound Slumbering Origin gear.',
+      'Also obtained by Heating a Distorted Black Stone of Origin, supported hammers, Ancient Black Stones, and bound Slumbering Origin gear.',
     ],
   ),
   'crystal extraction tool': const RecipeBookItemPurpose(

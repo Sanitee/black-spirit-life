@@ -60,6 +60,71 @@ class FishyStuffSourceLink {
 /// The terminal readiness state of the accepted standalone Fish page.
 enum FishCompanionPageStatus { starting, ready, failed }
 
+/// The retained Fishing document accepts only known tabs or a catalog ID.
+sealed class FishDestination {}
+
+enum FishPage implements FishDestination {
+  map,
+  capture,
+  journal,
+  stats,
+  calendar,
+}
+
+final class FishLookup implements FishDestination {
+  const FishLookup(this.itemId);
+  final int itemId;
+}
+
+const _atelier = bool.fromEnvironment('BSL_ATELIER_TRIAL', defaultValue: true);
+
+@visibleForTesting
+String fishNavigationScript(FishDestination destination, Uri expected) {
+  final action = switch (destination) {
+    final FishPage page =>
+      'return navigateFromAtelier(${jsonEncode(page.name)});',
+    FishLookup(:final itemId) => _fishLookupScript(itemId),
+  };
+  return """
+(() => {
+  if (window.top !== window || location.origin !== ${jsonEncode(expected.origin)} ||
+      location.pathname !== ${jsonEncode(expected.path)} ||
+      typeof navigateFromAtelier !== 'function') return false;
+  $action
+})()
+""";
+}
+
+// Use the document's own suggestion handler so repeated searches refocus the
+// same fish. The regular page switch skips its edit guard on an active map.
+String _fishLookupScript(int itemId) =>
+    """
+  if (typeof selectMapFishSuggestion !== 'function' ||
+      typeof state === 'undefined') return false;
+  const fish = state.fishById.get($itemId);
+  if (!fish || fish.isFish === false || !navigateFromAtelier("map")) return false;
+  if (state.pendingMapLocation || state.timePicker.target ||
+      [...document.querySelectorAll('[role="dialog"], .cp-edit, .game-pin-slots')]
+          .some(el => el.getClientRects().length)) {
+    showToast("Finish the open selection or edit before finding a fish.");
+    return false;
+  }
+  const methods = fish.methods || [];
+  if (!methods.includes(state.method.map)) {
+    const method = methods.includes("harpoon") ? "harpoon" : "rod";
+    if (method !== state.method.map) {
+      document.querySelector('[data-method-switch="map"] [data-method="' + method + '"]')?.click();
+    }
+  }
+  if (!mapFishGradeMatches(fish)) {
+    state.mapGrades.add(itemGradeClass(fish.grade));
+    syncMapGradeButtons();
+  }
+  state.mapFishSuggestions = [fish];
+  selectMapFishSuggestion(0);
+  return true;
+""";
+
 /// Test seam for completing the page-readiness handoff without a native
 /// WebView2 instance.
 typedef FishCompanionPageReadinessOverride =
@@ -165,6 +230,7 @@ String fishAppearanceScript(Map<String, String>? appearance) =>
   if (!colors) { delete root.dataset.bslAppearance; return; }
   for (const [key, value] of Object.entries(colors)) root.style.setProperty(key, value);
   root.dataset.bslAppearance = colors['color-scheme'];
+  root.toggleAttribute('data-atelier', ${const bool.fromEnvironment('BSL_ATELIER_TRIAL', defaultValue: true)});
 })()
 """;
 
@@ -176,6 +242,7 @@ class FishCompanionView extends StatefulWidget {
     this.loadingArtwork,
     this.onPageStatusChanged,
     this.pageReadinessOverride,
+    this.page,
     super.key,
   });
 
@@ -184,6 +251,7 @@ class FishCompanionView extends StatefulWidget {
   final Widget? loadingArtwork;
   final ValueChanged<FishCompanionPageStatus>? onPageStatusChanged;
   final FishCompanionPageReadinessOverride? pageReadinessOverride;
+  final ValueNotifier<FishDestination?>? page;
 
   @override
   State<FishCompanionView> createState() => _FishCompanionViewState();
@@ -200,10 +268,48 @@ class _FishCompanionViewState extends State<FishCompanionView>
   Object? _error;
   FishCompanionPageStatus _pageStatus = FishCompanionPageStatus.starting;
   int _initializationGeneration = 0;
+  Uri? _document;
+
+  void _openRequestedPage() {
+    final request = widget.page;
+    final destination = request?.value;
+    final controller = _controller;
+    final document = _document;
+    if (!_atelier ||
+        !mounted ||
+        _suspended ||
+        _pageStatus != FishCompanionPageStatus.ready ||
+        request == null ||
+        destination == null ||
+        controller == null ||
+        document == null) {
+      return;
+    }
+    // Taking the request before dispatch makes repeated jumps work even when
+    // the user changed tabs inside the retained document between selections.
+    request.value = null;
+    unawaited(_openPage(controller, document, destination));
+  }
+
+  Future<void> _openPage(
+    WebviewController controller,
+    Uri document,
+    FishDestination page,
+  ) async {
+    if (!mounted || !identical(controller, _controller)) return;
+    try {
+      await controller.executeScript(fishNavigationScript(page, document));
+    } on PlatformException {
+      // The active document may have closed while dispatch was in flight.
+    } on StateError {
+      // A replacement surface must not replay a stale navigation.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    if (_atelier) widget.page?.addListener(_openRequestedPage);
     widget.runtimeHost.attachSurface(this);
     if (_isFlutterTest) {
       unawaited(_initializeTestPageStatus());
@@ -215,6 +321,13 @@ class _FishCompanionViewState extends State<FishCompanionView>
   @override
   void didUpdateWidget(covariant FishCompanionView oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (_atelier && oldWidget.page != widget.page) {
+      oldWidget.page?.removeListener(_openRequestedPage);
+      widget.page?.addListener(_openRequestedPage);
+      if (identical(oldWidget.runtimeHost, widget.runtimeHost)) {
+        _openRequestedPage();
+      }
+    }
     if (identical(oldWidget.runtimeHost, widget.runtimeHost)) {
       final controller = _controller;
       if (controller != null &&
@@ -343,6 +456,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
       setState(() {
         _initializingController = null;
         _controller = controller;
+        _document = runtime.uri;
         _error = null;
       });
       final pageStatus = await _waitForPageTerminalStatus(
@@ -527,6 +641,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
       _pageStatus = status;
     }
     widget.onPageStatusChanged?.call(status);
+    if (status == FishCompanionPageStatus.ready) _openRequestedPage();
   }
 
   Future<void> _retry() async {
@@ -565,6 +680,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
     };
     _initializingController = null;
     _controller = null;
+    _document = null;
     if (updateState && mounted) {
       setState(() {
         _error = null;
@@ -588,6 +704,7 @@ class _FishCompanionViewState extends State<FishCompanionView>
 
   @override
   void dispose() {
+    if (_atelier) widget.page?.removeListener(_openRequestedPage);
     widget.runtimeHost.detachSurface(this);
     unawaited(_releaseWebViewSurface(updateState: false));
     super.dispose();

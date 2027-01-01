@@ -12,6 +12,8 @@ import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dar
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart'
+    show studioTrial;
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
@@ -91,7 +93,13 @@ void main() {
             matching: find.byType(Scrollable),
           );
           final position = tester.state<ScrollableState>(scrollable).position;
-          expect(position.maxScrollExtent, greaterThan(0));
+          // With identical conversions grouped, the tall Beta view fits the
+          // complete list. Smaller views must still scroll to the last target.
+          if (studioTrial && view.size.height == 940) {
+            expect(position.maxScrollExtent, 0);
+          } else {
+            expect(position.maxScrollExtent, greaterThan(0));
+          }
           position.jumpTo(position.maxScrollExtent);
           await tester.pumpAndSettle();
           expect(

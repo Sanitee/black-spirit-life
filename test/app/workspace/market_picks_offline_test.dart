@@ -11,6 +11,7 @@ import 'package:bdo_craft_planner_flutter/data/opportunities/opportunity_market_
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/features/market/market_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../../support/application_test_harness.dart';
 import '../../support/native_preview_fonts.dart';
+
+// Check the labels on the desktop controls themselves. QuietIconButton and
+// TooltipVisibility intentionally suppress the stock Flutter Tooltip.
+Finder control(Pattern label) => find.byWidgetPredicate((w) {
+  final text = w is PopupMenuButton
+      ? w.tooltip
+      : w is QuietIconButton
+      ? w.tooltip
+      : null;
+  return text != null &&
+      (label is RegExp ? label.hasMatch(text) : label == text);
+});
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -144,10 +157,10 @@ void main() {
 
           expect(currentScene(), 'assets/scenes/market-smoke-rest.webp');
           final readsBeforeSwitch = feed.calls;
-          await tester.tap(find.byTooltip('Loading animation'));
+          await tester.tap(control('Loading animation'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
-          await tester.tap(find.byTooltip('Preview Blossom chase'));
+          await tester.tap(control('Preview Blossom chase'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
           final previewAsset =
@@ -160,18 +173,22 @@ void main() {
                       )
                       .image
                   as AssetImage;
-          expect(previewAsset.assetName, 'assets/scenes/market-courier.webp');
+          // The harness requests reduced motion, including in previews.
+          expect(
+            previewAsset.assetName,
+            'assets/scenes/market-courier-rest.webp',
+          );
           expect(
             app.documentSnapshot.marketLoadingSpirit,
             MarketLoadingSpirit.smoke,
           );
           expect(feed.calls, readsBeforeSwitch);
-          await tester.tap(find.byTooltip('Close preview'));
+          await tester.tap(control('Close preview'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
           expect(find.byType(Dialog), findsNothing);
           expect(currentScene(), 'assets/scenes/market-smoke-rest.webp');
-          await tester.tap(find.byTooltip('Loading animation'));
+          await tester.tap(control('Loading animation'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
           expect(
@@ -222,28 +239,27 @@ void main() {
         }
         for (
           var i = 0;
-          i < 1000 &&
-              find.byTooltip(RegExp(r'^Refresh picks')).evaluate().isEmpty;
+          i < 1000 && control(RegExp(r'^Refresh picks')).evaluate().isEmpty;
           i++
         ) {
           await frame();
         }
         expect(
-          find.byTooltip(RegExp(r'^Refresh picks')),
+          control(RegExp(r'^Refresh picks')),
           findsOneWidget,
           reason:
               'Observer saw ${transport.bookCount} book requests. Screen: ${tester.widgetList<Text>(find.byType(Text)).map((w) => w.data).whereType<String>().take(24).join(' / ')}',
         );
         expect(
           withSnapshot
-              ? find.byTooltip(RegExp('GitHub prices ·'))
+              ? control(RegExp('GitHub prices ·'))
               : finishedItemOnly
               ? find.text('Market unavailable. Try refreshing in a moment.')
               : find.textContaining('Shared prices unavailable'),
           findsOneWidget,
         );
         if (withSnapshot) {
-          final refresh = find.byTooltip(RegExp(r'^Refresh picks'));
+          final refresh = control(RegExp(r'^Refresh picks'));
           final milk = find.byKey(const PageStorageKey('pick-sell-Milk'));
           final beer = find.byKey(const PageStorageKey('pick-sell-Beer'));
           Future<void> waitForPlan() async {
@@ -339,7 +355,7 @@ void main() {
           expect(beer, findsNothing);
           expect((feed.calls, transport.calls), reads);
           final idleReads = (feed.calls, transport.bookCount);
-          await tester.tap(find.byTooltip('Loading animation'));
+          await tester.tap(control('Loading animation'));
           await tester.pumpAndSettle();
           expect(
             find.descendant(
@@ -348,19 +364,19 @@ void main() {
             ),
             findsOneWidget,
           );
-          await tester.tap(find.byTooltip('Preview Smoke Spirit'));
+          await tester.tap(control('Preview Smoke Spirit'));
           await tester.pump();
           await tester.pump(const Duration(milliseconds: 350));
           expect(
             find.descendant(
               of: find.byType(Dialog),
               matching: find.byKey(
-                const ValueKey('assets/scenes/market-smoke.webp'),
+                const ValueKey('assets/scenes/market-smoke-rest.webp'),
               ),
             ),
             findsOneWidget,
           );
-          await tester.tap(find.byTooltip('Close preview'));
+          await tester.tap(control('Close preview'));
           await tester.pumpAndSettle();
           expect(
             app.documentSnapshot.marketLoadingSpirit,
@@ -437,8 +453,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(chosenSource?.materialName, 'Sugar');
           expect(chosenSource?.source, PlannerMapLookupSource.npcVendors);
-          await tester.ensureVisible(find.byTooltip('Close details'));
-          await tester.tap(find.byTooltip('Close details'));
+          await tester.ensureVisible(control('Close details'));
+          await tester.tap(control('Close details'));
           await tester.pump();
         }
         expect(transport.bookCount, before);
@@ -472,19 +488,19 @@ void main() {
         await tester.tap(find.byKey(ValueKey('market-region:$other')));
         for (var i = 0; i < 1000; i++) {
           await frame();
-          if (find.byTooltip(RegExp(r'^Refresh picks')).evaluate().isNotEmpty) {
+          if (control(RegExp(r'^Refresh picks')).evaluate().isNotEmpty) {
             break;
           }
         }
-        expect(find.byTooltip(RegExp(r'^Refresh picks')), findsOneWidget);
+        expect(control(RegExp(r'^Refresh picks')), findsOneWidget);
         final regionalReads = transport.calls;
         await tester.tap(find.byKey(ValueKey('market-region:$region')));
         for (var i = 0; i < 12; i++) {
           await frame();
         }
         expect(transport.calls, regionalReads);
-        expect(find.byTooltip(RegExp(r'^Refresh picks')), findsOneWidget);
-        await tester.tap(find.byTooltip(RegExp(r'^Refresh picks')));
+        expect(control(RegExp(r'^Refresh picks')), findsOneWidget);
+        await tester.tap(control(RegExp(r'^Refresh picks')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Check live market'));
         for (var i = 0; i < 1000 && transport.calls == regionalReads; i++) {
@@ -493,13 +509,12 @@ void main() {
         expect(transport.calls, greaterThan(regionalReads));
         for (
           var i = 0;
-          i < 1000 &&
-              find.byTooltip(RegExp(r'^Refresh picks')).evaluate().isEmpty;
+          i < 1000 && control(RegExp(r'^Refresh picks')).evaluate().isEmpty;
           i++
         ) {
           await frame();
         }
-        expect(find.byTooltip(RegExp(r'^Refresh picks')), findsOneWidget);
+        expect(control(RegExp(r'^Refresh picks')), findsOneWidget);
         final beforeHour = transport.calls, previousReads = feed.calls;
         now = now.add(const Duration(hours: 1, seconds: 1));
         await tester.pump(const Duration(hours: 1, seconds: 1));

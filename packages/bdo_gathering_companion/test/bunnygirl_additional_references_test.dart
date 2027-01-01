@@ -125,7 +125,22 @@ void main() {
         expect(spot.mapPrecision, 'landmark');
         expect(
           spot.materials.map((row) => row['itemId']),
-          marble ? [4016, 767359] : [4017, 4415, 767359],
+          marble
+              ? [4016, 767359]
+              : [
+                  4017,
+                  4415,
+                  767359,
+                  4006,
+                  4001,
+                  4003,
+                  4008,
+                  4009,
+                  4078,
+                  4081,
+                  4801,
+                  721057,
+                ],
         );
         final expectedArtwork = id == 'edania-marble-bunnygirl-guide'
             ? 'assets/icons/items/4016.webp'

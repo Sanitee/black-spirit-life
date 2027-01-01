@@ -30,6 +30,18 @@ final class PlannerCompletedProjection {
       return _names;
     }
 
+    // Bought intermediates are shopping rows. Rebuilding the normal recipe
+    // tree here would misclassify them as already crafted.
+    if (controller.marketBatches.isNotEmpty) {
+      _controller = controller;
+      _source = null;
+      _recipes = recipes;
+      _plan = plan;
+      _fullPlan = controller.completedPlan;
+      return _names = plan.steps.isEmpty
+          ? List.unmodifiable(_fullPlan!.steps.map((step) => step.name))
+          : const [];
+    }
     final before = _source;
     final sameChain =
         identical(controller, _controller) &&

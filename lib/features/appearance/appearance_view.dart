@@ -14,12 +14,17 @@ import '../../domain/models/craft_mode.dart';
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../shared/overlays/anchored_popover.dart';
+import '../../visual/components/studio_finish.dart' show studioTrial;
 import '../../visual/illuminated_ledger/ledger_ornament_painters.dart';
 import '../../visual/visual.dart';
+import '../planner/planner_content_fit.dart';
+import '../planner/planner_content_viewport.dart';
 import '../planner/planner_contracts.dart';
 import '../planner/planner_view.dart';
 import '../shell/shell_models.dart';
 import '../shell/workspace_shell.dart';
+import 'planner_size_title_action.dart';
+import 'theme_reveal.dart';
 
 class AppearanceView extends StatefulWidget {
   const AppearanceView({
@@ -70,6 +75,9 @@ class _AppearanceViewState extends State<AppearanceView> {
   );
 
   final ScrollController _leftScroll = ScrollController();
+  final _settings = GlobalKey();
+  final _cards = <String, GlobalKey>{};
+  final _captions = <String, GlobalKey>{};
 
   ModeFeatureController get _mode =>
       widget.modeController ?? widget.controller.active;
@@ -77,6 +85,7 @@ class _AppearanceViewState extends State<AppearanceView> {
   @override
   void initState() {
     super.initState();
+    _leftScroll.addListener(() => ThemeReveal.cancel(context));
   }
 
   @override
@@ -96,8 +105,33 @@ class _AppearanceViewState extends State<AppearanceView> {
   }
 
   void _selectShared(String id) {
+    final startMotion = !MediaQuery.disableAnimationsOf(context);
+    final current = _mode.contentState.value.appearance;
+    if (studioTrial && current.background != id && startMotion) {
+      final previous = context.visualTheme.isStandard
+          ? StandardSpec.defaultBackgroundId
+          : current.background;
+      ThemeReveal.begin(
+        context,
+        themeId: id,
+        card: _cards[id],
+        captions: [
+          _settings,
+          _captions.putIfAbsent(previous, GlobalKey.new),
+          _captions.putIfAbsent(id, GlobalKey.new),
+          for (final entry in _captions.entries)
+            if (entry.key != id && entry.key != previous) entry.value,
+        ],
+        accent: RetainedThemeRegistry.resolve(backgroundId: id).palette.primaryBright,
+        speed: current.tabTransitionSpeed,
+      );
+    }
     widget.controller.updateDocument(
-      (document) => AppearanceActions.selectSharedBackground(document, id),
+      (document) => AppearanceActions.selectSharedBackground(
+        document,
+        id,
+        startMotion: startMotion,
+      ),
       immediate: true,
     );
   }
@@ -108,21 +142,79 @@ class _AppearanceViewState extends State<AppearanceView> {
     builder: (context, state, _) {
       final appearance = state.appearance;
 
-      return Semantics(
+      Widget body([Size? viewport]) => Semantics(
         container: true,
         label: 'Appearance settings',
         child: _columnScroll(
           key: const ValueKey<String>('appearance-scroll'),
           controller: _leftScroll,
           children: <Widget>[
-            _appearanceHeader(appearance),
+            if (viewport != null) ...[
+              Align(
+                alignment: Alignment.centerLeft,
+                child: KeyedSubtree(key: _settings, child: _displaySettings(appearance, viewport)),
+              ),
+              const SizedBox(height: 16),
+              const SectionHeader(
+                key: ValueKey<String>('appearance-themes-title'),
+                title: 'Themes',
+                prioritizeTitle: true,
+              ),
+            ] else
+              _appearanceHeader(appearance),
             const SizedBox(height: 14),
             _themeChoices(appearance),
           ],
         ),
       );
+      if (!studioTrial) return body();
+      return LayoutBuilder(
+        builder: (_, constraints) => body(constraints.biggest),
+      );
     },
   );
+
+  Widget _displaySettings(AppearanceSettings appearance, Size viewport) {
+    final theme = context.visualTheme;
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    return AppSurface(
+      role: AppSurfaceRole.panel,
+      key: const ValueKey('appearance-display-panel'),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      semanticLabel: 'Display settings',
+      child: Wrap(
+        spacing: 22,
+        runSpacing: 14,
+        children: [
+          SizedBox(
+            width: 198 * (1 + (scale - 1) * .65),
+            child: ListenableBuilder(
+              listenable: _mode.plan,
+              builder: (_, _) => PlannerSizeControl(
+                controller: widget.controller,
+                maximum: plannerContentMaximumScale(
+                  size: viewport,
+                  denseLayout: theme.usesDenseSplitLayout,
+                  textScale: MediaQuery.textScalerOf(context).scale(14) / 14,
+                  queueBreakpoints: plannerQueueFitBreakpoints(
+                    context,
+                    _mode,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          KeyedSubtree(
+            key: const ValueKey<String>('appearance-motion-controls'),
+            child: _transitionChoices(appearance),
+          ),
+          if (!MediaQuery.disableAnimationsOf(context) &&
+              (theme.isSakuraNightGarden || theme.isWater))
+            PlannerMotionControls(widget.controller, inline: true),
+        ],
+      ),
+    );
+  }
 
   Widget _appearanceHeader(AppearanceSettings appearance) => LayoutBuilder(
     builder: (context, constraints) {
@@ -222,6 +314,9 @@ class _AppearanceViewState extends State<AppearanceView> {
   }
 
   Widget _themeChoices(AppearanceSettings appearance) {
+    // Sample previews suppress motion themselves. Read the actual preference
+    // here, above their local MediaQuery.
+    final reduced = MediaQuery.disableAnimationsOf(context);
     final ledgerSelected =
         appearance.background == IlluminatedLedgerSpec.backgroundId;
     final sakuraSelected =
@@ -229,27 +324,31 @@ class _AppearanceViewState extends State<AppearanceView> {
     final choices = <Widget>[
       _themePreviewCard(
         id: 'A02:${SakuraNightGardenSpec.backgroundId}',
+        backgroundId: SakuraNightGardenSpec.backgroundId,
         title: 'Sakura Night Garden',
         selected: sakuraSelected,
-        option: ValueListenableBuilder(
-          valueListenable: widget.controller.sakuraMotion,
-          builder: (context, motion, _) {
-            final enabled = sakuraSelected && motion.animated && !motion.paused;
-            return _animatedOption(
-              theme: SakuraNightGardenSpec.theme,
-              enabled: enabled,
-              onPressed: () {
-                if (!enabled) {
-                  _selectShared(SakuraNightGardenSpec.backgroundId);
-                  return;
-                }
-                widget.controller.setSakuraMotion(
-                  motion.copyWith(animated: false),
-                );
-              },
-            );
-          },
-        ),
+        option: reduced
+            ? null
+            : ValueListenableBuilder(
+                valueListenable: widget.controller.sakuraMotion,
+                builder: (context, motion, _) {
+                  final enabled =
+                      sakuraSelected && motion.animated && !motion.paused;
+                  return _animatedOption(
+                    theme: SakuraNightGardenSpec.theme,
+                    enabled: enabled,
+                    onPressed: () {
+                      if (!enabled) {
+                        _selectShared(SakuraNightGardenSpec.backgroundId);
+                        return;
+                      }
+                      widget.controller.setSakuraMotion(
+                        motion.copyWith(animated: false),
+                      );
+                    },
+                  );
+                },
+              ),
         onPressed: () => _selectShared(SakuraNightGardenSpec.backgroundId),
         selectedBorder: SakuraNightGardenSpec.paleBlossom,
         restingBorder: SakuraNightGardenSpec.rosewood.withAlpha(190),
@@ -262,6 +361,7 @@ class _AppearanceViewState extends State<AppearanceView> {
       ),
       _themePreviewCard(
         id: 'A02',
+        backgroundId: IlluminatedLedgerSpec.backgroundId,
         title: 'Illuminated Ledger',
         selected: ledgerSelected,
         onPressed: () => _selectShared(IlluminatedLedgerSpec.backgroundId),
@@ -276,6 +376,7 @@ class _AppearanceViewState extends State<AppearanceView> {
       ),
       _themePreviewCard(
         id: 'A02:standard',
+        backgroundId: StandardSpec.defaultBackgroundId,
         title: 'Classic Atelier',
         selected: RetainedThemeRegistry.resolve(
           backgroundId: appearance.background,
@@ -293,31 +394,35 @@ class _AppearanceViewState extends State<AppearanceView> {
       for (final theme in WaterThemes.all)
         _themePreviewCard(
           id: 'A02:${theme.id}',
+          backgroundId: theme.id,
           title: theme.displayName,
           selected: appearance.background == theme.id,
-          option: ValueListenableBuilder(
-            valueListenable: widget.controller.waterMotion,
-            builder: (context, settings, _) {
-              final motion = settings.forTheme(theme.id);
-              final enabled = appearance.background == theme.id &&
-                  motion.animated &&
-                  !motion.paused;
-              return _animatedOption(
-                theme: theme,
-                enabled: enabled,
-                onPressed: () {
-                  if (!enabled) {
-                    _selectShared(theme.id);
-                    return;
-                  }
-                  widget.controller.setWaterMotion(
-                    theme.id,
-                    motion.copyWith(animated: false),
-                  );
-                },
-              );
-            },
-          ),
+          option: reduced
+              ? null
+              : ValueListenableBuilder(
+                  valueListenable: widget.controller.waterMotion,
+                  builder: (context, settings, _) {
+                    final motion = settings.forTheme(theme.id);
+                    final enabled =
+                        appearance.background == theme.id &&
+                        motion.animated &&
+                        !motion.paused;
+                    return _animatedOption(
+                      theme: theme,
+                      enabled: enabled,
+                      onPressed: () {
+                        if (!enabled) {
+                          _selectShared(theme.id);
+                          return;
+                        }
+                        widget.controller.setWaterMotion(
+                          theme.id,
+                          motion.copyWith(animated: false),
+                        );
+                      },
+                    );
+                  },
+                ),
           onPressed: () => _selectShared(theme.id),
           selectedBorder: theme.palette.primaryBright,
           restingBorder: theme.palette.trim,
@@ -332,9 +437,13 @@ class _AppearanceViewState extends State<AppearanceView> {
     return LayoutBuilder(
       builder: (context, constraints) {
         const gap = 14.0;
-        final columns = constraints.maxWidth >= 1080
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final available = studioTrial
+            ? constraints.maxWidth / math.max(1.0, scale / 1.25)
+            : constraints.maxWidth;
+        final columns = available >= 1080
             ? 3
-            : constraints.maxWidth >= _themeGridBreakpoint
+            : available >= _themeGridBreakpoint
             ? 2
             : 1;
         final width = (constraints.maxWidth - gap * (columns - 1)) / columns;
@@ -352,6 +461,7 @@ class _AppearanceViewState extends State<AppearanceView> {
 
   Widget _themePreviewCard({
     Widget? option,
+    required String backgroundId,
     required String id,
     required String title,
     required bool selected,
@@ -359,76 +469,148 @@ class _AppearanceViewState extends State<AppearanceView> {
     required Widget child,
     required Color selectedBorder,
     required Color restingBorder,
-  }) => Semantics(
-    button: true,
-    selected: selected,
-    label: '$id Select $title',
-    child: Material(
-      color: Colors.transparent,
-      child: InkWell(
-        key: ValueKey<String>(id),
-        onTap: onPressed,
-        borderRadius: BorderRadius.circular(3),
-        child: Ink(
-          child: AspectRatio(
-            aspectRatio: 75 / 47,
-            child: Stack(
-              fit: StackFit.expand,
-              children: <Widget>[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: MediaQuery(
-                    data: MediaQuery.of(
-                      context,
-                    ).copyWith(textScaler: TextScaler.noScaling),
-                    child: IgnorePointer(child: child),
-                  ),
+  }) {
+    final theme = context.visualTheme;
+    final preview = ClipRRect(
+      key: studioTrial ? _cards.putIfAbsent(backgroundId, GlobalKey.new) : null,
+      borderRadius: BorderRadius.circular(2),
+      child: MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: TextScaler.noScaling),
+        child: studioTrial
+            ? AbsorbPointer(child: child)
+            : IgnorePointer(child: child),
+      ),
+    );
+    if (studioTrial) {
+      final palette = theme.palette;
+      final frame = RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(9),
+        side: BorderSide(
+          color: selected ? palette.primaryBright : palette.trim.withAlpha(160),
+          width: selected ? 2 : 1,
+        ),
+      );
+      return Semantics(
+        button: true,
+        selected: selected,
+        label: 'Select $title',
+        child: Material(
+          shape: frame,
+          color: selected
+              ? Color.alphaBlend(
+                  palette.primary.withAlpha(30),
+                  palette.surfaceRaised,
+                )
+              : palette.surfaceRaised.withAlpha(224),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onPressed,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AspectRatio(
+                  key: ValueKey<String>(id),
+                  aspectRatio: 75 / 47,
+                  child: preview,
                 ),
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
-                      border: Border.all(
-                        color: selected ? selectedBorder : restingBorder,
-                        width: selected ? 3 : 1,
-                      ),
-                    ),
+                Container(
+                  key: _captions.putIfAbsent(backgroundId, GlobalKey.new),
+                  constraints: const BoxConstraints(minHeight: 48),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
                   ),
-                ),
-                if (option != null)
-                  Positioned(right: 10, bottom: 10, child: option),
-                if (selected)
-                  Positioned(
-                    top: 9,
-                    right: 9,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: selectedBorder,
-                        shape: BoxShape.circle,
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: Colors.black.withAlpha(120),
-                            blurRadius: 8,
+                  child: Row(
+                    children: [
+                      if (selected) ...[
+                        AppVectorGlyph('check', size: 16, color: palette.text),
+                        const SizedBox(width: 8),
+                      ],
+                      Expanded(
+                        child: ExcludeSemantics(
+                          child: Text(
+                            title,
+                            style: theme.typography.body.copyWith(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: palette.text,
+                            ),
                           ),
-                        ],
-                      ),
-                      child: const Padding(
-                        padding: EdgeInsets.all(5),
-                        child: AppVectorGlyph(
-                          'check',
-                          size: 14,
-                          color: Color(0xfffff4d8),
                         ),
                       ),
-                    ),
+                      if (option != null) ...[const SizedBox(width: 8), option],
+                    ],
                   ),
+                ),
               ],
             ),
           ),
         ),
+      );
+    }
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '$id Select $title',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey<String>(id),
+          onTap: onPressed,
+          borderRadius: BorderRadius.circular(3),
+          child: Ink(
+            child: AspectRatio(
+              aspectRatio: 75 / 47,
+              child: Stack(
+                fit: StackFit.expand,
+                children: <Widget>[
+                  preview,
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(
+                          color: selected ? selectedBorder : restingBorder,
+                          width: selected ? 3 : 1,
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (option != null)
+                    Positioned(right: 10, bottom: 10, child: option),
+                  if (selected)
+                    Positioned(
+                      top: 9,
+                      right: 9,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: selectedBorder,
+                          shape: BoxShape.circle,
+                          boxShadow: <BoxShadow>[
+                            BoxShadow(
+                              color: Colors.black.withAlpha(120),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: const Padding(
+                          padding: EdgeInsets.all(5),
+                          child: AppVectorGlyph(
+                            'check',
+                            size: 14,
+                            color: Color(0xfffff4d8),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 
   Widget _liveThemePreview({
     required Key previewKey,
@@ -436,6 +618,21 @@ class _AppearanceViewState extends State<AppearanceView> {
     required String backgroundId,
     required double accentHue,
   }) {
+    final active = studioTrial && context.visualTheme.id == spec.id;
+    // Keep cards comparable while the selected card follows the real Planner's
+    // zoom breakpoints. A fixed preview could stop at 105% on a wide desktop.
+    final width = studioTrial
+        ? math.max(
+            _themePreviewViewport.width,
+            MediaQuery.sizeOf(context).width,
+          )
+        : _themePreviewViewport.width;
+    final viewport =
+        _themePreviewViewport * (width / _themePreviewViewport.width);
+    final planner = PlannerView(
+      controller: _mode,
+      externalActions: _themePreviewActions,
+    );
     final workspace = WorkspaceShell(
       mode: _mode.mode,
       destination: ShellDestination.planner,
@@ -444,10 +641,18 @@ class _AppearanceViewState extends State<AppearanceView> {
       showAdvancedDestinations: false,
       transition: ShellContentTransition.off,
       reduceMotion: true,
-      child: PlannerView(
-        controller: _mode,
-        externalActions: _themePreviewActions,
-      ),
+      child: active
+          ? MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(size: viewport, disableAnimations: true),
+              child: PlannerContentViewport(
+                scale: widget.controller.plannerContentScale,
+                controller: _mode,
+                child: planner,
+              ),
+            )
+          : planner,
     );
     final backdrop = Stack(
       fit: StackFit.expand,
@@ -509,7 +714,7 @@ class _AppearanceViewState extends State<AppearanceView> {
       ],
     );
     final media = MediaQuery.of(context).copyWith(
-      size: _themePreviewViewport,
+      size: viewport,
       textScaler: TextScaler.noScaling,
       disableAnimations: true,
     );
@@ -525,7 +730,7 @@ class _AppearanceViewState extends State<AppearanceView> {
                 fit: BoxFit.contain,
                 alignment: Alignment.topLeft,
                 child: SizedBox.fromSize(
-                  size: _themePreviewViewport,
+                  size: viewport,
                   child: MediaQuery(
                     data: media,
                     child: ThemeSpecScope(
@@ -2075,13 +2280,42 @@ class _AppearanceViewState extends State<AppearanceView> {
   Widget _transitionChoices(AppearanceSettings appearance) {
     final selected = !appearance.tabFade ? 'off' : appearance.tabTransition;
     final spec = context.visualTheme;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      return Semantics(
+        liveRegion: true,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.motion_photos_off_outlined,
+              size: 20,
+              color: spec.palette.primaryBright,
+            ),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                'Reduced motion is on',
+                style: spec.typography.body.copyWith(
+                  color: spec.palette.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
     final baseFontSize = spec.typography.body.fontSize ?? 14;
     final textScale =
         MediaQuery.textScalerOf(context).scale(baseFontSize) / baseFontSize;
     final widthScale = textScale.clamp(1.0, 1.55).toDouble();
     final fieldHeight = textScale > 1.25 ? 52.0 : 40.0;
     final labelStyle = spec.typography.label.copyWith(
-      color: spec.palette.textMuted,
+      color: studioTrial ? spec.palette.text : spec.palette.textMuted,
+      shadows: studioTrial && spec.brightness == Brightness.dark
+          ? [Shadow(color: spec.palette.canvasDeep, blurRadius: 5)]
+          : null,
       fontSize: 12,
       fontWeight: FontWeight.w700,
     );

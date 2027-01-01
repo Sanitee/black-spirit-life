@@ -159,11 +159,8 @@ void main() {
             requestedScale == 1 ? equals(1) : greaterThan(1),
           );
 
-          final weightButton = find.byWidgetPredicate(
-            (widget) =>
-                widget is AppButton &&
-                widget.semanticLabel ==
-                    'AFK Weight for Clear Liquid Reagent, closed',
+          final weightButton = find.byKey(
+            const ValueKey('planner-afk-load:alchemy:Clear Liquid Reagent'),
           );
           expect(weightButton.hitTestable(), findsOneWidget);
           await tester.tap(weightButton);

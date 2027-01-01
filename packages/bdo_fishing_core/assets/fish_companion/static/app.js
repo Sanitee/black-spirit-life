@@ -32,6 +32,7 @@ const state = {
   captureTimeMode: "duration",
   timePicker: { target: "", stage: "hour", hour: 0, minute: 0, pendingDate: null },
   editingSessionId: "",
+  captureInProgress: false,
   editingProfileDetached: false,
   captureLocation: null,
   captureLastValidLocation: null,
@@ -837,10 +838,16 @@ function renderProfileViews() {
   if (!els.profileModal.classList.contains("is-hidden")) renderProfileList();
 }
 
-async function loadFishingProfiles() {
+async function loadFishingProfiles({ preserveHaul = false } = {}) {
   const result = await request("/api/profiles");
   state.fishingProfiles = Array.isArray(result?.profiles) ? result.profiles : [];
   state.activeProfileId = String(result?.activeProfileId || "");
+  if (preserveHaul) {
+    // Statistics only needs the reference profiles. Applying one here would
+    // replace a custom rod, mastery or detached historical edit in Add haul.
+    updateProfileButton();
+    return state.fishingProfiles;
+  }
   const profile = activeProfile();
   state.captureProfileId = profile?.id || "";
   if (profile) applyProfileToCapture(profile, false);
@@ -1342,7 +1349,28 @@ function populateOptions() {
   renderCaptureLocationResolution();
 }
 
+// The launcher can only select an existing page in this retained document.
+// Leave modal edits and pending map selections exactly where they are.
+function navigateFromAtelier(page) {
+  if (!document.documentElement.hasAttribute("data-atelier") ||
+      !["map", "capture", "journal", "stats", "calendar"].includes(page)) return false;
+  const tab = $(".nav-button[data-page=\"" + page + "\"]");
+  if (!tab || !document.getElementById("page-" + page)) return false;
+  if (tab.classList.contains("is-active")) return true;
+  if (state.timePicker.target || state.pendingMapLocation ||
+      $$('[role="dialog"], .cp-edit, .game-pin-slots').some(el => el.getClientRects().length)) {
+    showToast("Finish the open selection or edit before switching Fishing pages.");
+    return false;
+  }
+  if (page === "capture" && !state.captureInProgress &&
+      !state.editingSessionId && !state.review && !state.files.length) beginNewHaul();
+  else navigate(page);
+  tab.focus({ preventScroll: true });
+  return true;
+}
+
 function navigate(page) {
+  if (page === "capture") state.captureInProgress = true;
   if (page !== "capture" && state.timePicker.target) closeTimePicker(false, false);
   window.BslGamePins?.close();
   dismissSalePicker();
@@ -1366,7 +1394,12 @@ function navigate(page) {
     });
   }
   if (page === "journal") loadJournal().catch(error => showToast(error.message, true));
-  if (page === "stats") Promise.all([loadSessions(), loadFishingProfiles()]).then(() => { refreshProfileOptions(); refreshEquipmentOptions(); renderStats(); }).catch(error => showToast(error.message, true));
+  if (page === "stats") {
+    const preserveHaul = document.documentElement.hasAttribute("data-atelier");
+    Promise.all([loadSessions(), loadFishingProfiles({ preserveHaul })])
+      .then(() => { refreshProfileOptions(); refreshEquipmentOptions(); renderStats(); })
+      .catch(error => showToast(error.message, true));
+  }
   if (page === "calendar") {
     renderSalesCalendar();
     loadSessions().then(renderSalesCalendar).catch(error => showToast(error.message, true));
@@ -1864,6 +1897,7 @@ function beginNewHaul() {
 }
 
 function cancelHaulEditing() {
+  state.captureInProgress = false;
   state.editingSessionId = "";
   state.editingProfileDetached = false;
   state.pendingMapLocation = null;
@@ -1993,7 +2027,54 @@ function bindNavigation() {
   $$('[data-go]').forEach(button => button.addEventListener("click", () => button.dataset.go === "capture" ? beginNewHaul() : navigate(button.dataset.go)));
 }
 
+let journalRestore = null;
+let journalRevealId = null;
+let journalObserver = null;
+function journalSetFilters(next) {
+  Object.assign(state.journalFilters, next);
+  els.journalDateFrom.value = next.from;
+  els.journalDateTo.value = next.to;
+  els.journalStatus.value = next.status;
+  $$("[data-journal-mode]").forEach(button => {
+    const active = button.dataset.journalMode === next.mode;
+    button.classList.toggle("is-active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+function journalResetRestore() {
+  journalRestore = null;
+  journalRevealId = null;
+  $("#journalRestore").classList.add("is-hidden");
+}
+function revealSavedHaul(session) {
+  if (!session) return;
+  journalRevealId = String(session.id);
+  if (matchesJournalFilters(session)) return;
+  const previous = {...state.journalFilters};
+  const next = {...previous};
+  const sale = sessionSale(session);
+  const status = journalSaleStatus(session);
+  if (next.mode === "sales" && status !== "sold") next.mode = "catches";
+  if (next.mode === "catches" && next.status !== status) next.status = "all";
+  const stamp = next.mode === "sales" ? sale?.soldAt : session.caughtAt || session.caught_at || session.createdAt || session.created_at;
+  const time = new Date(stamp).getTime();
+  if (next.from && (!Number.isFinite(time) || time < new Date(next.from + "T00:00:00").getTime())) next.from = "";
+  if (next.to && (!Number.isFinite(time) || time > new Date(next.to + "T23:59:59.999").getTime())) next.to = "";
+  journalRestore ??= previous;
+  journalSetFilters(next);
+  $("#journalRestore").classList.remove("is-hidden");
+}
 function bindJournal() {
+  $("#journalRestore").addEventListener("click", () => {
+    if (!journalRestore) return;
+    journalSetFilters(journalRestore);
+    journalResetRestore();
+    renderJournal();
+    $(".journal-view-switch .is-active").focus();
+  });
+  const bar = $(".journal-filter-bar");
+  bar.addEventListener("change", journalResetRestore, true);
+  bar.addEventListener("click", event => { if (event.target.closest("button")) journalResetRestore(); }, true);
   $$('[data-journal-mode]').forEach(button => button.addEventListener("click", () => {
     state.journalFilters.mode = button.dataset.journalMode === "sales" ? "sales" : "catches";
     $$('[data-journal-mode]').forEach(other => {
@@ -2015,10 +2096,8 @@ function bindJournal() {
   els.journalClearFilters.addEventListener("click", () => {
     state.journalFilters.from = "";
     state.journalFilters.to = "";
-    state.journalFilters.status = "all";
     els.journalDateFrom.value = "";
     els.journalDateTo.value = "";
-    els.journalStatus.value = "all";
     renderJournal();
   });
   els.saleClose.addEventListener("click", closeSalePlanner);
@@ -4663,6 +4742,11 @@ function onCaptureLocationKeydown(event) {
 function restoreLastValidCaptureLocation() {
   closeCaptureLocationSuggestions();
   if (state.pendingMapLocation) return;
+  // Opening the desktop launcher moves focus out of the webview. A delayed
+  // blur must not replace a partially typed location while the user is away.
+  if (document.documentElement.hasAttribute("data-atelier") &&
+      (!document.hasFocus() || !$("#page-capture").classList.contains("is-active") ||
+       document.activeElement === els.haulSpot)) return;
   const value = els.haulSpot.value.trim();
   if (!value) {
     state.captureLocation = null;
@@ -4954,11 +5038,13 @@ async function saveHaul() {
     const savedIndex = state.sessions.findIndex(session => String(session.id) === String(savedSession.id));
     if (savedIndex >= 0) state.sessions[savedIndex] = savedSession;
     else state.sessions.unshift(savedSession);
+    state.captureInProgress = false;
     state.editingSessionId = "";
     state.editingProfileDetached = false;
     clearCaptureReview();
     updateHaulEditPresentation();
     showToast(wasEditing ? "Haul updated." : "Haul saved to your private journal.");
+    revealSavedHaul(savedSession);
     navigate("journal");
   } catch (error) {
     showToast(error.message, true);
@@ -6418,6 +6504,7 @@ async function saveRecordedSale(kind) {
     await loadSessions();
     planner.saving = false;
     closeSalePlanner();
+    if ($("#page-journal").classList.contains("is-active")) revealSavedHaul(state.sessions.find(row => String(row.id) === String(session.id)));
     renderJournal();
     refreshSalesCalendarAfterSale(session.id);
     showToast(kind === "actual" ? "Actual sale recorded." : "Estimated sale recorded.");
@@ -6456,17 +6543,26 @@ function journalDateMatches(value) {
   return (from == null || timestamp >= from) && (to == null || timestamp <= to);
 }
 
+function journalSaleStatus(session) {
+  const sale = sessionSale(session);
+  if (isLegacyAggregateSession(session)) return null;
+  if (!sale) return "unsold";
+  if (sale.details?.kind === "estimated") return "estimated";
+  const amount = finiteNumberOrNull(sale.finalAmount);
+  return sale.soldAt && Number.isFinite(+new Date(sale.soldAt)) && amount != null && amount >= 0 ? "sold" : null;
+}
+
+function matchesJournalFilters(session) {
+  const {mode, status} = state.journalFilters;
+  if (mode === "sales") {
+    return journalSaleStatus(session) === "sold" && journalDateMatches(sessionSale(session).soldAt);
+  }
+  if (status !== "all" && status !== journalSaleStatus(session)) return false;
+  return journalDateMatches(session.caughtAt || session.caught_at || session.createdAt || session.created_at);
+}
+
 function filteredJournalSessions() {
-  const salesMode = state.journalFilters.mode === "sales";
-  return state.sessions.filter(session => {
-    const sale = sessionSale(session);
-    if (salesMode && !sale) return false;
-    if (!salesMode && state.journalFilters.status !== "all" && isLegacyAggregateSession(session)) return false;
-    if (!salesMode && state.journalFilters.status === "sold" && !sale) return false;
-    if (!salesMode && state.journalFilters.status === "unsold" && sale) return false;
-    const date = salesMode ? sale?.soldAt : session.caughtAt || session.caught_at || session.createdAt || session.created_at;
-    return journalDateMatches(date);
-  });
+  return state.sessions.filter(matchesJournalFilters);
 }
 
 function journalSilver(value, description = `${number(value)} silver`, tag = "strong") {
@@ -6502,10 +6598,9 @@ function calendarWeekTitle(start, end) {
 function calendarSaleEntries() {
   return state.sessions.flatMap(session => {
     const sale = sessionSale(session);
-    if (!sale?.soldAt || sale.details?.kind === "estimated" || isLegacyAggregateSession(session)) return [];
+    if (journalSaleStatus(session) !== "sold") return [];
     const date = new Date(sale.soldAt);
     const amount = finiteNumberOrNull(sale.finalAmount);
-    if (!Number.isFinite(+date) || amount == null || amount < 0) return [];
     return [{session, sale, date, key:localDateTimeParts(date).date, amount}];
   }).sort((a,b) => b.date - a.date);
 }
@@ -6730,6 +6825,8 @@ function bindSalesCalendar() {
 }
 
 function renderJournal() {
+  journalObserver?.disconnect();
+  journalObserver = null;
   const sessions = filteredJournalSessions();
   const totalFish = sessions.reduce((sum,session) => sum + sessionTotal(session),0);
   const legacyAggregateCount = sessions.filter(isLegacyAggregateSession).length;
@@ -6741,7 +6838,7 @@ function renderJournal() {
     ? `<small class="journal-legacy-value-summary">Excludes ${number(legacyAggregateCount)} aggregate-only ${legacyAggregateCount === 1 ? "import" : "imports"}</small>`
     : "";
   const allSales = sessions.map(sessionSale).filter(Boolean);
-  const sales = allSales.filter(sale => sale.details?.kind !== "estimated");
+  const sales = sessions.filter(row => journalSaleStatus(row) === "sold").map(sessionSale);
   const estimates = allSales.filter(sale => sale.details?.kind === "estimated");
   const recordedValue = sales.reduce((sum, sale) => sum + Number(sale.finalAmount || 0), 0);
   const estimateSummary = estimates.length
@@ -6766,53 +6863,87 @@ function renderJournal() {
     const bDate = state.journalFilters.mode === "sales" ? sessionSale(b)?.soldAt : b.caughtAt || b.caught_at || b.createdAt || b.created_at;
     return new Date(bDate) - new Date(aDate);
   });
-  els.journalList.innerHTML = sorted.map(session => {
-    const catches = sessionCatches(session).sort((a,b) => b.count - a.count);
-    const legacyAggregate = isLegacyAggregateSession(session);
-    const total = sessionTotal(session);
-    const duration = Number((session.durationMinutes ?? session.duration_minutes) || 0);
-    const zoneName = String(session.zoneName || session.zone_name || "Fishing table");
-    const locationName = String(session.locationName || session.location_name || zoneName);
-    const tool = setupToolMeta(session.equipment, session.method);
-    const equipmentName = session.equipment || (session.method === "harpoon" ? "Harpoon" : "Fishing rod");
-    const rawValue = fishValueSummary(catches);
-    const sale = legacyAggregate ? null : sessionSale(session);
-    const receivedSilver = legacyReceivedSilver(session);
-    const rawNotes = String(session.notes ?? "");
-    const notes = rawNotes.trim() ? rawNotes : "";
-    const profileName = String(session.profileName || session.profile_name || session.setupName || session.setup_name || "").trim();
-    const setup = [
-      legacyAggregate && profileName ? profileName : null,
-      session.mastery != null && session.mastery !== "" && Number.isFinite(Number(session.mastery)) ? `${number(session.mastery)} mastery` : null,
-      duration ? formatDuration(duration) : null,
-      legacyAggregate ? "Imported v0.1.7 · read-only" : null,
-    ].filter(Boolean);
-    const fishDetails = legacyAggregate
-      ? `<span class="journal-legacy-explainer"><strong>Aggregate retained count</strong><small>Fish species were not stored in v0.1.7.</small></span>`
-      : catches.map(item => `<span class="fish-peek-item grade-frame ${itemGradeClass(item.grade)}" aria-description="${escapeHtml(item.name)} &middot; ${number(item.count)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.count)}</b></span>`).join("");
-    const values = legacyAggregate
-      ? `<div class="journal-value is-tank is-empty"><span>Base fish value</span><strong aria-label="Not recorded">&mdash;</strong><small class="journal-value-note">Species were not stored</small></div><div class="journal-value is-sale${receivedSilver == null ? " is-empty" : ""}"><span>Legacy received</span>${receivedSilver == null ? `<strong aria-label="Not recorded">&mdash;</strong>` : journalSilver(receivedSilver)}</div>`
-      : `<div class="journal-value is-tank"><span>Base fish value</span>${rawValue.total == null ? `<strong aria-label="${escapeHtml(fishValueDescription(rawValue))}">${silverOrUnknown(rawValue.total)}</strong>` : journalSilver(rawValue.total, fishValueDescription(rawValue))}${rawValue.total == null ? `<small class="journal-value-note">${fishValueDescription(rawValue)}</small>` : ""}</div><div class="journal-value is-sale${sale ? "" : " is-empty"}"><span>${sale?.details?.kind === "estimated" ? "Estimated sale" : "Recorded sale"}</span>${sale ? journalSilver(sale.finalAmount) : `<strong aria-label="No recorded sale">&mdash;</strong>`}</div>`;
-    const actions = legacyAggregate
-      ? `<span class="journal-legacy-lock" aria-description="This v0.1.7 entry contains aggregate totals, not editable fish species or a recalculable sale."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v12H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm3 4a2 2 0 0 0-1 3.73V20h2v-2.27A2 2 0 0 0 12 14Z"/></svg><span>Read-only import</span></span>`
-      : `<button type="button" class="journal-sale-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4V5Zm1 5h14l-1 9H6l-1-9Zm5 2v5h4v-5h-4Z"/></svg><span>${sale ? "Sale details" : "Where to sell?"}</span></button><button type="button" class="journal-edit-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.7 3.3 5 5L8.9 20.1 3 21l.9-5.9L15.7 3.3Zm0 2.8L5.8 16l-.3 2.5L8 18.2l9.9-9.9-2.2-2.2Z"/></svg><span>Edit</span></button>`;
-    return `<article class="journal-row${legacyAggregate ? " is-legacy-aggregate" : ""}" data-id="${escapeHtml(session.id)}">
-      <div class="journal-entry-info">
-        <div class="journal-entry-heading"><span class="journal-method-icon grade-frame ${tool.gradeClass}" aria-description="${escapeHtml(equipmentName)}"><img src="/icon/${tool.icon}.webp" alt=""></span><div><strong>${escapeHtml(locationName)}</strong><small>${escapeHtml(formatDate(session.caughtAt || session.caught_at || session.createdAt || session.created_at))}</small></div></div>
-        <div class="journal-setup">${setup.map(value => `<span>${escapeHtml(value)}</span>`).join("")}</div>
-        ${notes ? `<p class="journal-session-note"><strong>Note</strong><span>${escapeHtml(notes)}</span></p>` : ""}
-      </div>
-      <div class="fish-peek${legacyAggregate ? " is-legacy" : ""}"><span class="fish-peek-count"><strong>${number(total)}</strong><small>fish</small></span><div class="fish-peek-icons">${fishDetails}</div></div>
-      <div class="journal-values">${values}</div>
-      <div class="journal-actions${legacyAggregate ? " is-legacy" : ""}"><button type="button" class="journal-map-button">${locationSuggestionIcon()}<span>Location</span></button>${actions}<button type="button" class="delete-session" aria-label="Delete haul"><svg viewBox="0 0 24 24"><path d="M8 4V2h8v2h5v2H3V4h5Zm-3 4h14l-1 14H6L5 8Zm4 3v8h2v-8H9Zm4 0v8h2v-8h-2Z"/></svg></button></div>
-    </article>`;
-  }).join("");
-  $$(".journal-row", els.journalList).forEach(row => {
-    $(".journal-map-button", row).addEventListener("click", () => showJournalSessionOnMap(row.dataset.id));
-    $(".journal-sale-button", row)?.addEventListener("click", () => openSalePlanner(row.dataset.id));
-    $(".journal-edit-button", row)?.addEventListener("click", () => editSession(row.dataset.id));
-    $(".delete-session", row).addEventListener("click", () => deleteSession(row.dataset.id));
-  });
+  // Totals use every match. Attach rows just ahead of scrolling, including
+  // a newly saved entry even when it belongs deep in the history.
+  els.journalList.replaceChildren();
+  const batchSize = 12;
+  const reveal = journalRevealId == null ? -1 : sorted.findIndex(row => String(row.id) === journalRevealId);
+  let end = 0;
+  function paint(count) {
+    const start = end;
+    end = Math.min(start + count, sorted.length);
+    const template = document.createElement("template");
+    template.innerHTML = sorted.slice(start, end).map(journalRowHtml).join("");
+    $$(".journal-row", template.content).forEach(bindJournalRow);
+    els.journalList.append(template.content);
+    if (end === sorted.length) return;
+    const observer = new IntersectionObserver(entries => {
+      if (journalObserver !== observer || !entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      journalObserver = null;
+      paint(batchSize);
+    }, { rootMargin: "800px" });
+    journalObserver = observer;
+    observer.observe(els.journalList.lastElementChild);
+  }
+  paint(typeof IntersectionObserver === "function" ? Math.max(reveal + 1, batchSize) : sorted.length);
+}
+
+function journalRowHtml(session) {
+  const catches = sessionCatches(session).sort((a,b) => b.count - a.count);
+  const legacyAggregate = isLegacyAggregateSession(session);
+  const total = sessionTotal(session);
+  const duration = Number((session.durationMinutes ?? session.duration_minutes) || 0);
+  const zoneName = String(session.zoneName || session.zone_name || "Fishing table");
+  const locationName = String(session.locationName || session.location_name || zoneName);
+  const tool = setupToolMeta(session.equipment, session.method);
+  const equipmentName = session.equipment || (session.method === "harpoon" ? "Harpoon" : "Fishing rod");
+  const rawValue = fishValueSummary(catches);
+  const sale = legacyAggregate ? null : sessionSale(session);
+  const sold = state.journalFilters.mode === "sales" && sale?.soldAt;
+  const receivedSilver = legacyReceivedSilver(session);
+  const rawNotes = String(session.notes ?? "");
+  const notes = rawNotes.trim() ? rawNotes : "";
+  const profileName = String(session.profileName || session.profile_name || session.setupName || session.setup_name || "").trim();
+  const setup = [
+    legacyAggregate && profileName ? profileName : null,
+    session.mastery != null && session.mastery !== "" && Number.isFinite(Number(session.mastery)) ? `${number(session.mastery)} mastery` : null,
+    duration ? formatDuration(duration) : null,
+    legacyAggregate ? "Imported v0.1.7 · read-only" : null,
+  ].filter(Boolean);
+  const fishDetails = legacyAggregate
+    ? `<span class="journal-legacy-explainer"><strong>Aggregate retained count</strong><small>Fish species were not stored in v0.1.7.</small></span>`
+    : catches.map(item => `<span class="fish-peek-item grade-frame ${itemGradeClass(item.grade)}" aria-description="${escapeHtml(item.name)} &middot; ${number(item.count)}"><img src="/icon/${item.itemId}.webp" alt=""><b>${number(item.count)}</b></span>`).join("");
+  const values = legacyAggregate
+    ? `<div class="journal-value is-tank is-empty"><span>Base fish value</span><strong aria-label="Not recorded">&mdash;</strong><small class="journal-value-note">Species were not stored</small></div><div class="journal-value is-sale${receivedSilver == null ? " is-empty" : ""}"><span>Legacy received</span>${receivedSilver == null ? `<strong aria-label="Not recorded">&mdash;</strong>` : journalSilver(receivedSilver)}</div>`
+    : `<div class="journal-value is-tank"><span>Base fish value</span>${rawValue.total == null ? `<strong aria-label="${escapeHtml(fishValueDescription(rawValue))}">${silverOrUnknown(rawValue.total)}</strong>` : journalSilver(rawValue.total, fishValueDescription(rawValue))}${rawValue.total == null ? `<small class="journal-value-note">${fishValueDescription(rawValue)}</small>` : ""}</div><div class="journal-value is-sale${sale ? "" : " is-empty"}"><span>${sale?.details?.kind === "estimated" ? "Estimated sale" : "Recorded sale"}</span>${sale ? journalSilver(sale.finalAmount) : `<strong aria-label="No recorded sale">&mdash;</strong>`}</div>`;
+  const actions = legacyAggregate
+    ? `<span class="journal-legacy-lock" aria-description="This v0.1.7 entry contains aggregate totals, not editable fish species or a recalculable sale."><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V8a5 5 0 0 1 10 0v2h2v12H5V10h2Zm2 0h6V8a3 3 0 0 0-6 0v2Zm3 4a2 2 0 0 0-1 3.73V20h2v-2.27A2 2 0 0 0 12 14Z"/></svg><span>Read-only import</span></span>`
+    : `<button type="button" class="journal-sale-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v3H4V5Zm1 5h14l-1 9H6l-1-9Zm5 2v5h4v-5h-4Z"/></svg><span>${sale ? "Sale details" : "Where to sell?"}</span></button><button type="button" class="journal-edit-button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15.7 3.3 5 5L8.9 20.1 3 21l.9-5.9L15.7 3.3Zm0 2.8L5.8 16l-.3 2.5L8 18.2l9.9-9.9-2.2-2.2Z"/></svg><span>Edit</span></button>`;
+  return `<article class="journal-row${legacyAggregate ? " is-legacy-aggregate" : ""}" data-id="${escapeHtml(session.id)}">
+    <div class="journal-entry-info">
+      <div class="journal-entry-heading"><span class="journal-method-icon grade-frame ${tool.gradeClass}" aria-description="${escapeHtml(equipmentName)}"><img src="/icon/${tool.icon}.webp" alt=""></span><div><strong>${escapeHtml(locationName)}</strong><small>${sold ? "Sold · " : ""}${escapeHtml(formatDate(sold || session.caughtAt || session.caught_at || session.createdAt || session.created_at))}</small></div></div>
+      <div class="journal-setup">${setup.map(value => `<span>${escapeHtml(value)}</span>`).join("")}</div>
+      ${notes ? `<p class="journal-session-note"><strong>Note</strong><span>${escapeHtml(notes)}</span></p>` : ""}
+    </div>
+    <div class="fish-peek${legacyAggregate ? " is-legacy" : ""}"><span class="fish-peek-count"><strong>${number(total)}</strong><small>fish</small></span><div class="fish-peek-icons">${fishDetails}</div></div>
+    <div class="journal-values">${values}</div>
+    <div class="journal-actions${legacyAggregate ? " is-legacy" : ""}"><button type="button" class="journal-map-button">${locationSuggestionIcon()}<span>Location</span></button>${actions}<button type="button" class="delete-session" aria-label="Delete haul"><svg viewBox="0 0 24 24"><path d="M8 4V2h8v2h5v2H3V4h5Zm-3 4h14l-1 14H6L5 8Zm4 3v8h2v-8H9Zm4 0v8h2v-8h-2Z"/></svg></button></div>
+  </article>`;
+}
+
+function bindJournalRow(row) {
+  if (row.dataset.id === journalRevealId) {
+    journalRevealId = null;
+    row.classList.add("just-saved");
+    requestAnimationFrame(() => {
+      if (row.isConnected) row.scrollIntoView({block:"nearest",behavior:"instant"});
+    });
+  }
+  $(".journal-map-button", row).addEventListener("click", () => showJournalSessionOnMap(row.dataset.id));
+  $(".journal-sale-button", row)?.addEventListener("click", () => openSalePlanner(row.dataset.id));
+  $(".journal-edit-button", row)?.addEventListener("click", () => editSession(row.dataset.id));
+  $(".delete-session", row).addEventListener("click", () => deleteSession(row.dataset.id));
 }
 
 function showJournalSessionOnMap(id) {

@@ -2,7 +2,6 @@ import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/planner/planner_models.dart';
 import '../../visual/visual.dart';
@@ -130,7 +129,7 @@ class PlannerIngredientRowLayout extends StatelessWidget {
       builder: (context, constraints) {
         var stackTotal = false;
         var maxTotalWidth = double.infinity;
-        if (plannerLayout) {
+        if (plannerLayout || editTotal != null) {
           final scaler = MediaQuery.textScalerOf(context);
           final painter = TextPainter(
             text: TextSpan(text: total.data, style: total.style),
@@ -358,6 +357,7 @@ class PlannerNeedQuantities extends StatelessWidget {
     required this.leading,
     required this.identity,
     required this.actions,
+    required this.onFill,
     this.marketDetails,
     this.marketPrices,
     super.key,
@@ -370,6 +370,7 @@ class PlannerNeedQuantities extends StatelessWidget {
   final Widget leading;
   final Widget identity;
   final Widget actions;
+  final VoidCallback onFill;
   final Widget? marketDetails;
   final Widget? marketPrices;
 
@@ -378,6 +379,26 @@ class PlannerNeedQuantities extends StatelessWidget {
         .dependOnInheritedWidgetOfExactType<_NeedBadgeWidths>();
     final details =
         'Needed ${formatQuantity(need)} · In inventory ${formatQuantity(have)} · Missing ${formatQuantity(missing)}';
+    final fillBadge = AppTooltip(
+      message: '$details · Fill amount',
+      child: Semantics(
+        button: true,
+        label: details,
+        hint: 'Fill amount',
+        onTap: onFill,
+        excludeSemantics: true,
+        child: InkWell(
+          key: ValueKey('fill-draft:$stableId'),
+          onTap: onFill,
+          borderRadius: BorderRadius.circular(4),
+          child: MissingCountBadge(
+            missing: missing,
+            emphasized: PlannerQuantityLayout.of(context),
+            textKey: ValueKey('planner-need-quantity:$stableId:Missing'),
+          ),
+        ),
+      ),
+    );
     final item = Column(
       key: ValueKey('planner-need-info:$stableId'),
       mainAxisSize: MainAxisSize.min,
@@ -386,26 +407,7 @@ class PlannerNeedQuantities extends StatelessWidget {
         identity,
         const SizedBox(height: 8),
         if (PlannerQuantityLayout.of(context))
-          AppTooltip(
-            message: details,
-            child: Semantics(
-              label: details,
-              excludeSemantics: true,
-              child: Text(
-                'Missing ${formatCompactQuantity(missing)}',
-                key: ValueKey('planner-need-quantity:$stableId:Missing'),
-                style: context.visualTheme.typography.body.copyWith(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: Color.lerp(
-                    context.visualTheme.palette.primary,
-                    context.visualTheme.palette.text,
-                    .45,
-                  ),
-                ),
-              ),
-            ),
-          )
+          fillBadge
         else
           Wrap(
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -435,10 +437,7 @@ class PlannerNeedQuantities extends StatelessWidget {
                   ),
                 ),
               ),
-              MissingCountBadge(
-                key: ValueKey('planner-need-quantity:$stableId:Missing'),
-                missing: missing,
-              ),
+              fillBadge,
             ],
           ),
       ],

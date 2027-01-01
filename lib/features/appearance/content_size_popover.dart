@@ -55,45 +55,21 @@ class _ContentSizePopoverState extends State<ContentSizePopover> {
     }
   }
 
-  void _finishPointerChange() {
-    // A quick tap can resolve the slider's gesture after raw pointer-up.
-    // Commit after that dispatch so the new preview, not the old value, saves.
-    scheduleMicrotask(() {
-      if (mounted) widget.onChangeEnd();
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final maximum = widget.maximum.clamp(1.0, 1.25);
     final effective = widget.value.clamp(1.0, maximum);
     final percentage = (effective * 100).round();
-    final maximumPercentage = maximum * 100;
     final enabled = maximum > 1;
-    final slider = Listener(
-      onPointerUp: (_) => _finishPointerChange(),
-      onPointerCancel: (_) => _finishPointerChange(),
-      child: Focus(
-        canRequestFocus: false,
-        skipTraversal: true,
-        includeSemantics: false,
-        onKeyEvent: (_, event) {
-          if (event is KeyUpEvent) widget.onChangeEnd();
-          return KeyEventResult.ignored;
-        },
-        child: AppSlider(
-          key: widget.keys.slider,
-          value: effective * 100,
-          min: 100,
-          max: maximumPercentage,
-          divisions: enabled ? (maximumPercentage - 100).round() : null,
-          label: '$percentage%',
-          semanticLabel: widget.label,
-          autofocus: enabled,
-          onChanged: enabled ? (value) => widget.onChanged(value / 100) : null,
-        ),
-      ),
+    final slider = ContentSizeSlider(
+      sliderKey: widget.keys.slider,
+      label: widget.label,
+      value: effective,
+      maximum: maximum,
+      autofocus: enabled,
+      onChanged: widget.onChanged,
+      onChangeEnd: widget.onChangeEnd,
     );
     // The anchored host owns outside dismissal and overlay coordination.
     // Shrink-wrap here so an otherwise small popup never fills its height cap.
@@ -195,6 +171,85 @@ class _ContentSizePopoverState extends State<ContentSizePopover> {
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Share the existing keyboard, pointer and accessibility behavior between
+/// the title-bar popovers and the Planner size control in Appearance.
+class ContentSizeSlider extends StatefulWidget {
+  const ContentSizeSlider({
+    required this.sliderKey,
+    required this.label,
+    required this.value,
+    required this.maximum,
+    required this.onChanged,
+    required this.onChangeEnd,
+    this.autofocus = false,
+    super.key,
+  });
+
+  final Key sliderKey;
+  final String label;
+  final double value;
+  final double maximum;
+  final ValueChanged<double> onChanged;
+  final VoidCallback onChangeEnd;
+  final bool autofocus;
+
+  @override
+  State<ContentSizeSlider> createState() => _ContentSizeSliderState();
+}
+
+class _ContentSizeSliderState extends State<ContentSizeSlider> {
+  bool _pointerActive = false;
+
+  void _preview(double percent) {
+    widget.onChanged(percent / 100);
+    // Assistive technology can adjust a slider without a release event.
+    if (!_pointerActive &&
+        HardwareKeyboard.instance.logicalKeysPressed.isEmpty) {
+      widget.onChangeEnd();
+    }
+  }
+
+  void _finishPointerChange() {
+    // A quick tap can resolve the slider's gesture after raw pointer-up.
+    scheduleMicrotask(() {
+      _pointerActive = false;
+      if (mounted) widget.onChangeEnd();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxPercent = widget.maximum * 100;
+    final percent = widget.value.clamp(1.0, widget.maximum) * 100;
+    final enabled = maxPercent > 100;
+    return Listener(
+      onPointerDown: (_) => _pointerActive = true,
+      onPointerUp: (_) => _finishPointerChange(),
+      onPointerCancel: (_) => _finishPointerChange(),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        includeSemantics: false,
+        onKeyEvent: (_, event) {
+          if (event is KeyUpEvent) widget.onChangeEnd();
+          return KeyEventResult.ignored;
+        },
+        child: AppSlider(
+          key: widget.sliderKey,
+          value: percent,
+          min: 100,
+          max: maxPercent,
+          divisions: enabled ? (maxPercent - 100).round() : null,
+          label: '${percent.round()}%',
+          semanticLabel: widget.label,
+          autofocus: widget.autofocus,
+          onChanged: enabled ? _preview : null,
         ),
       ),
     );

@@ -4,6 +4,7 @@ import '../../app/state/planner_application_controller.dart';
 import '../../visual/visual.dart';
 import 'planner_command_geometry.dart';
 import 'planner_contracts.dart';
+import 'planner_estimate_comparison.dart';
 import 'planner_keys.dart';
 import 'planner_light_controls.dart';
 import 'planner_quantity_layout.dart';
@@ -49,6 +50,30 @@ class PlannerView extends StatelessWidget {
                       : denseLayout
                       ? 44
                       : 33,
+                  child: controller.marketBatches.isEmpty
+                      ? PlannerEstimateComparison(controller: controller)
+                      : Align(
+                          alignment: Alignment.centerLeft,
+                          child: AppTextAction(
+                            key: const ValueKey('planner-clear-split'),
+                            semanticLabel: 'Return to saved recipe choices',
+                            tooltip: 'Return to saved recipe choices',
+                            onPressed: () =>
+                                controller.setMarketBatches(const []),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    'Market Picks  ·  ${controller.marketBatches.length} batches',
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                const Icon(Icons.close, size: 16),
+                              ],
+                            ),
+                          ),
+                        ),
                 ),
                 Expanded(
                   child: PlannerPlanColumns(
@@ -136,9 +161,15 @@ class _PlannerCommandBand extends StatelessWidget {
         ),
       ),
     );
+    final amountWidth = plannerAmountFieldWidth(
+      context,
+      state.want,
+      minimum: (denseLayout ? 78 : 86) * (textScale > 1.25 ? textScale : 1),
+    );
+    final extraAmountWidth = amountWidth - (denseLayout ? 78 : 86);
     final amount = PlannerNumberField(
       value: state.want,
-      width: (denseLayout ? 78 : 86) * (textScale > 1.25 ? textScale : 1),
+      width: amountWidth,
       semanticLabel: 'Requested amount',
       actionKey: PlannerActionKeys.p02,
       minimumHeight: denseLayout ? null : plannerStandardCommandControlHeight,
@@ -188,7 +219,7 @@ class _PlannerCommandBand extends StatelessWidget {
                   ? constraints.maxWidth
                   : 360,
             );
-            final rightMinimum = 190 + pairWidth;
+            final rightMinimum = 190 + pairWidth + extraAmountWidth;
             if (denseLayout &&
                 constraints.maxWidth >= 820 &&
                 constraints.maxWidth >= targetWidth + 186 + 24 + rightMinimum &&
@@ -255,28 +286,28 @@ class _PlannerCommandBand extends StatelessWidget {
                         child: Stack(
                           clipBehavior: Clip.none,
                           children: <Widget>[
-                            const Positioned(
+                            Positioned(
                               left: 0,
                               top: 0,
-                              width: 78,
-                              child: _CommandLabel('Amount'),
+                              width: amountWidth,
+                              child: const _CommandLabel('Amount'),
                             ),
                             Positioned(
                               left: 0,
                               top: 18,
-                              width: 86,
+                              width: amountWidth + 8,
                               height: 54,
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: SizedBox(
-                                  width: 78,
+                                  width: amountWidth,
                                   height: 38,
                                   child: amount,
                                 ),
                               ),
                             ),
                             Positioned(
-                              left: 98,
+                              left: amountWidth + 20,
                               top: 18,
                               width: 68,
                               height: 54,
@@ -298,7 +329,8 @@ class _PlannerCommandBand extends StatelessWidget {
               );
             }
             if (!denseLayout &&
-                constraints.maxWidth >= 786 + extraTargetWidth + pairWidth &&
+                constraints.maxWidth >=
+                    786 + extraTargetWidth + extraAmountWidth + pairWidth &&
                 textScale <= 1.25) {
               return SizedBox(
                 // Labels and the compact controls consume the whole band. The
@@ -349,12 +381,12 @@ class _PlannerCommandBand extends StatelessWidget {
                     Positioned(
                       left: 608 + extraTargetWidth,
                       top: 23,
-                      width: 86,
+                      width: amountWidth,
                       height: plannerStandardCommandControlHeight,
                       child: amount,
                     ),
                     Positioned(
-                      left: 706 + extraTargetWidth,
+                      left: 706 + extraTargetWidth + extraAmountWidth,
                       top: 23,
                       width: 48,
                       height: plannerStandardCommandControlHeight,
@@ -365,7 +397,8 @@ class _PlannerCommandBand extends StatelessWidget {
                 ),
               );
             }
-            if (constraints.maxWidth >= 1100 + extraTargetWidth &&
+            if (constraints.maxWidth >=
+                    1100 + extraTargetWidth + extraAmountWidth &&
                 textScale <= 1.5) {
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
@@ -418,11 +451,7 @@ class _PlannerCommandBand extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 8),
-                if (constraints.maxWidth >=
-                    pairWidth +
-                        (denseLayout ? 78 : 86) *
-                            (textScale > 1.25 ? textScale : 1) +
-                        90)
+                if (constraints.maxWidth >= pairWidth + amountWidth + 90)
                   Row(
                     children: <Widget>[
                       _LabeledControl(label: 'Amount', child: amount),
@@ -440,7 +469,9 @@ class _PlannerCommandBand extends StatelessWidget {
                 else ...[
                   Row(
                     children: [
-                      _LabeledControl(label: 'Amount', child: amount),
+                      Flexible(
+                        child: _LabeledControl(label: 'Amount', child: amount),
+                      ),
                       const SizedBox(width: 7),
                       rebuild,
                     ],

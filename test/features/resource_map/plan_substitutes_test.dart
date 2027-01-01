@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:bdo_craft_planner_flutter/app/planning/planner_assembly.dart';
 import 'package:bdo_craft_planner_flutter/data/catalog/bundled_catalog_parser.dart';
+import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
+import 'package:bdo_craft_planner_flutter/data/catalog/resource_map_vendor_prices.dart';
 import 'package:bdo_craft_planner_flutter/domain/catalog/temporarily_archived_items.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
@@ -41,7 +43,10 @@ void main() {
     );
     modes[mode.key] = assembled;
   }
-  final rules = assembly.plannerRules(bundle.supportingData);
+  final rules = assembly.plannerRules(
+    bundle.supportingData,
+    npcPurchasePrices: CatalogRepository.cached(bundle).npcPurchasePrices,
+  );
   final catalog = RecipeWorkerCatalog.fromModes(modes, rules);
   final recipes = catalog.recipes;
   final map = BdoResourceMapDataset.fromJson(
@@ -52,6 +57,69 @@ void main() {
     ),
   );
   final resources = RecipeWorkerResources(map);
+  final shopPrices = <String, double>{};
+  for (final listing in map.vendorListings) {
+    if (map.vendorNpcsById[listing.vendorId]!.role == 'Crow Coin Exchange' ||
+        listing.priceSilver <= 0) {
+      continue;
+    }
+    final id = listing.itemId.toString();
+    if ((shopPrices[id] ?? double.infinity) > listing.priceSilver) {
+      shopPrices[id] = listing.priceSilver.toDouble();
+    }
+  }
+  final shops = {
+    ...shopPrices.keys,
+    for (final e in rules.vendorInfo.entries)
+      if (e.value.price > 0) ?rules.marketIds[e.key],
+    for (final r in recipes.values)
+      if (r.npcPrice > 0) ?r.marketId,
+  };
+  final overlap = {
+    for (final r in map.resources)
+      if (shops.contains(r.gameItemId.toString()) &&
+          map.workerNodesForResource(r.id).isNotEmpty)
+        r.id: r.name,
+  };
+
+  test('every shop and worker overlap is covered, including alternate names', () {
+    expect(resourceMapVendorPrices, shopPrices);
+    final sites = <String>{};
+    for (final entry in overlap.entries) {
+      sites.addAll(map.workerNodesForResource(entry.key).map((n) => n.id));
+      expect(
+        catalog.sourceFor(entry.value).npcPrice,
+        greaterThan(0),
+        reason: entry.value,
+      );
+    }
+    expect(
+      overlap.values,
+      containsAll([
+        'Arrow Mushroom',
+        'Persimmon',
+        'Strawberry',
+        'Sunrise Herb',
+      ]),
+    );
+    expect(catalog.sourceFor('Fortune Mushroom').npcPrice, 900);
+    expect(catalog.sourceFor('Big Dwarf Mushroom').npcPrice, 0);
+    expect(catalog.sourceFor('Void Sea Crystal').npcPrice, 0);
+    expect(catalog.sourceFor('Birch Plank').npcPrice, 0);
+    final all = RecipeWorkerCatalog({
+      'Every shop item': workerRecipe('Every shop item', {
+        for (final name in overlap.values) name: 1,
+      }),
+    }, rules);
+    final route = all.workerRoutes('Every shop item', resources).single;
+    expect(route, hasLength(overlap.length));
+    expect(route.every((l) => l.vendor), isTrue);
+    expect(resources.demands(route), isEmpty);
+    // ignore: avoid_print
+    print(
+      'Checked ${overlap.length} shop items at ${sites.length} sites: ${overlap.values.join(', ')}',
+    );
+  });
 
   test(
     'every assembled formula uses its recorded doses, and every plan expands automatically',
@@ -104,6 +172,13 @@ void main() {
         expect(routes, isNotEmpty, reason: name);
         for (final route in routes) {
           expect(route, isNotEmpty, reason: name);
+          for (final demand in resources.demands(route)) {
+            expect(
+              demand.resourceUnits.keys.where(overlap.containsKey),
+              isEmpty,
+              reason: '$name would spend CP on ${demand.name}',
+            );
+          }
           expect(
             route.every((l) => l.quantity.isFinite && l.quantity > 0),
             isTrue,
@@ -117,6 +192,56 @@ void main() {
       );
     },
   );
+  test('a complete shop preparation wins over alternate grade formulas', () {
+    final alternatives = RecipeWorkerCatalog.fromModes({
+      'shop': {
+        'Dish': workerRecipe('Dish', {'Arrow Mushroom': 4, 'Silver Azalea': 2}),
+      },
+      'worker': {
+        'Dish': workerRecipe('Dish', {'Big Arrow Mushroom': 2, 'Barley': 1}),
+      },
+    }, rules);
+    final route = alternatives.workerRoutes('Dish', resources).single;
+    expect(
+      route.map((l) => l.name),
+      unorderedEquals(['Arrow Mushroom', 'Silver Azalea']),
+    );
+    expect(route.every((l) => l.vendor), isTrue);
+    expect(resources.demands(route), isEmpty);
+  });
+
+  test(
+    'a fixed grade stays eligible even if the ordinary mushroom is sold',
+    () {
+      final exact = RecipeWorkerCatalog({
+        'Dish': workerRecipe('Dish', {'Big Arrow Mushroom': 1}),
+      }, rules);
+      final demands = resources.demands(
+        exact.workerRoutes('Dish', resources).single,
+      );
+      expect(demands.single.resourceUnits.keys, ['item:5427']);
+    },
+  );
+
+  test('one production site remains useful for a distinct non-shop output', () {
+    final data = workerMap(sharedOutput: true);
+    final source = RecipeWorkerCatalog({
+      'Dish': workerRecipe('Dish', {'A': 1, 'B': 1}),
+    }, PlannerRules(npcPurchasePrices: {'a': 25}));
+    final resolver = RecipeWorkerResources(data);
+    final demands = resolver.demands(
+      source.workerRoutes('Dish', resolver).single,
+    );
+    expect(demands.single.name, 'B');
+    final result = BdoRecipeWorkerAllocator(
+      data: data,
+      economics: workerEconomics(sharedOutput: true),
+      demands: demands,
+    ).allocate(3);
+    expect(result.paths.keys, ['A0']);
+    expect(result.spent, 3);
+  });
+
   test('Cheese Gratin compares the five doughs at the correct grain rates', () {
     final routes = catalog.workerRoutes('Cheese Gratin', resources);
     final crops = routes

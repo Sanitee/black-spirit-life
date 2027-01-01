@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../../app/state/planner_application_controller.dart';
 import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/models/craft_mode.dart';
 import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/visual.dart';
 import '../shared/availability_game_icon.dart';
@@ -23,6 +24,7 @@ class InventoryStorageItemRow extends StatefulWidget {
   const InventoryStorageItemRow({
     required this.controller,
     required this.item,
+    this.shortages = const {},
     required this.amount,
     required this.index,
     required this.selected,
@@ -39,6 +41,7 @@ class InventoryStorageItemRow extends StatefulWidget {
 
   final ModeFeatureController controller;
   final InventoryItemRecord item;
+  final Map<CraftMode, double> shortages;
   final double amount;
   final int index;
   final bool selected;
@@ -224,6 +227,41 @@ class _InventoryStorageItemRowState extends State<InventoryStorageItemRow> {
         ),
       ),
     );
+    final identity = widget.shortages.isEmpty
+        ? name
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              name,
+              for (final shortage in widget.shortages.entries)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Row(
+                    children: [
+                      AppVectorGlyph(switch (shortage.key) {
+                        CraftMode.alchemy => 'flask',
+                        CraftMode.cooking => 'pot',
+                        CraftMode.processing => 'crate',
+                      }, size: 15),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          'Missing ${formatQuantity(shortage.value)}',
+                          semanticsLabel:
+                              '${shortage.key.label} plan missing ${formatQuantity(shortage.value)}',
+                          style: spec.typography.body.copyWith(
+                            color: ItemDetailStyle.accent(spec),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          );
     // PopupMenuButton retains a 48px tap target around its 38px artwork.
     final controlsWidth = (widget.onEdit == null ? 0 : 48) + 58;
     final amountWidth = math.min(
@@ -324,15 +362,28 @@ class _InventoryStorageItemRowState extends State<InventoryStorageItemRow> {
         (edit == null ? 0 : 48) -
         10 -
         48;
-    var stackControls = availableWidth < 350 || inlineNameWidth <= 0;
+    final npcWidth = npcVendorHint(widget.controller, widget.item.name) == null
+        ? 0.0
+        : const NpcSourceMarker().preferredWidth(context) + 12;
+    final fieldSpace = inlineNameWidth - npcWidth;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    var stackControls =
+        availableWidth < 350 ||
+        fieldSpace < 72 * scale ||
+        (widget.shortages.isNotEmpty && inlineNameWidth < 126 * scale);
     if (!stackControls) {
       final inlineName = TextPainter(
-        text: TextSpan(text: widget.item.name, style: nameStyle),
+        text: TextSpan(
+          text: itemDisplayName(widget.item.name),
+          style: nameStyle,
+        ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),
         maxLines: 2,
-      )..layout(maxWidth: inlineNameWidth);
-      stackControls = inlineName.didExceedMaxLines;
+      )..layout(maxWidth: fieldSpace);
+      stackControls =
+          inlineName.didExceedMaxLines ||
+          inlineName.minIntrinsicWidth > fieldSpace;
       inlineName.dispose();
     }
 
@@ -342,7 +393,7 @@ class _InventoryStorageItemRowState extends State<InventoryStorageItemRow> {
         children: <Widget>[
           icon,
           const SizedBox(width: 10),
-          Expanded(child: name),
+          Expanded(child: identity),
           const SizedBox(width: 14),
           controls,
         ],
@@ -358,7 +409,7 @@ class _InventoryStorageItemRowState extends State<InventoryStorageItemRow> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
-              name,
+              identity,
               const SizedBox(height: 8),
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,

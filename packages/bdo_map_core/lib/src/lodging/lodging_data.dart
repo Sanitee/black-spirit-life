@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../data/bundled_json.dart';
+
 final class LodgingDataManifest {
   LodgingDataManifest({
     required this.datasetVersion,
@@ -342,10 +344,12 @@ abstract final class LodgingDataLoader {
   static const bundledAssetPath =
       'packages/bdo_map_core/assets/data/lodging_houses.json';
 
-  static Future<LodgingDataset> loadBundled({AssetBundle? bundle}) async {
-    final source = await (bundle ?? rootBundle).loadString(bundledAssetPath);
-    return LodgingDataset.fromJsonString(source);
-  }
+  static Future<LodgingDataset> loadBundled({AssetBundle? bundle}) =>
+      loadBundledJson(
+        bundledAssetPath,
+        LodgingDataset.fromJson,
+        bundle: bundle,
+      );
 }
 
 void _validateAcyclic(LodgingTown town) {

@@ -54,7 +54,9 @@ void main() {
           final totalTextWidth = totalPainter.width;
           totalPainter.dispose();
           final totalWidth =
-              totalTextWidth +
+              (row.editTotal == null
+                  ? totalTextWidth
+                  : totalTextWidth.clamp(textScale * 80, double.infinity)) +
               (row.showQuantityBadge ? 12 : 0) +
               row.totalRightInset;
           final stackAt = row.iconWidth + 21 + textScale * 100 + totalWidth;
@@ -71,7 +73,13 @@ void main() {
               .isNotEmpty;
           if (hasGrades) {
             final renderedTotalWidth =
-                tester.getSize(find.byWidget(row.total)).width +
+                tester
+                    .getSize(find.byWidget(row.total))
+                    .width
+                    .clamp(
+                      row.editTotal == null ? 0.0 : 40.0,
+                      double.infinity,
+                    ) +
                 (row.showQuantityBadge ? 12 : 0) +
                 row.totalRightInset;
             final qualityAt =

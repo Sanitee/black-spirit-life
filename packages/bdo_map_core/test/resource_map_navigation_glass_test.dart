@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_atlas_shell.dart';
 import 'package:bdo_map_core/src/widgets/map_canvas.dart';
-import 'package:bdo_map_core/src/widgets/house_use_icon.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_field_desk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';

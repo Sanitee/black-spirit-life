@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:bdo_craft_planner_flutter/domain/gukbap_lab.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
+import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_content_scale.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state_json_codec.dart';
@@ -12,6 +14,192 @@ import 'state_test_fixture.dart';
 
 void main() {
   const codec = PlannerStateJsonCodec();
+
+  test('regional Gukbap names follow targets and stock only in local Beta', () {
+    final raw = jsonDecode(codec.encode(buildStateFixture())) as JsonMap;
+    final mode = raw['cooking'] as JsonMap;
+    const old = 'Special Unjong Gukbap';
+    const current = 'Special: Unjongga Gukbap';
+    const name = GukbapLab.enabled ? current : old;
+    mode['target'] = old;
+    mode['favoriteRecipes'] = [old];
+    mode['customCategories'] = [old];
+    mode['inventory'] = {old: 5, 'Beef Bone Broth': 2};
+    mode['substituteChoices'] = {'recipe:$old:Meat': 'Unjong Gukbap'};
+    mode['extensions'] = {
+      'customNote': old,
+      'inventoryStorageV1': {
+        'locations': [
+          {
+            'name': old,
+            'quantities': {old: 5},
+          },
+        ],
+      },
+      'craftCompletionCredits': {
+        jsonEncode([old, 1]): {old: 2},
+      },
+    };
+    (raw['processing'] as JsonMap)['inventory'] = {old: 3, current: 4};
+    final saved = codec.decode(jsonEncode(raw));
+    final result = saved.cooking;
+    expect(result.target, name);
+    expect(result.favoriteRecipes, [name]);
+    expect(result.inventory[name], 5);
+    expect(
+      result.inventory[GukbapLab.enabled ? 'Beef Stock' : 'Beef Bone Broth'],
+      2,
+    );
+    expect(
+      result.substituteChoices['recipe:$name:Meat'],
+      GukbapLab.enabled ? 'Unjongga Gukbap' : 'Unjong Gukbap',
+    );
+    expect(result.customCategories, [old]);
+    expect(result.extensions['customNote'], old);
+    expect(result.extensions['inventoryStorageV1'], {
+      'locations': [
+        {
+          'name': old,
+          'quantities': {name: 5},
+        },
+      ],
+    });
+    expect(result.extensions['craftCompletionCredits'], {
+      jsonEncode([name, 1]): {name: 2},
+    });
+    expect(saved.processing.inventory, {old: 3, current: 4});
+    expect(
+      codec.encode(codec.decode(codec.encode(saved))),
+      codec.encode(saved),
+    );
+  });
+
+  group('appearance after updating', () {
+    const sakura = 'sakura-night-garden';
+    const koi = 'koi-rain';
+    const water = {
+      koi: {'animated': true, 'strength': 43, 'loader': 'smoke'},
+      'stillwater': {'animated': true, 'paused': true, 'speed': 61},
+      'blue-below': {'animated': false, 'speed': 56},
+    };
+
+    JsonMap profile(String version, String background) {
+      final json = jsonDecode(codec.encode(buildStateFixture())) as JsonMap;
+      json['applicationVersion'] = version;
+      for (final mode in CraftMode.values) {
+        final data = json[mode.key] as JsonMap;
+        (data['appearance'] as JsonMap)['background'] = background;
+      }
+      return json;
+    }
+
+    JsonMap oldLive(String background) => profile('0.1.24', background)
+      ..remove('waterMotion')
+      ..remove('sakuraMotion')
+      ..['extensions'] = {
+        'waterMotion': water,
+        'sakuraMotion': {'animated': true, 'speed': 32},
+        'unrelated': {'value': 17},
+      };
+
+    test(
+      'an old Live save keeps the visible theme and recovers Beta controls',
+      () {
+        for (final id in water.keys) {
+          final restored = codec.decode(jsonEncode(oldLive(id)));
+          for (final mode in CraftMode.values) {
+            expect(restored.forMode(mode).appearance.background, sakura);
+          }
+          expect(restored.sakuraMotion.animated, isTrue);
+          expect(restored.sakuraMotion.speed, 32);
+          expect(restored.waterMotion.forTheme(koi).strength, 43);
+          expect(restored.waterMotion.forTheme(koi).loader, 'smoke');
+          expect(restored.waterMotion.forTheme('stillwater').paused, isTrue);
+          expect(restored.waterMotion.forTheme('blue-below').animated, isFalse);
+          expect(restored.extensions, {
+            'unrelated': {'value': 17},
+          });
+          expect(
+            codec.decode(codec.encode(restored)).toJson(),
+            restored.toJson(),
+          );
+        }
+      },
+    );
+
+    test(
+      'the empty motion defaults written on first 0.1.25 restart are repairable',
+      () {
+        final json = oldLive(koi)
+          ..['applicationVersion'] = '0.1.25'
+          ..['waterMotion'] = {}
+          ..['sakuraMotion'] = buildStateFixture().sakuraMotion.toJson();
+        final restored = codec.decode(jsonEncode(json));
+        expect(restored.alchemy.appearance.background, sakura);
+        expect(restored.sakuraMotion.animated, isTrue);
+        expect(restored.sakuraMotion.speed, 32);
+        expect(restored.waterMotion.forTheme(koi).animated, isTrue);
+      },
+    );
+
+    test('a later choice wins per theme, including stop or pause', () {
+      final json = oldLive(koi)
+        ..['applicationVersion'] = '0.1.25'
+        ..['waterMotion'] = {
+          koi: {'animated': false, 'strength': 72},
+          'blue-below': {'animated': true, 'paused': true},
+        }
+        ..['sakuraMotion'] = {'animated': false, 'size': 188};
+      final restored = codec.decode(jsonEncode(json));
+      expect(restored.processing.appearance.background, koi);
+      expect(restored.sakuraMotion.animated, isFalse);
+      expect(restored.sakuraMotion.size, 188);
+      expect(restored.waterMotion.forTheme(koi).animated, isFalse);
+      expect(restored.waterMotion.forTheme(koi).strength, 72);
+      expect(restored.waterMotion.forTheme(koi).loader, 'theme');
+      expect(restored.waterMotion.forTheme('blue-below').paused, isTrue);
+      expect(restored.waterMotion.forTheme('stillwater').speed, 61);
+      expect(codec.decode(codec.encode(restored)).toJson(), restored.toJson());
+    });
+
+    test('water themes without a saved animation choice start moving', () {
+      for (final id in water.keys) {
+        final json = profile('0.1.25', id)
+          ..['waterMotion'] = {
+            id: {'loader': 'blossom'},
+          };
+        final restored = codec.decode(jsonEncode(json));
+        expect(restored.alchemy.appearance.background, id);
+        final motion = restored.waterMotion.forTheme(id);
+        expect(motion.animated, isTrue);
+        expect(motion.paused, isFalse);
+        expect(motion.speed, id == 'stillwater' ? 60 : 50);
+        expect(motion.strength, id == koi ? 40 : 60);
+        expect(motion.loader, 'blossom');
+        for (final data in [<String, Object?>{}, null]) {
+          json['waterMotion'] = data;
+          final loaded = codec.decode(jsonEncode(json));
+          for (final mode in CraftMode.values) {
+            expect(loaded.forMode(mode).appearance.background, id);
+          }
+          expect(loaded.waterMotion.forTheme(id).animated, isTrue);
+        }
+      }
+    });
+
+    test(
+      'a supported background stays selected even with old Beta controls',
+      () {
+        final json = oldLive('illuminated-ledger');
+        final cooking = json['cooking'] as JsonMap;
+        (cooking['appearance'] as JsonMap)['background'] = koi;
+        final restored = codec.decode(jsonEncode(json));
+        expect(restored.alchemy.appearance.background, 'illuminated-ledger');
+        expect(restored.cooking.appearance.background, sakura);
+        expect(restored.processing.appearance.background, 'illuminated-ledger');
+      },
+    );
+  });
 
   test('utensil times survive weight edits and old saves start unset', () {
     final original = buildStateFixture();

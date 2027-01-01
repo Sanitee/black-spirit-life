@@ -18,6 +18,7 @@ class RecipeIngredientTable extends StatelessWidget {
     this.iconAnchorBuilder,
     this.minimumContentWidth = 0,
     this.fitBadges = false,
+    this.wrapLabels = false,
     super.key,
   });
   static double minimumWidth(BuildContext context) =>
@@ -51,15 +52,11 @@ class RecipeIngredientTable extends StatelessWidget {
           children: [
             TextSpan(
               text: itemDisplayName(row.name),
-              style: spec.typography.label.copyWith(
-                fontSize: 15,
-                fontWeight: FontWeight.w600,
-                height: 1.3,
-              ),
+              style: ItemDetailStyle.ingredient(spec),
             ),
             TextSpan(
-              text: '  ×${formatQuantity(row.quantity)}',
-              style: spec.typography.meta.copyWith(fontSize: 14),
+              text: '  ×${_displayQuantity(row.quantity)}',
+              style: ItemDetailStyle.quantity(spec),
             ),
           ],
         ),
@@ -99,6 +96,7 @@ class RecipeIngredientTable extends StatelessWidget {
   final Widget Function(RecipeBookIngredientChoice, int, Widget)? labelWrapper;
   final double minimumContentWidth;
   final bool fitBadges;
+  final bool wrapLabels;
   final CraftMode? iconMode;
   final String Function(RecipeBookIngredientChoice, int)? iconAnchorBuilder;
 
@@ -111,10 +109,7 @@ class RecipeIngredientTable extends StatelessWidget {
       child: Text(
         text,
         textAlign: text == 'Ingredients' ? TextAlign.left : TextAlign.center,
-        style: spec.typography.meta.copyWith(
-          fontSize: 13,
-          fontWeight: FontWeight.w600,
-        ),
+        style: ItemDetailStyle.column(spec),
       ),
     );
     Widget cell(Widget child, {bool left = false}) => Padding(
@@ -133,17 +128,26 @@ class RecipeIngredientTable extends StatelessWidget {
           now: now,
           fitBadges: fitBadges,
         );
-        final width = math.max(
-          constraints.maxWidth,
-          math.max(widths.minimumWidth, minimumContentWidth),
-        );
+        // Wrap only when it keeps all columns on screen. When even the
+        // minimum table must scroll, keep full names and column spacing.
+        final compact =
+            wrapLabels &&
+            constraints.maxWidth >= widths.minimumWidth &&
+            constraints.maxWidth < minimumContentWidth;
+        final gap = widths.ingredientGap;
+        final width = compact
+            ? constraints.maxWidth
+            : math.max(
+                constraints.maxWidth,
+                math.max(widths.minimumWidth, minimumContentWidth),
+              );
         final table = SizedBox(
           width: width,
           child: Table(
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             columnWidths: {
               0: const FlexColumnWidth(),
-              1: FixedColumnWidth(widths.ingredientGap),
+              1: FixedColumnWidth(gap),
               2: FixedColumnWidth(widths.inventory),
               3: FixedColumnWidth(14 * scale),
               4: FixedColumnWidth(widths.market),
@@ -283,22 +287,14 @@ class RecipeIngredientTable extends StatelessWidget {
                   ),
                   child: Text(
                     itemDisplayName(row.name),
-                    style: spec.typography.label.copyWith(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: spec.palette.text,
-                      height: 1.3,
-                    ),
+                    style: ItemDetailStyle.ingredient(spec),
                   ),
                 ),
               ),
               const SizedBox(width: 8),
               Text(
-                '×${formatQuantity(row.quantity)}',
-                style: spec.typography.meta.copyWith(
-                  fontSize: 14,
-                  color: spec.palette.textMuted,
-                ),
+                '×${_displayQuantity(row.quantity)}',
+                style: ItemDetailStyle.quantity(spec),
               ),
             ],
           ),
@@ -346,12 +342,9 @@ class RecipeIngredientWidths {
       final painter = TextPainter(
         text: TextSpan(
           text: label,
-          style: DefaultTextStyle.of(context).style.merge(
-            context.visualTheme.typography.meta.copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          style: DefaultTextStyle.of(
+            context,
+          ).style.merge(ItemDetailStyle.column(context.visualTheme)),
         ),
         textDirection: Directionality.of(context),
         textScaler: MediaQuery.textScalerOf(context),

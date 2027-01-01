@@ -48,6 +48,14 @@ class _AcquisitionSection extends StatelessWidget {
         .where((s) => s.trim().isNotEmpty)
         .toList();
     if (values.isEmpty) return const SizedBox.shrink();
+    final supplier = isGukbapVendorItem(info.title)
+        ? controller.modeController.owner.modes[CraftMode.cooking]!
+              .resolveItemSource(info.title)
+        : null;
+    final vendor = supplier?.vendor?.trim() ?? '';
+    final location = supplier?.location?.trim() ?? '';
+    final purchase =
+        'Buy from $vendor${location.isEmpty ? '' : ' in $location'}.';
     final visualSource = visualItemSourceFor(
       info.title,
       values,
@@ -109,6 +117,27 @@ class _AcquisitionSection extends StatelessWidget {
                   book: controller,
                   style: style,
                 )
+              else if (supplier != null &&
+                  vendor.isNotEmpty &&
+                  value == purchase)
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    const NpcSourceMarker(),
+                    Text(
+                      [vendor, if (location.isNotEmpty) location].join(' · '),
+                      style: style,
+                    ),
+                    if (supplier.npcPrice > 0)
+                      SharedSilverAmount(
+                        value: supplier.npcPrice,
+                        style: style,
+                        textKey: ValueKey('gukbap-vendor-price:${info.title}'),
+                      ),
+                  ],
+                )
               else if (marketBadges != null && _hasMarketPurchaseSource(value))
                 Padding(
                   padding: const EdgeInsets.only(bottom: 4),
@@ -118,11 +147,9 @@ class _AcquisitionSection extends StatelessWidget {
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       IntrinsicWidth(
-                        child: note(
-                          _isGenericMarketSource(value)
-                              ? 'Central Market'
-                              : value,
-                        ),
+                        child: _isGenericMarketSource(value)
+                            ? Text('Central Market', style: style)
+                            : note(value),
                       ),
                       marketBadges,
                     ],
@@ -154,6 +181,7 @@ class _AcquisitionSection extends StatelessWidget {
         return rows(
           marketBadges: SourceAvailabilityBadges(
             key: ValueKey('reference-acquisition-stock:$name'),
+            density: MarketBadgeDensity.comfortable,
             stock: market?.stockFor(now, sharedMarketFreshness),
             preorders: market?.bookIsFresh(now, sharedMarketFreshness) == true
                 ? market?.preorderCount

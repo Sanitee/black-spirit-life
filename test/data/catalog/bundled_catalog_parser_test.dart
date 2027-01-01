@@ -1,8 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bdo_craft_planner_flutter/app/planning/planner_assembly.dart';
 import 'package:bdo_craft_planner_flutter/data/catalog/bundled_catalog_parser.dart';
 import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
+import 'package:bdo_craft_planner_flutter/data/opportunities/market_eligibility.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/planner/mastery_yields.dart';
@@ -15,6 +17,136 @@ void main() {
 
   setUpAll(() {
     source = File('assets/data/app-data.json').readAsStringSync();
+  });
+
+  test('Dec 17 treasure eligibility and inputs match the planner', () {
+    // NA/EU patch 10989. These are treasure thresholds, not base recipe levels.
+    const expected = {
+      'Cooking': {
+        'Vinegar': 'Skilled 1',
+        'White Sauce': 'Skilled 1',
+        'Red Sauce': 'Skilled 1',
+        'Dressing': 'Skilled 1',
+        'Chowder': 'Master 1',
+        'Citron Vinegar': 'Professional 9',
+        'Bean Sprout Salad': 'Professional 9',
+        'Cooked Rice': 'Professional 5',
+        'Soybean Jjigae': 'Artisan 7',
+        'Mungbean Jeon': 'Professional 9',
+        'Buckwheat Jelly': 'Artisan 3',
+        'Red Bean Porridge': 'Professional 9',
+        'Skewer': 'Artisan 7',
+        'Nurungji': 'Professional 9',
+        'Sungnyung': 'Professional 9',
+        'Jujube Tea': 'Professional 9',
+        'Roasted Silver Apricot': 'Professional 5',
+        'Garaetteok': 'Professional 5',
+        'Red Bean Sirutteok': 'Professional 5',
+        'White Kimchi': 'Professional 9',
+        'Dongchimi': 'Professional 9',
+        'Moodle Gukbap': 'Artisan 1',
+        'Dalbeol Gukbap': 'Artisan 1',
+        'Byeot County Gukbap': 'Artisan 1',
+      },
+      'Alchemy': {
+        'Metal Solvent': 'Professional 1',
+        'Broken Alchemy Stone Shard': 'Master 1',
+        'Gem Polisher': 'Professional 1',
+        'Plywood Hardener': 'Professional 1',
+        'Leather Glaze': 'Professional 1',
+        'Herbal Poison': 'Professional 10',
+        'Herbal Gunpowder': 'Professional 10',
+        'Clear Liquid Reagent': 'Skilled 1',
+        'Pure Powder Reagent': 'Skilled 1',
+        'Refined Delotia Reagent': 'Skilled 1',
+        'Elixir of Human Hunt': 'Artisan 1',
+        'Elixir of Frenzy': 'Master 1',
+        'Golden Hand Elixir': 'Master 1',
+        'Elixir of Draining': 'Master 1',
+        'Weenie Elixir': 'Artisan 1',
+      },
+    };
+    final catalog = const BundledCatalogParser().parse(source);
+    final data =
+        jsonDecode(File('assets/treasure/recipes.json').readAsStringSync())
+            as Map;
+    final ids = Map<String, String>.from(data['ids']);
+    final recipes = (data['recipes'] as List).cast<Map>();
+    expect(recipes.map((r) => r['name']).toSet(), hasLength(243));
+    expect(recipes.where((r) => r['type'] == 'Cooking'), hasLength(152));
+    expect(recipes.where((r) => r['type'] == 'Alchemy'), hasLength(91));
+    final bowl = data['bowl'] as Map;
+    expect(bowl['method'], 'Simple Cooking');
+    expect(bowl['handIn'], [
+      ['Crystal of Flavor', 1000],
+      ['Trace of Blessing', 1000],
+      ['Jar of Plenty', 1],
+    ]);
+    for (final section in expected.entries) {
+      final mode = section.key == 'Cooking' ? catalog.cooking : catalog.alchemy;
+      for (final entry in section.value.entries) {
+        final name = entry.key;
+        final row = recipes.singleWhere((r) => r['name'] == name);
+        expect(row['type'], section.key);
+        expect(row['level'], entry.value, reason: name);
+        expect(ids[name], row['id'].toString(), reason: name);
+        final product = mode.items[name]!;
+        final inputs = {
+          for (final v in (row['inputs'] as List).cast<Map<String, Object?>>())
+            v['name']! as String: v['qty']! as int,
+        };
+        if (name == 'Broken Alchemy Stone Shard') {
+          expect(product.isCraftable, isFalse);
+          expect(product.marketId, '9734');
+          expect(isOpportunityMarketRequestEligible('9734'), isFalse);
+          expect(inputs, {
+            'Shining Powder': 10,
+            "Sinner's Blood": 3,
+            'Powder of Time': 5,
+            'Pure Powder Reagent': 10,
+            'Clear Liquid Reagent': 10,
+          });
+        } else {
+          expect(inputs, {
+            for (final v in product.ingredients) v.name: v.quantity,
+          }, reason: name);
+        }
+        for (final key in inputs.keys) {
+          expect(ids[key], isNotEmpty, reason: key.toString());
+          expect(mode.items.containsKey(key), isTrue, reason: key.toString());
+        }
+      }
+    }
+    final skewer = catalog.cooking.items['Skewer']!;
+    expect(skewer.isCraftable, isTrue);
+    expect(
+      {for (final i in skewer.ingredients) i.name: i.quantity},
+      {'Pork': 5, 'Garaetteok': 2, 'Matsul': 1, 'Soy Sauce': 1, 'Salt': 1},
+    );
+    expect(skewer.ingredients.first.unitsPerCraft('Lamb Meat'), 5);
+    expect(CatalogRepository.cached(catalog).npcPurchasePrices['matsul'], 40);
+    expect(isOpportunityMarketRequestEligible('9023'), isFalse);
+    expect(isOpportunityMarketRequestEligible('820829'), isTrue);
+  });
+
+  test('one Distorted Black Stone heats to 1000 Crons only when selected', () {
+    final catalog = const BundledCatalogParser().parse(source);
+    const input = 'Distorted Black Stone of Origin';
+    final stones = catalog.processing.items['Cron Stone']!;
+    expect(stones.defaultVariantId, 'primordial-hammer');
+    final route = stones.variantForRouteAndBatch(
+      'distorted-black-stone-of-origin',
+      1,
+    )!;
+    final recipe = stones.resolveVariant(route.id);
+    expect(recipe.method, 'Heating');
+    expect(recipe.ingredients.single.name, input);
+    expect(recipe.ingredients.single.quantity, 1);
+    expect(recipe.outputMinimum, 1000);
+    expect(recipe.outputMaximum, 1000);
+    expect(processingOutputPerCraft(recipe: recipe), 1000);
+    expect(catalog.processing.items[input]!.marketId, isNull);
+    expect(catalog.processing.iconDataUris[input], isNotEmpty);
   });
 
   test('one Immortal Tenacity craft needs six oil crafts and one perfume', () {
@@ -172,20 +304,88 @@ void main() {
     },
   );
 
+  test('Vedelona crafts keep the correct tier and worker-only formulas', () {
+    final catalog = const BundledCatalogParser().parse(source);
+    final acquisition = const PlannerAssembly()
+        .plannerRules(catalog.supportingData)
+        .acquisitionInfo;
+    expect(
+      acquisition['Vedelona']!.displayableSummaries,
+      containsAll([contains('hoe'), contains('Tooth Fairy Forest')]),
+    );
+    expect(
+      acquisition['Breath of Omua']!.displayableSummaries.single,
+      contains('Everfrost'),
+    );
+    expect(
+      acquisition['Breath of Narcion']!.displayableSummaries.single,
+      contains("O'dyllita"),
+    );
+    final formulas = catalog.processing.items.values
+        .where((r) => r.ingredients.any((i) => i.name == 'Vedelona'))
+        .toList();
+    expect(formulas, hasLength(30));
+    final trophies = formulas.where((r) => r.isCraftable);
+    expect(trophies, hasLength(18));
+    for (final recipe in trophies) {
+      expect(recipe.method, 'Manufacture');
+      expect(processingOutputPerCraft(recipe: recipe), 1);
+      // PC sources disagree on the Narcion sap for these three recipes.
+      final disputed =
+          recipe.name.contains('Baby Belladonna') ||
+          recipe.name.startsWith("Master's Special Stuffed Belladonna");
+      expect(recipe.variants.length, disputed ? 0 : 2);
+      expect(recipe.ingredients.last.name, 'Breath of Omua');
+      for (final inputs in [
+        recipe.ingredients,
+        for (final route in recipe.variants) route.ingredients,
+      ]) {
+        expect(inputs[0].name, recipe.name.replaceFirst('Special ', ''));
+        expect(inputs[0].quantity, 1);
+        final baseTrophy = acquisition[inputs[0].name]!;
+        expect(
+          baseTrophy.displayableSummaries.single,
+          allOf(
+            contains('Manufacture'),
+            contains('1 Fire Horn'),
+            contains(
+              recipe.name.startsWith("Master's")
+                  ? 'Usable Hide'
+                  : 'Damaged Hide',
+            ),
+          ),
+        );
+        expect(inputs[1].name, 'Moss Tree Sap');
+        expect(inputs[1].quantity, 10);
+        expect(inputs[2].name, 'Vedelona');
+        expect(inputs[2].quantity, 10);
+        expect(inputs[3].name, anyOf('Breath of Omua', 'Breath of Narcion'));
+        expect(inputs[3].quantity, recipe.name.startsWith("Master's") ? 2 : 1);
+      }
+    }
+    for (final recipe in formulas.where((r) => !r.isCraftable)) {
+      expect(recipe.role, RecipeRole.manualConversion);
+      expect(recipe.method, 'Old Moon Furniture Workshop');
+      expect(recipe.ingredients.first.name, 'Mystical Parchment');
+      expect(recipe.location, 'Grána 2');
+      expect(recipe.marketId, isNull);
+    }
+  });
+
   test('loads the complete approved production catalog', () {
     final catalog = const BundledCatalogParser().parse(source);
 
     expect(catalog.sourceByteCount, productionCatalogByteCount);
     expect(catalog.sourceSha256, productionCatalogSha256);
-    expect(catalog.totalItemCount, 1695);
-    expect(catalog.totalCraftableCount, 966);
-    expect(catalog.totalIngredientRowCount, 2875);
+    expect(catalog.totalItemCount, 1729);
+    expect(catalog.totalCraftableCount, 997);
+    expect(catalog.totalIngredientRowCount, 3010);
     expect(catalog.collisions, hasLength(20));
     // Includes the exact bound Khan's Dim Magic artwork added after the shared
     // exchange-art pass, without making that quest item marketable.
-    expect(catalog.alchemy.iconDataUris.length, 570);
-    expect(catalog.cooking.iconDataUris.length, 731);
-    expect(catalog.processing.iconDataUris.length, 3586);
+    expect(catalog.alchemy.iconDataUris.length, 571);
+    expect(catalog.cooking.iconDataUris.length, 733);
+    expect(catalog.processing.iconDataUris.length, 3610);
     expect(catalog.processing.iconDataUris['Bamboo Sprout'], isNotEmpty);
     for (final mode in CraftMode.values) {
       expect(
@@ -236,8 +436,8 @@ void main() {
         catalog.supportingData['itemWeightIds'] as Map<String, Object?>;
     final itemWeightsLtById =
         catalog.supportingData['itemWeightsLtById'] as Map<String, Object?>;
-    expect(itemWeightIds, hasLength(1810));
-    expect(itemWeightsLtById, hasLength(1808));
+    expect(itemWeightIds, hasLength(1864));
+    expect(itemWeightsLtById, hasLength(1862));
     expect(itemWeightIds["Khan's Dim Magic"], '45517');
     expect(itemWeightsLtById['45517'], 0.1);
     expect(itemWeightIds['Insectivore Plant Root'], '5443');
@@ -285,8 +485,8 @@ void main() {
       ),
       isTrue,
     );
-    expect(catalog.cooking.auditedCraftableCount, 172);
-    expect(catalog.cooking.plannerCraftableCount, 169);
+    expect(catalog.cooking.auditedCraftableCount, 173);
+    expect(catalog.cooking.plannerCraftableCount, 170);
     for (final name in ['Cooking Honey', 'Purified Water']) {
       expect(catalog.cooking.items[name]!.role, RecipeRole.manualConversion);
       expect(catalog.cooking.items[name]!.ingredients, isNotEmpty);
@@ -297,7 +497,7 @@ void main() {
       RecipeRole.manualConversion,
     );
     // Six WON routes are random JIN/BON/WON attempts, not guaranteed production.
-    expect(catalog.processing.plannerCraftableCount, 626);
+    expect(catalog.processing.plannerCraftableCount, 644);
     final endtimes =
         catalog.processing.items['Crystallized Energy of Endtimes'];
     expect(endtimes?.marketId, '821252');
@@ -655,7 +855,7 @@ void main() {
       catalog.processing.items['Pure Forest Breath']!.variants,
       hasLength(12),
     );
-    expect(catalog.processing.items['Cron Stone']!.variants, hasLength(12));
+    expect(catalog.processing.items['Cron Stone']!.variants, hasLength(13));
     expect(
       catalog.processing.items['Essence of Dawn - Accuracy']!.variants,
       hasLength(3),

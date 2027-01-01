@@ -3,6 +3,22 @@ import '../../data/catalog/catalog_repository.dart';
 import '../../data/catalog/resource_map_vendor_prices.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 
+/// Use the same price order in search and Market. A vendor link can exist
+/// even when no silver price is known.
+double? npcUnitPrice(
+  PlannerApplicationController app,
+  CatalogRepository catalog,
+  String name, {
+  String? marketId,
+}) {
+  final price =
+      catalog.npcPurchasePrices[name.trim().toLowerCase()] ??
+      app.plannerRules.vendorInfo[name]?.price;
+  return price != null && price > 0
+      ? price.toDouble()
+      : resourceMapVendorPrices[marketId];
+}
+
 // Each assembled recipe map belongs to one mode and is replaced when recipe
 // metadata changes. Old maps and their hints can be collected together.
 final _hintsByRecipes = Expando<Map<String, String?>>();

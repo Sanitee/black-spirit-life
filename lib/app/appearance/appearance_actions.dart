@@ -28,26 +28,26 @@ abstract final class AppearanceActions {
 
   static PlannerState selectSharedBackground(
     PlannerState document,
-    String backgroundId,
-  ) {
+    String backgroundId, {
+    bool startMotion = true,
+  }) {
     if (!RetainedThemeRegistry.isKnownBackground(backgroundId)) return document;
     final theme = RetainedThemeRegistry.resolve(backgroundId: backgroundId);
     ModeState apply(ModeState mode) => mode.copyWith(
       appearance: applySceneDefaults(mode.appearance, backgroundId),
     );
     return document.copyWith(
-      // Selecting a card always starts its scene. Loading a saved profile
-      // leaves an explicit stop or pause alone.
-      sakuraMotion: theme.isSakuraNightGarden
+      // Reduced motion still allows switching palettes. Preserve the player's
+      // saved pause or stop for when animation is available again.
+      sakuraMotion: startMotion && theme.isSakuraNightGarden
           ? document.sakuraMotion.copyWith(animated: true, paused: false)
           : document.sakuraMotion,
-      waterMotion: theme.isWater
+      waterMotion: startMotion && theme.isWater
           ? document.waterMotion.withTheme(
               theme.id,
-              document.waterMotion.forTheme(theme.id).copyWith(
-                animated: true,
-                paused: false,
-              ),
+              document.waterMotion
+                  .forTheme(theme.id)
+                  .copyWith(animated: true, paused: false),
             )
           : document.waterMotion,
       alchemy: apply(document.alchemy),

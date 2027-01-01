@@ -3,9 +3,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../app/state/planner_application_controller.dart';
-import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../visual/visual.dart';
+import '../shared/missing_count_badge.dart';
 
 /// Content-dependent layout boundaries in unscaled Planner-body coordinates.
 ///
@@ -65,13 +65,15 @@ List<double> plannerQueueFitBreakpoints(
       final rightInset = spec.isSakuraNightGarden
           ? SakuraQueueCornerAsset.authoredSize.width - 8
           : 18.0;
+      // Match the space reserved by PlannerIngredientRowLayout for an
+      // editable total, and the actual hit target used while it is at rest.
+      final editable = step.marketBatches.isEmpty;
       final totalWidth =
-          measure(formatQuantity(ingredient.need), ingredientValueStyle) +
+          math.max(
+            editable ? scaler.scale(80) : 0.0,
+            measure(formatQuantity(ingredient.need), ingredientValueStyle),
+          ) +
           rightInset;
-      // Planner's shared rows use plain quantities (showQuantityBadge: false).
-      // Reserving the old badge's 12px could place the computed threshold above
-      // an already-inline row, skip that boundary, then reflow it during zoom.
-      // PlannerIngredientRowLayout's exact stacked-total branch.
       final totalBoundary = icon + 21 + scaler.scale(100) + totalWidth;
       addCardBoundary(totalBoundary);
       final hasGrades = gradeAvailability.putIfAbsent(
@@ -87,9 +89,12 @@ List<double> plannerQueueFitBreakpoints(
       // Identity receives the remaining Row width. A stacked total no longer
       // reserves its 10px gap or amount width on the identity's line.
       final renderedTotalWidth =
-          measure(
-            formatQuantity(ingredient.need),
-            inherited.merge(ingredientValueStyle),
+          math.max(
+            editable ? 40.0 : 0.0,
+            measure(
+              formatQuantity(ingredient.need),
+              inherited.merge(ingredientValueStyle),
+            ),
           ) +
           rightInset;
       final inlineBoundary = icon + 21 + renderedTotalWidth + scaler.scale(330);
@@ -122,14 +127,11 @@ List<double> plannerQueueFitBreakpoints(
   final sideBySide = 60 + scaler.scale(350);
   final rows = controller.plan.value.missing;
   if (rows.isNotEmpty) addNeedBoundary(sideBySide);
-  final missingStyle = inherited.merge(
-    spec.typography.body.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
-  );
   for (final row in rows) {
-    final width = measure(
-      'Missing ${formatCompactQuantity(row.missing)}',
-      missingStyle,
-    );
+    final width = MissingCountBadge(
+      missing: row.missing,
+      emphasized: true,
+    ).preferredWidth(context);
     if (width + 60 < sideBySide) addNeedBoundary(width + 60);
     final inline = width + 60 + 16 + actionsWidth;
     if (inline >= sideBySide) addNeedBoundary(inline);

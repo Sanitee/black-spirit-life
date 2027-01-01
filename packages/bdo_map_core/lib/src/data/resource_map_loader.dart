@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 
 import '../model/resource_map_data.dart';
+import 'bundled_json.dart';
 
 class BdoResourceMapLoader {
   const BdoResourceMapLoader._();
@@ -10,15 +11,13 @@ class BdoResourceMapLoader {
   static const bundledAsset =
       'packages/bdo_map_core/assets/data/resource_map.json';
 
-  static Future<BdoResourceMapDataset> loadBundled({
-    AssetBundle? bundle,
-  }) async {
-    final jsonText = await (bundle ?? rootBundle).loadString(bundledAsset);
-    return parse(jsonText);
-  }
+  static Future<BdoResourceMapDataset> loadBundled({AssetBundle? bundle}) =>
+      loadBundledJson(bundledAsset, _fromJson, bundle: bundle);
 
-  static BdoResourceMapDataset parse(String jsonText) {
-    final decoded = jsonDecode(jsonText);
+  static BdoResourceMapDataset parse(String jsonText) =>
+      _fromJson(jsonDecode(jsonText));
+
+  static BdoResourceMapDataset _fromJson(Object? decoded) {
     if (decoded is! Map<String, Object?>) {
       throw const FormatException('Resource-map root must be a JSON object.');
     }

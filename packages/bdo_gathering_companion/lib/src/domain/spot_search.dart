@@ -17,6 +17,8 @@ class SpotSearch {
       text.toLowerCase().replaceAll(RegExp("['’]"), '').replaceAll('á', 'a');
 
   bool matches(String name) => _words.every(_normalize(name).contains);
+  bool matchesExactly(String name) =>
+      !isEmpty && _normalize(name) == _words.join(' ');
 
   String location(Spot spot) =>
       '${spot.displayName} ${spot.nodeName} ${spot.name} ${spot.region}';

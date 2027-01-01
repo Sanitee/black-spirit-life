@@ -243,6 +243,37 @@ void main() {
       expect(after.notes, same(before.notes));
     },
   );
+  test('worker hints follow the exact plant and mushroom grade', () {
+    const gathering =
+        'Gather Vedelona flowers in Kamasylvia by hand or with a hoe.';
+    const partial =
+        'Send a worker to the excavation node at Tooth Fairy Forest.';
+    final plant = withPlainItemInformation(
+      item('Vedelona', [gathering, partial]),
+      itemId: '5522',
+      reviewedRoutes: [gathering, partial],
+    );
+    expect(plant.acquisitionNotes, contains('Workers · Excavation nodes'));
+    expect(plant.acquisitionNotes, isNot(contains(partial)));
+    expect(
+      plant.acquisitionNotes.where((s) => s.contains('hoe')),
+      hasLength(1),
+    );
+    final mushroom = withPlainItemInformation(
+      item('High-Quality Arrow Mushroom', []),
+      itemId: '5451',
+    );
+    expect(mushroom.acquisitionNotes, contains('Workers · Mushroom nodes'));
+    expect(
+      mushroom.acquisitionNotes.any((s) => s.contains('Breeding')),
+      isTrue,
+    );
+    final custom = withPlainItemInformation(
+      item('Custom flower', []),
+      itemId: '5522',
+    );
+    expect(custom.acquisitionNotes, isEmpty);
+  });
   test('every generated worker source matches exact bundled output IDs', () {
     final bytes = File(
       'packages/bdo_map_core/assets/data/resource_map.json',

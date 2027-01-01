@@ -101,13 +101,13 @@ void main() {
         hash(
           html.replaceAll('codex-depth-instruments-2', 'codex-field-desk-1'),
         ),
-        // Keep the calendar overlay separate from the base fishing styles.
-        '7bdf14a1c0da1cb64ef2a00233290343e154d3b275346fc8e7aabd25ef40fdc9',
+        // Includes the per-field autocomplete opt-out on both sale amounts.
+        'd2b0da9a047c590d7cd9f2c3580dfc492599b57ff257277dddb4b1f3af6c4ad6',
       );
       expect(
         hash(script.replaceAll('\r\n', '\n')),
-        // Calendar render and successful session loads notify Fish Enjoyers.
-        'd01e54eeef9ef5c48b94c22c13b5f87333224b1ab27eae86a7dac1ee6c8196c9',
+          // Includes the trial launcher and draft-safe Statistics refresh.
+          'a12cb46a08043d786a848a434314c19bb614ad4209d8910842b29b7b0802e3c0',
       );
       expect(html, contains('/fish-enjoyers.js'));
       expect(html, contains('/fish-enjoyers.css'));

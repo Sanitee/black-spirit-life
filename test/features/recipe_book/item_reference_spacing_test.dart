@@ -84,15 +84,13 @@ void main() {
               final effectHeading = tester.getRect(find.text('Effects'));
               expect(
                 effectHeading.top - summary.bottom,
-                closeTo(host == 'inline' ? 20 * scale.clamp(1, 1.5) : 24, .1),
+                closeTo(20 * scale.clamp(1, 1.2), .1),
               );
               // Both plain and market-backed source sections must receive the
               // same spacing; stock freshness/eligibility must not move headings.
               final effect = tester.getRect(find.text('Recorded effect.'));
               final sourceHeading = tester.getRect(find.text('How to Obtain'));
-              final expectedGap = host == 'inline'
-                  ? 20 * scale.clamp(1, 1.5) + 4
-                  : 36;
+              final expectedGap = 20 * scale.clamp(1, 1.2) + 4;
               expect(
                 sourceHeading.top - effect.bottom,
                 closeTo(expectedGap, .1),

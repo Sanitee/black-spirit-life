@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:typed_data' show Uint16List;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -30,11 +31,61 @@ typedef BdoNodeIconImageKey = ({
   bool highlighted,
 });
 
-typedef _BdoPaintedNetworkEdge = ({
-  String key,
-  BdoWorkerNode first,
-  BdoWorkerNode second,
-});
+typedef _MapConnection = ({BdoMapPoint start, BdoMapPoint end, int bucket});
+
+// Ease from overview to close-up with the actual camera, even on reversals.
+double mapNodeApproach(double zoom) {
+  final t = ((zoom - 3.25) / 4.9).clamp(0.0, 1.0);
+  return t * t * (3 - 2 * t);
+}
+
+double mapNodeIconExtent(int type, double zoom) {
+  final approach = mapNodeApproach(zoom);
+  return switch (type) {
+    0 => 21 + 13 * approach,
+    1 || 2 || 3 => 26 + 18 * approach,
+    _ => 24 + 14 * approach,
+  };
+}
+
+// Optical bounds of the bundled normal and grey artwork. These assets have
+// extra, asymmetric transparent padding. Keep the same centre for both states.
+Rect mapNodeIconSource(int type, ui.Image image) {
+  final crop = switch (type) {
+    0 => (57.64, 53.14, 149.71),
+    9 => (12.14, 20.64, 229.71),
+    10 || 12 => (37.93, 44.93, 193.14),
+    11 => (39.71, 50.71, 180.57),
+    13 => (19.36, 27.86, 114.29),
+    _ => null,
+  };
+  if (crop == null ||
+      image.width != (type == 13 ? 156 : 256) ||
+      image.height != image.width) {
+    return Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble());
+  }
+  return Rect.fromLTWH(crop.$1, crop.$2, crop.$3, crop.$3);
+}
+
+/// Both marker layers share decoded icons. Dragging leaves the pins alone.
+class BdoMapNodeImages extends InheritedWidget {
+  const BdoMapNodeImages({
+    super.key,
+    required this.images,
+    required this.zoom,
+    required super.child,
+  });
+
+  final Map<BdoNodeIconImageKey, ui.Image> images;
+  final ValueListenable<double> zoom;
+
+  static BdoMapNodeImages? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<BdoMapNodeImages>();
+
+  @override
+  bool updateShouldNotify(BdoMapNodeImages oldWidget) =>
+      !identical(images, oldWidget.images) || zoom != oldWidget.zoom;
+}
 
 enum BdoMapHitKind {
   workerNode,
@@ -77,6 +128,7 @@ class BdoMapCanvas extends StatefulWidget {
     this.showAllNetworkConnections = false,
     this.nodeNetworkEdgeChanges = const <BdoNodeNetworkEdgeChange>[],
     this.nodeNetworkChangeKinds = const <String, BdoNodeNetworkChangeKind>{},
+    this.investmentGuide,
     this.activeNodeIds = const <String>{},
     this.emphasizedNodeIds = const <String>{},
     this.emphasisRevision = 0,
@@ -107,6 +159,7 @@ class BdoMapCanvas extends StatefulWidget {
   final bool showAllNetworkConnections;
   final List<BdoNodeNetworkEdgeChange> nodeNetworkEdgeChanges;
   final Map<String, BdoNodeNetworkChangeKind> nodeNetworkChangeKinds;
+  final BdoInvestmentGuide? investmentGuide;
   final Set<String> activeNodeIds;
 
   /// Worker nodes matching the open material search.
@@ -158,15 +211,17 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
   late int _lastDecodedTileRevision;
   late int _lastDecodedTileCount;
   final ValueNotifier<int> _tilePaintRevision = ValueNotifier<int>(0);
+  final _paintCache = BdoMapPaintCache();
   Map<BdoNodeIconImageKey, ui.Image> _nodeIconImages =
       const <BdoNodeIconImageKey, ui.Image>{};
   bool _dragging = false;
   BdoMapHitTarget? _hoveredTarget;
+  ResourceMapAnnotationOcclusion? _occlusion;
+  void Function(Canvas, Size)? _clipAnnotations;
   BdoMapOverlayLayout? _overlayLayout;
-  Set<String>? _plannedNetworkNodeIdsCache;
   List<BdoWorkerNode>? _overlayWorkerNodesCache;
   bool _reduceMotion = false;
-  late double _lastUiZoom;
+  late final ValueNotifier<double> _markerZoom;
 
   @override
   void initState() {
@@ -179,7 +234,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
     _lastDecodedTileRevision = widget.tileManager.decodedTileRevision;
     _lastDecodedTileCount = widget.tileManager.decodedTileCount;
     _focusNode = FocusNode(debugLabel: 'BDO resource map');
-    _lastUiZoom = widget.cameraController.camera.zoom;
+    _markerZoom = ValueNotifier(widget.cameraController.camera.zoom);
     widget.cameraController.addListener(_handleCameraChanged);
     widget.tileManager.addListener(_handleTilesChanged);
     _loadNodeIconImages();
@@ -188,6 +243,19 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final occlusion = ResourceMapAnnotationScope.of(context);
+    if (!identical(_occlusion, occlusion)) {
+      _occlusion = occlusion;
+      // Reusing the clip callback lets shouldRepaint ignore cursor changes.
+      _clipAnnotations = occlusion == null
+          ? null
+          : (canvas, size) {
+              final box = context.findRenderObject() as RenderBox;
+              canvas.clipPath(
+                occlusion.visiblePath(box.localToGlobal(Offset.zero), size),
+              );
+            };
+    }
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     if (_reduceMotion != reduceMotion) {
       _reduceMotion = reduceMotion;
@@ -222,7 +290,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
     if (oldWidget.cameraController != widget.cameraController) {
       oldWidget.cameraController.removeListener(_handleCameraChanged);
       widget.cameraController.addListener(_handleCameraChanged);
-      _lastUiZoom = widget.cameraController.camera.zoom;
+      _markerZoom.value = widget.cameraController.camera.zoom;
       engineChanged = true;
     }
     if (oldWidget.tileManager != widget.tileManager) {
@@ -234,7 +302,6 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
     }
     if (engineChanged || overlaysChanged) {
       _overlayLayout = null;
-      _plannedNetworkNodeIdsCache = null;
       _overlayWorkerNodesCache = null;
       _hoveredTarget = null;
     }
@@ -269,9 +336,11 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
   @override
   void dispose() {
     widget.cameraController.removeListener(_handleCameraChanged);
+    _markerZoom.dispose();
     widget.tileManager.removeListener(_handleTilesChanged);
     _searchEmphasisPulse.dispose();
     _tilePaintRevision.dispose();
+    _paintCache.dispose();
     _focusNode.dispose();
     for (final image in _nodeIconImages.values) {
       image.dispose();
@@ -338,13 +407,9 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
   void _handleCameraChanged() {
     final hadHover = _hoveredTarget != null;
     final zoom = widget.cameraController.camera.zoom;
-    final zoomChanged = zoom != _lastUiZoom;
-    _lastUiZoom = zoom;
-    // A planned route retains every primary node at fixed zoom. Its cluster
-    // membership is world-anchored, so pure pan can translate the layout and
-    // inverse-transform hit tests instead of scanning/rebucketing the entire
-    // 500-CP plan on every pointer frame.
-    if (zoomChanged || !_plannedNetworkFocus) {
+    final zoomChanged = zoom != _markerZoom.value;
+    _markerZoom.value = zoom;
+    if (zoomChanged || !(_overlayLayout?._canTranslate ?? false)) {
       _overlayLayout = null;
     }
     _hoveredTarget = null;
@@ -555,7 +620,8 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
 
   void _handleHover(PointerHoverEvent event) {
     final target = _hitTargetAt(event.localPosition);
-    if (identical(target, _hoveredTarget)) {
+    // Hover only changes the cursor when entering or leaving a marker.
+    if ((target == null) == (_hoveredTarget == null)) {
       return;
     }
     setState(() => _hoveredTarget = target);
@@ -573,7 +639,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
   }
 
   bool _annotationCovered(Offset position) {
-    final occlusion = ResourceMapAnnotationScope.of(context);
+    final occlusion = _occlusion;
     if (occlusion == null) return false;
     final box = context.findRenderObject() as RenderBox;
     return !occlusion
@@ -591,7 +657,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
       gatheringPoints: widget.gatheringPoints,
       gatheringRoutes: widget.gatheringRoutes,
       selectedNodeId: widget.selectedNodeId,
-      retainAllWorkerNodes: _plannedNetworkFocus,
+      retainAllWorkerNodes: widget.nodeNetworkEdgeChanges.isNotEmpty,
     );
   }
 
@@ -599,37 +665,17 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
       widget.prioritizePlannedNetwork &&
       widget.nodeNetworkEdgeChanges.isNotEmpty;
 
-  Set<String> get _plannedNetworkNodeIds =>
-      _plannedNetworkNodeIdsCache ??= _plannedNodeIds(
+  List<BdoWorkerNode> get _overlayWorkerNodes =>
+      _overlayWorkerNodesCache ??= _workerMarkers(
+        widget.workerNodes,
+        widget.workerNodesById,
         widget.nodeNetworkEdgeChanges,
         widget.nodeNetworkChangeKinds,
+        focusPlan: _plannedNetworkFocus,
       );
-
-  List<BdoWorkerNode> get _overlayWorkerNodes {
-    if (!_plannedNetworkFocus) {
-      return widget.workerNodes;
-    }
-    final cached = _overlayWorkerNodesCache;
-    if (cached != null) {
-      return cached;
-    }
-    final plannedNodeIds = _plannedNetworkNodeIds;
-    return _overlayWorkerNodesCache = widget.workerNodes
-        .where(
-          (node) =>
-              plannedNodeIds.contains(node.id) &&
-              _isPlannedNetworkPrimaryNode(
-                node,
-                changeKinds: widget.nodeNetworkChangeKinds,
-                selectedNodeId: widget.selectedNodeId,
-              ),
-        )
-        .toList(growable: false);
-  }
 
   @override
   Widget build(BuildContext context) {
-    final annotationOcclusion = ResourceMapAnnotationScope.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         final nextViewport = Size(constraints.maxWidth, constraints.maxHeight);
@@ -700,24 +746,15 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
                               RepaintBoundary(
                                 child: CustomPaint(
                                   painter: BdoMapPainter(
+                                    paintCache: _paintCache,
+                                    roadPixelRatio:
+                                        MediaQuery.devicePixelRatioOf(context),
                                     repaint: Listenable.merge(<Listenable>[
                                       widget.cameraController,
                                       _tilePaintRevision,
-                                      ?annotationOcclusion,
+                                      ?_occlusion,
                                     ]),
-                                    annotationClip: annotationOcclusion == null
-                                        ? null
-                                        : (canvas, size) {
-                                            final box =
-                                                context.findRenderObject()
-                                                    as RenderBox;
-                                            canvas.clipPath(
-                                              annotationOcclusion.visiblePath(
-                                                box.localToGlobal(Offset.zero),
-                                                size,
-                                              ),
-                                            );
-                                          },
+                                    annotationClip: _clipAnnotations,
                                     cameraController: widget.cameraController,
                                     tileManager: widget.tileManager,
                                     workerNodes: widget.workerNodes,
@@ -732,6 +769,7 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
                                         widget.nodeNetworkEdgeChanges,
                                     nodeNetworkChangeKinds:
                                         widget.nodeNetworkChangeKinds,
+                                    investmentGuide: widget.investmentGuide,
                                     activeNodeIds: widget.activeNodeIds,
                                     emphasizedNodeIds: widget.emphasizedNodeIds,
                                     nodeIconImages: _nodeIconImages,
@@ -780,6 +818,9 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
                                                   widget.emphasizedNodeIds,
                                               selectedNodeId:
                                                   widget.selectedNodeId,
+                                              guideColor: _guideFocusColor(
+                                                widget.investmentGuide,
+                                              ),
                                               pulse: _searchEmphasisPulse.value,
                                               chromeTheme: widget.chromeTheme,
                                               repaint: widget.cameraController,
@@ -797,9 +838,13 @@ class _BdoMapCanvasState extends State<BdoMapCanvas>
                       ),
                       Positioned.fill(
                         child: ResourceMapAnnotationClip(
-                          child: Stack(
-                            fit: StackFit.expand,
-                            children: widget.markerOverlays,
+                          child: BdoMapNodeImages(
+                            images: _nodeIconImages,
+                            zoom: _markerZoom,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: widget.markerOverlays,
+                            ),
                           ),
                         ),
                       ),
@@ -826,6 +871,7 @@ class BdoMapSearchEmphasisPainter extends CustomPainter {
     required this.emphasizedNodeIds,
     required this.selectedNodeId,
     required this.pulse,
+    this.guideColor,
     this.chromeTheme = ResourceMapChromeThemeData.sakuraCartographer,
     super.repaint,
   }) : assert(
@@ -838,6 +884,7 @@ class BdoMapSearchEmphasisPainter extends CustomPainter {
   final Set<String> emphasizedNodeIds;
   final String? selectedNodeId;
   final double pulse;
+  final Color? guideColor;
   final ResourceMapChromeThemeData chromeTheme;
 
   @override
@@ -857,7 +904,9 @@ class BdoMapSearchEmphasisPainter extends CustomPainter {
           : selected
           ? 13.0
           : 10.5;
-      final color = selected ? chromeTheme.accent : chromeTheme.primary;
+      final color = selected
+          ? guideColor ?? chromeTheme.accent
+          : chromeTheme.primary;
       final innerRadius = markerRadius + (selected ? 5.5 : 4.5);
       final outerRadius = innerRadius + 4 + easedPulse * (selected ? 7.5 : 6.0);
       final position = resolvedOverlayLayout.livePositionFor(cluster.position);
@@ -902,6 +951,7 @@ class BdoMapSearchEmphasisPainter extends CustomPainter {
         !identical(oldDelegate.overlayLayoutProvider, overlayLayoutProvider) ||
         !setEquals(oldDelegate.emphasizedNodeIds, emphasizedNodeIds) ||
         oldDelegate.selectedNodeId != selectedNodeId ||
+        oldDelegate.guideColor != guideColor ||
         oldDelegate.pulse != pulse ||
         oldDelegate.chromeTheme != chromeTheme;
   }
@@ -943,6 +993,9 @@ String _workerNodeLabel(
     return node.name;
   }
   final siteName = _workerNodeSiteName(node, workerNodesById);
+  if (node.nodeType == 'Fish Drying Yard') {
+    return 'Fish Drying Yard · $siteName';
+  }
   BdoNodeOutput? primaryOutput;
   for (final output in node.outputs) {
     primaryOutput ??= output;
@@ -1015,6 +1068,25 @@ class BdoMapOverlayLayout {
   Offset livePositionFor(Offset retainedPosition) =>
       retainedPosition + cameraTranslation;
 
+  // Planned networks already retain every node. In ordinary browsing, a
+  // world-anchored cluster is also unchanged until a node crosses the padded
+  // viewport. Keep a conservative distance to that first possible crossing
+  // and use the same translation for drawing and hit testing.
+  double _panMargin = 0;
+
+  bool get _canTranslate {
+    if (!identical(tileSourceSnapshot, cameraController.tileSource) ||
+        cameraSnapshot.zoom != cameraController.camera.zoom ||
+        gatheringSpots.isNotEmpty ||
+        gatheringPoints.isNotEmpty ||
+        gatheringRoutes.isNotEmpty) {
+      return false;
+    }
+    if (retainAllWorkerNodes || workerNodes.isEmpty) return true;
+    final delta = cameraTranslation;
+    return delta.dx.abs() < _panMargin && delta.dy.abs() < _panMargin;
+  }
+
   Offset _worldToScreen(BdoMapPoint point) {
     return Offset(
       viewport.width / 2 + (point.x - cameraSnapshot.center.x) * _snapshotScale,
@@ -1084,7 +1156,9 @@ class BdoMapOverlayLayout {
         result.add(
           BdoMapHitTarget(
             position: cluster.position,
-            hitRadius: 20,
+            hitRadius: cluster.nodes.single.id == selectedNodeId
+                ? 24
+                : 20 + 2 * mapNodeApproach(cameraSnapshot.zoom),
             label: _workerNodeLabel(cluster.nodes.single, workerNodesById),
             priority: 30,
             hit: BdoMapHit(
@@ -1113,7 +1187,7 @@ class BdoMapOverlayLayout {
         result.add(
           BdoMapHitTarget(
             position: cluster.position,
-            hitRadius: 22,
+            hitRadius: 22 + 2 * mapNodeApproach(cameraSnapshot.zoom),
             label: '$label \u00B7 Click to zoom',
             priority: 10,
             hit: BdoMapHit(
@@ -1267,6 +1341,8 @@ class BdoMapOverlayLayout {
   }
 
   List<BdoNodeCluster> _clusterNodes() {
+    if (workerNodes.isEmpty) return const <BdoNodeCluster>[];
+    if (retainAllWorkerNodes) return _clusterPlannedNodes();
     final zoom = cameraSnapshot.zoom;
     final cellSize = zoom < 2.8
         ? 94.0
@@ -1278,13 +1354,21 @@ class BdoMapOverlayLayout {
         ? 38.0
         : 0.0;
     final visible = <({BdoWorkerNode node, Offset position})>[];
+    final right = viewport.width + 40;
+    final bottom = viewport.height + 40;
+    var panMargin = double.infinity;
     for (final node in workerNodes) {
       final position = _worldToScreen(node.location.mapPoint);
-      if (retainAllWorkerNodes ||
-          _screenContains(position, viewport, padding: 40)) {
+      final distance = math.max(
+        math.max(-40.0 - position.dx, position.dx - right),
+        math.max(-40.0 - position.dy, position.dy - bottom),
+      );
+      panMargin = math.min(panMargin, distance.abs());
+      if (distance <= 0) {
         visible.add((node: node, position: position));
       }
     }
+    _panMargin = panMargin;
     if (cellSize == 0) {
       return _clusterCloseZoomNodes(visible);
     }
@@ -1326,6 +1410,57 @@ class BdoMapOverlayLayout {
         ),
       );
     }
+    return clusters;
+  }
+
+  // An overview cell's midpoint can be far from either end of a route edge,
+  // making an island or a road junction appear to have no pin. Keep the
+  // anchor on a real node and group only icons that would overlap it.
+  List<BdoNodeCluster> _clusterPlannedNodes() {
+    final zoom = cameraSnapshot.zoom;
+    final spacing = zoom < 2.75
+        ? 26.0
+        : zoom < 4.25
+        ? 30.0
+        : 34.0;
+    final anchors = <(int, int), List<BdoNodeCluster>>{};
+    final clusters = <BdoNodeCluster>[];
+    BdoNodeCluster? selected;
+    // Keep the worker artwork visible when its site and parent share a pin.
+    final ordered = workerNodes
+        .where((node) => node.isProductionNode)
+        .followedBy(workerNodes.where((node) => !node.isProductionNode));
+    for (final node in ordered) {
+      final position = _worldToScreen(node.location.mapPoint);
+      if (node.id == selectedNodeId) {
+        selected = BdoNodeCluster(position: position, nodes: [node]);
+        continue;
+      }
+      final x = (position.dx / spacing).floor();
+      final y = (position.dy / spacing).floor();
+      var nearest = spacing * spacing;
+      BdoNodeCluster? match;
+      for (var col = x - 1; col <= x + 1; col++) {
+        for (var row = y - 1; row <= y + 1; row++) {
+          for (final anchor
+              in anchors[(col, row)] ?? const <BdoNodeCluster>[]) {
+            final distance = (anchor.position - position).distanceSquared;
+            if (distance < nearest) {
+              nearest = distance;
+              match = anchor;
+            }
+          }
+        }
+      }
+      if (match != null) {
+        match.nodes.add(node);
+      } else {
+        final marker = BdoNodeCluster(position: position, nodes: [node]);
+        clusters.add(marker);
+        (anchors[(x, y)] ??= []).add(marker);
+      }
+    }
+    if (selected != null) clusters.add(selected);
     return clusters;
   }
 
@@ -1466,9 +1601,313 @@ class BdoMapHitTarget {
   final int priority;
 }
 
+/// The canvas owns one cache so a hover, zoom or parent rebuild can replace
+/// its painter without dropping the map's immutable connection data.
+class BdoMapPaintCache {
+  _MapConnectionGraph? _graph;
+  final _roads = _RetainedMapPicture();
+  final _points = _RetainedMapPicture();
+  _BdoPlannedNodeMarkerPicture? _plannedMarkers;
+  int _graphBuilds = 0;
+
+  @visibleForTesting
+  int get debugConnectionGraphBuildCount => _graphBuilds;
+
+  @visibleForTesting
+  ui.Picture? get debugConnectionPicture => _roads._picture;
+
+  @visibleForTesting
+  ui.Picture? get debugGatheringPicture => _points._picture;
+
+  _MapConnectionGraph _connectionsFor(BdoMapPainter painter) {
+    final current = _graph;
+    if (current != null && current.matches(painter)) return current;
+    _clearConnections();
+    _graphBuilds++;
+    return _graph = _MapConnectionGraph(painter);
+  }
+
+  void _clearConnections() {
+    _graph = null;
+    _roads.clear();
+  }
+
+  void _clearPlannedMarkers() {
+    _plannedMarkers?.picture.dispose();
+    _plannedMarkers = null;
+  }
+
+  void dispose() {
+    _clearConnections();
+    _clearPlannedMarkers();
+    _points.clear();
+  }
+}
+
+/// Resolve each undirected edge once in its strongest tier. The ordered
+/// lists keep the same crossing order and landmark exceptions at every zoom.
+class _MapConnectionGraph {
+  _MapConnectionGraph(BdoMapPainter painter)
+    : _nodes = painter.workerNodes,
+      _byId = painter.workerNodesById,
+      _planned = painter.nodeNetworkEdgeChanges,
+      _all = painter.showAllNetworkConnections,
+      _filtered = painter.showConnections {
+    final seen = <String>{
+      for (final edge in _planned)
+        _networkEdgeKey(edge.firstNodeId, edge.secondNodeId),
+    };
+    if (_filtered) {
+      final visible = _nodes.map((node) => node.id).toSet();
+      for (final node in _nodes) {
+        for (final linkId in node.linkIds) {
+          if (!visible.contains(linkId)) continue;
+          final link = _byId[linkId];
+          if (link == null || !seen.add(_networkEdgeKey(node.id, link.id))) {
+            continue;
+          }
+          relevant.add((
+            start: node.location.mapPoint,
+            end: link.location.mapPoint,
+            bucket: 0,
+          ));
+        }
+      }
+    }
+    if (!_all) return;
+    for (final node in _byId.values) {
+      if (node.isProductionNode) continue;
+      for (final linkId in node.linkIds) {
+        final link = _byId[linkId];
+        if (link == null || link.isProductionNode) continue;
+        final key = _networkEdgeKey(node.id, link.id);
+        if (!seen.add(key)) continue;
+        background.add((
+          start: node.location.mapPoint,
+          end: link.location.mapPoint,
+          bucket:
+              _isWorkerNetworkLandmark(node) || _isWorkerNetworkLandmark(link)
+              ? 0
+              : _stableEdgeHash(key),
+        ));
+      }
+    }
+  }
+
+  final List<BdoWorkerNode> _nodes;
+  final Map<String, BdoWorkerNode> _byId;
+  final List<BdoNodeNetworkEdgeChange> _planned;
+  final bool _all;
+  final bool _filtered;
+  final background = <_MapConnection>[];
+  final relevant = <_MapConnection>[];
+
+  int get length => background.length + relevant.length;
+
+  bool matches(BdoMapPainter painter) =>
+      identical(_byId, painter.workerNodesById) &&
+      _all == painter.showAllNetworkConnections &&
+      _filtered == painter.showConnections &&
+      (!_filtered || listEquals(_nodes, painter.workerNodes)) &&
+      listEquals(_planned, painter.nodeNetworkEdgeChanges);
+
+  static int _stableEdgeHash(String key) {
+    var hash = 0x811C9DC5;
+    for (final unit in key.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0x7FFFFFFF;
+    }
+    return hash;
+  }
+}
+
+/// One bounded vector recording per dense layer. Panning replays the original
+/// drawing commands translated under the live viewport and annotation clips.
+/// Never scale a recording. During continuous zoom draw just the live viewport.
+class _RetainedMapPicture {
+  static const minimumCount = 72;
+  static const _overscan = 320.0;
+  ui.Picture? _picture;
+  Object? _key;
+  Size? _size;
+  BdoTileSource? _source;
+  BdoMapCamera? _camera;
+
+  void paint(
+    Canvas canvas,
+    Size size,
+    BdoMapCameraController controller,
+    Object key,
+    void Function(Canvas, Size, double) draw,
+  ) {
+    final camera = controller.camera;
+    final source = controller.tileSource;
+    final basis = _camera;
+    final zoomChanged = basis != null && basis.zoom != camera.zoom;
+    final picture = _picture;
+    if (picture != null &&
+        basis != null &&
+        !zoomChanged &&
+        key == _key &&
+        size == _size &&
+        identical(source, _source)) {
+      final scale = source.scaleForZoom(camera.zoom);
+      final dx = (basis.center.x - camera.center.x) * scale;
+      final dy = (basis.center.y - camera.center.y) * scale;
+      if (dx.abs() <= _overscan && dy.abs() <= _overscan) {
+        canvas.save();
+        canvas.translate(dx, dy);
+        canvas.drawPicture(picture);
+        canvas.restore();
+        return;
+      }
+    }
+
+    clear();
+    _camera = camera;
+    if (zoomChanged) {
+      draw(canvas, size, 0);
+      return;
+    }
+    _key = key;
+    _size = size;
+    _source = source;
+    final recorder = ui.PictureRecorder();
+    draw(
+      Canvas(recorder, (Offset.zero & size).inflate(_overscan)),
+      size,
+      _overscan,
+    );
+    final recorded = recorder.endRecording();
+    _picture = recorded;
+    canvas.drawPicture(recorded);
+  }
+
+  void clear() {
+    _picture?.dispose();
+    _picture = null;
+    _camera = null;
+    _key = null;
+    _size = null;
+    _source = null;
+  }
+}
+
+/// Dense road tiers use one ordered triangle mesh instead of asking the
+/// rasterizer to stroke hundreds of separate round-capped lines. Each edge
+/// contains both its halo and core, so later crossings cover earlier ones.
+class _RoadBatch {
+  _RoadBatch(
+    int capacity, {
+    required double ratio,
+    required double width,
+    required double haloWidth,
+    required Color core,
+    required Color halo,
+  }) : _xy = Float32List(math.min(capacity, _limit) * _vertices * 2),
+       _colors = Int32List(math.min(capacity, _limit) * _vertices),
+       _radii = [
+         (width - 1 / ratio) / 2,
+         (width + 1 / ratio) / 2,
+         (haloWidth - 1 / ratio) / 2,
+         (haloWidth + 1 / ratio) / 2,
+       ],
+       _ink = [
+         Color.alphaBlend(core, halo).toARGB32(),
+         halo.toARGB32(),
+         halo.toARGB32(),
+         halo.withAlpha(0).toARGB32(),
+       ];
+
+  static const _limit = 256;
+  static const _steps = 8;
+  static const _sides = 2 * (_steps + 1);
+  static const _vertices = _sides * 4;
+  static const _indexCount = (_sides - 2) * 3 + _sides * 18;
+  static final _arc = [
+    for (var i = 0; i <= _steps; i++)
+      Offset.fromDirection((i / _steps - .5) * math.pi),
+  ];
+  static final _indices = _buildIndices();
+
+  final Float32List _xy;
+  final Int32List _colors;
+  final List<double> _radii;
+  final List<int> _ink;
+  int _count = 0;
+
+  // A convex core, a one-device-pixel coverage ramp to the halo,
+  // the solid halo, then another one-pixel ramp to transparent.
+  static Uint16List _buildIndices() {
+    final result = Uint16List(_limit * _indexCount);
+    var index = 0;
+    for (var road = 0; road < _limit; road++) {
+      final base = road * _vertices;
+      for (var side = 0; side < _sides; side++) {
+        final a = base + side * 4;
+        final b = base + (side + 1) % _sides * 4;
+        if (side > 0 && side < _sides - 1) {
+          result[index++] = base;
+          result[index++] = a;
+          result[index++] = b;
+        }
+        for (var layer = 0; layer < 3; layer++) {
+          result[index++] = a + layer;
+          result[index++] = b + layer;
+          result[index++] = a + layer + 1;
+          result[index++] = a + layer + 1;
+          result[index++] = b + layer;
+          result[index++] = b + layer + 1;
+        }
+      }
+    }
+    return result;
+  }
+
+  void add(Canvas canvas, Offset start, Offset end) {
+    final length = (end - start).distance;
+    final dx = length == 0 ? 1.0 : (end.dx - start.dx) / length;
+    final dy = length == 0 ? 0.0 : (end.dy - start.dy) / length;
+    var vertex = _count * _vertices;
+    for (var cap = 0; cap < 2; cap++) {
+      final center = cap == 0 ? end : start;
+      final x = cap == 0 ? dx : -dx;
+      final y = cap == 0 ? dy : -dy;
+      for (final direction in _arc) {
+        final nx = x * direction.dx - y * direction.dy;
+        final ny = y * direction.dx + x * direction.dy;
+        for (var layer = 0; layer < 4; layer++) {
+          _xy[vertex * 2] = center.dx + nx * _radii[layer];
+          _xy[vertex * 2 + 1] = center.dy + ny * _radii[layer];
+          _colors[vertex++] = _ink[layer];
+        }
+      }
+    }
+    if (++_count == _limit) flush(canvas);
+  }
+
+  void flush(Canvas canvas) {
+    if (_count == 0) return;
+    final vertices = ui.Vertices.raw(
+      ui.VertexMode.triangles,
+      Float32List.sublistView(_xy, 0, _count * _vertices * 2),
+      colors: Int32List.sublistView(_colors, 0, _count * _vertices),
+      indices: Uint16List.sublistView(_indices, 0, _count * _indexCount),
+    );
+    try {
+      canvas.drawVertices(vertices, BlendMode.dst, Paint());
+    } finally {
+      vertices.dispose();
+    }
+    _count = 0;
+  }
+}
+
 class BdoMapPainter extends CustomPainter {
   BdoMapPainter({
     super.repaint,
+    BdoMapPaintCache? paintCache,
+    this.roadPixelRatio,
     this.annotationClip,
     required this.cameraController,
     required this.tileManager,
@@ -1481,6 +1920,7 @@ class BdoMapPainter extends CustomPainter {
     this.showAllNetworkConnections = false,
     this.nodeNetworkEdgeChanges = const <BdoNodeNetworkEdgeChange>[],
     this.nodeNetworkChangeKinds = const <String, BdoNodeNetworkChangeKind>{},
+    this.investmentGuide,
     this.activeNodeIds = const <String>{},
     this.emphasizedNodeIds = const <String>{},
     this.nodeIconImages = const <BdoNodeIconImageKey, ui.Image>{},
@@ -1498,11 +1938,16 @@ class BdoMapPainter extends CustomPainter {
     this.overlayLayoutProvider,
     this.tilePaintRevision = 0,
     this.tilePaintRevisionListenable,
-  }) : cameraSnapshot = cameraController.camera,
+  }) : paintCache = paintCache ?? BdoMapPaintCache(),
+       _retainLayers = paintCache != null,
+       cameraSnapshot = cameraController.camera,
        tileSourceSnapshot = cameraController.tileSource;
 
   final BdoMapCameraController cameraController;
   final void Function(Canvas, Size)? annotationClip;
+  final BdoMapPaintCache paintCache;
+  final double? roadPixelRatio;
+  final bool _retainLayers;
   final BdoTileManager tileManager;
   final List<BdoWorkerNode> workerNodes;
   final Map<String, BdoWorkerNode> workerNodesById;
@@ -1513,6 +1958,7 @@ class BdoMapPainter extends CustomPainter {
   final bool showAllNetworkConnections;
   final List<BdoNodeNetworkEdgeChange> nodeNetworkEdgeChanges;
   final Map<String, BdoNodeNetworkChangeKind> nodeNetworkChangeKinds;
+  final BdoInvestmentGuide? investmentGuide;
   final Set<String> activeNodeIds;
   final Set<String> emphasizedNodeIds;
   final Map<BdoNodeIconImageKey, ui.Image> nodeIconImages;
@@ -1537,7 +1983,6 @@ class BdoMapPainter extends CustomPainter {
   int _nodeNetworkGeometryBuildCount = 0;
   _BdoNodeNetworkRingGeometry? _nodeNetworkRingGeometry;
   int _nodeNetworkRingGeometryBuildCount = 0;
-  _BdoPlannedNodeMarkerPicture? _plannedNodeMarkerPicture;
   int _plannedNodeMarkerPictureBuildCount = 0;
   int _plannedNodeMarkerPictureReplayCount = 0;
 
@@ -1563,36 +2008,21 @@ class BdoMapPainter extends CustomPainter {
   bool get _plannedNetworkFocus =>
       prioritizePlannedNetwork && nodeNetworkEdgeChanges.isNotEmpty;
 
-  late final Set<String> _plannedNetworkNodeIds = _plannedNodeIds(
+  // The host farm or island is the next place a player needs to click.
+  late final String? _selectedHostId =
+      workerNodesById[selectedNodeId]?.parentId;
+
+  late final List<BdoWorkerNode> _paintedWorkerNodes = _workerMarkers(
+    workerNodes,
+    workerNodesById,
     nodeNetworkEdgeChanges,
     nodeNetworkChangeKinds,
+    focusPlan: _plannedNetworkFocus,
   );
 
-  late final List<BdoWorkerNode> _paintedWorkerNodes = _plannedNetworkFocus
-      ? workerNodes
-            .where(
-              (node) =>
-                  _plannedNetworkNodeIds.contains(node.id) &&
-                  _isPlannedNetworkPrimaryNode(
-                    node,
-                    changeKinds: nodeNetworkChangeKinds,
-                    selectedNodeId: selectedNodeId,
-                  ),
-            )
-            .toList(growable: false)
-      : workerNodes;
-
-  late final Set<String> _plannedEdgeKeys = nodeNetworkEdgeChanges.isEmpty
-      ? const <String>{}
-      : <String>{
-          for (final edge in nodeNetworkEdgeChanges)
-            _networkEdgeKey(edge.firstNodeId, edge.secondNodeId),
-        };
-
-  late final List<_BdoPaintedNetworkEdge> _cachedRelevantNetworkEdges =
-      showConnections && !_plannedNetworkFocus
-      ? _relevantNetworkEdges()
-      : const <_BdoPaintedNetworkEdge>[];
+  late final _MapConnectionGraph _connections = paintCache._connectionsFor(
+    this,
+  );
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1611,35 +2041,25 @@ class BdoMapPainter extends CustomPainter {
             gatheringPoints: gatheringPoints,
             gatheringRoutes: gatheringRoutes,
             selectedNodeId: selectedNodeId,
-            retainAllWorkerNodes: _plannedNetworkFocus,
+            retainAllWorkerNodes: nodeNetworkEdgeChanges.isNotEmpty,
           );
       canvas.drawRect(Offset.zero & size, Paint()..color = chromeTheme.canvas);
       _paintTiles(canvas, size);
       _paintMapShade(canvas, size);
       annotationClip?.call(canvas, size);
-      // Paint each edge only in its strongest applicable tier. This keeps
-      // relevant and planned routes crisp instead of stacking translucent
-      // neutral strokes beneath them.
-      if (showAllNetworkConnections && !_plannedNetworkFocus) {
-        final suppressedEdgeKeys = _cachedRelevantNetworkEdges.isEmpty
-            ? _plannedEdgeKeys
-            : <String>{
-                ..._plannedEdgeKeys,
-                for (final edge in _cachedRelevantNetworkEdges) edge.key,
-              };
-        _paintAllNetworkConnections(
-          canvas,
-          size,
-          suppressedEdgeKeys: suppressedEdgeKeys,
-        );
-      }
-      if (showConnections && !_plannedNetworkFocus) {
-        _paintConnections(
-          canvas,
-          size,
-          _cachedRelevantNetworkEdges,
-          suppressedEdgeKeys: _plannedEdgeKeys,
-        );
+      if ((showConnections || showAllNetworkConnections) &&
+          !_plannedNetworkFocus) {
+        final graph = _connections;
+        if (_retainLayers && graph.length >= _RetainedMapPicture.minimumCount) {
+          paintCache._roads.paint(canvas, size, cameraController, (
+            graph,
+            roadPixelRatio,
+          ), _paintConnections);
+        } else {
+          _paintConnections(canvas, size, 0);
+        }
+      } else {
+        paintCache._clearConnections();
       }
       _paintNodeNetworkEdgeChanges(canvas, size);
       _paintRoutes(canvas, size);
@@ -1649,7 +2069,7 @@ class BdoMapPainter extends CustomPainter {
         layout.nodeClusters,
         positionOffset: layout.cameraTranslation,
       );
-      _paintNodeNetworkChangeRings(canvas, size);
+      _paintNodeNetworkChangeRings(canvas, size, layout.nodeClusters);
       _paintGatheringSpots(canvas, size);
       _paintGatheringPoints(canvas, size);
     } finally {
@@ -1686,9 +2106,7 @@ class BdoMapPainter extends CustomPainter {
           exact.image.height.toDouble(),
         ),
         destination.inflate(0.35),
-        Paint()
-          ..filterQuality = FilterQuality.low
-          ..colorFilter = _basemapColorFilter,
+        _tilePaint,
       );
     }
   }
@@ -1715,9 +2133,7 @@ class BdoMapPainter extends CustomPainter {
       ancestor.image,
       source,
       destination.inflate(0.5),
-      Paint()
-        ..filterQuality = FilterQuality.low
-        ..colorFilter = _basemapColorFilter,
+      _tilePaint,
     );
   }
 
@@ -1746,6 +2162,10 @@ class BdoMapPainter extends CustomPainter {
     );
   }
 
+  late final _tilePaint = Paint()
+    ..filterQuality = FilterQuality.low
+    ..colorFilter = _basemapColorFilter;
+
   ColorFilter? get _basemapColorFilter => visualStyle == BdoMapVisualStyle.vivid
       ? const ColorFilter.matrix(<double>[
           1.10,
@@ -1771,56 +2191,37 @@ class BdoMapPainter extends CustomPainter {
         ])
       : null;
 
-  List<_BdoPaintedNetworkEdge> _relevantNetworkEdges() {
-    final visibleIds = workerNodes.map((node) => node.id).toSet();
-    final seen = <String>{};
-    final edges = <_BdoPaintedNetworkEdge>[];
-    for (final node in workerNodes) {
-      for (final linkId in node.linkIds) {
-        if (!visibleIds.contains(linkId)) {
-          continue;
-        }
-        final link = workerNodesById[linkId];
-        if (link == null) {
-          continue;
-        }
-        final key = _networkEdgeKey(node.id, link.id);
-        if (!seen.add(key)) {
-          continue;
-        }
-        edges.add((key: key, first: node, second: link));
-      }
-    }
-    return edges;
-  }
-
-  void _paintConnections(
-    Canvas canvas,
-    Size size,
-    List<_BdoPaintedNetworkEdge> edges, {
-    required Set<String> suppressedEdgeKeys,
-  }) {
+  void _paintConnections(Canvas canvas, Size size, double overscan) {
     final zoom = cameraController.camera.zoom;
-    final detail = ((zoom - 1.5) / 4.5).clamp(0.0, 1.0).toDouble();
-    for (final edge in edges) {
-      if (suppressedEdgeKeys.contains(edge.key)) {
-        continue;
-      }
-      final start = cameraController.worldToScreen(
-        edge.first.location.mapPoint,
-        size,
-      );
-      final end = cameraController.worldToScreen(
-        edge.second.location.mapPoint,
-        size,
-      );
-      if (!_lineNearScreen(start, end, size)) {
-        continue;
-      }
-      _drawConnectionLine(
+    final bounds = (Offset.zero & size).inflate(20 + overscan);
+    if (_connections.background.isNotEmpty) {
+      final detail = ((zoom - 1.6) / 4.0).clamp(0.0, 1.0).toDouble();
+      _paintConnectionTier(
         canvas,
-        start,
-        end,
+        size,
+        bounds,
+        _connections.background,
+        stride: zoom < 2.45
+            ? 6
+            : zoom < 3.25
+            ? 4
+            : zoom < 4.25
+            ? 2
+            : 1,
+        innerColor: Color.fromRGBO(202, 220, 213, 0.7 + 0.12 * detail),
+        innerWidth: 1 + 0.25 * detail,
+        haloOpacity: 0.42 + 0.1 * detail,
+        haloExpansion: 3.2,
+      );
+    }
+    if (_connections.relevant.isNotEmpty) {
+      final detail = ((zoom - 1.5) / 4.5).clamp(0.0, 1.0).toDouble();
+      _paintConnectionTier(
+        canvas,
+        size,
+        bounds,
+        _connections.relevant,
+        stride: 1,
         innerColor: Color.fromRGBO(211, 226, 219, 0.82 + 0.12 * detail),
         innerWidth: 1.45 + 0.35 * detail,
         haloOpacity: 0.42 + 0.12 * detail,
@@ -1829,109 +2230,56 @@ class BdoMapPainter extends CustomPainter {
     }
   }
 
-  void _paintAllNetworkConnections(
+  void _paintConnectionTier(
     Canvas canvas,
-    Size size, {
-    required Set<String> suppressedEdgeKeys,
-  }) {
-    final seen = <String>{};
-    final zoom = cameraController.camera.zoom;
-    final detail = ((zoom - 1.6) / 4.0).clamp(0.0, 1.0).toDouble();
-    // Preserve every landmark edge while progressively thinning only the
-    // neutral background mesh at overview zooms.
-    final overviewStride = zoom < 2.45
-        ? 6
-        : zoom < 3.25
-        ? 4
-        : zoom < 4.25
-        ? 2
-        : 1;
-    for (final node in workerNodesById.values) {
-      for (final linkId in node.linkIds) {
-        final link = workerNodesById[linkId];
-        if (link == null) {
-          continue;
-        }
-        final key = _networkEdgeKey(node.id, link.id);
-        if (!seen.add(key)) {
-          continue;
-        }
-        if (suppressedEdgeKeys.contains(key)) {
-          continue;
-        }
-        if (node.isProductionNode || link.isProductionNode) {
-          continue;
-        }
-        final landmarkEdge = _isRouteLandmark(node) || _isRouteLandmark(link);
-        if (!landmarkEdge &&
-            overviewStride > 1 &&
-            _stableEdgeBucket(key, overviewStride) != 0) {
-          continue;
-        }
-        final start = cameraController.worldToScreen(
-          node.location.mapPoint,
-          size,
-        );
-        final end = cameraController.worldToScreen(
-          link.location.mapPoint,
-          size,
-        );
-        if (_lineNearScreen(start, end, size)) {
-          _drawConnectionLine(
-            canvas,
-            start,
-            end,
-            innerColor: Color.fromRGBO(202, 220, 213, 0.7 + 0.12 * detail),
-            innerWidth: 1 + 0.25 * detail,
-            haloOpacity: 0.42 + 0.1 * detail,
-            haloExpansion: 3.2,
-          );
-        }
-      }
-    }
-  }
-
-  void _drawConnectionLine(
-    Canvas canvas,
-    Offset start,
-    Offset end, {
+    Size size,
+    Rect bounds,
+    List<_MapConnection> edges, {
+    required int stride,
     required Color innerColor,
     required double innerWidth,
     required double haloOpacity,
     required double haloExpansion,
   }) {
-    canvas.drawLine(
-      start,
-      end,
-      Paint()
-        ..color = Color.fromRGBO(3, 9, 10, haloOpacity)
-        ..strokeWidth = innerWidth + haloExpansion
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-    canvas.drawLine(
-      start,
-      end,
-      Paint()
-        ..color = innerColor
-        ..strokeWidth = innerWidth
-        ..strokeCap = StrokeCap.round
-        ..style = PaintingStyle.stroke,
-    );
-  }
-
-  bool _isRouteLandmark(BdoWorkerNode node) => switch (node.nodeType) {
-    'City' || 'Town' || 'Gateway' => true,
-    _ => false,
-  };
-
-  int _stableEdgeBucket(String key, int bucketCount) {
-    var hash = 0x811C9DC5;
-    for (final unit in key.codeUnits) {
-      hash ^= unit;
-      hash = (hash * 0x01000193) & 0x7FFFFFFF;
+    final ratio = roadPixelRatio;
+    final batch =
+        ratio != null &&
+            ratio >= 1 &&
+            ratio <= 4 &&
+            edges.length >= _RetainedMapPicture.minimumCount
+        ? _RoadBatch(
+            edges.length,
+            ratio: ratio,
+            width: innerWidth,
+            haloWidth: innerWidth + haloExpansion,
+            core: innerColor,
+            halo: Color.fromRGBO(3, 9, 10, haloOpacity),
+          )
+        : null;
+    final halo = Paint()
+      ..color = Color.fromRGBO(3, 9, 10, haloOpacity)
+      ..strokeWidth = innerWidth + haloExpansion
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final inner = Paint()
+      ..color = innerColor
+      ..strokeWidth = innerWidth
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    // Keep each halo immediately below its line, including at crossings.
+    for (final edge in edges) {
+      if (stride > 1 && edge.bucket % stride != 0) continue;
+      final start = cameraController.worldToScreen(edge.start, size);
+      final end = cameraController.worldToScreen(edge.end, size);
+      if (!bounds.overlaps(Rect.fromPoints(start, end))) continue;
+      if (batch != null) {
+        batch.add(canvas, start, end);
+        continue;
+      }
+      canvas.drawLine(start, end, halo);
+      canvas.drawLine(start, end, inner);
     }
-    return hash % bucketCount;
+    batch?.flush(canvas);
   }
 
   void _paintNodeNetworkEdgeChanges(Canvas canvas, Size size) {
@@ -1994,7 +2342,7 @@ class BdoMapPainter extends CustomPainter {
     required BdoTileSource tileSource,
     required Size viewport,
   }) {
-    final solidPaths = <BdoNodeNetworkChangeKind, Path>{};
+    final solidPaths = <_NodeRouteStroke, Path>{};
     final disconnectSegments = <(Offset, Offset)>[];
     for (final edge in nodeNetworkEdgeChanges) {
       final first = workerNodesById[edge.firstNodeId];
@@ -2018,7 +2366,16 @@ class BdoMapPainter extends CustomPainter {
         disconnectSegments.add((start, end));
         continue;
       }
-      (solidPaths[edge.kind] ??= Path())
+      final stroke = switch (investmentGuide?.edgeStatus(edge)) {
+        BdoInvestmentStatus.pending => _NodeRouteStroke.pending,
+        BdoInvestmentStatus.current => _NodeRouteStroke.current,
+        BdoInvestmentStatus.invested => _NodeRouteStroke.connect,
+        null =>
+          edge.kind == BdoNodeNetworkChangeKind.retained
+              ? _NodeRouteStroke.retained
+              : _NodeRouteStroke.connect,
+      };
+      (solidPaths[stroke] ??= Path())
         ..moveTo(start.dx, start.dy)
         ..lineTo(end.dx, end.dy);
     }
@@ -2062,20 +2419,13 @@ class BdoMapPainter extends CustomPainter {
     // edge as four independent GPU operations made map panning needlessly
     // expensive. Batching equal visual tiers preserves the exact line styling
     // while reducing the dense route to a handful of draw calls per frame.
-    for (final kind in const <BdoNodeNetworkChangeKind>[
-      BdoNodeNetworkChangeKind.retained,
-      BdoNodeNetworkChangeKind.connect,
-    ]) {
+    for (final kind in _NodeRouteStroke.values) {
       final path = geometry.solidPaths[kind];
       if (path == null) {
         continue;
       }
-      final width = switch (kind) {
-        BdoNodeNetworkChangeKind.retained => 2.35,
-        BdoNodeNetworkChangeKind.connect => 3.1,
-        BdoNodeNetworkChangeKind.disconnect => 2.9,
-      };
-      final edgeColor = _nodeNetworkChangeColor(kind);
+      final width = kind.width;
+      final edgeColor = kind.color;
       canvas.drawPath(
         path,
         Paint()
@@ -2144,11 +2494,15 @@ class BdoMapPainter extends CustomPainter {
     }
   }
 
-  void _paintNodeNetworkChangeRings(Canvas canvas, Size size) {
+  void _paintNodeNetworkChangeRings(
+    Canvas canvas,
+    Size size,
+    List<BdoNodeCluster> clusters,
+  ) {
     if (nodeNetworkChangeKinds.isEmpty) {
       return;
     }
-    final geometry = _nodeNetworkRingGeometryFor(size);
+    final geometry = _nodeNetworkRingGeometryFor(size, clusters);
     final liveCamera = cameraController.camera;
     final scale = geometry.tileSource.scaleForZoom(geometry.camera.zoom);
     final translation = Offset(
@@ -2165,12 +2519,14 @@ class BdoMapPainter extends CustomPainter {
           Paint()
             ..color = const Color(0xC9000000)
             ..style = PaintingStyle.stroke
-            ..strokeWidth = 3.4,
+            ..strokeWidth = investmentGuide == null
+                ? 3.4
+                : entry.key.width + 2.5,
         );
         canvas.drawPath(
           entry.value.inner,
           Paint()
-            ..color = _nodeNetworkChangeColor(entry.key.kind)
+            ..color = entry.key.color
             ..style = PaintingStyle.stroke
             ..strokeWidth = entry.key.width,
         );
@@ -2180,7 +2536,10 @@ class BdoMapPainter extends CustomPainter {
     }
   }
 
-  _BdoNodeNetworkRingGeometry _nodeNetworkRingGeometryFor(Size size) {
+  _BdoNodeNetworkRingGeometry _nodeNetworkRingGeometryFor(
+    Size size,
+    List<BdoNodeCluster> clusters,
+  ) {
     final liveCamera = cameraController.camera;
     final liveTileSource = cameraController.tileSource;
     final cached = _nodeNetworkRingGeometry;
@@ -2203,16 +2562,22 @@ class BdoMapPainter extends CustomPainter {
         : liveTileSource;
     final paths =
         <
-          ({BdoNodeNetworkChangeKind kind, double radius, double width}),
+          ({Color color, double radius, double width}),
           ({Path outline, Path inner})
         >{};
+    // A grouped site has one pin. Avoid floating rings on hidden members.
+    final anchors = nodeNetworkEdgeChanges.isNotEmpty
+        ? {for (final cluster in clusters) cluster.nodes.first.id}
+        : null;
     for (final entry in nodeNetworkChangeKinds.entries) {
+      if (anchors != null && !anchors.contains(entry.key)) continue;
       final node = workerNodesById[entry.key];
       if (node == null) {
         continue;
       }
-      if (_plannedNetworkFocus &&
-          !_isPlannedNetworkPrimaryNode(
+      if (investmentGuide == null &&
+          _plannedNetworkFocus &&
+          !_showPlannedNodeRing(
             node,
             changeKinds: nodeNetworkChangeKinds,
             selectedNodeId: selectedNodeId,
@@ -2226,16 +2591,24 @@ class BdoMapPainter extends CustomPainter {
         tileSource: basisTileSource,
       );
       final selected = node.id == selectedNodeId;
-      final radius = selected
-          ? 13.5
-          : node.isProductionNode
-          ? 11.0
-          : 9.5;
-      final width = entry.value == BdoNodeNetworkChangeKind.connect
-          ? 2.25
-          : 1.9;
+      final radius =
+          (selected
+              ? 15.0
+              : node.isProductionNode
+              ? 11.0
+              : 10.5) +
+          5.0 * mapNodeApproach(basisCamera.zoom);
+      final status = investmentGuide?.nodeStatus(node.id);
+      final width = switch (status) {
+        BdoInvestmentStatus.current => 4.0,
+        BdoInvestmentStatus.invested => 3.1,
+        BdoInvestmentStatus.pending => 1.8,
+        null => entry.value == BdoNodeNetworkChangeKind.connect ? 2.25 : 1.9,
+      };
       final pathsForStyle = paths.putIfAbsent((
-        kind: entry.value,
+        color: status == null
+            ? _nodeNetworkChangeColor(entry.value)
+            : _guideColor(status),
         radius: radius,
         width: width,
       ), () => (outline: Path(), inner: Path()));
@@ -2341,12 +2714,24 @@ class BdoMapPainter extends CustomPainter {
   }
 
   bool _nodeIsActive(BdoWorkerNode node) {
+    if (investmentGuide case final guide?) {
+      return node.isNaturalWorkerRoot ||
+          guide.nodeStatus(node.id) != BdoInvestmentStatus.pending;
+    }
     final plannedKind = nodeNetworkChangeKinds[node.id];
     return node.isNaturalWorkerRoot ||
         activeNodeIds.contains(node.id) ||
         plannedKind == BdoNodeNetworkChangeKind.retained ||
         plannedKind == BdoNodeNetworkChangeKind.connect;
   }
+
+  late final _nodePaint = Paint()..filterQuality = FilterQuality.medium;
+  late final _haloPaint = Paint()
+    ..filterQuality = FilterQuality.medium
+    ..colorFilter = const ColorFilter.mode(Colors.white, BlendMode.srcIn);
+  late final _dimmedNodePaint = Paint()
+    ..filterQuality = FilterQuality.medium
+    ..color = const Color.fromRGBO(255, 255, 255, .48);
 
   bool _paintSourceNodeIcon(
     Canvas canvas,
@@ -2361,33 +2746,50 @@ class BdoMapPainter extends CustomPainter {
       return false;
     }
     final active = _nodeIsActive(node);
-    final image =
-        nodeIconImages[(
-          sourceIconType: sourceIconType,
-          active: active,
-          highlighted: selected,
-        )] ??
+    final regular =
         nodeIconImages[(
           sourceIconType: sourceIconType,
           active: active,
           highlighted: false,
         )];
-    if (image == null) {
+    final halo = selected
+        ? nodeIconImages[(
+            sourceIconType: sourceIconType,
+            active: active,
+            highlighted: true,
+          )]
+        : null;
+    if (regular == null && halo == null) {
       return false;
     }
-    final side = extent ?? (selected ? 50.0 : 42.0);
+    final side =
+        extent ??
+        (selected ? 48.0 : 38.0) +
+            8 * mapNodeApproach(cameraController.camera.zoom);
     final destination = Rect.fromCenter(
       center: center,
       width: side,
       height: side,
     );
+    final source = regular == null
+        ? null
+        : mapNodeIconSource(sourceIconType, regular);
+    // Keep the full-bleed glow around the normalized selected glyph.
+    if (halo != null) {
+      final needsInsetFix = regular != null && source!.width < regular.width;
+      canvas.drawImageRect(
+        halo,
+        Rect.fromLTWH(0, 0, halo.width.toDouble(), halo.height.toDouble()),
+        destination,
+        needsInsetFix ? _haloPaint : _nodePaint,
+      );
+      if (!needsInsetFix) return true;
+    }
     canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      regular!,
+      source!,
       destination,
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..color = Color.fromRGBO(255, 255, 255, dimmed ? 0.48 : 1),
+      dimmed ? _dimmedNodePaint : _nodePaint,
     );
     return true;
   }
@@ -2430,22 +2832,14 @@ class BdoMapPainter extends CustomPainter {
     Map<(IconData, double, Color), TextPainter> glyphPainters,
   ) {
     if (cluster.nodes.length > 1) {
-      final emphasized = cluster.nodes.any(
-        (node) => emphasizedNodeIds.contains(node.id),
-      );
-      final selected = cluster.nodes.any((node) => node.id == selectedNodeId);
-      final activity = cluster.singleActivity;
-      final markerColor = activity == null
-          ? const Color(0xFFD8BF75)
-          : bdoWorkerActivityColor(activity);
-      final radius = _plannedNetworkFocus
-          ? activity == null
-                ? 13.0
-                : 12.0
-          : activity == null
-          ? 15.0
-          : 14.0;
-      final dimmed = selectedNodeId != null && !selected && !emphasized;
+      final dimmed =
+          investmentGuide == null &&
+          selectedNodeId != null &&
+          !cluster.nodes.any(
+            (node) =>
+                node.id == selectedNodeId ||
+                emphasizedNodeIds.contains(node.id),
+          );
       final representative = cluster.nodes.first;
       final paintedSourceIcon = _paintSourceNodeIcon(
         canvas,
@@ -2455,9 +2849,20 @@ class BdoMapPainter extends CustomPainter {
         dimmed: dimmed,
         extent: _plannedNetworkFocus
             ? _plannedNodeMarkerExtent(clustered: true)
-            : 44,
+            : 40 + 8 * mapNodeApproach(cameraController.camera.zoom),
       );
       if (!paintedSourceIcon) {
+        final activity = cluster.singleActivity;
+        final markerColor = activity == null
+            ? const Color(0xFFD8BF75)
+            : bdoWorkerActivityColor(activity);
+        final radius = _plannedNetworkFocus
+            ? activity == null
+                  ? 13.0
+                  : 12.0
+            : activity == null
+            ? 15.0
+            : 14.0;
         canvas.drawCircle(
           position,
           radius + 3,
@@ -2493,19 +2898,40 @@ class BdoMapPainter extends CustomPainter {
 
     final node = cluster.nodes.single;
     final selected = node.id == selectedNodeId;
-    final emphasized = emphasizedNodeIds.contains(node.id);
-    final dimmed = selectedNodeId != null && !selected && !emphasized;
-    final markerColor = _workerNodeColor(node);
+    final host = node.id == _selectedHostId;
+    final dimmed =
+        investmentGuide == null &&
+        selectedNodeId != null &&
+        !selected &&
+        !host &&
+        !emphasizedNodeIds.contains(node.id);
+    if (host && investmentGuide == null) {
+      final rim = 14.0 + 5.0 * mapNodeApproach(cameraController.camera.zoom);
+      canvas.drawCircle(
+        position,
+        rim,
+        Paint()..color = chromeTheme.chromeBase.withAlpha(225),
+      );
+      canvas.drawCircle(
+        position,
+        rim,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5
+          ..color = chromeTheme.accent,
+      );
+    }
     final radius = selected
         ? 14.5
         : _plannedNetworkFocus
         ? 12.5
         : 13.0;
     if (selected) {
+      final color = _guideFocusColor(investmentGuide) ?? chromeTheme.accent;
       canvas.drawCircle(
         position,
         radius + 8,
-        Paint()..color = chromeTheme.accent.withAlpha(55),
+        Paint()..color = color.withAlpha(55),
       );
       canvas.drawCircle(
         position,
@@ -2513,7 +2939,7 @@ class BdoMapPainter extends CustomPainter {
         Paint()
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2
-          ..color = chromeTheme.accent,
+          ..color = color,
       );
     }
     final paintedSourceIcon = _paintSourceNodeIcon(
@@ -2527,6 +2953,7 @@ class BdoMapPainter extends CustomPainter {
           : null,
     );
     if (!paintedSourceIcon) {
+      final markerColor = _workerNodeColor(node);
       canvas.drawCircle(
         position,
         radius + 2,
@@ -2568,9 +2995,19 @@ class BdoMapPainter extends CustomPainter {
       size.width,
       size.height,
     ).inflate(64);
-    var markerPicture = _plannedNodeMarkerPicture;
+    var markerPicture = paintCache._plannedMarkers;
+    final style = (
+      nodeIconImages,
+      chromeTheme,
+      selectedNodeId,
+      activeNodeIds,
+      emphasizedNodeIds,
+      nodeNetworkChangeKinds,
+      investmentGuide,
+    );
     final canReplay =
         markerPicture != null &&
+        markerPicture.style == style &&
         identical(markerPicture.nodeClusters, nodeClusters) &&
         markerPicture.zoom == cameraController.camera.zoom &&
         _rectContainsRect(markerPicture.coverageBounds, visibleBasisBounds);
@@ -2581,10 +3018,11 @@ class BdoMapPainter extends CustomPainter {
       );
       final coverageBounds = visibleBasisBounds.inflate(overscan);
       final recorder = ui.PictureRecorder();
-      final pictureCanvas = Canvas(recorder, coverageBounds.inflate(64));
+      final recordingBounds = coverageBounds.inflate(64);
+      final pictureCanvas = Canvas(recorder, recordingBounds);
       final glyphPainters = <(IconData, double, Color), TextPainter>{};
       for (final cluster in nodeClusters) {
-        if (!coverageBounds.inflate(64).contains(cluster.position)) {
+        if (!recordingBounds.contains(cluster.position)) {
           continue;
         }
         _paintNodeClusterMarker(
@@ -2600,12 +3038,13 @@ class BdoMapPainter extends CustomPainter {
       final picture = recorder.endRecording();
       markerPicture?.picture.dispose();
       markerPicture = _BdoPlannedNodeMarkerPicture(
+        style: style,
         nodeClusters: nodeClusters,
         zoom: cameraController.camera.zoom,
         coverageBounds: coverageBounds,
         picture: picture,
       );
-      _plannedNodeMarkerPicture = markerPicture;
+      paintCache._plannedMarkers = markerPicture;
       _plannedNodeMarkerPictureBuildCount += 1;
     }
 
@@ -2622,9 +3061,19 @@ class BdoMapPainter extends CustomPainter {
     List<BdoNodeCluster> nodeClusters, {
     Offset positionOffset = Offset.zero,
   }) {
+    if (nodeClusters.isEmpty) {
+      paintCache._clearPlannedMarkers();
+      return;
+    }
     final outputArtworkOwnsUnselectedLabels =
         declutterWorkerLabelsForOutputArtwork &&
         cameraController.camera.zoom >= workerOutputArtworkMinimumZoom;
+    // Output chips identify production sites, but say nothing about the
+    // intervening islands, forests and passes that also cost CP.
+    final showJunctions =
+        nodeNetworkEdgeChanges.isNotEmpty &&
+        cameraController.camera.zoom >= 5.15;
+    final reserved = <Rect>[];
     final labelCandidates = <({BdoWorkerNode node, Offset labelPosition})>[];
     ({BdoWorkerNode node, Offset labelPosition})? selectedLabel;
     final glyphPainters = <(IconData, double, Color), TextPainter>{};
@@ -2638,6 +3087,8 @@ class BdoMapPainter extends CustomPainter {
         nodeClusters,
         positionOffset,
       );
+    } else {
+      paintCache._clearPlannedMarkers();
     }
 
     for (final cluster in nodeClusters) {
@@ -2648,27 +3099,52 @@ class BdoMapPainter extends CustomPainter {
       if (!retainPlannedMarkers) {
         _paintNodeClusterMarker(canvas, cluster, position, glyphPainters);
       }
+      if (showJunctions || _selectedHostId != null) {
+        reserved.add(Rect.fromCircle(center: position, radius: 17));
+        if (outputArtworkOwnsUnselectedLabels &&
+            cluster.nodes.first.isProductionNode) {
+          reserved.add(
+            Rect.fromLTWH(position.dx - 48, position.dy - 56, 96, 42),
+          );
+        }
+      }
       if (cluster.nodes.length > 1) {
         continue;
       }
       final node = cluster.nodes.single;
       final selected = node.id == selectedNodeId;
+      final host = node.id == _selectedHostId;
+      final junction =
+          showJunctions &&
+          !node.isProductionNode &&
+          !_isWorkerNetworkLandmark(node) &&
+          nodeNetworkChangeKinds.containsKey(node.id);
       final candidate = (
         node: node,
         labelPosition:
             position +
             Offset(
               0,
-              selected && outputArtworkOwnsUnselectedLabels ? 34.0 : -27.0,
+              selected && outputArtworkOwnsUnselectedLabels
+                  ? 35.0 + 5.0 * mapNodeApproach(cameraController.camera.zoom)
+                  : host
+                  ? -37.0
+                  : junction
+                  ? -31.0
+                  : selected
+                  ? -31.0 - 6.0 * mapNodeApproach(cameraController.camera.zoom)
+                  : -27.0,
             ),
       );
       if (selected) {
         selectedLabel = candidate;
-      } else if (!outputArtworkOwnsUnselectedLabels &&
-          (!_plannedNetworkFocus ||
-              _isWorkerNetworkLandmark(node) ||
-              (node.isProductionNode &&
-                  cameraController.camera.zoom >= 5.15))) {
+      } else if (host ||
+          junction ||
+          (!outputArtworkOwnsUnselectedLabels &&
+              (!_plannedNetworkFocus ||
+                  _isWorkerNetworkLandmark(node) ||
+                  (node.isProductionNode &&
+                      cameraController.camera.zoom >= 5.15)))) {
         labelCandidates.add(candidate);
       }
     }
@@ -2684,9 +3160,9 @@ class BdoMapPainter extends CustomPainter {
       occupiedLabelBounds.add(layout.rect);
     }
 
-    final labelBudget = outputArtworkOwnsUnselectedLabels
-        ? 0
-        : _plannedNetworkFocus
+    final labelBudget = outputArtworkOwnsUnselectedLabels && !showJunctions
+        ? (_selectedHostId == null ? 0 : 1)
+        : _plannedNetworkFocus || showJunctions
         ? _plannedNetworkLabelBudget(
             labelCandidates.length,
             cameraController.camera.zoom,
@@ -2703,6 +3179,10 @@ class BdoMapPainter extends CustomPainter {
     }
     final viewportCenter = size.center(Offset.zero);
     labelCandidates.sort((a, b) {
+      final hostOrder =
+          (b.node.id == _selectedHostId ? 1 : 0) -
+          (a.node.id == _selectedHostId ? 1 : 0);
+      if (hostOrder != 0) return hostOrder;
       final resourceOrder =
           (b.node.isResourceNode ? 1 : 0) - (a.node.isResourceNode ? 1 : 0);
       if (resourceOrder != 0) {
@@ -2717,24 +3197,35 @@ class BdoMapPainter extends CustomPainter {
 
     var paintedLabels = 0;
     final viewportBounds = Offset.zero & size;
+    final reservedWidth = showJunctions ? 90.0 : 220.0;
     final controlsBounds = size.width >= 700 && size.height >= 400
-        ? Rect.fromLTWH(size.width - 220, 0, 220, 278)
+        ? Rect.fromLTWH(size.width - reservedWidth, 0, reservedWidth, 278)
         : Rect.zero;
+    bool blocked(Rect rect) =>
+        occupiedLabelBounds.any((bounds) => bounds.inflate(5).overlaps(rect)) ||
+        reserved.any((r) => r.overlaps(rect)) ||
+        !rect.overlaps(viewportBounds) ||
+        rect.overlaps(controlsBounds);
     for (final candidate in labelCandidates) {
       if (paintedLabels >= labelBudget) {
         break;
       }
-      final layout = _layoutLabel(
+      var layout = _layoutLabel(
         _workerNodeLabel(candidate.node, workerNodesById),
         candidate.labelPosition,
         selected: false,
       );
-      final collides = occupiedLabelBounds.any(
-        (bounds) => bounds.inflate(5).overlaps(layout.rect),
-      );
-      if (collides ||
-          !layout.rect.overlaps(viewportBounds) ||
-          layout.rect.overlaps(controlsBounds)) {
+      if (candidate.node.id == _selectedHostId && blocked(layout.rect)) {
+        // When the site sits just above its host, move the host name below
+        // its pin. Leave both markers at their actual map coordinates.
+        const below = Offset(0, 74);
+        layout = _MapLabelLayout(
+          painter: layout.painter,
+          rect: layout.rect.shift(below),
+          textOffset: layout.textOffset + below,
+        );
+      }
+      if (blocked(layout.rect)) {
         layout.painter.dispose();
         continue;
       }
@@ -2751,20 +3242,12 @@ class BdoMapPainter extends CustomPainter {
     bool selected = false,
     required bool clustered,
   }) {
-    if (selected) {
-      return 42;
-    }
-    final zoom = cameraController.camera.zoom;
-    if (zoom < 2.75) {
-      return clustered ? 34 : 30;
-    }
-    if (zoom < 4.25) {
-      return clustered ? 38 : 34;
-    }
-    return clustered ? 42 : 38;
+    final near = mapNodeApproach(cameraController.camera.zoom);
+    return selected ? 42 + 10 * near : (clustered ? 36 : 32) + 12 * near;
   }
 
   void _paintGatheringSpots(Canvas canvas, Size size) {
+    if (gatheringSpots.isEmpty) return;
     final labelCandidates = <({BdoGatheringSpot spot, Offset position})>[];
     ({BdoGatheringSpot spot, Offset position})? selectedLabel;
     for (final spot in gatheringSpots) {
@@ -3091,48 +3574,58 @@ class BdoMapPainter extends CustomPainter {
   }
 
   void _paintGatheringPoints(Canvas canvas, Size size) {
+    // A selected point's label can extend beyond its pin's culling bounds.
+    // Keep that case live, in the original draw order.
+    if (_retainLayers &&
+        selectedPointId == null &&
+        gatheringPoints.length >= _RetainedMapPicture.minimumCount) {
+      paintCache._points.paint(canvas, size, cameraController, (
+        gatheringPoints,
+        chromeTheme.chromeBase,
+      ), _drawGatheringPoints);
+    } else {
+      paintCache._points.clear();
+      if (gatheringPoints.isNotEmpty) _drawGatheringPoints(canvas, size, 0);
+    }
+  }
+
+  void _drawGatheringPoints(Canvas canvas, Size size, double overscan) {
     final zoom = cameraController.camera.zoom;
+    final normalRadius = zoom < 3
+        ? 3.0
+        : zoom < _gatheringPointMinimumZoom
+        ? 3.3
+        : zoom >= 5.5
+        ? 4.2
+        : 3.7;
+    final border = Paint()..color = chromeTheme.chromeBase.withAlpha(213);
+    final fill = Paint()..color = const Color(0xFFF2A05F);
     for (final point in gatheringPoints) {
-      final selected = point.id == selectedPointId;
       final position = cameraController.worldToScreen(
         point.location.mapPoint,
         size,
       );
-      if (!_screenContains(position, size, padding: 16)) {
-        continue;
-      }
-      final radius = selected
-          ? 7.0
-          : zoom < 3
-          ? 3.0
-          : zoom < _gatheringPointMinimumZoom
-          ? 3.3
-          : zoom >= 5.5
-          ? 4.2
-          : 3.7;
-      canvas.drawCircle(
-        position,
-        radius + (selected ? 3.5 : 1.25),
-        Paint()
-          ..color = selected
-              ? chromeTheme.accent.withAlpha(213)
-              : chromeTheme.chromeBase.withAlpha(213),
-      );
-      canvas.drawCircle(
-        position,
-        radius,
-        Paint()
-          ..color = selected
-              ? const Color(0xFFFFE1C7)
-              : const Color(0xFFF2A05F),
-      );
-      if (selected) {
+      if (!_screenContains(position, size, padding: 16 + overscan)) continue;
+      if (point.id == selectedPointId) {
+        canvas.drawCircle(
+          position,
+          10.5,
+          Paint()..color = chromeTheme.accent.withAlpha(213),
+        );
+        canvas.drawCircle(
+          position,
+          7,
+          Paint()..color = const Color(0xFFFFE1C7),
+        );
         _paintLabel(
           canvas,
           point.target,
           position + const Offset(0, -16),
-          selected: selected,
+          selected: true,
         );
+      } else {
+        canvas.drawCircle(position, normalRadius + 1.25, border);
+        canvas.drawCircle(position, normalRadius, fill);
       }
     }
   }
@@ -3237,22 +3730,24 @@ class BdoMapPainter extends CustomPainter {
         oldDelegate.tilePaintRevision != tilePaintRevision ||
         !identical(oldDelegate.overlayLayout, overlayLayout) ||
         oldDelegate.overlayLayoutProvider != overlayLayoutProvider ||
-        !identical(oldDelegate.workerNodes, workerNodes) ||
+        !listEquals(oldDelegate.workerNodes, workerNodes) ||
         !identical(oldDelegate.workerNodesById, workerNodesById) ||
-        !identical(oldDelegate.gatheringSpots, gatheringSpots) ||
-        !identical(oldDelegate.gatheringPoints, gatheringPoints) ||
-        !identical(oldDelegate.gatheringRoutes, gatheringRoutes) ||
+        !listEquals(oldDelegate.gatheringSpots, gatheringSpots) ||
+        !listEquals(oldDelegate.gatheringPoints, gatheringPoints) ||
+        !listEquals(oldDelegate.gatheringRoutes, gatheringRoutes) ||
         oldDelegate.showConnections != showConnections ||
+        oldDelegate.roadPixelRatio != roadPixelRatio ||
         oldDelegate.showAllNetworkConnections != showAllNetworkConnections ||
-        !identical(
+        !listEquals(
           oldDelegate.nodeNetworkEdgeChanges,
           nodeNetworkEdgeChanges,
         ) ||
-        !identical(
+        !mapEquals(
           oldDelegate.nodeNetworkChangeKinds,
           nodeNetworkChangeKinds,
         ) ||
-        !identical(oldDelegate.activeNodeIds, activeNodeIds) ||
+        oldDelegate.investmentGuide != investmentGuide ||
+        !setEquals(oldDelegate.activeNodeIds, activeNodeIds) ||
         !setEquals(oldDelegate.emphasizedNodeIds, emphasizedNodeIds) ||
         !identical(oldDelegate.nodeIconImages, nodeIconImages) ||
         oldDelegate.prioritizePlannedNetwork != prioritizePlannedNetwork ||
@@ -3283,7 +3778,7 @@ class _BdoNodeNetworkPathGeometry {
   final BdoMapCamera camera;
   final BdoTileSource tileSource;
   final Size viewport;
-  final Map<BdoNodeNetworkChangeKind, Path> solidPaths;
+  final Map<_NodeRouteStroke, Path> solidPaths;
   final Path? disconnectSolidPath;
   final Path? disconnectDashedPath;
 }
@@ -3300,7 +3795,7 @@ class _BdoNodeNetworkRingGeometry {
   final BdoTileSource tileSource;
   final Size viewport;
   final Map<
-    ({BdoNodeNetworkChangeKind kind, double radius, double width}),
+    ({Color color, double radius, double width}),
     ({Path outline, Path inner})
   >
   paths;
@@ -3308,12 +3803,14 @@ class _BdoNodeNetworkRingGeometry {
 
 class _BdoPlannedNodeMarkerPicture {
   const _BdoPlannedNodeMarkerPicture({
+    required this.style,
     required this.nodeClusters,
     required this.zoom,
     required this.coverageBounds,
     required this.picture,
   });
 
+  final Object style;
   final List<BdoNodeCluster> nodeClusters;
   final double zoom;
   final Rect coverageBounds;
@@ -3349,15 +3846,27 @@ String _networkEdgeKey(String firstNodeId, String secondNodeId) =>
     ? '$firstNodeId\u0000$secondNodeId'
     : '$secondNodeId\u0000$firstNodeId';
 
-Set<String> _plannedNodeIds(
+// A material filter can supply just the production site, even when its route
+// crosses several other nodes. Draw and hit-test the same complete route.
+// Clustering and label budgets handle clutter without dropping junctions.
+List<BdoWorkerNode> _workerMarkers(
+  List<BdoWorkerNode> visible,
+  Map<String, BdoWorkerNode> byId,
   Iterable<BdoNodeNetworkEdgeChange> edges,
-  Map<String, BdoNodeNetworkChangeKind> changeKinds,
-) {
-  return <String>{
-    ...changeKinds.keys,
+  Map<String, BdoNodeNetworkChangeKind> changeKinds, {
+  required bool focusPlan,
+}) {
+  if (edges.isEmpty) return visible;
+  final remaining = <String>{
+    if (focusPlan) ...changeKinds.keys,
     for (final edge in edges) edge.firstNodeId,
     for (final edge in edges) edge.secondNodeId,
   };
+  return [
+    for (final node in visible)
+      if (remaining.remove(node.id) || !focusPlan) node,
+    for (final id in remaining) ?byId[id],
+  ];
 }
 
 bool _isWorkerNetworkLandmark(BdoWorkerNode node) => switch (node.nodeType) {
@@ -3365,7 +3874,8 @@ bool _isWorkerNetworkLandmark(BdoWorkerNode node) => switch (node.nodeType) {
   _ => false,
 };
 
-bool _isPlannedNetworkPrimaryNode(
+// Keep extra status rings on key sites only so the connecting icons stay clear.
+bool _showPlannedNodeRing(
   BdoWorkerNode node, {
   required Map<String, BdoNodeNetworkChangeKind> changeKinds,
   required String? selectedNodeId,
@@ -3390,9 +3900,30 @@ bool _rectContainsRect(Rect outer, Rect inner) {
       outer.bottom >= inner.bottom;
 }
 
+// Batch the same strokes as before, painting the focus last at crossings.
+enum _NodeRouteStroke {
+  pending(Color(0xFFB7C7CF), 2.0),
+  retained(Color(0xFFE1C66F), 2.35),
+  connect(Color(0xFF55D69A), 3.1),
+  current(Color(0xFFFFDC38), 4.0);
+
+  const _NodeRouteStroke(this.color, this.width);
+  final Color color;
+  final double width;
+}
+
+Color? _guideFocusColor(BdoInvestmentGuide? guide) =>
+    guide == null ? null : _guideColor(guide.nodeStatus(guide.stopId));
+
+Color _guideColor(BdoInvestmentStatus status) => switch (status) {
+  BdoInvestmentStatus.pending => _NodeRouteStroke.pending.color,
+  BdoInvestmentStatus.invested => _NodeRouteStroke.connect.color,
+  BdoInvestmentStatus.current => _NodeRouteStroke.current.color,
+};
+
 Color _nodeNetworkChangeColor(BdoNodeNetworkChangeKind kind) => switch (kind) {
-  BdoNodeNetworkChangeKind.retained => const Color(0xFFE1C66F),
-  BdoNodeNetworkChangeKind.connect => const Color(0xFF55D69A),
+  BdoNodeNetworkChangeKind.retained => _NodeRouteStroke.retained.color,
+  BdoNodeNetworkChangeKind.connect => _NodeRouteStroke.connect.color,
   BdoNodeNetworkChangeKind.disconnect => const Color(0xFFFF766A),
 };
 
@@ -3414,9 +3945,4 @@ int _plannedNetworkLabelBudget(int candidateCount, double zoom) {
     return math.min(candidateCount, 4);
   }
   return math.min(candidateCount, 6);
-}
-
-bool _lineNearScreen(Offset start, Offset end, Size size) {
-  final bounds = Rect.fromPoints(start, end).inflate(20);
-  return bounds.overlaps(Offset.zero & size);
 }

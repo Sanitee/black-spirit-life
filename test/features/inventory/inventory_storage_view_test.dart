@@ -85,8 +85,11 @@ void main() {
 
     await tester.tap(find.byKey(InventoryActionKeys.pasteScreenshot));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Replace current inventory'));
+    expect(find.textContaining('will be removed'), findsNothing);
+    await tester.tap(find.text('Replace…'));
     await tester.pump();
+    expect(find.textContaining('will be removed'), findsOneWidget);
+    expect(find.text('Replace'), findsOneWidget);
     await tester.tap(
       find.byKey(const ValueKey<String>('inventory-import-save')),
     );
@@ -231,7 +234,7 @@ void main() {
         await tester.tap(find.byKey(InventoryActionKeys.pasteScreenshot));
         await tester.pumpAndSettle();
         if (replace) {
-          await tester.tap(find.text('Replace current inventory'));
+          await tester.tap(find.text('Replace…'));
           await tester.pump();
         }
         await tester.tap(

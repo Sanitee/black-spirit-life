@@ -991,6 +991,8 @@ void main() {
     await pumpEditor(tester, harness, size: const Size(1500, 940));
 
     await tester.tap(find.byKey(EditorActionKeys.e18));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide recipe'));
     await _waitForEditorWork(tester);
 
     expect(
@@ -1016,15 +1018,20 @@ void main() {
       ..deleteApprovals.addAll(<bool>[false, true, true]);
     await pumpEditor(tester, harness, size: const Size(1500, 940));
 
-    await tester.tap(find.byKey(EditorActionKeys.e18));
-    await tester.pump();
+    Future<void> requestHide() async {
+      await tester.tap(find.byKey(EditorActionKeys.e18));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hide recipe'));
+      await tester.pumpAndSettle();
+    }
+
+    await requestHide();
     expect(
       harness.controller.active.state.value.target,
       'Clear Liquid Reagent',
     );
 
-    await tester.tap(find.byKey(EditorActionKeys.e18));
-    await tester.pump();
+    await requestHide();
     expect(find.textContaining('Custom Elixir'), findsWidgets);
     expect(harness.undoOffers, isEmpty);
 
@@ -1034,8 +1041,7 @@ void main() {
       return state.copyWith(recipeEdits: edits);
     }, immediate: true);
     await tester.pump();
-    await tester.tap(find.byKey(EditorActionKeys.e18));
-    await tester.pumpAndSettle();
+    await requestHide();
     expect(
       harness.controller.active.state.value.recipeEdits['Clear Liquid Reagent'],
       isNull,
@@ -1414,7 +1420,7 @@ void main() {
     await tester.tap(find.byKey(EditorActionKeys.e03));
     await tester.pump();
     meta = headerMeta();
-    final title = find.text('RECIPE EDITOR');
+    final title = find.text('Recipe Editor');
     metaRect = tester.getRect(meta);
     saveRect = tester.getRect(find.byKey(EditorActionKeys.e17));
     final titleRect = tester.getRect(title);

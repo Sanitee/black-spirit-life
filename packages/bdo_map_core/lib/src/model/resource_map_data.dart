@@ -859,14 +859,10 @@ class BdoResourceMapDataset {
       gatheringSpots,
       (spot) => spot.resourceIds,
     );
-    _gatheringSpotsByFieldSource = <String, List<BdoGatheringSpot>>{
-      for (final source in fieldSources)
-        source.id: List<BdoGatheringSpot>.unmodifiable(
-          gatheringSpots.where(
-            (spot) => spot.fieldSourceIds.contains(source.id),
-          ),
-        ),
-    };
+    _gatheringSpotsByFieldSource = _buildResourceIndex(
+      gatheringSpots,
+      (record) => record.fieldSourceIds.where(fieldSourcesById.containsKey),
+    );
     _gatheringPointsByResource = _buildResourceIndex(
       gatheringPoints,
       (point) => point.resourceIds,
@@ -879,14 +875,10 @@ class BdoResourceMapDataset {
       fieldSources,
       (source) => source.resourceIds,
     );
-    _gatheringPointsByFieldSource = <String, List<BdoGatheringPoint>>{
-      for (final source in fieldSources)
-        source.id: List<BdoGatheringPoint>.unmodifiable(
-          gatheringPoints
-              .where((point) => point.fieldSourceIds.contains(source.id))
-              .toList(growable: false),
-        ),
-    };
+    _gatheringPointsByFieldSource = _buildResourceIndex(
+      gatheringPoints,
+      (record) => record.fieldSourceIds.where(fieldSourcesById.containsKey),
+    );
     _resourcesBySection =
         Map<BdoResourceSection, List<BdoResourceDefinition>>.unmodifiable(
           _buildResourceIndex(
@@ -901,22 +893,7 @@ class BdoResourceMapDataset {
       vendorListings,
       (listing) => <String>[listing.itemId.toString()],
     ).map((itemId, listings) => MapEntry(int.parse(itemId), listings));
-    _vendorListingsByItemName = _buildResourceIndex(
-      vendorListings,
-      (listing) => <String>[_normalize(listing.itemName)],
-    );
-    _vendorListingsByVendorId = _buildResourceIndex(
-      vendorListings,
-      (listing) => <String>[listing.vendorId],
-    );
-    for (final listing in vendorListings) {
-      if (!vendorNpcsById.containsKey(listing.vendorId)) {
-        throw FormatException(
-          'Vendor listing ${listing.itemName} references missing vendor '
-          '${listing.vendorId}.',
-        );
-      }
-    }
+    _indexVendorNames();
     final provenanceById = <String, BdoProvenanceRecord>{
       for (final record in manifest.provenance) record.id: record,
     };
@@ -957,6 +934,96 @@ class BdoResourceMapDataset {
     _searchIndex = _buildSearchIndex();
   }
 
+  /// Adds shop stock without rebuilding the world, worker or search indexes.
+  /// A listing with no known game ID uses zero and can only resolve by name.
+  BdoResourceMapDataset.withNamedVendorListings(
+    BdoResourceMapDataset source, {
+    required List<BdoVendorListing> additions,
+    required BdoProvenanceRecord provenance,
+  }) : manifest = BdoDatasetManifest(
+         schemaVersion: source.manifest.schemaVersion,
+         datasetVersion: source.manifest.datasetVersion,
+         generatedAt: source.manifest.generatedAt,
+         coordinateReference: source.manifest.coordinateReference,
+         provenance: [
+           ...source.manifest.provenance,
+           if (!source.manifest.provenance.any(
+             (record) => record.id == provenance.id,
+           ))
+             provenance,
+         ],
+       ),
+       resources = source.resources,
+       workerNodes = source.workerNodes,
+       gatheringSpots = source.gatheringSpots,
+       gatheringPoints = source.gatheringPoints,
+       gatheringRoutes = source.gatheringRoutes,
+       fieldSources = source.fieldSources,
+       vendorNpcs = source.vendorNpcs,
+       vendorListings = List.unmodifiable([
+         ...source.vendorListings,
+         ...additions,
+       ]),
+       resourcesById = source.resourcesById,
+       workerNodesById = source.workerNodesById,
+       gatheringSpotsById = source.gatheringSpotsById,
+       gatheringPointsById = source.gatheringPointsById,
+       gatheringRoutesById = source.gatheringRoutesById,
+       fieldSourcesById = source.fieldSourcesById,
+       vendorNpcsById = source.vendorNpcsById {
+    if (additions.any(
+      (item) => item.itemId < 0 || item.itemName.trim().isEmpty,
+    )) {
+      throw ArgumentError(
+        'Expected named vendor listings with non-negative game IDs.',
+      );
+    }
+    _workerNodesByResource = source._workerNodesByResource;
+    _gatheringSpotsByResource = source._gatheringSpotsByResource;
+    _gatheringSpotsByFieldSource = source._gatheringSpotsByFieldSource;
+    _gatheringPointsByResource = source._gatheringPointsByResource;
+    _gatheringRoutesByResource = source._gatheringRoutesByResource;
+    _fieldSourcesByResource = source._fieldSourcesByResource;
+    _gatheringPointsByFieldSource = source._gatheringPointsByFieldSource;
+    _resourcesBySection = source._resourcesBySection;
+    _searchIndex = source._searchIndex;
+    final byId = <int, List<BdoVendorListing>>{};
+    for (final item in additions) {
+      if (item.itemId == 0) continue;
+      byId
+          .putIfAbsent(
+            item.itemId,
+            () => [...?source._vendorListingsByItemId[item.itemId]],
+          )
+          .add(item);
+    }
+    _vendorListingsByItemId = {
+      ...source._vendorListingsByItemId,
+      for (final entry in byId.entries)
+        entry.key: List.unmodifiable(entry.value),
+    };
+    _indexVendorNames();
+  }
+
+  void _indexVendorNames() {
+    _vendorListingsByItemName = _buildResourceIndex(
+      vendorListings,
+      (listing) => <String>[_normalize(listing.itemName)],
+    );
+    _vendorListingsByVendorId = _buildResourceIndex(
+      vendorListings,
+      (listing) => <String>[listing.vendorId],
+    );
+    for (final listing in vendorListings) {
+      if (!vendorNpcsById.containsKey(listing.vendorId)) {
+        throw FormatException(
+          'Vendor listing ${listing.itemName} references missing vendor '
+          '${listing.vendorId}.',
+        );
+      }
+    }
+  }
+
   final BdoDatasetManifest manifest;
   final List<BdoResourceDefinition> resources;
   final List<BdoWorkerNode> workerNodes;
@@ -992,15 +1059,18 @@ class BdoResourceMapDataset {
       });
 
   factory BdoResourceMapDataset.fromJson(Map<String, Object?> json) {
+    final manifest = BdoDatasetManifest.fromJson(
+      json['manifest']! as Map<String, Object?>,
+    );
+    final workers = _jsonList(json['workerNodes']);
     return BdoResourceMapDataset(
-      manifest: BdoDatasetManifest.fromJson(
-        json['manifest']! as Map<String, Object?>,
-      ),
+      manifest: manifest,
       resources: _jsonList(
         json['resources'],
       ).map(BdoResourceDefinition.fromJson).toList(growable: false),
-      workerNodes: _jsonList(
-        json['workerNodes'],
+      workerNodes: _reviewedWorkerRows(
+        manifest,
+        workers,
       ).map(BdoWorkerNode.fromJson).toList(growable: false),
       gatheringSpots: _jsonList(
         json['gatheringSpots'],
@@ -1337,6 +1407,199 @@ String _normalize(String value) {
       .replaceAll(RegExp(r'[žźż]'), 'z')
       .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
       .replaceAll(RegExp(r'\s+'), ' ');
+}
+
+/// The December map seed puts four orphaned Byeot work sites in Drieghan.
+/// Thell/bdo-empire 4a24b6f42926543e5f3eae5c8c559ebd689b698c, exploration.json
+/// (same pin as worker_economics.json) supplies both directions of these links
+/// and the X/Z positions. Confirmed by the 2026-11-02 PC world snapshot
+/// (links and position, not managerNode and explorationPosition).
+/// Match IDs and outputs, never nearest landmarks.
+/// Apply before building any index and leave the caller's decoded JSON intact.
+Iterable<Map<String, Object?>> _reviewedWorkerRows(
+  BdoDatasetManifest manifest,
+  List<Map<String, Object?>> rows,
+) {
+  if (manifest.datasetVersion != '2026.12.14-reviewed-gathering-locations') {
+    return rows;
+  }
+  const town = '1795';
+  const name = "Nopsae's Byeot County";
+  const sites = {
+    '1826': (crop: 820117, x: -1020120, z: 1285580),
+    '1827': (crop: 820120, x: -1022980, z: 1300130),
+    '1828': (crop: 820123, x: -1020000, z: 1301300),
+    '1829': (crop: 820101, x: -1006000, z: 1294740),
+  };
+  final corrected = <String, Map<String, Object?>>{};
+  Map<String, Object?>? parent;
+  for (final row in rows) {
+    final id = row['id'];
+    if (id == town && row['name'] == name && row['nodeType'] == 'Town') {
+      parent = row;
+      continue;
+    }
+    final site = sites[id];
+    if (site == null || id is! String) continue;
+    final activity = row['nodeType'] == 'Farm' ? 'Farming' : 'Gathering';
+    if (row['name'] != '$activity · Unlinked map record $id' ||
+        row['isResourceNode'] != true ||
+        row['isProductionNode'] != true ||
+        row['contributionPoints'] != 1 ||
+        row['parentId'] != null ||
+        _stringList(row['linkIds']).isNotEmpty ||
+        !_jsonList(row['outputs']).any(
+          (out) => out['isPrimary'] == true && out['gameItemId'] == site.crop,
+        )) {
+      continue;
+    }
+    corrected[id] = {
+      ...row,
+      'name': '$name - $activity',
+      'parentId': town,
+      'linkIds': const [town],
+      'x': site.x,
+      'z': site.z,
+    };
+  }
+  if (parent == null) {
+    corrected.clear();
+  } else if (corrected.isNotEmpty) {
+    final links = {..._stringList(parent['linkIds']), ...corrected.keys};
+    corrected[town] = {...parent, 'linkIds': links.toList()..sort()};
+  }
+  _alignWorkerSites(rows, corrected);
+  return rows.map((row) => corrected[row['id']] ?? row);
+}
+
+/// Reviewed land sites only, pinned to the same seed as the Byeot repair.
+/// X/Z and reciprocal parent links from the 2026-11-02 PC world snapshot
+/// agree with WorkermanJS 0bbee4c16368e319b495e206a8bc123910c59f44
+/// (data/plantzone.json) and the bundled economics source. See worker-sites.mjs
+/// in audit/clarity-20261226/worker-guide for the full check and selection.
+void _alignWorkerSites(
+  List<Map<String, Object?>> rows,
+  Map<String, Map<String, Object?>> corrected,
+) {
+  // Expected parent in this seed, primary output, canonical X and Z.
+  const positions = <String, (String, int, num, num)>{
+    '203': ('64', 7307, -124636, 116106),
+    '206': ('66', 4601, -107873, 95063.296875),
+    '207': ('72', 4001, -209683, 89042.3984375),
+    '208': ('72', 4001, -203731, 90492.796875),
+    '209': ('63', 4604, -263248, 108841),
+    '1508': ('1310', 4001, 476039, -82160),
+    '1515': ('1329', 7020, 757543, 404513),
+    '1528': ('1351', 7022, 573824, 26605.30078125),
+    '1530': ('1352', 7018, 565279, 280271),
+    '1534': ('1354', 7017, 992162, 224206),
+    '1535': ('1354', 7016, 994845, 217973),
+    '1540': ('1356', 7022, 985749, 180897),
+    '1565': ('1354', 5803, 997044, 222054),
+    '1633': ('1610', 7304, -314149, -310542),
+    '1640': ('1629', 5517, -588298, -376774),
+    '1641': ('1628', 5519, -577230, -433172),
+    '1671': ('1650', 7002, -79019.296875, -421166),
+    '1672': ('1650', 7005, -73583.796875, -429092),
+    '1707': ('1742', 7307, -184720, -572376),
+    '1708': ('1742', 7003, -184344, -560807),
+    '1713': ('1695', 7921, -268688, -597347),
+    '1768': ('1751', 7360, 212423, -393968),
+    '1779': ('1762', 7702, 109134, -437934),
+    '1803': ('1793', 5532, -1244770, 1181790),
+    '1807': ('1788', 5960, -1217180, 1260100),
+    '1813': ('1793', 4603, -1070500, 1124060),
+    '1815': ('1792', 4603, -1085110, 1201270),
+    '1816': ('1786', 5532, -1082560, 1195180),
+    '1823': ('1799', 5960, -1374380, 1015100),
+    '1879': ('1857', 820117, -1428600, 1231620),
+    '1880': ('1857', 820117, -1427190, 1239000),
+    '1881': ('1857', 820120, -1434650, 1234480),
+    '1882': ('1857', 820123, -1429670, 1244480),
+    '1896': ('1863', 4005, -1504620, 1351700),
+    '1897': ('1878', 4005, -1522290, 1233090),
+    '2065': ('1611', 4011, -346305, -305572),
+    '2066': ('1611', 4011, -339763, -304568),
+    '2067': ('1695', 7921, -270507, -594339),
+    '2070': ('1328', 4008, 735166, 377453),
+    '2073': ('1335', 4202, 888207, 62268.80078125),
+    '2074': ('1334', 4202, 824306, -20783.69921875),
+    '2075': ('1384', 4001, 1138640, -80537.1015625),
+    '2076': ('1310', 4009, 1156070, 8496.9697265625),
+    '2077': ('1393', 4009, 1176070, 10597.599609375),
+    '2079': ('1324', 5960, 457008, 72193.796875),
+    '2080': ('1324', 5960, 461012, 70412.8984375),
+    '2082': ('1393', 4009, 476258, -70747.703125),
+  };
+  final index = {for (final row in rows) row['id']: row};
+  final located = <String, Map<String, Object?>>{};
+  for (final entry in positions.entries) {
+    final (parent, item, x, z) = entry.value;
+    final row = index[entry.key];
+    if (row == null ||
+        row['isResourceNode'] != true ||
+        row['isProductionNode'] != true ||
+        row['parentId'] != parent ||
+        _stringList(row['linkIds']).singleOrNull != parent ||
+        !_jsonList(
+          row['outputs'],
+        ).any((out) => out['isPrimary'] == true && out['gameItemId'] == item)) {
+      continue;
+    }
+    located[entry.key] = {...row, 'x': x, 'z': z};
+  }
+
+  // The source assigns five pairs of otherwise identical work sites to
+  // opposite parents. Preserve site IDs (saved choices, travel and yields)
+  // and update both edges and both names together, or neither side.
+  const pairs = [
+    ('1803', '1816'), // Solgaji Forest / Honglim Base
+    ('1813', '1815'), // Bomnae County / Honglim Base
+    ('1896', '1897'), // Dungryong Cave / Dang Forest
+    ('2073', '2074'), // Sharing / Sincerity
+    ('2076', '2082'), // Dona Rocky Mountain / Bashim Base
+  ];
+  for (final (a, b) in pairs) {
+    final left = located.remove(a);
+    final right = located.remove(b);
+    if (left == null || right == null) continue;
+    final pa = positions[a]!.$1;
+    final pb = positions[b]!.$1;
+    final first = corrected[pa] ?? index[pa];
+    final second = corrected[pb] ?? index[pb];
+    if (first == null || second == null) continue;
+    final linksA = _stringList(first['linkIds']);
+    final linksB = _stringList(second['linkIds']);
+    if (!linksA.contains(a) ||
+        linksA.contains(b) ||
+        !linksB.contains(b) ||
+        linksB.contains(a) ||
+        left['nodeType'] != right['nodeType'] ||
+        left['contributionPoints'] != right['contributionPoints']) {
+      continue;
+    }
+    corrected[a] = {
+      ...left,
+      'parentId': pb,
+      'linkIds': [pb],
+      'name': right['name'],
+    };
+    corrected[b] = {
+      ...right,
+      'parentId': pa,
+      'linkIds': [pa],
+      'name': left['name'],
+    };
+    corrected[pa] = {
+      ...first,
+      'linkIds': [for (final id in linksA) id == a ? b : id],
+    };
+    corrected[pb] = {
+      ...second,
+      'linkIds': [for (final id in linksB) id == b ? a : id],
+    };
+  }
+  corrected.addAll(located);
 }
 
 List<Map<String, Object?>> _jsonList(Object? value) {

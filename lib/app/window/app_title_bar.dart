@@ -7,6 +7,7 @@ import 'package:flutter/semantics.dart';
 
 import '../../app_identity.dart';
 import '../../visual/components/app_interaction_frame.dart';
+import '../../visual/components/studio_finish.dart';
 import '../../visual/foundations/theme_spec.dart';
 import '../../visual/sakura_night_garden/sakura_botanical_assets.dart';
 import '../../visual/sakura_night_garden/sakura_material_painters.dart';
@@ -128,6 +129,42 @@ class AppTitleTabStrip extends StatelessWidget {
       ],
     );
 
+    Widget litRow(_TitleTabPresentation presentation) {
+      final child = tabRow(presentation);
+      if (!studioTrial) return child;
+      final index = tabs.indexWhere((e) => e.selected);
+      if (index < 0) return child;
+      final leading = presentation == _TitleTabPresentation.allLabels
+          ? expandedWidths.take(index).fold<double>(0, (v, w) => v + w)
+          : compactWidth * index;
+      final width = presentation == _TitleTabPresentation.iconsOnly
+          ? compactWidth
+          : expandedWidths[index];
+      final rect = Rect.fromLTWH(
+        leading + tabGap * index + 1,
+        0,
+        width - 2,
+        40,
+      );
+      final accent =
+          visual?.tabAccent ??
+          (spec.isIlluminatedLedger
+              ? const Color(0xffffd990)
+              : spec.palette.primaryBright);
+      return TweenAnimationBuilder<Rect?>(
+        tween: RectTween(begin: rect, end: rect),
+        curve: Curves.easeOutQuart,
+        duration: motionAllowed(context)
+            ? const Duration(milliseconds: 380)
+            : Duration.zero,
+        child: child,
+        builder: (context, value, child) => CustomPaint(
+          foregroundPainter: StudioTabLight(value!, accent),
+          child: child,
+        ),
+      );
+    }
+
     final strip = LayoutBuilder(
       builder: (context, constraints) {
         final gaps = tabs.length <= 1 ? 0.0 : (tabs.length - 1) * tabGap;
@@ -143,8 +180,6 @@ class AppTitleTabStrip extends StatelessWidget {
             : activeOnlyWidth;
         final allLabelWidth =
             expandedWidths.fold<double>(0, (sum, width) => sum + width) + gaps;
-        // Keep the approved Planner strip unchanged. Other workspaces show
-        // destination names whenever they fit, so navigation is discoverable.
         final presentation =
             (showAllLabels ?? (visual != null)) &&
                 availableWidth >= allLabelWidth
@@ -180,7 +215,7 @@ class AppTitleTabStrip extends StatelessWidget {
                   maxWidth: double.infinity,
                   minHeight: 40,
                   maxHeight: 40,
-                  child: tabRow(presentation),
+                  child: litRow(presentation),
                 ),
               ),
             ),
@@ -272,7 +307,9 @@ class AppTitleTabStrip extends StatelessWidget {
       textScaler: textScaler,
       textDirection: textDirection,
     )..layout();
-    final width = (painter.width + 72).clamp(148.0, 400.0);
+    final width = studioTrial
+        ? (painter.width.ceilToDouble() + 65).clamp(101.0, 450.0)
+        : (painter.width + 72).clamp(148.0, 400.0);
     painter.dispose();
     return width;
   }
@@ -396,9 +433,22 @@ class _AppTitleTabButtonState extends State<_AppTitleTabButton> {
                             padding: EdgeInsets.only(
                               left: widget.showLabel ? 7 : 0,
                             ),
-                            child: _TitleTabArtwork(
-                              tab: widget.tab,
-                              foreground: foreground,
+                            child: AnimatedScale(
+                              duration: duration,
+                              curve: Curves.easeOutCubic,
+                              scale: studioTrial
+                                  ? (_pressed
+                                        ? .87
+                                        : _hovered
+                                        ? 1.01
+                                        : selected
+                                        ? .92
+                                        : .78)
+                                  : 1,
+                              child: _TitleTabArtwork(
+                                tab: widget.tab,
+                                foreground: foreground,
+                              ),
                             ),
                           ),
                         ),
@@ -454,7 +504,7 @@ class _AppTitleTabButtonState extends State<_AppTitleTabButton> {
     return AppInteractionFrame(
       radius: visual?.tabRadius ?? spec.geometry.navigationRadius,
       accent: visual?.tabAccent ?? spec.palette.primaryBright,
-      selected: selected,
+      selected: !studioTrial && selected,
       child: result,
     );
   }
@@ -512,7 +562,7 @@ class _TitleTabArtwork extends StatelessWidget {
 TextStyle _tabLabelStyle(ThemeSpec spec, {AppTitleBarVisual? visual}) =>
     TextStyle(
       color: spec.palette.text,
-      fontSize: 13,
+      fontSize: studioTrial ? 14 : 13,
       letterSpacing:
           visual == null &&
               spec.family == RetainedVisualFamily.sakuraNightGarden
@@ -673,6 +723,17 @@ BoxDecoration _tabDecoration(
   required bool pressed,
 }) {
   final palette = _tabPalette(context, spec, visual: visual);
+  if (studioTrial) {
+    return BoxDecoration(
+      borderRadius: BorderRadius.circular(9),
+      color: pressed
+          ? palette.pressedSurface
+          : hovered
+          ? palette.hoverSurface.withAlpha(96)
+          : Colors.transparent,
+      border: Border.all(color: focused ? palette.accent : Colors.transparent),
+    );
+  }
   final color = pressed
       ? palette.pressedSurface
       : selected
@@ -877,118 +938,142 @@ class _AppTitleBarState extends State<AppTitleBar> {
             Row(
               children: <Widget>[
                 Expanded(
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: <Widget>[
-                      GestureDetector(
-                        key: AppTitleBar.dragRegionKey,
-                        behavior: HitTestBehavior.opaque,
-                        onDoubleTap: _toggleMaximize,
-                        onPanStart: (_) =>
-                            unawaited(widget.windowHost.beginDrag()),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: <Widget>[
-                            if (visual == null &&
-                                family == RetainedVisualFamily.water)
-                              Positioned(
-                                top: 4,
-                                right: 10,
-                                child: WaterOrnament(
-                                  spec!,
-                                  'bar',
-                                  width: 175,
-                                  height: 31,
-                                ),
-                              ),
-                            if (visual == null &&
-                                family ==
-                                    RetainedVisualFamily.sakuraNightGarden)
-                              const Positioned(
-                                top: 4,
-                                right: 10,
-                                child: SakuraTitleSprigAsset(
-                                  key: AppTitleBar.sakuraSprigKey,
-                                ),
-                              ),
-                            Row(
+                  child: LayoutBuilder(
+                    builder: (context, space) {
+                      final ornament = !studioTrial || space.maxWidth >= 600;
+                      return Stack(
+                        fit: StackFit.expand,
+                        children: <Widget>[
+                          GestureDetector(
+                            key: AppTitleBar.dragRegionKey,
+                            behavior: HitTestBehavior.opaque,
+                            onDoubleTap: _toggleMaximize,
+                            onPanStart: (_) =>
+                                unawaited(widget.windowHost.beginDrag()),
+                            child: Stack(
+                              fit: StackFit.expand,
                               children: <Widget>[
-                                const SizedBox(width: 12),
-                                if (widget.workspaceNavigation == null) ...[
-                                  Container(
-                                    key: AppTitleBar.iconFrameKey,
-                                    width: 24,
-                                    height: 24,
-                                    clipBehavior: Clip.antiAlias,
-                                    decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(color: iconBorder),
-                                    ),
-                                    child: const Image(
-                                      image: AssetImage(
-                                        AppIdentity.appIconAssetPath,
-                                      ),
-                                      fit: BoxFit.cover,
+                                if (ornament &&
+                                    visual == null &&
+                                    family == RetainedVisualFamily.water)
+                                  Positioned(
+                                    top: 4,
+                                    right: 10,
+                                    child: WaterOrnament(
+                                      spec!,
+                                      'bar',
+                                      width: 175,
+                                      height: 31,
                                     ),
                                   ),
-                                  const SizedBox(width: 10),
-                                  Flexible(
-                                    child: AppTooltip(
-                                      message: AppIdentity.displayName,
-                                      child: Text(
-                                        AppIdentity.displayName,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: foreground,
-                                          fontFamily:
-                                              visual?.fontFamily ??
-                                              (family ==
-                                                      RetainedVisualFamily
-                                                          .sakuraNightGarden
-                                                  ? 'Georgia'
-                                                  : 'Segoe UI'),
-                                          fontSize:
-                                              family ==
-                                                  RetainedVisualFamily
-                                                      .sakuraNightGarden
-                                              ? 15
-                                              : 14,
-                                          fontWeight:
-                                              family ==
-                                                  RetainedVisualFamily
-                                                      .sakuraNightGarden
-                                              ? FontWeight.w600
-                                              : FontWeight.w700,
-                                          letterSpacing:
-                                              family ==
-                                                  RetainedVisualFamily
-                                                      .sakuraNightGarden
-                                              ? .1
-                                              : 0,
+                                if (ornament &&
+                                    visual == null &&
+                                    family ==
+                                        RetainedVisualFamily.sakuraNightGarden)
+                                  const Positioned(
+                                    top: 4,
+                                    right: 10,
+                                    child: SakuraTitleSprigAsset(
+                                      key: AppTitleBar.sakuraSprigKey,
+                                    ),
+                                  ),
+                                Row(
+                                  children: <Widget>[
+                                    const SizedBox(width: 12),
+                                    if (widget.workspaceNavigation == null) ...[
+                                      Container(
+                                        key: AppTitleBar.iconFrameKey,
+                                        width: 24,
+                                        height: 24,
+                                        clipBehavior: Clip.antiAlias,
+                                        decoration: BoxDecoration(
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                          border: Border.all(color: iconBorder),
+                                        ),
+                                        child: const Image(
+                                          image: AssetImage(
+                                            AppIdentity.appIconAssetPath,
+                                          ),
+                                          fit: BoxFit.cover,
                                         ),
                                       ),
-                                    ),
-                                  ),
-                                ],
+                                      const SizedBox(width: 10),
+                                      Flexible(
+                                        child: AppTooltip(
+                                          message: AppIdentity.displayName,
+                                          child: Text(
+                                            AppIdentity.displayName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: foreground,
+                                              fontFamily:
+                                                  visual?.fontFamily ??
+                                                  (family ==
+                                                          RetainedVisualFamily
+                                                              .sakuraNightGarden
+                                                      ? 'Georgia'
+                                                      : 'Segoe UI'),
+                                              fontSize:
+                                                  family ==
+                                                      RetainedVisualFamily
+                                                          .sakuraNightGarden
+                                                  ? 15
+                                                  : 14,
+                                              fontWeight:
+                                                  family ==
+                                                      RetainedVisualFamily
+                                                          .sakuraNightGarden
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w700,
+                                              letterSpacing:
+                                                  family ==
+                                                      RetainedVisualFamily
+                                                          .sakuraNightGarden
+                                                  ? .1
+                                                  : 0,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
-                        ),
-                      ),
-                      if (widget.workspaceNavigation case final navigation?)
-                        Align(
-                          key: AppTitleBar.workspaceNavigationHostKey,
-                          alignment: Alignment.bottomLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 12, right: 8),
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 760),
-                              child: navigation,
-                            ),
                           ),
-                        ),
-                    ],
+                          if (widget.workspaceNavigation case final navigation?)
+                            Align(
+                              key: AppTitleBar.workspaceNavigationHostKey,
+                              alignment: Alignment.bottomLeft,
+                              child: Padding(
+                                padding: EdgeInsets.only(
+                                  left: 12,
+                                  right: !studioTrial || !ornament
+                                      ? 8
+                                      : visual == null &&
+                                            (family ==
+                                                    RetainedVisualFamily
+                                                        .water ||
+                                                family ==
+                                                    RetainedVisualFamily
+                                                        .sakuraNightGarden)
+                                      ? 185
+                                      : 48,
+                                ),
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: studioTrial ? 930 : 760,
+                                  ),
+                                  child: navigation,
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 if (widget.trailing case final trailing?)

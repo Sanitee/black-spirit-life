@@ -167,6 +167,38 @@ class BdoNodeNetworkChangeSet {
       connectContributionPoints - disconnectContributionPoints;
 }
 
+/// Presentation only. These states never affect CP, route selection or saves.
+enum BdoInvestmentStatus { pending, invested, current }
+
+/// One visible path from the worker town through the guide's current stop.
+/// Map edges are undirected and sorted by ID. Keep their true destinations
+/// from the allocated path, independent of the order of the guide's stops.
+final class BdoInvestmentGuide {
+  BdoInvestmentGuide({
+    required this.stopId,
+    required Set<String> invested,
+    required Map<String, String> predecessors,
+  }) : _invested = Set.unmodifiable(invested),
+       _predecessors = Map.unmodifiable(predecessors);
+
+  final String stopId;
+  final Set<String> _invested;
+  final Map<String, String> _predecessors;
+
+  BdoInvestmentStatus nodeStatus(String id) {
+    if (_invested.contains(id)) return BdoInvestmentStatus.invested;
+    if (id == stopId) return BdoInvestmentStatus.current;
+    return BdoInvestmentStatus.pending;
+  }
+
+  BdoInvestmentStatus edgeStatus(BdoNodeNetworkEdgeChange edge) {
+    final a = edge.firstNodeId, b = edge.secondNodeId;
+    if (_predecessors[a] == b) return nodeStatus(a);
+    if (_predecessors[b] == a) return nodeStatus(b);
+    return BdoInvestmentStatus.pending;
+  }
+}
+
 /// A complete, connected worker-node proposal.
 class BdoNodeNetworkPlan {
   const BdoNodeNetworkPlan({
@@ -180,6 +212,7 @@ class BdoNodeNetworkPlan {
     required this.selectedRootNodeIds,
     required this.selectedProductionNodeIds,
     required this.changeSet,
+    this.investmentGuide,
   });
 
   final BdoNodeNetworkOptimizationMode optimizationMode;
@@ -198,6 +231,7 @@ class BdoNodeNetworkPlan {
   final List<String> selectedRootNodeIds;
   final List<String> selectedProductionNodeIds;
   final BdoNodeNetworkChangeSet changeSet;
+  final BdoInvestmentGuide? investmentGuide;
 
   bool get isExact => optimizationMode == BdoNodeNetworkOptimizationMode.exact;
 

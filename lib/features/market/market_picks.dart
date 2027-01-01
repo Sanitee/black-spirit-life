@@ -17,6 +17,37 @@ enum _PickSection {
   }
 }
 
+// A change of top tab affects request scheduling, not the quoted prices.
+// Share the exact price dependencies with the list's own calculation cache.
+Object _trialPriceInputs(_MarketWorkspaceState owner) {
+  final app = owner.widget.app;
+  final inventory = app.active.state.value.inventory;
+  if (!mapEquals(owner._pricedInventory, inventory)) {
+    owner._pricedInventory = inventory;
+  }
+  Object rules(CraftMode mode) {
+    final controller = app.modes[mode];
+    final state = controller?.state.value;
+    return (
+      state?.cookingMastery,
+      state?.alchemyMastery,
+      state?.processingMastery,
+    );
+  }
+
+  return (
+    owner,
+    app.active,
+    owner.region,
+    app.marketTax.value,
+    owner._pricedInventory,
+    owner._catalogRevision,
+    rules(CraftMode.alchemy),
+    rules(CraftMode.cooking),
+    rules(CraftMode.processing),
+  );
+}
+
 class _MarketPicksView extends StatefulWidget {
   const _MarketPicksView({required this.owner, required this.active});
   final bool active;
@@ -49,6 +80,9 @@ typedef _PickBoard = ({
 });
 
 class _MarketPicksViewState extends State<_MarketPicksView> {
+  bool _recommendations = _showImperial;
+  Object? _previewInputs;
+  _IncomePreview? _preview;
   final _spiritMenu = MenuController();
   _MarketWorkspaceState get market => widget.owner;
   MarketCancellationController? _scan;
@@ -2665,7 +2699,22 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
 
   @override
   Widget build(BuildContext context) {
-    if (!widget.active) return const SizedBox.shrink();
+    if (!widget.active && !(_trial && _recommendations)) {
+      return const SizedBox.shrink();
+    }
+    if (_recommendations) {
+      final inputs = _trial ? (_trialPriceInputs(market), widget.active) : null;
+      if (_trial && _preview != null && inputs == _previewInputs) {
+        return _preview!;
+      }
+      _previewInputs = inputs;
+      return _preview = _IncomePreview(
+        active: widget.active,
+        market: market,
+        art: market.trialArt,
+        showInventory: () => setState(() => _recommendations = false),
+      );
+    }
     final sections = {
       for (final section in _PickSection.values) section: <InventoryPick>[],
     };
@@ -2797,6 +2846,12 @@ class _MarketPicksViewState extends State<_MarketPicksView> {
         final header = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            if (_showImperial)
+              _Desk(market.spec, market._itemArtwork).action(
+                Icons.arrow_back,
+                'Recommendations',
+                () => setState(() => _recommendations = true),
+              ),
             if (width >= 670)
               Row(
                 children: [

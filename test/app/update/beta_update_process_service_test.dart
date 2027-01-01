@@ -93,13 +93,13 @@ void main() {
     },
   );
 
-  test('experiment identity keeps all automatic updates off', () {
+  test('only public builds can check the public feed through the helper', () {
     expect(AppIdentity.inProcessBetaUpdatesEnabled, isFalse);
-    expect(AppIdentity.outOfProcessBetaUpdatesEnabled, isTrue);
     expect(
-      AppIdentity.windowsUpdaterHelperName,
-      'BlackSpiritLifeUpdater.exe',
+      AppIdentity.outOfProcessBetaUpdatesEnabled,
+      !AppIdentity.localBeta && !AppIdentity.isolatedProfile,
     );
+    expect(AppIdentity.windowsUpdaterHelperName, 'BlackSpiritLifeUpdater.exe');
   });
 
   test(

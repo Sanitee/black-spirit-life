@@ -11,6 +11,7 @@ import '../opportunities/opportunity_craft_card_material.dart';
 class MissingCountBadge extends _QuantityCountBadge {
   const MissingCountBadge({
     required double missing,
+    super.textKey,
     super.emphasized,
     super.key,
   }) : super(value: missing);
@@ -70,13 +71,26 @@ class BuyCountBadge extends _QuantityCountBadge {
   OpportunityStockTone get tone => OpportunityStockTone.unknown;
 }
 
+/// An exact quantity to order, distinct from other buyers' existing orders.
+class PreorderCountBadge extends BuyCountBadge {
+  const PreorderCountBadge({
+    required super.quantity,
+    super.emphasized,
+    super.key,
+  });
+  @override
+  String get title => 'Preorder';
+}
+
 abstract class _QuantityCountBadge extends StatelessWidget {
   const _QuantityCountBadge({
     required this.value,
+    this.textKey,
     this.emphasized = false,
     super.key,
   });
   final double value;
+  final Key? textKey;
   final bool emphasized;
   String get title;
   OpportunityStockTone get tone;
@@ -106,26 +120,58 @@ abstract class _QuantityCountBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      label: '$title ${formatQuantity(value)}',
+      excludeSemantics: true,
+      child: ItemStatusBadge(
+        label,
+        tone: tone,
+        textKey: textKey,
+        style: style(context),
+      ),
+    );
+  }
+}
+
+/// Short non-numeric item notices share the quantity badge material.
+class ItemStatusBadge extends StatelessWidget {
+  const ItemStatusBadge(
+    this.label, {
+    this.tone = OpportunityStockTone.mixed,
+    this.textKey,
+    this.style,
+    super.key,
+  });
+  final String label;
+  final OpportunityStockTone tone;
+  final Key? textKey;
+  final TextStyle? style;
+  @override
+  Widget build(BuildContext context) {
     final material = OpportunityCraftCardMaterial.forSpec(
       context.visualTheme,
       tone,
     );
-    return Semantics(
-      label: '$title ${formatQuantity(value)}',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-        decoration: BoxDecoration(
-          color: material.badgeFill,
-          border: Border.all(color: material.badgeInk.withAlpha(100)),
-          borderRadius: BorderRadius.circular(3),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          softWrap: false,
-          style: style(context).copyWith(color: material.badgeInk),
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+      decoration: BoxDecoration(
+        color: material.badgeFill,
+        border: Border.all(color: material.badgeInk.withAlpha(100)),
+        borderRadius: BorderRadius.circular(3),
+      ),
+      child: Text(
+        label,
+        key: textKey,
+        maxLines: 1,
+        softWrap: false,
+        style:
+            (style ??
+                    context.visualTheme.typography.meta.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      fontStyle: FontStyle.normal,
+                    ))
+                .copyWith(color: material.badgeInk),
       ),
     );
   }

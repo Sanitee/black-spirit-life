@@ -189,12 +189,45 @@ void main() {
         expect(
           find.descendant(
             of: find.byKey(WorkspaceShellKeys.contentHost),
-            matching: find.byType(AnimatedSwitcher),
+            matching: find.byType(SlideTransition),
           ),
           findsOneWidget,
         );
       }
     });
+
+    testWidgets(
+      'reuses and releases the motion curve during interrupted navigation',
+      (tester) async {
+        await _setWindowSize(tester, const Size(1500, 940));
+        await tester.pumpWidget(
+          const _InteractiveHost(transition: ShellContentTransition.slide),
+        );
+        CurvedAnimation current() =>
+            tester
+                    .widget<FadeTransition>(
+                      find
+                          .descendant(
+                            of: find.byKey(WorkspaceShellKeys.contentHost),
+                            matching: find.byType(FadeTransition),
+                          )
+                          .first,
+                    )
+                    .opacity
+                as CurvedAnimation;
+        final curve = current();
+        for (final page in ['S09', 'S07', 'S09']) {
+          await tester.tap(find.byKey(ValueKey(page)));
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 35));
+          expect(current(), same(curve));
+        }
+        await tester.pumpAndSettle();
+        expect(curve.value, 1);
+        await tester.pumpWidget(const SizedBox.shrink());
+        expect(curve.isDisposed, isTrue);
+      },
+    );
 
     testWidgets('speed presets use distinct visible transition durations', (
       tester,
@@ -209,14 +242,15 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final switcher = find.descendant(
-          of: find.byKey(ShellActionKeys.animatedTransition),
-          matching: find.byType(AnimatedSwitcher),
-        );
-        expect(
-          tester.widget<AnimatedSwitcher>(switcher).duration,
-          speed.duration,
-        );
+        final fade = find
+            .descendant(
+              of: find.byKey(WorkspaceShellKeys.contentHost),
+              matching: find.byType(FadeTransition),
+            )
+            .first;
+        final curve =
+            tester.widget<FadeTransition>(fade).opacity as CurvedAnimation;
+        expect((curve.parent as AnimationController).duration, speed.duration);
       }
 
       await tester.pumpWidget(

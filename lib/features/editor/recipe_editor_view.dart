@@ -18,6 +18,7 @@ import '../../domain/state/state_copy.dart';
 import '../../domain/state/transactions/state_transactions.dart';
 import '../../domain/state/user_source_notes.dart';
 import '../../visual/visual.dart';
+import '../shared/inventory_count_badge.dart';
 import '../shared/workshop_presentation.dart';
 import 'editor_action_keys.dart';
 import 'editor_contracts.dart';
@@ -81,6 +82,8 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
   final List<_IngredientFields> _ingredientFields = <_IngredientFields>[];
   Timer? _searchTimer;
   RecipeEditorDraft? _draft;
+  String _removalLabel = 'Discard';
+  bool _confirming = false;
   String? _status;
   bool _statusIsError = false;
   bool _busy = false;
@@ -321,6 +324,11 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
     _cleanupUncommittedIcon();
     _syncing = true;
     _draft = draft;
+    _removalLabel = switch (draft.originalName) {
+      null => 'Discard',
+      final name when _isBundled(widget.controller, name) => 'Hide',
+      _ => 'Delete',
+    };
     _nameText.text = draft.name;
     _outputText.text = draft.baseOutputText;
     _marketIdText.text = draft.marketId;
@@ -509,7 +517,7 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
 
   Future<void> _save() async {
     final draft = _draft;
-    if (draft == null || _busy) return;
+    if (draft == null || _busy || _confirming) return;
     // Avalonia treats a blank recipe name as a silent no-op.
     if (_nameText.text.trim().isEmpty) return;
     final projection = RecipeEditorProjection.fromController(widget.controller);
@@ -603,10 +611,120 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
     }
   }
 
+  // Removing a saved item clears its count and edits even when it is hidden.
+  Future<bool?> _confirmRemoval(RecipeEditorDraft draft) {
+    final item = draft.originalName;
+    final title = item == null ? 'Unsaved changes' : '$_removalLabel recipe?';
+    final owned = item == null
+        ? 0.0
+        : widget.controller.inventoryStorage.totalFor(item);
+    final name =
+        draft.originalName ??
+        (draft.name.trim().isEmpty ? 'New Recipe' : draft.name.trim());
+    return showDialog<bool>(
+      context: context,
+      builder: (dialog) => Dialog(
+        backgroundColor: Colors.transparent,
+        constraints: const BoxConstraints(maxWidth: 450),
+        child: AppSurface(
+          role: AppSurfaceRole.modal,
+          semanticLabel: title,
+          padding: const EdgeInsets.all(18),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SectionHeader(title: title, prioritizeTitle: true),
+                const SizedBox(height: 12),
+                if (item != null) ...[
+                  Row(
+                    children: [
+                      _EditorIcon(
+                        controller: widget.controller,
+                        iconStore: widget.iconStore,
+                        name: item,
+                        size: 40,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Wrap(
+                          spacing: 10,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              item,
+                              style: dialog.visualTheme.typography.body
+                                  .copyWith(fontWeight: FontWeight.w700),
+                            ),
+                            if (owned > 0)
+                              InventoryCountBadge(
+                                owned: owned,
+                                showLabel: true,
+                              ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Text(
+                  item == null
+                      ? 'Discard your edits to “$name”?'
+                      : owned > 0
+                      ? 'Also clears its inventory count and edits.'
+                      : 'Any edits to this recipe will be lost.',
+                  style: dialog.visualTheme.typography.body,
+                ),
+                const SizedBox(height: 18),
+                Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    AppButton.label(
+                      draft.dirty ? 'Keep editing' : 'Cancel',
+                      autofocus: true,
+                      role: AppButtonRole.primary,
+                      onPressed: () => Navigator.pop(dialog, false),
+                    ),
+                    AppButton.label(
+                      item == null
+                          ? 'Discard changes'
+                          : '$_removalLabel recipe',
+                      role: AppButtonRole.danger,
+                      onPressed: () => Navigator.pop(dialog, true),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _delete() async {
     final draft = _draft;
-    final selectedName = draft?.originalName;
-    if (draft == null || _busy) return;
+    if (draft == null || _busy || _confirming) return;
+    final selectedName = draft.originalName;
+    if (selectedName != null || draft.dirty) {
+      _confirming = true;
+      try {
+        final approved = await _confirmRemoval(draft);
+        if (!mounted ||
+            approved != true ||
+            _busy ||
+            !identical(draft, _draft)) {
+          return;
+        }
+      } finally {
+        _confirming = false;
+      }
+    }
     if (selectedName == null) {
       final projection = RecipeEditorProjection.fromController(
         widget.controller,
@@ -618,8 +736,10 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
       return;
     }
     final mode = widget.controller.mode;
-    final document = widget.controller.owner.documentSnapshot;
-    final dependent = _dependentRecipes(document.forMode(mode), selectedName);
+    final dependent = _dependentRecipes(
+      widget.controller.state.value,
+      selectedName,
+    );
     final bundled = _isBundled(widget.controller, selectedName);
     final approved = await widget.externalActions.confirmDelete(
       EditorDeleteRequest(
@@ -629,7 +749,8 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
         dependentRecipes: dependent,
       ),
     );
-    if (!mounted || !approved) return;
+    if (!mounted || !approved || _busy || !identical(draft, _draft)) return;
+    final document = widget.controller.owner.documentSnapshot;
     final fallback = _fallbackTarget(widget.controller, selectedName);
     if (fallback == null) {
       _setStatus(
@@ -1189,11 +1310,11 @@ class _RecipeEditorViewState extends State<RecipeEditorView> {
                 const SizedBox(width: 8),
                 AppButton(
                   key: EditorActionKeys.e18,
-                  semanticLabel: 'Delete or hide selected recipe',
+                  semanticLabel: '$_removalLabel recipe',
                   onPressed: _busy ? null : () => unawaited(_delete()),
-                  child: const _EditorButtonContent(
-                    glyph: 'trash',
-                    label: 'Delete',
+                  child: _EditorButtonContent(
+                    glyph: draft.isNew ? 'close' : 'trash',
+                    label: _removalLabel,
                   ),
                 ),
               ],

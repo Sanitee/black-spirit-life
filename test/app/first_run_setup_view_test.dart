@@ -37,6 +37,7 @@ void main() {
 
     expect(find.byType(FirstRunSetupView), findsOneWidget);
     expect(find.text('Set up your planner'), findsOneWidget);
+    expect(find.text('Show setup on startup'), findsNothing);
     expect(find.textContaining('Enter your Alchemy'), findsNothing);
     expect(find.text('Mastery'), findsOneWidget);
     expect(find.text('Mastery & output'), findsNothing);
@@ -100,6 +101,14 @@ void main() {
     await _enterMastery(tester, 'setup-cooking-mastery', '-10');
     _expectMasteryValue(tester, 'setup-cooking-mastery', '0');
     await _enterMastery(tester, 'setup-cooking-mastery', '875');
+    await tester.enterText(
+      find.byKey(const ValueKey('utensil-seconds:cooking')),
+      '1,25',
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('utensil-seconds:alchemy')),
+      '2.5',
+    );
     await _enterMastery(tester, 'setup-processing-mastery', '3000');
     _expectMasteryValue(tester, 'setup-processing-mastery', '3.000');
     await _enterMastery(tester, 'setup-processing-mastery', '1450');
@@ -213,6 +222,8 @@ void main() {
     expect(document.alchemy.alchemyMastery, 3000);
     expect(document.cooking.cookingMastery, 875);
     expect(document.processing.processingMastery, 1450);
+    expect(document.afkWeightProfile.cookingSeconds, 1.25);
+    expect(document.afkWeightProfile.alchemySeconds, 2.5);
     expect(document.processing.useMassProcessing, isTrue);
     expect(document.afkWeightProfile.maximumWeightLt, 1850.5);
     expect(document.afkWeightProfile.currentCarriedWeightLt, 125.25);

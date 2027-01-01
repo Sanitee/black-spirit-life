@@ -4,6 +4,7 @@ import 'package:bdo_map_core/bdo_map_core.dart'
     show
         BdoGatherChecklist,
         BdoNodeNetworkPreferences,
+        BdoRecipeWorkerPreferences,
         ResourceMapUiOpacity,
         ResourceMapInterfaceStyle;
 import 'package:flutter/foundation.dart';
@@ -36,6 +37,11 @@ import '../planning/planner_assembly.dart';
 import 'mode_content_listenable.dart';
 
 typedef SavePlannerState = Future<PlannerState> Function(PlannerState state);
+
+// Imperial and both Resource Map editors use the same total family CP.
+const shareContributionPoints =
+    bool.fromEnvironment('BSL_WELCOME_TRIAL') ||
+    bool.fromEnvironment('BSL_IMPERIAL_PREVIEW', defaultValue: true);
 
 const _resourceMapExtensionKey = 'resourceMap';
 const _resourceMapFavoriteIdsKey = 'favoriteResourceIds';
@@ -307,6 +313,20 @@ final class PlannerApplicationController {
   void setResourceMapNodeNetworkPreferences(
     BdoNodeNetworkPreferences preferences,
   ) {
+    if (shareContributionPoints) {
+      final old = resourceMapNodeNetworkPreferences.value;
+      final mapCp = preferences.contributionPointBudget;
+      final workerCp = preferences.recipeWorkers.budget;
+      // Replacing a network can also supply a default worker budget. Prefer
+      // the incoming map value then, but allow a deliberate reset from Plan.
+      final mapSuppliedBudget =
+          mapCp != old.contributionPointBudget &&
+          workerCp == BdoNodeNetworkPreferences.defaultContributionPointBudget;
+      final cp = !mapSuppliedBudget && workerCp != old.recipeWorkers.budget
+          ? workerCp
+          : mapCp;
+      preferences = _withSharedCp(preferences, cp);
+    }
     if (_disposed ||
         resourceMapNodeNetworkPreferences.value.sameValuesAs(preferences)) {
       return;
@@ -647,13 +667,39 @@ Set<String> _resourceMapFavoriteIdsFrom(PlannerState state) {
   return _normalizedResourceMapFavoriteIds(favoriteIds.whereType<String>());
 }
 
+BdoNodeNetworkPreferences _withSharedCp(
+  BdoNodeNetworkPreferences value,
+  int cp,
+) {
+  if (value.recipeWorkers.budget == cp && value.contributionPointBudget == cp) {
+    return value;
+  }
+  return value.copyWith(
+    contributionPointBudget: cp,
+    recipeWorkers: BdoRecipeWorkerPreferences.fromJson({
+      ...value.recipeWorkers.toJson(),
+      'budget': cp,
+    }),
+  );
+}
+
 BdoNodeNetworkPreferences _resourceMapNodeNetworkPreferencesFrom(
   PlannerState state,
 ) {
   final resourceMap = state.extensions[_resourceMapExtensionKey];
   if (resourceMap is! Map) return BdoNodeNetworkPreferences();
-  return BdoNodeNetworkPreferences.fromJson(
+  final preferences = BdoNodeNetworkPreferences.fromJson(
     resourceMap[_resourceMapNodeNetworkKey],
+  );
+  if (!shareContributionPoints) return preferences;
+  // Older profiles kept two budgets. Prefer the map's explicit total over a
+  // stale recipe plan, but retain Plan-only edits on an untouched network.
+  final total = preferences.contributionPointBudget;
+  return _withSharedCp(
+    preferences,
+    total == BdoNodeNetworkPreferences.defaultContributionPointBudget
+        ? preferences.recipeWorkers.budget
+        : total,
   );
 }
 
@@ -697,6 +743,11 @@ final class RecipeTargetIngredientSelection {
   final String grade;
 }
 
+typedef PlannerInputEstimate = ({
+  String source,
+  Map<String, ({String name, int? owned, int? quantity})> inputs,
+});
+
 final class ModeFeatureController {
   ModeFeatureController._({
     required this.owner,
@@ -717,7 +768,47 @@ final class ModeFeatureController {
   late final ModeContentListenable contentState;
   late final ValueNotifier<planning.PlanResult> plan;
   final ValueNotifier<Set<String>> expandedSteps;
+  // Bonus checkmarks track this session's batch only. Never write these to
+  // the main queue's completion history or the player's shared inventory.
+  final bonusCompleted = ValueNotifier<Set<String>>(const {});
   final ValueNotifier<bool> priceRowsVisible;
+  final _inputEstimate = ValueNotifier<PlannerInputEstimate?>(null);
+  // Session only. Quoted grades never overwrite the recipe's saved choices.
+  List<planning.PlannerMarketBatch> _marketBatches = const [];
+  List<planning.PlannerMarketBatch> get marketBatches => _marketBatches;
+
+  void setMarketBatches(List<planning.PlannerMarketBatch> batches) {
+    if (batches.isEmpty && _marketBatches.isEmpty) return;
+    _marketBatches = List.unmodifiable(batches);
+    _inputEstimate.value = null;
+    _planProjection = _completedPlanProjection = null;
+    plan.value = _buildPlan(state.value);
+  }
+
+  /// A one-batch reference for comparing the market quote with this plan.
+  /// It never enters the saved profile or affects the planner's calculations.
+  ValueListenable<PlannerInputEstimate?> get inputEstimate => _inputEstimate;
+
+  void showEstimatedInputs(
+    Map<String, String> inputs, {
+    Map<String, int> owned = const {},
+    Map<String, int> quantities = const {},
+    String source = 'Imperial',
+  }) {
+    _inputEstimate.value = inputs.isEmpty
+        ? null
+        : (
+            source: source,
+            inputs: Map.unmodifiable({
+              for (final entry in inputs.entries)
+                entry.key: (
+                  name: entry.value,
+                  owned: owned[entry.key],
+                  quantity: quantities[entry.key],
+                ),
+            }),
+          );
+  }
 
   Map<String, Recipe>? _recipesCache;
   Map<String, RecipeState?>? _recipeEditsSource;
@@ -727,8 +818,20 @@ final class ModeFeatureController {
   Map<String, Recipe>? _craftableNamesRecipes;
   List<String>? _craftableNamesCache;
   _PlanProjection? _planProjection;
+  _PlanProjection? _bonusProjection;
+  ModeState? _bonusInput;
+  // When Auto would switch away from the entered stack, keep that selection
+  // local to this bonus batch. Never overwrite the main Planner's preferences.
+  ({
+    String target,
+    int amount,
+    planning.PlanStepIngredient ingredient,
+    String? variant,
+  })?
+  _bonusPin;
   _PlanProjection? _completedPlanProjection;
   _PlanProjection? _substituteProjection;
+  bool _substitutePreviewIsBonus = false;
   final Map<
     (String, Ingredient, String),
     ({String name, double owned, double missing, double needed})
@@ -749,6 +852,7 @@ final class ModeFeatureController {
     final result = owner.assembly.engine.buildPlan(
       mode: mode,
       recipes: recipes,
+      marketBatches: _marketBatches,
       state: owner.assembly.plannerState(
         source.copyWith(completedSteps: const <String>{}),
         includeReopenedCrafts: true,
@@ -987,6 +1091,7 @@ final class ModeFeatureController {
         isTemporarilyArchivedItem(match, itemId: recipes[match]!.marketId)) {
       return false;
     }
+    setMarketBatches(const []);
     expandedSteps.value = const <String>{};
     _commit(
       state.value.copyWith(target: match, completedSteps: const <String>{}),
@@ -1095,7 +1200,10 @@ final class ModeFeatureController {
         grades[gradeKey] = normalizedGrade;
       }
     }
-    expandedSteps.value = const <String>{};
+    if (!bonus) {
+      setMarketBatches(const []);
+      expandedSteps.value = const <String>{};
+    }
     _commit(
       state.value.copyWith(
         target: bonus ? state.value.target : match,
@@ -1114,7 +1222,7 @@ final class ModeFeatureController {
     final value = parsePlannerNumber(text);
     if (value == null) return false;
     final amount = value.floor().clamp(1, 0x7fffffff);
-    expandedSteps.value = const <String>{};
+    if (!bonus) expandedSteps.value = const <String>{};
     _commit(
       bonus
           ? state.value.copyWith(bonusWant: amount)
@@ -1130,15 +1238,97 @@ final class ModeFeatureController {
     market: source.market.copyWith(amount: amount),
   );
 
+  // The screen, swap previews, inline edits and AFK receipts must use the
+  // same selection, even when the saved recipe has disappeared.
+  List<String> get bonusTargets {
+    final names = switch (mode) {
+      CraftMode.cooking => const [
+        'Beer',
+        'Grilled Bird Meat',
+        'Pickled Vegetables',
+      ],
+      CraftMode.alchemy => const [
+        'Clear Liquid Reagent',
+        'Pure Powder Reagent',
+        "Clown's Blood",
+      ],
+      CraftMode.processing => const <String>[],
+    };
+    final available = craftableNames;
+    return [for (final name in names) ?_foldedIn(available, name)];
+  }
+
+  String resolveBonusTarget([List<String>? choices]) {
+    final pool = choices ?? bonusTargets;
+    final saved = state.value.bonusTarget;
+    return _foldedIn(pool, saved) ??
+        pool.firstOrNull ??
+        _foldedIn(craftableNames, saved) ??
+        '';
+  }
+
+  // All options in the same open chooser share one immutable batch.
+  // Avoid copying the player's inventory and resolving the recipe per option.
+  _PlanProjection _bonusBatch() {
+    final saved = state.value;
+    final previous = _bonusProjection;
+    if (previous != null &&
+        identical(saved, _bonusInput) &&
+        setEquals(previous.source.completedSteps, bonusCompleted.value)) {
+      return previous;
+    }
+    final target = resolveBonusTarget();
+    final source = saved.copyWith(
+      target: target,
+      want: saved.bonusWant,
+      completedSteps: bonusCompleted.value,
+    );
+    final pin = _bonusPin;
+    _buildPlan(
+      pin == null || pin.target != target
+          ? source
+          : _holdIngredient(source, pin.ingredient, pin.variant),
+      bonus: true,
+    );
+    _bonusInput = saved;
+    return _bonusProjection!;
+  }
+
+  planning.PlanResult get bonusPlan => _bonusBatch().result;
+
+  ModeState _holdIngredient(
+    ModeState current,
+    planning.PlanStepIngredient ingredient,
+    String? variant,
+  ) {
+    final parent = ingredient.parentName;
+    return current.copyWith(
+      substituteChoices: {
+        ...current.substituteChoices,
+        if (ingredient.options.isNotEmpty)
+          'recipe:$parent:${ingredient.substituteGroup}': ingredient.baseName,
+      },
+      ingredientGrades: {
+        ...current.ingredientGrades,
+        'recipe:$parent:${ingredient.original}': ingredient.grade,
+      },
+      recipeVariantChoices: {...current.recipeVariantChoices, parent: ?variant},
+    );
+  }
+
   /// Resize the existing target, including recipes upstream of its final step.
   /// Only the winning amount is committed. Probes must never move inventory.
   String? resizeFromIngredient({
     required String target,
     required planning.PlanStepIngredient ingredient,
     required int units,
+    bool bonus = false,
   }) {
-    final current = state.value;
-    final activePlan = plan.value;
+    final saved = state.value;
+    final activePlan = bonus ? bonusPlan : plan.value;
+    final current = bonus
+        ? saved.copyWith(target: target, want: saved.bonusWant)
+        : saved;
     final parent = ingredient.parentName;
     final originalStep = activePlan.steps
         .where((s) => s.name == parent)
@@ -1157,24 +1347,17 @@ final class ModeFeatureController {
       return 'One craft needs ${formatQuantity(each)} ${ingredient.name}.';
     }
     final definition = recipeDefinition(parent)!;
-    final variant = selectedRecipeVariantId(parent);
+    final variant =
+        activePlan.routeSelections[parent]?.selectedVariantId ??
+        definition.resolvedVariantId(
+          _foldedValue(current.recipeVariantChoices, parent),
+        );
     final profile = owner.afkWeightProfile.value;
     final rules = owner.plannerRules;
     final catalog = recipes;
     // Hold the clicked item and route while finding the limit. Keep Auto
     // afterwards whenever it naturally produces the same usable batch.
-    final explicit = current.copyWith(
-      substituteChoices: {
-        ...current.substituteChoices,
-        if (ingredient.options.isNotEmpty)
-          'recipe:$parent:${ingredient.substituteGroup}': ingredient.baseName,
-      },
-      ingredientGrades: {
-        ...current.ingredientGrades,
-        'recipe:$parent:${ingredient.original}': ingredient.grade,
-      },
-      recipeVariantChoices: {...current.recipeVariantChoices, parent: ?variant},
-    );
+    final explicit = _holdIngredient(current, ingredient, variant);
     String? weightIssue;
     _BatchFit check(ModeState candidate) {
       final result = owner.assembly.engine.buildPlan(
@@ -1183,7 +1366,7 @@ final class ModeFeatureController {
         rules: rules,
         state: owner.assembly.plannerState(
           candidate,
-          includeReopenedCrafts: true,
+          includeReopenedCrafts: !bonus,
         ),
       );
       final step = result.steps.where((s) => s.name == parent).firstOrNull;
@@ -1256,12 +1439,23 @@ final class ModeFeatureController {
           'There is too little ${ingredient.name} for this plan.';
     }
     final automatic = _withTargetAmount(current, best);
-    _commit(
-      check(automatic) == _BatchFit.fits
-          ? automatic
-          : _withTargetAmount(explicit, best),
-      immediate: true,
-    );
+    final autoFits = check(automatic) == _BatchFit.fits;
+    if (bonus) {
+      _bonusPin = autoFits
+          ? null
+          : (
+              target: target,
+              amount: best,
+              ingredient: ingredient,
+              variant: variant,
+            );
+      _commit(saved.copyWith(bonusWant: best), immediate: true);
+    } else {
+      _commit(
+        autoFits ? automatic : _withTargetAmount(explicit, best),
+        immediate: true,
+      );
+    }
     return null;
   }
 
@@ -1274,6 +1468,23 @@ final class ModeFeatureController {
     state.value.copyWith(ignoreIngredientInventory: ignore),
     immediate: true,
   );
+
+  bool markBonusMade(planning.PlanStep step) {
+    if (owner._disposed || owner._mutationsFrozen) return false;
+    final marks = bonusCompleted.value;
+    if (_foldedIn(marks, step.name) != null) return false;
+    bonusCompleted.value = Set.unmodifiable({...marks, step.name});
+    return true;
+  }
+
+  void restoreBonusStep(String name) {
+    final marks = bonusCompleted.value;
+    // Reopen any later marks as well, so a finished parent cannot keep
+    // the requested ingredient hidden from the queue.
+    final match = _foldedIn(marks, name);
+    if (match == null) return;
+    bonusCompleted.value = Set.unmodifiable(marks.takeWhile((s) => s != match));
+  }
 
   void resetCompleted() => _commit(
     state.value.copyWith(
@@ -1453,15 +1664,9 @@ final class ModeFeatureController {
         (actualOutput < 0 || actualOutput > maxActualBatchOutput)) {
       return false;
     }
-    final currentPlan = bonus
-        ? owner.assembly.build(
-            catalog: owner.catalog,
-            mode: mode,
-            state: state.value.copyWith(completedSteps: const {}),
-            targetOverride: progress.targetName,
-            wantOverride: progress.targetAmount,
-          )
-        : plan.value;
+    // Validate against what is still on screen, never a reconstruction
+    // built from the receipt's own target and amount.
+    final currentPlan = bonus ? bonusPlan : plan.value;
     final current = currentPlan.steps
         .where((item) => item.name == step.name)
         .firstOrNull;
@@ -1571,13 +1776,19 @@ final class ModeFeatureController {
     required String parentName,
     required Ingredient ingredient,
     required String selection,
+    bool bonus = false,
   }) {
-    final current = state.value;
+    final batch = bonus ? _bonusBatch() : null;
+    final current = batch?.source ?? state.value;
     final recipes = _recipesFor(current);
     final previous = _substituteProjection;
-    if (previous == null || !previous.matches(current, recipes)) {
+    if (previous == null ||
+        _substitutePreviewIsBonus != bonus ||
+        !previous.matches(current, recipes)) {
       _substituteAmounts.clear();
-      _substituteProjection = _PlanProjection(current, recipes, plan.value);
+      _substitutePreviewIsBonus = bonus;
+      _substituteProjection =
+          batch ?? _PlanProjection(current, recipes, plan.value);
     }
     final key = (_fold(parentName), ingredient, _fold(selection));
     final cached = _substituteAmounts[key];
@@ -1592,7 +1803,7 @@ final class ModeFeatureController {
     final projected = owner.assembly.engine.buildPlan(
       mode: mode,
       recipes: _recipesFor(source),
-      state: owner.assembly.plannerState(source, includeReopenedCrafts: true),
+      state: owner.assembly.plannerState(source, includeReopenedCrafts: !bonus),
       rules: owner.plannerRules,
     );
     final input = projected.steps
@@ -2152,6 +2363,36 @@ final class ModeFeatureController {
     required bool persist,
     bool forcePlan = false,
   }) {
+    if (state.value.target != next.target || state.value.want != next.want) {
+      _inputEstimate.value = null;
+    }
+    if (_marketBatches.isNotEmpty &&
+        (state.value.target != next.target ||
+            state.value.want != next.want ||
+            !identical(_recipesFor(next), _planProjection?.recipes) ||
+            !mapEquals(
+              state.value.recipeVariantChoices,
+              next.recipeVariantChoices,
+            ))) {
+      _marketBatches = const [];
+      _planProjection = _completedPlanProjection = null;
+    }
+    final pin = _bonusPin;
+    if (pin != null &&
+        (state.value.bonusTarget != next.bonusTarget ||
+            pin.amount != next.bonusWant ||
+            !mapEquals(state.value.substituteChoices, next.substituteChoices) ||
+            !mapEquals(state.value.ingredientGrades, next.ingredientGrades) ||
+            !mapEquals(
+              state.value.recipeVariantChoices,
+              next.recipeVariantChoices,
+            ))) {
+      _bonusPin = null;
+    }
+    if (state.value.bonusTarget != next.bonusTarget ||
+        state.value.bonusWant != next.bonusWant) {
+      bonusCompleted.value = const {};
+    }
     state.value = next;
     marketRegion.value = next.market.region;
     plan.value = _buildPlan(next, force: forcePlan);
@@ -2188,28 +2429,40 @@ final class ModeFeatureController {
     return assembled;
   }
 
-  planning.PlanResult _buildPlan(ModeState source, {bool force = false}) {
+  planning.PlanResult _buildPlan(
+    ModeState source, {
+    bool force = false,
+    bool bonus = false,
+  }) {
     final recipes = _recipesFor(source);
-    final cached = _planProjection;
+    final cached = bonus ? _bonusProjection : _planProjection;
     if (!force && cached != null && cached.matches(source, recipes)) {
       return cached.result;
     }
     final result = owner.assembly.engine.buildPlan(
       mode: mode,
       recipes: recipes,
-      state: owner.assembly.plannerState(source, includeReopenedCrafts: true),
+      marketBatches: bonus ? const [] : _marketBatches,
+      state: owner.assembly.plannerState(source, includeReopenedCrafts: !bonus),
       rules: owner.plannerRules,
     );
-    _planProjection = _PlanProjection(source, recipes, result);
+    final projection = _PlanProjection(source, recipes, result);
+    if (bonus) {
+      _bonusProjection = projection;
+    } else {
+      _planProjection = projection;
+    }
     return result;
   }
 
   void dispose() {
+    _inputEstimate.dispose();
     marketRegion.dispose();
     contentState.dispose();
     state.dispose();
     plan.dispose();
     expandedSteps.dispose();
+    bonusCompleted.dispose();
     priceRowsVisible.dispose();
   }
 }

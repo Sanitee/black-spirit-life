@@ -18,6 +18,7 @@ final class PlannerEngine {
     PlannerRules? rules,
     String? targetOverride,
     int? wantOverride,
+    List<PlannerMarketBatch> marketBatches = const [],
   }) {
     final context = _PlannerContext(
       mode: mode,
@@ -25,6 +26,7 @@ final class PlannerEngine {
       state: state,
       rules: rules ?? PlannerRules(),
     );
+    if (marketBatches.isNotEmpty) return context.marketOrder(marketBatches);
     return context.buildPlan(
       targetOverride: targetOverride,
       wantOverride: wantOverride,
@@ -34,6 +36,11 @@ final class PlannerEngine {
   double outputPerCraft({required Recipe recipe, required PlannerState state}) {
     if (usesReviewedLightstoneBaseOutput(recipe)) return 1;
     final baseOutput = effectiveBaseOutput(recipe.baseOutput);
+    // Without a reviewed perfume output range the generic mastery formula
+    // can treble the estimate. Use the same lower bound as Market Picks.
+    if (recipe.group == 'Perfumes' && recipe.outputMaximum == null) {
+      return baseOutput * (recipe.outputMinimum ?? 1);
+    }
     return switch (recipe.type) {
       'alchemy' =>
         baseOutput *
@@ -149,6 +156,84 @@ final class _PlannerContext {
 
   final Map<(String, Ingredient), _IngredientPick> _resolvedIngredients = {};
   final Map<String, double> _selectionCraftCounts = {};
+
+  // A split quote buys the inputs directly. Re-running the normal recursive
+  // recipe solver would choose one substitute and could craft bought inputs.
+  // Pool each stack once so Need First and completion use identical totals.
+  PlanResult marketOrder(List<PlannerMarketBatch> batches) {
+    final target = state.target;
+    final want = state.want;
+    if (_setContains(state.completedSteps, target)) {
+      return PlanResult.empty(target: target, want: want);
+    }
+    final totals = <String, int>{};
+    var crafts = 0;
+    for (final batch in batches) {
+      crafts += batch.crafts;
+      for (final item in batch.units.entries) {
+        totals[item.key] = (totals[item.key] ?? 0) + item.value * batch.crafts;
+      }
+    }
+    final inputs = <PlanStepIngredient>[];
+    final shopping = <MissingMaterial>[];
+    for (final item in totals.entries) {
+      final name = item.key;
+      final need = item.value.toDouble();
+      final have = _haveFor(name);
+      final missing = _nonNegative(need - have);
+      inputs.add(
+        PlanStepIngredient(
+          parentName: target,
+          key: name,
+          name: name,
+          original: name,
+          baseName: name,
+          grade: 'normal',
+          substituteGroup: name,
+          options: const [],
+          need: need,
+          have: have,
+          missing: missing,
+          craftable: false,
+        ),
+      );
+      if (missing > 0) {
+        shopping.add(
+          MissingMaterial(
+            key: name,
+            name: name,
+            category: _categoryOf(name),
+            choice: null,
+            need: need,
+            have: have,
+            missing: missing,
+            market: _materialMarketState(name, missing),
+          ),
+        );
+      }
+    }
+    shopping.sort((a, b) => b.missing.compareTo(a.missing));
+    final step = PlanStep(
+      name: target,
+      index: 0,
+      depth: 0,
+      count: crafts.toDouble(),
+      batchCount: batches.length.toDouble(),
+      batchSize: 1,
+      produced: want.toDouble(),
+      demand: want.toDouble(),
+      net: want.toDouble(),
+      ingredients: inputs,
+      marketBatches: batches,
+    );
+    return PlanResult(
+      target: target,
+      want: want,
+      steps: [step],
+      missing: shopping,
+      empty: false,
+    );
+  }
 
   PlanResult buildPlan({String? targetOverride, int? wantOverride}) {
     // Enumerating and sorting the entire catalog is only needed to choose a

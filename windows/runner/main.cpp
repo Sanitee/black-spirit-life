@@ -17,6 +17,18 @@
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
                       _In_ wchar_t *command_line, _In_ int show_command) {
   std::vector<std::string> command_line_arguments = GetCommandLineArguments();
+#if BSL_MARKET_TRIAL && !defined(BSL_LOCAL_BETA)
+  PWSTR local = nullptr;
+  if (FAILED(SHGetKnownFolderPath(FOLDERID_LocalAppData, KF_FLAG_DEFAULT, nullptr,
+                                  &local)) || !local) return EXIT_FAILURE;
+  const std::wstring trial = std::wstring(local) + L"\\BSL Lantern 9 Trial 20261222";
+  CoTaskMemFree(local);
+  if (!SetEnvironmentVariableW(L"BSL_DOCUMENTS_DIR", (trial + L"\\Data").c_str()) ||
+      !SetEnvironmentVariableW(L"LOCALAPPDATA", (trial + L"\\Local").c_str()) ||
+      !SetEnvironmentVariableW(L"APPDATA", (trial + L"\\Roaming").c_str())) {
+    return EXIT_FAILURE;
+  }
+#endif
   // An inherited browser-profile override must not redirect this application.
   // Each embedded surface chooses its
   // own isolated profile; this changes only the current process environment.
@@ -27,11 +39,18 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
 
   // Keep Velopack's install/update hooks ahead of ordinary UI routing.
   // Reference helpers are independent and never claim the primary window.
-  if (!reference_mode) {
+  if (!reference_mode && !BSL_MARKET_TRIAL) {
     vpkc_app_set_auto_apply_on_startup(false);
     vpkc_app_run(nullptr);
   }
+#if defined(BSL_LOCAL_BETA)
+  bsl::windows::SingleInstance single_instance(
+      bsl::windows::SingleInstance::kLocalBetaIdentity);
+#elif BSL_MARKET_TRIAL
+  bsl::windows::SingleInstance single_instance(L"BlackSpiritLife.MarketTrial.v13");
+#else
   bsl::windows::SingleInstance single_instance;
+#endif
   if (!reference_mode) {
     const auto result = single_instance.AcquireOrActivate();
     if (result == bsl::windows::SingleInstance::Result::forwarded) {
@@ -45,6 +64,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     }
     // Resolve Windows' redirected Documents folder, never USERPROFILE guessing
     // or an inherited override. Every compatible build uses this same root.
+#if !BSL_MARKET_TRIAL || defined(BSL_LOCAL_BETA)
     PWSTR documents = nullptr;
     if (FAILED(SHGetKnownFolderPath(FOLDERID_Documents, KF_FLAG_DEFAULT, nullptr,
                                   &documents)) || documents == nullptr) {
@@ -55,6 +75,7 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
     const BOOL set = SetEnvironmentVariableW(L"BSL_DOCUMENTS_DIR", documents);
     CoTaskMemFree(documents);
     if (!set) return EXIT_FAILURE;
+#endif
   }
 
   bsl::windows::BetaMaintenanceGate startup_gate;
@@ -99,8 +120,14 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // flutter_window.cpp remains unchanged for smaller displays.
   Win32Window::Size size(reference_mode ? 540 : 1575,
                          reference_mode ? 620 : 987);
-  if (!window.Create(reference_mode ? L"Minigame Helper"
-                                    : L"Black Spirit Life",
+#if defined(BSL_LOCAL_BETA)
+  constexpr auto title = L"Black Spirit Life - Beta";
+#elif BSL_MARKET_TRIAL
+  constexpr auto title = L"Black Spirit Life - Lantern 9 Trial";
+#else
+  constexpr auto title = L"Black Spirit Life";
+#endif
+  if (!window.Create(reference_mode ? L"Minigame Helper" : title,
                      origin, size, reference_mode)) {
     return EXIT_FAILURE;
   }

@@ -195,7 +195,9 @@ class _PlannerInventoryInputState extends State<PlannerInventoryInput> {
     final full = formatGroupedEditableQuantity(_owned);
     // Grow for larger text rather than clipping or shrinking the amount.
     final iconExtent = math.max(widget.iconSize, measure(compact) + 10);
-    final editWidth = (measure(_text.text) + 12).clamp(28 * scale, 168 * scale);
+    // Include the field padding, caret and scroll inset so focusing the
+    // last digit doesn't push the first digit out of view.
+    final editWidth = (measure(_text.text) + 20).clamp(28 * scale, 168 * scale);
     final width = _editing ? math.max(iconExtent, editWidth) : iconExtent;
     const footerRadius = BorderRadius.vertical(bottom: Radius.circular(4));
     return SizedBox(

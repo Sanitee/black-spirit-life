@@ -14,10 +14,10 @@ import '../../domain/state/state_test_fixture.dart';
 void main() {
   const codec = PlannerStateJsonCodec();
   const defaults = SakuraMotionSettings();
-  test('old profiles keep still artwork and start at the approved values', () {
+  test('older profiles start Sakura animated with the approved settings', () {
     final json = buildStateFixture().toJson()..remove('sakuraMotion');
     final initial = codec.decode(jsonEncode(json)).sakuraMotion;
-    expect(initial.animated, isFalse);
+    expect(initial.animated, isTrue);
     expect(initial.paused, isFalse);
     expect([initial.speed, initial.size, initial.amount], [20, 130, 100]);
     expect(

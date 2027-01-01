@@ -13,6 +13,8 @@ Pearl Abyss owns the game names, artwork and game-derived content. This project 
 
 Game artwork includes item/NPC images, Resource Map interface textures, 154 reviewed Opportunities icons and the OCR helper's 3,897 fixed item icons plus two recognition atlases. Exact source paths/hashes and asset-specific notices are retained beside the files. No local game installation or account data is distributed.
 
+Additional Pearl Abyss artwork in 0.1.26 includes [Faint Origin of Dark Hunger, item 767102](https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=7784&countryType=en-US), the [Shakatu seal](https://static.pearlcdn.com/files/portal/bdo_kr/news/2026/12/24/801cd77ec5020261224065418370.png) and the [Dream Horse box](https://s1.pearlcdn.com/KR/Upload/News/9615702f59e20241104180238537.png).
+
 ## FishyStuff
 
 Fishing includes a credited map/API/Dex snapshot, region imagery, branding, markers and Pearl Abyss recognition artwork.
@@ -24,7 +26,7 @@ No separate redistribution licence or written permission is documented. The proj
 
 ## Gathering creators, Bairog and BDO Workshop
 
-Gathering uses credited calculator inputs, 20 route benchmarks, links and the Bairog/BDO Workshop logo. Eleven guide images include four Pearl Abyss illustrations and material credited to MMOSUMO/alext96, GrumpyG, Saarith and bunnygirl.
+Gathering uses credited calculator inputs, 22 route benchmarks, links and the Bairog/BDO Workshop logo. Eleven guide images include four Pearl Abyss illustrations and material credited to MMOSUMO/alext96, GrumpyG, Saarith and bunnygirl.
 
 - [Bairog / BDO Workshop calculator](https://bdoworkshop.com/gathering-calculator)
 - Exact creators, URLs, dates, hashes and limits: `packages/bdo_gathering_companion/assets/rotations/NOTICE.md` and adjacent `provenance.json`

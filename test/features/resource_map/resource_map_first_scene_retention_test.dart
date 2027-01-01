@@ -527,8 +527,14 @@ Future<Map<String, Object?>> _closedPointerPan(
   await pointer.moveTo(anchor);
   await tester.pump(const Duration(milliseconds: 16));
   final recognizedCamera = camera.camera;
-  // Close the path from the recognized drag anchor; the initial 48 px crosses
-  // the recognizer's slop and is not assumed to be a camera displacement.
+  // The same point can now land on the larger map pin. Depending on which
+  // recognizer wins, the initial move is either consumed or applied in full.
+  // Verify that first leg before closing the real pointer path.
+  final firstLeg =
+      camera.worldToScreen(initial.center, canvasRect.size) -
+      canvasRect.size.center(Offset.zero);
+  final consumed = firstLeg.distance <= .01;
+  expect(consumed || (firstLeg - (anchor - down)).distance <= .01, isTrue);
   await pointer.moveTo(anchor + const Offset(64, 24));
   await tester.pump(const Duration(milliseconds: 16));
   final excursion = camera.camera;
@@ -540,7 +546,7 @@ Future<Map<String, Object?>> _closedPointerPan(
   expect(excursion.zoom, initial.zoom);
   await pointer.moveTo(anchor + const Offset(96, 12));
   await tester.pump(const Duration(milliseconds: 16));
-  await pointer.moveTo(anchor);
+  await pointer.moveTo(consumed ? anchor : down);
   await tester.pump(const Duration(milliseconds: 16));
   await pointer.up();
   await pointer.removePointer();

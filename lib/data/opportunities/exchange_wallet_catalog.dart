@@ -1,6 +1,7 @@
 part of 'exchange_catalog.dart';
 
-// PC Manage Currency reward tables, reviewed December 4, 2026.
+// PC Manage Currency reward tables. Shakatu and Plump Coelacanth reviewed
+// against the NA/EU notices on December 31, 2026.
 // Each row is (reward item ID, currency cost, quantity, exchange allowance).
 
 List<ExchangeRoute> _walletRoutes(
@@ -61,6 +62,96 @@ List<ExchangeRoute> _hunterSealRoutes() => _walletRoutes(44186, [
   (752023, 5, 10, const ExchangeLimit.repeatable()), // Mass of Pure Magic
   (16001, 3, 1, const ExchangeLimit.repeatable()), // Black Stone
 ]);
+
+// The regional notice supplies no client ID. Keep this selector outside the
+// positive ID range and exchangeItems. The stable string is the save key and
+// stays unchanged when the client ID becomes available.
+const _rareShakatu = 'wallet-shakatu-2027';
+const _rareShakatuSource = ExchangeSource(
+  '2027 Shakatu’s Seal · NA/EU',
+  'https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=11046&countryType=en-US',
+);
+
+ExchangeCurrency _rareShakatuWallet() {
+  // Only reference a market item when its exact identity and grade match.
+  ExchangeRoute item(int id, int cost, {int quantity = 1}) =>
+      _route('$_rareShakatu-$id', cost, id, quantity, 'Manage Currency');
+  ExchangeRoute choice(String key, String name, int cost, String artwork) =>
+      ExchangeRoute(
+        id: '$_rareShakatu-$key',
+        inputCount: cost,
+        rewards: [ExchangeReward.utility(name, utilityIconAsset: artwork)],
+        location: 'Manage Currency',
+      );
+
+  return ExchangeCurrency(
+    id: _rareShakatu,
+    item: const ExchangeItem(
+      id: -2027,
+      name: "[Event] Rare Shakatu's Seal",
+      iconAsset: 'assets/opportunities/items/shakatu-2027.png',
+    ),
+    sourceActivity: '2027 daily login rewards · Manage Currency',
+    sources: const [_rareShakatuSource],
+    routes: List.unmodifiable([
+      item(45912, 5),
+      choice(
+        'scroll',
+        'Choose Your Combat/Life Scroll Box',
+        5,
+        exchangeItems[1000138]!.iconAsset,
+      ),
+      item(760986, 5),
+      item(1000245, 10),
+      item(8010, 10, quantity: 20),
+      item(1000339, 10),
+      for (final id in [49742, 49743, 49744, 49745, 16709, 16710]) item(id, 15),
+      // The regional notice says five. KR lists fifteen. Never infer the
+      // spendable quantity from either price until verified in the client.
+      _route(
+        '$_rareShakatu-16711',
+        5,
+        16711,
+        1,
+        'Manage Currency',
+        limit: const ExchangeLimit.unconfirmed(),
+        requirements: const ['Check the Wind box cost before exchanging.'],
+        sources: const [
+          _rareShakatuSource,
+          ExchangeSource(
+            '2027 Shakatu’s Seal · KR',
+            'https://www.kr.playblackdesert.com/ko-KR/News/Detail?groupContentNo=16792',
+          ),
+        ],
+      ),
+      item(757008, 20),
+      item(51013, 20),
+      item(49009, 20),
+      item(752220, 30),
+      item(44367, 50),
+      choice(
+        'dream-horse',
+        'Choose Your Horse Emblem: Dream Horse Box',
+        70,
+        'assets/opportunities/items/dream-horse-box.png',
+      ),
+      for (final id in [705533, 705534, 705535, 705536])
+        choice(
+          'tet-$id',
+          'TET (IV) ${exchangeItems[id]!.name}',
+          80,
+          exchangeItems[id]!.iconAsset,
+        ),
+      item(761351, 100),
+      choice(
+        'desert-star',
+        '[Title] Desert Star',
+        120,
+        exchangeItems[1000246]!.iconAsset,
+      ),
+    ]),
+  );
+}
 
 List<ExchangeCurrency> _walletCurrencies() => [
   _currency(
@@ -842,9 +933,12 @@ List<ExchangeCurrency> _walletCurrencies() => [
   _currency(
     id: 'wallet-1000243',
     itemId: 1000243,
-    activity: 'December 2026 daily login rewards. The seals reset annually.',
-    availableBefore: DateTime.utc(2027, 1, 1),
+    activity: '2026 login rewards · Still exchangeable in Manage Currency',
     sources: const [
+      ExchangeSource(
+        'Resplendent Shakatu’s Seal · NA/EU',
+        'https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10916&countryType=en-US',
+      ),
       ExchangeSource(
         'December daily login rewards',
         'https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10862',
@@ -957,6 +1051,7 @@ List<ExchangeCurrency> _walletCurrencies() => [
       (8010, 10, 20, const ExchangeLimit.repeatable()), // Oquilla's Flower
     ]),
   ),
+  _rareShakatuWallet(),
   _currency(
     id: 'wallet-767703',
     itemId: 767703,
@@ -1330,53 +1425,59 @@ List<ExchangeCurrency> _walletCurrencies() => [
     itemId: 768923,
     activity:
         "Fish in designated waters near Velia, Heidel, Altinova, Valencia, Grána or Duvencrune.",
+    sources: const [
+      ExchangeSource(
+        'Plump Coelacanth · NA/EU',
+        'https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10477&countryType=en-US',
+      ),
+    ],
     routes: _walletRoutes(768923, [
       (
         17859,
         50,
         1,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.oncePerFamily(),
       ), // Advice of Valks (+60)
       (
         830050,
         25,
         1,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.oncePerFamily(),
       ), // [Event] Choose Your Concentrated Boss Crystal Box
       (
         721096,
         25,
         7,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.family(3),
       ), // Dreamy Crystal of Balance
       (
         760990,
         20,
         1,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.family(3),
       ), // Tuvala Weapon Exchange Coupon Box
       (
         752189,
         20,
         1,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.weekly(1),
       ), // [Event] Courser Training Box
       (
         16259,
         12,
         1,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.weekly(1),
       ), // [Event] Enhancement Help Kit I
       (
         750708,
         10,
         5,
-        const ExchangeLimit.unconfirmed(),
+        const ExchangeLimit.weekly(1),
       ), // Combat & Skill EXP 300% Scroll (60 min)
-      (17839, 7, 1, const ExchangeLimit.unconfirmed()), // Advice of Valks (+40)
-      (44350, 4, 5, const ExchangeLimit.unconfirmed()), // Yona's Fragment
-      (4918, 3, 5, const ExchangeLimit.unconfirmed()), // Magical Shard
-      (752023, 3, 5, const ExchangeLimit.unconfirmed()), // Mass of Pure Magic
+      (17839, 7, 1, const ExchangeLimit.weekly(1)), // Advice of Valks (+40)
+      (44350, 4, 5, const ExchangeLimit.weekly(1)), // Yona's Fragment
+      (4918, 3, 5, const ExchangeLimit.weekly(1)), // Magical Shard
+      (752023, 3, 5, const ExchangeLimit.weekly(1)), // Mass of Pure Magic
       (4, 100, 5, const ExchangeLimit.repeatable()), // Gold Bar 100G
       (3, 10, 5, const ExchangeLimit.repeatable()), // Gold Bar 10G
       (2, 1, 5, const ExchangeLimit.repeatable()), // Gold Bar 1G

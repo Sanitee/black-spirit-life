@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../app/state/planner_application_controller.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/state/state_copy.dart';
+import '../../visual/components/studio_finish.dart' show studioTrial;
 import '../../visual/visual.dart';
 import 'planner_command_geometry.dart';
 import 'planner_contracts.dart';
@@ -24,46 +25,10 @@ class BonusView extends StatefulWidget {
 }
 
 class _BonusViewState extends State<BonusView> {
-  static const Map<CraftMode, List<String>> _questPools =
-      <CraftMode, List<String>>{
-        CraftMode.alchemy: <String>[
-          'Clear Liquid Reagent',
-          'Pure Powder Reagent',
-          "Clown's Blood",
-        ],
-        CraftMode.cooking: <String>[
-          'Beer',
-          'Grilled Bird Meat',
-          'Pickled Vegetables',
-        ],
-        CraftMode.processing: <String>[],
-      };
-
   int _rebuildRevision = 0;
 
-  List<String> get _pool {
-    final craftable = widget.controller.craftableNames;
-    return _questPools[widget.controller.mode]!
-        .map((name) {
-          for (final candidate in craftable) {
-            if (_sameName(candidate, name)) return candidate;
-          }
-          return null;
-        })
-        .whereType<String>()
-        .toList(growable: false);
-  }
-
-  String _targetFor(List<String> pool) {
-    final current = widget.controller.state.value.bonusTarget;
-    for (final name in pool) {
-      if (_sameName(name, current)) return name;
-    }
-    return pool.isEmpty ? '' : pool.first;
-  }
-
   bool _selectBonusTarget(String name) {
-    final pool = _pool;
+    final pool = widget.controller.bonusTargets;
     String? match;
     for (final candidate in pool) {
       if (_sameName(candidate, name)) {
@@ -87,30 +52,29 @@ class _BonusViewState extends State<BonusView> {
     return AnimatedBuilder(
       animation: Listenable.merge(<Listenable>[
         widget.controller.state,
-        widget.controller.expandedSteps,
+        if (studioTrial)
+          widget.controller.bonusCompleted
+        else
+          widget.controller.expandedSteps,
       ]),
       builder: (context, _) {
         final state = widget.controller.state.value;
-        final pool = _pool;
-        final target = _targetFor(pool);
+        final pool = widget.controller.bonusTargets;
+        final target = widget.controller.resolveBonusTarget(pool);
         final denseLayout = context.visualTheme.usesDenseSplitLayout;
-        final plan = widget.controller.owner.assembly.build(
-          catalog: widget.controller.owner.catalog,
-          mode: widget.controller.mode,
-          state: state,
-          targetOverride: target,
-          wantOverride: state.bonusWant,
-        );
+        final plan = studioTrial
+            ? widget.controller.bonusPlan
+            : widget.controller.owner.assembly.build(
+                catalog: widget.controller.owner.catalog,
+                mode: widget.controller.mode,
+                state: state,
+                targetOverride: target,
+                wantOverride: state.bonusWant,
+              );
         final planScrollIdentity = (
           _rebuildRevision,
           plan.target.trim().toLowerCase(),
-          plan.want,
-          plan.steps
-              .map((step) => step.name.trim().toLowerCase())
-              .join('\u001f'),
-          plan.missing
-              .map((row) => row.name.trim().toLowerCase())
-              .join('\u001f'),
+          studioTrial ? null : plan.want,
         );
         return Semantics(
           container: true,
@@ -145,11 +109,13 @@ class _BonusViewState extends State<BonusView> {
                         plan: plan,
                         scrollResetIdentity: planScrollIdentity,
                         externalActions: widget.externalActions,
-                        allowCompletion: false,
+                        allowCompletion: studioTrial,
                         bonusPlan: true,
                         queueTitle: 'Craft Queue',
                         needTitle: 'Need First',
-                        queueCountNoun: 'steps',
+                        queueCountNoun: plan.steps.length == 1
+                            ? 'step'
+                            : 'steps',
                         standardQueueFlex: 106,
                         standardNeedFlex: 94,
                         allowMarketActions: false,
@@ -174,12 +140,58 @@ class _BonusCommandBand extends StatelessWidget {
     super.key,
   });
 
+  static const _choiceHeight = 56.0;
+  static const _choiceGap = 8.0;
+
   final ModeFeatureController controller;
   final PlannerExternalActions externalActions;
   final List<String> pool;
   final String target;
   final SelectPlannerTarget onTargetSelected;
   final VoidCallback onRebuild;
+
+  // Measure the actual name and frame together. Preserve three direct
+  // choices when they fit and the searchable field on narrower screens.
+  _BonusChoices? _choices(BuildContext context, double available) {
+    if (!studioTrial || pool.length < 2) return null;
+    for (final compact in [false, true]) {
+      final style = TextStyle(
+        fontSize: compact ? 15 : 16,
+        fontWeight: FontWeight.w700,
+        letterSpacing: 0,
+      );
+      final size = compact ? 42.0 : 44.0;
+      final gap = compact ? 7.0 : 10.0;
+      final padding = compact
+          ? const EdgeInsets.only(left: 5, right: 8)
+          : const EdgeInsets.only(left: 8, right: 16);
+      final widths = [
+        for (final name in pool)
+          plannerCommandTextWidth(
+                context,
+                name,
+                context.visualTheme.typography.button.merge(style),
+              ).ceilToDouble() +
+              size +
+              gap +
+              padding.horizontal +
+              3,
+      ];
+      final total =
+          widths.fold(0.0, (a, b) => a + b) + _choiceGap * (pool.length - 1);
+      if (total <= available) {
+        return (
+          widths: widths,
+          total: total,
+          style: style,
+          size: size,
+          gap: gap,
+          padding: padding,
+        );
+      }
+    }
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -260,20 +272,40 @@ class _BonusCommandBand extends StatelessWidget {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final enlargedText = textScale > 1.25;
           final fieldWidth = plannerTargetFieldWidth(context, target);
-          final targetWidth = (fieldWidth + 70).clamp(490.0, double.infinity);
-          const recipesWidth = 122.0;
-          const amountColumnWidth = 86.0;
-          const amountFieldWidth = 78.0;
-          const rebuildWidth = 68.0;
+          final fieldGroupWidth = (fieldWidth + 70).clamp(
+            490.0,
+            double.infinity,
+          );
+          // Give longer Alchemy names room before falling back to search.
+          final compactActions =
+              studioTrial &&
+              pool.length > 1 &&
+              !enlargedText &&
+              constraints.maxWidth < 1000;
+          final recipesWidth = compactActions ? 108.0 : 122.0;
+          final amountFieldWidth = plannerAmountFieldWidth(
+            context,
+            state.bonusWant,
+          );
+          final amountColumnWidth = amountFieldWidth + 8;
+          final rebuildWidth = compactActions ? 54.0 : 68.0;
           const editorWidth = 206.0;
-          const spacing = 13.0;
-          final referenceWidth =
-              targetWidth +
+          final spacing = compactActions ? 9.0 : 13.0;
+          final controlsWidth =
               recipesWidth +
               amountColumnWidth +
               rebuildWidth +
               spacing * 3 +
               (editor == null ? 0 : spacing + editorWidth);
+          final quick = enlargedText
+              ? null
+              : _choices(context, constraints.maxWidth - controlsWidth);
+          final showQuick = quick != null;
+          final controlHeight = showQuick
+              ? _choiceHeight
+              : plannerStandardCommandControlHeight;
+          final targetWidth = quick?.total ?? fieldGroupWidth;
+          final referenceWidth = targetWidth + controlsWidth;
           if (enlargedText) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -286,7 +318,10 @@ class _BonusCommandBand extends StatelessWidget {
                 _amountGroup(
                   context,
                   state.bonusWant,
-                  (86 * textScale).clamp(100, constraints.maxWidth).toDouble(),
+                  (86 * textScale)
+                      .clamp(amountFieldWidth, double.infinity)
+                      .clamp(0, constraints.maxWidth)
+                      .toDouble(),
                 ),
                 const SizedBox(height: 10),
                 Wrap(
@@ -317,12 +352,18 @@ class _BonusCommandBand extends StatelessWidget {
           }
           final denseTargetWidth = fieldWidth + 70 + 122;
           final denseRightWidth =
-              8.0 + 4 + 86 + 12 + 48 + (editor == null ? 0 : 12 + 176);
-          if ((editor != null && constraints.maxWidth < 760) ||
-              (denseLayout &&
-                  constraints.maxWidth <
-                      denseTargetWidth + 24 + denseRightWidth) ||
-              (!denseLayout && constraints.maxWidth < referenceWidth)) {
+              8.0 +
+              4 +
+              amountColumnWidth +
+              12 +
+              48 +
+              (editor == null ? 0 : 12 + 176);
+          if (!showQuick &&
+              ((editor != null && constraints.maxWidth < 760) ||
+                  (denseLayout &&
+                      constraints.maxWidth <
+                          denseTargetWidth + 24 + denseRightWidth) ||
+                  (!denseLayout && constraints.maxWidth < referenceWidth))) {
             return Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
@@ -342,9 +383,15 @@ class _BonusCommandBand extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: <Widget>[
-                    SizedBox(
-                      width: 82,
-                      child: _amountGroup(context, state.bonusWant, 82),
+                    Flexible(
+                      child: SizedBox(
+                        width: amountColumnWidth,
+                        child: _amountGroup(
+                          context,
+                          state.bonusWant,
+                          amountFieldWidth,
+                        ),
+                      ),
                     ),
                     const SizedBox(width: 10),
                     SizedBox(
@@ -365,7 +412,7 @@ class _BonusCommandBand extends StatelessWidget {
               ],
             );
           }
-          if (denseLayout) {
+          if (denseLayout && !showQuick) {
             final available = constraints.maxWidth - 24;
             final normal = available * .48;
             final width =
@@ -422,13 +469,13 @@ class _BonusCommandBand extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: <Widget>[
                               SizedBox(
-                                width: 86,
+                                width: amountColumnWidth,
                                 child: Align(
                                   alignment: Alignment.centerLeft,
                                   child: _amountControl(
                                     context,
                                     state.bonusWant,
-                                    78,
+                                    amountFieldWidth,
                                   ),
                                 ),
                               ),
@@ -474,31 +521,32 @@ class _BonusCommandBand extends StatelessWidget {
               children: <Widget>[
                 SizedBox(
                   width: targetWidth - (referenceWidth - availableRowWidth),
-                  child: _targetGroup(context, targetField),
+                  child: _targetGroup(context, targetField, choices: quick),
                 ),
-                const SizedBox(width: spacing),
+                SizedBox(width: spacing),
                 SizedBox(
                   width: recipesWidth,
-                  height: plannerStandardCommandControlHeight,
+                  height: controlHeight,
                   child: recipes,
                 ),
-                const SizedBox(width: spacing),
+                SizedBox(width: spacing),
                 SizedBox(
                   width: amountColumnWidth,
                   child: _amountGroup(
                     context,
                     state.bonusWant,
                     amountFieldWidth,
+                    matchButtonHeight: showQuick,
                   ),
                 ),
-                const SizedBox(width: spacing),
+                SizedBox(width: spacing),
                 SizedBox(
                   width: rebuildWidth,
-                  height: plannerStandardCommandControlHeight,
+                  height: controlHeight,
                   child: rebuild,
                 ),
                 if (editor != null) ...[
-                  const SizedBox(width: spacing),
+                  SizedBox(width: spacing),
                   SizedBox(
                     width: editorWidth,
                     height: plannerStandardCommandControlHeight,
@@ -517,14 +565,56 @@ class _BonusCommandBand extends StatelessWidget {
     );
   }
 
-  Widget _targetGroup(BuildContext context, Widget targetField) => Column(
+  Widget _targetGroup(
+    BuildContext context,
+    Widget targetField, {
+    _BonusChoices? choices,
+  }) => Column(
     key: const ValueKey<String>('bonus-command-target'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
     children: <Widget>[
       _fieldLabel(context, 'Bonus Target'),
       const SizedBox(height: 5),
-      _targetControlRow(context, targetField),
+      if (choices == null)
+        _targetControlRow(context, targetField)
+      else
+        Row(
+          key: BonusActionKeys.b01,
+          children: [
+            for (final (i, name) in pool.indexed) ...[
+              if (i > 0) const SizedBox(width: _choiceGap),
+              SizedBox(
+                height: _choiceHeight,
+                width: choices.widths[i],
+                child: AppButton(
+                  key: ValueKey('bonus-quick:$name'),
+                  role: AppButtonRole.modeSelector,
+                  selected: name == target,
+                  padding: choices.padding,
+                  semanticLabel: 'Bonus recipe $name',
+                  onPressed: () {
+                    if (name != target && onTargetSelected(name)) {
+                      controller.rememberRecipeChoice('bonus', name);
+                    }
+                  },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      PlannerItemIcon(
+                        controller: controller,
+                        name: name,
+                        size: choices.size,
+                      ),
+                      SizedBox(width: choices.gap),
+                      Flexible(child: Text(name, style: choices.style)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
     ],
   );
 
@@ -564,7 +654,12 @@ class _BonusCommandBand extends StatelessWidget {
     ],
   );
 
-  Widget _amountGroup(BuildContext context, num value, double width) => Column(
+  Widget _amountGroup(
+    BuildContext context,
+    num value,
+    double width, {
+    bool matchButtonHeight = false,
+  }) => Column(
     key: const ValueKey<String>('bonus-command-amount'),
     crossAxisAlignment: CrossAxisAlignment.stretch,
     mainAxisSize: MainAxisSize.min,
@@ -573,25 +668,38 @@ class _BonusCommandBand extends StatelessWidget {
       const SizedBox(height: 5),
       Align(
         alignment: Alignment.centerLeft,
-        child: _amountControl(context, value, width),
+        child: _amountControl(
+          context,
+          value,
+          width,
+          matchButtonHeight: matchButtonHeight,
+        ),
       ),
     ],
   );
 
-  Widget _amountControl(BuildContext context, num value, double width) =>
-      SizedBox(
-        height: _referenceControlHeight(context),
-        child: PlannerNumberField(
-          value: value,
-          width: width,
-          minimumHeight: context.visualTheme.usesDenseSplitLayout
-              ? null
-              : plannerStandardCommandControlHeight,
-          semanticLabel: 'Bonus requested amount',
-          actionKey: BonusActionKeys.b02,
-          onCommit: (next) => controller.commitAmount(next, bonus: true),
-        ),
-      );
+  Widget _amountControl(
+    BuildContext context,
+    num value,
+    double width, {
+    bool matchButtonHeight = false,
+  }) => SizedBox(
+    height: matchButtonHeight
+        ? _choiceHeight
+        : _referenceControlHeight(context),
+    child: PlannerNumberField(
+      value: value,
+      width: width,
+      minimumHeight: matchButtonHeight
+          ? _choiceHeight
+          : context.visualTheme.usesDenseSplitLayout
+          ? null
+          : plannerStandardCommandControlHeight,
+      semanticLabel: 'Bonus requested amount',
+      actionKey: BonusActionKeys.b02,
+      onCommit: (next) => controller.commitAmount(next, bonus: true),
+    ),
+  );
 
   double? _referenceControlHeight(BuildContext context) =>
       MediaQuery.textScalerOf(context).scale(1) > 1.25
@@ -646,6 +754,15 @@ class _BonusCommandBand extends StatelessWidget {
         : content;
   }
 }
+
+typedef _BonusChoices = ({
+  List<double> widths,
+  double total,
+  TextStyle style,
+  double size,
+  double gap,
+  EdgeInsets padding,
+});
 
 class _NoBonusTarget extends StatelessWidget {
   const _NoBonusTarget({required this.mode});

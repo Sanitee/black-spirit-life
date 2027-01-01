@@ -29,6 +29,7 @@ class GatheringCompanionFeature extends StatefulWidget {
     this.visualPalette,
     this.recipeChecklistBuilder,
     this.recipeChecklistController,
+    this.onReturnToResourceMap,
   });
 
   final Directory? dataDirectory;
@@ -41,6 +42,7 @@ class GatheringCompanionFeature extends StatefulWidget {
   final CompanionVisualPalette? visualPalette;
   final GatheringRecipeChecklistBuilder? recipeChecklistBuilder;
   final GatheringRecipeChecklistController? recipeChecklistController;
+  final VoidCallback? onReturnToResourceMap;
 
   @override
   State<GatheringCompanionFeature> createState() =>
@@ -106,7 +108,9 @@ class _GatheringCompanionFeatureState extends State<GatheringCompanionFeature> {
         await cleanupSpotVideoCache();
       }
       final store = SessionStore(directory: widget.dataDirectory);
-      final catalog = await Catalog.load();
+      final catalog = widget.onReturnToResourceMap == null
+          ? await Catalog.load()
+          : await Catalog.shared();
       await store.load();
       if (!mounted || generation != _loadGeneration) return;
       final inbox = SessionImportInbox(
@@ -189,6 +193,7 @@ class _GatheringCompanionFeatureState extends State<GatheringCompanionFeature> {
             return CompanionHome(
               recipeChecklistBuilder: widget.recipeChecklistBuilder,
               recipeChecklistController: widget.recipeChecklistController,
+              onReturnToResourceMap: widget.onReturnToResourceMap,
               catalog: catalog,
               store: store,
               glassOpacityPercent: _glassOpacityPercent,

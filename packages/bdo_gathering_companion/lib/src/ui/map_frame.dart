@@ -1,5 +1,8 @@
 import 'package:flutter/widgets.dart';
 
+import '../domain/models.dart' show Spot;
+import '../recipe_checklist.dart' show GatheringRecipePoint;
+
 /// The host supplies its map surfaces. The standalone companion can use its own.
 class GatheringMapFrame extends InheritedWidget {
   const GatheringMapFrame({
@@ -8,6 +11,8 @@ class GatheringMapFrame extends InheritedWidget {
     required this.finder,
     required this.zoomRail,
     required this.ornament,
+    this.guideArtwork,
+    this.guideLocations,
     required super.child,
     super.key,
   });
@@ -32,6 +37,8 @@ class GatheringMapFrame extends InheritedWidget {
   )
   zoomRail;
   final Widget? ornament;
+  final Widget Function(String name, double size)? guideArtwork;
+  final Future<List<GatheringRecipePoint>> Function(Spot spot)? guideLocations;
 
   static GatheringMapFrame? maybeOf(BuildContext context) =>
       context.dependOnInheritedWidgetOfExactType<GatheringMapFrame>();
@@ -42,5 +49,7 @@ class GatheringMapFrame extends InheritedWidget {
       pane != oldWidget.pane ||
       finder != oldWidget.finder ||
       zoomRail != oldWidget.zoomRail ||
+      guideArtwork != oldWidget.guideArtwork ||
+      guideLocations != oldWidget.guideLocations ||
       ornament != oldWidget.ornament;
 }

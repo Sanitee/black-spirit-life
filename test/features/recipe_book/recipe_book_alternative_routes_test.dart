@@ -5,6 +5,7 @@ import 'package:bdo_craft_planner_flutter/app/state/planner_application_controll
 import 'package:bdo_craft_planner_flutter/data/catalog/bundled_catalog_parser.dart';
 import 'package:bdo_craft_planner_flutter/data/catalog/catalog_repository.dart';
 import 'package:bdo_craft_planner_flutter/domain/catalog/temporarily_archived_items.dart';
+import 'package:bdo_craft_planner_flutter/domain/gukbap_lab.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/planner/planner_models.dart'
@@ -214,7 +215,7 @@ void main() {
     expect(processing.selectedRecipeVariantId(name), 'standard-10x');
   });
 
-  test('all 29 cross-mode outputs retain every complete source formula', () {
+  test('all cross-mode outputs retain every complete source formula', () {
     final sources = <String, Map<CraftMode, Recipe>>{};
     for (final mode in CraftMode.values) {
       for (final recipe in catalog.forMode(mode).items.values) {
@@ -223,7 +224,7 @@ void main() {
       }
     }
     final repeated = sources.entries.where((entry) => entry.value.length > 1);
-    expect(repeated, hasLength(29));
+    expect(repeated, hasLength(GukbapLab.enabled ? 35 : 29));
 
     for (final entry in repeated) {
       final name = entry.key;
@@ -412,8 +413,9 @@ void main() {
     // Two verified Immortal conversions add four formulas each: ordinary and
     // Caphras inputs, both normal and10x. Khan's Dim Magic and Blue Tidal
     // alternatives do not duplicate recipe records.
-    expect(productionRecipes, 155);
-    expect(productionFormulas, 381);
+    // Six Special bowls have a single and a bulk route in both modes.
+    expect(productionRecipes, GukbapLab.enabled ? 182 : 170);
+    expect(productionFormulas, GukbapLab.enabled ? 436 : 412);
     expect(referenceRecipes, 11);
     expect(referenceFormulas, 30);
     expect(browsableReferenceFormulas, 8);
@@ -457,7 +459,8 @@ void main() {
     expect(
       book.snapshot.entries.where((entry) => entry.name == 'Wheat Flour'),
       hasLength(1),
-      reason: 'The identical Cooking copy is shared; Processing remains usable.',
+      reason:
+          'The identical Cooking copy is shared; Processing remains usable.',
     );
 
     final activation = book.activateInMode('Wheat Flour', CraftMode.processing);

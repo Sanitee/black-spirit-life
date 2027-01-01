@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:bdo_craft_planner_flutter/app/appearance/appearance_actions.dart';
 import 'package:bdo_craft_planner_flutter/app_identity.dart';
 import 'package:bdo_craft_planner_flutter/data/persistence/planner_state_repository.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
@@ -312,6 +313,64 @@ void main() {
     expect(await repository.nativeStateFile.exists(), isTrue);
     expect(await legacyState.exists(), isFalse);
   });
+
+  test(
+    'an upgrade restores the visible theme once and keeps later choices on disk',
+    () async {
+      final repository = _repository(appDirectory, legacyState);
+      final original = (await repository.load(_catalog())).state;
+      final json = original.toJson()
+        ..['applicationVersion'] = '0.1.24'
+        ..remove('waterMotion')
+        ..remove('sakuraMotion')
+        ..['extensions'] = {
+          ...original.extensions,
+          'waterMotion': {
+            'koi-rain': {'animated': true, 'speed': 58, 'strength': 49},
+          },
+          'sakuraMotion': {'animated': true, 'size': 152},
+        };
+      for (final mode in CraftMode.values) {
+        final data = json[mode.key] as JsonMap;
+        (data['appearance'] as JsonMap)['background'] = 'koi-rain';
+      }
+      await repository.nativeStateFile.writeAsString(jsonEncode(json));
+      final upgraded = await repository.load(
+        _catalog(),
+        requireExistingProfile: true,
+      );
+      expect(upgraded.origin, PlannerStateLoadOrigin.native);
+      expect(upgraded.state.sakuraMotion.animated, isTrue);
+      expect(upgraded.state.sakuraMotion.size, 152);
+      await repository.save(upgraded.state);
+      final reopened = (await _repository(
+        appDirectory,
+        legacyState,
+      ).load(_catalog())).state;
+      for (final mode in CraftMode.values) {
+        expect(
+          reopened.forMode(mode).appearance.background,
+          SakuraNightGardenSpec.backgroundId,
+        );
+      }
+      final koi = AppearanceActions.selectSharedBackground(
+        reopened,
+        'koi-rain',
+      );
+      await repository.save(koi);
+      final next = (await _repository(
+        appDirectory,
+        legacyState,
+      ).load(_catalog())).state;
+      final motion = next.waterMotion.forTheme('koi-rain');
+      expect(motion.animated, isTrue);
+      expect(motion.speed, 58);
+      expect(motion.strength, 49);
+      for (final mode in CraftMode.values) {
+        expect(next.forMode(mode).appearance.background, 'koi-rain');
+      }
+    },
+  );
 
   test('fresh state never copies bundled personal defaults', () async {
     final repository = _repository(appDirectory, legacyState);

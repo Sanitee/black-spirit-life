@@ -9,17 +9,21 @@ import '../../app/state/planner_application_controller.dart';
 import '../../app/workspace/planner_gather_checklist_bridge.dart';
 import '../../app_identity.dart';
 import '../../data/catalog/catalog_repository.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/market/market_calculations.dart';
 import '../../domain/models/catalog_models.dart' show Ingredient;
 import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/planner_models.dart'
     show ChoiceMeta, ItemAcquisitionRoute;
 import '../../domain/state/planner_state.dart' show MarketState;
+import '../../visual/components/studio_finish.dart' show studioTrial;
 import '../../visual/foundations/theme_spec.dart';
 import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
+import 'gathering_guide_link.dart';
 import 'recipe_worker_controller.dart';
 import 'recipe_worker_panel.dart';
+import 'recipe_worker_preview.dart';
 import 'resource_map_need_availability.dart';
 import 'resource_map_theme_adapter.dart' show mapHeaderOrnament;
 import 'worker_output_market_policy.dart';
@@ -36,6 +40,15 @@ class ResourceMapWorkspaceConfiguration {
   final BdoTileSource tileSource;
   final http.Client? tileHttpClient;
   final bool showSourceNotice;
+
+  Directory tileCacheDirectory(Directory fallback) {
+    if (cacheDirectory case final configured?) return configured;
+    final local = Platform.environment['LOCALAPPDATA'];
+    final root = local == null || local.trim().isEmpty
+        ? fallback.path
+        : _join(local, AppIdentity.localCacheDirectoryName);
+    return Directory(_join(root, 'Map Cache'));
+  }
 }
 
 class ResourceMapDatasetCache {
@@ -103,6 +116,7 @@ class ResourceMapWorkspace extends StatefulWidget {
     this.onRefreshMarketEvidence,
     this.gatherChecklistBridge,
     this.recipeWorkers,
+    this.onOpenGatheringGuide,
     super.key,
   });
 
@@ -123,6 +137,7 @@ class ResourceMapWorkspace extends StatefulWidget {
   final BdoMarketEvidenceRefresh? onRefreshMarketEvidence;
   final PlannerGatherChecklistBridge? gatherChecklistBridge;
   final RecipeWorkerController? recipeWorkers;
+  final ValueChanged<String>? onOpenGatheringGuide;
 
   @override
   State<ResourceMapWorkspace> createState() => _ResourceMapWorkspaceState();
@@ -180,6 +195,10 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
     final map = _datasetCache.load();
     final workerEconomics = _workerEconomicsCache.load();
     final lodging = _lodgingCache.load();
+    // A smaller dataset can fail while the map is still parsing. Attach
+    // handlers now and surface the original error in load order below.
+    workerEconomics.ignore();
+    lodging.ignore();
     return _ResourceMapWorkspaceData(
       map: await map,
       workerEconomics: await workerEconomics,
@@ -278,7 +297,40 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                             final needs = _plannerNeedsFor(modeController);
                             final plannerNeedGroups = _plannerNeedGroups();
                             final target = plan.target.trim();
+                            // The output tiles already impose tight dimensions.
+                            // All sizes up to 25 use exactly the same item frame
+                            // (radius 3, 1px border, 1.5px padding). Keep their
+                            // listeners, artwork and grade lookup across zooms.
+                            final outputIcons = <String, Widget>{};
+                            Widget planArtwork(String name, double size) =>
+                                ModeItemIcon(
+                                  controller: modeController,
+                                  name: name,
+                                  size: size,
+                                  catalogRepository: widget.catalogRepository,
+                                  searchAcrossModes: true,
+                                );
+                            Widget outputIcon(String name, double size) =>
+                                ModeItemIcon(
+                                  controller: modeController,
+                                  name: name,
+                                  size: size,
+                                  catalogRepository: widget.catalogRepository,
+                                  searchAcrossModes: true,
+                                  fallbackIcon:
+                                      Icons.image_not_supported_outlined,
+                                );
                             return BdoResourceMap(
+                              recipeTeachers: GukbapLab.enabled
+                                  ? GukbapLab.teachers
+                                  : const {},
+                              gatheringGuideBuilder:
+                                  widget.onOpenGatheringGuide == null
+                                  ? null
+                                  : (name) => GatheringGuideLink(
+                                      material: name,
+                                      onOpen: widget.onOpenGatheringGuide!,
+                                    ),
                               sidebarHeaderOrnament: mapHeaderOrnament(
                                 ThemeSpecScope.maybeOf(context),
                               ),
@@ -305,37 +357,49 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                                     ownedFor: _gatherBridge.ownedFor,
                                   ),
                               recipeWorkerPlan:
-                                  widget.recipeWorkers?.plan?.network,
+                                  widget.recipeWorkers?.visibleNetwork,
+                              recipeWorkerAdjustmentOverlay:
+                                  !studioTrial || widget.recipeWorkers == null
+                                  ? null
+                                  : (camera, viewport, safe) =>
+                                        RecipeWorkerPreview(
+                                          controller: widget.recipeWorkers!,
+                                          camera: camera,
+                                          viewport: viewport,
+                                          safe: safe,
+                                          artwork: planArtwork,
+                                        ),
+                              isolateRecipeRoutes:
+                                  widget.recipeWorkers?.isolatesRoutes ?? false,
                               recipeWorkerPreviewNodeId:
                                   widget.recipeWorkers?.previewNodeId,
                               recipeWorkerTitle:
                                   widget.recipeWorkers?.pageTitle,
                               recipePlanArtwork: widget.recipeWorkers == null
                                   ? null
-                                  : ModeItemIcon(
-                                      controller: modeController,
-                                      name: 'Harmony Draught',
-                                      size: 30,
-                                      catalogRepository:
-                                          widget.catalogRepository,
-                                      searchAcrossModes: true,
-                                    ),
+                                  : planArtwork('Harmony Draught', 30),
                               onRecipeWorkerBack: widget.recipeWorkers?.back,
+                              recipeWorkerSidebar:
+                                  !studioTrial || widget.recipeWorkers == null
+                                  ? null
+                                  : (setup, node) => RecipeWorkerPanel(
+                                      controller: widget.recipeWorkers!,
+                                      hosted: true,
+                                      planRail: true,
+                                      onNode: node,
+                                      onSetup: setup,
+                                      artwork: planArtwork,
+                                    ),
                               recipeWorkerBuilder: widget.recipeWorkers == null
                                   ? null
                                   : (context, setup, node) => RecipeWorkerPanel(
                                       controller: widget.recipeWorkers!,
                                       hosted: true,
                                       onSetup: setup,
+                                      separateSidebar:
+                                          studioTrial && setup == null,
                                       onNode: node,
-                                      artwork: (name, size) => ModeItemIcon(
-                                        controller: modeController,
-                                        name: name,
-                                        size: size,
-                                        catalogRepository:
-                                            widget.catalogRepository,
-                                        searchAcrossModes: true,
-                                      ),
+                                      artwork: planArtwork,
                                     ),
                               interfaceStyle: widget
                                   .appController
@@ -358,7 +422,10 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                                   widget.appController.resourceMapUiOpacity,
                               workerEconomics: data.workerEconomics,
                               lodgingDataset: data.lodging,
-                              cacheDirectory: _cacheDirectory(),
+                              cacheDirectory: widget.configuration
+                                  .tileCacheDirectory(
+                                    widget.fallbackApplicationDirectory,
+                                  ),
                               tileSource: widget.configuration.tileSource,
                               tileHttpClient:
                                   widget.configuration.tileHttpClient,
@@ -424,15 +491,12 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
                                     fallbackIcon: _fallbackIconFor(resource),
                                   ),
                               workerOutputIconBuilder:
-                                  (context, resource, size) => ModeItemIcon(
-                                    controller: modeController,
-                                    name: resource.name,
-                                    size: size,
-                                    catalogRepository: widget.catalogRepository,
-                                    searchAcrossModes: true,
-                                    fallbackIcon:
-                                        Icons.image_not_supported_outlined,
-                                  ),
+                                  (context, resource, size) => size <= 25
+                                  ? outputIcons.putIfAbsent(
+                                      resource.name,
+                                      () => outputIcon(resource.name, 25),
+                                    )
+                                  : outputIcon(resource.name, size),
                               vendorItemIconBuilder:
                                   (context, itemName, size) => ModeItemIcon(
                                     controller: modeController,
@@ -772,22 +836,6 @@ class _ResourceMapWorkspaceState extends State<ResourceMapWorkspace> {
         BdoResourceSection.seafoodMarine => Icons.set_meal_rounded,
         BdoResourceSection.other => Icons.inventory_2_outlined,
       };
-
-  Directory _cacheDirectory() {
-    final configured = widget.configuration.cacheDirectory;
-    if (configured != null) {
-      return configured;
-    }
-    final local = Platform.environment['LOCALAPPDATA'];
-    if (local != null && local.trim().isNotEmpty) {
-      return Directory(
-        _join(_join(local, AppIdentity.localCacheDirectoryName), 'Map Cache'),
-      );
-    }
-    return Directory(
-      _join(widget.fallbackApplicationDirectory.path, 'Map Cache'),
-    );
-  }
 }
 
 class _ResourceMapWorkspaceData {

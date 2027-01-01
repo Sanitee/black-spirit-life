@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import '../data/bundled_json.dart';
 import '../model/resource_map_data.dart';
 
 /// Provenance and assumptions attached to the bundled worker-income inputs.
@@ -314,12 +315,12 @@ abstract final class BdoWorkerEconomicsLoader {
   static const String bundledAssetPath =
       'packages/bdo_map_core/assets/data/worker_economics.json';
 
-  static Future<BdoWorkerEconomicsDataset> loadBundled({
-    AssetBundle? bundle,
-  }) async {
-    final source = await (bundle ?? rootBundle).loadString(bundledAssetPath);
-    return BdoWorkerEconomicsDataset.fromJsonString(source);
-  }
+  static Future<BdoWorkerEconomicsDataset> loadBundled({AssetBundle? bundle}) =>
+      loadBundledJson(
+        bundledAssetPath,
+        BdoWorkerEconomicsDataset.fromJson,
+        bundle: bundle,
+      );
 }
 
 Map<String, T> _keyedObjects<T>(

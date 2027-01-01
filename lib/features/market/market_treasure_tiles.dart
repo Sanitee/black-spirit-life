@@ -63,52 +63,55 @@ extension _TreasureTiles on _MarketWorkspaceState {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: LayoutBuilder(
-            builder: (_, area) {
-              final title = Text('Treasure crafts', style: titleStyle);
-              final controls = DecoratedBox(
-                decoration: BoxDecoration(
-                  color: spec.palette.surfaceRaised.withAlpha(104),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 3,
+        if (_showImperial)
+          _treasureHeading()
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: LayoutBuilder(
+              builder: (_, area) {
+                final title = Text('Treasure crafts', style: titleStyle);
+                final controls = DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: spec.palette.surfaceRaised.withAlpha(104),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: Wrap(
-                    spacing: 14,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _treasureControls(),
-                      regionSwitch,
-                      _priceRefreshMenu(),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 3,
+                    ),
+                    child: Wrap(
+                      spacing: 14,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _treasureControls(),
+                        regionSwitch,
+                        _priceRefreshMenu(),
+                      ],
+                    ),
                   ),
-                ),
-              );
-              if (area.maxWidth < 800) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [title, const SizedBox(height: 14), controls],
                 );
-              }
-              return Row(
-                children: [
-                  Expanded(child: title),
-                  const SizedBox(width: 20),
-                  Transform.translate(
-                    offset: const Offset(0, -6),
-                    child: controls,
-                  ),
-                ],
-              );
-            },
+                if (area.maxWidth < 800) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [title, const SizedBox(height: 14), controls],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: title),
+                    const SizedBox(width: 20),
+                    Transform.translate(
+                      offset: const Offset(0, -6),
+                      child: controls,
+                    ),
+                  ],
+                );
+              },
+            ),
           ),
-        ),
         LayoutBuilder(
           builder: (_, bounds) {
             final search = Container(
@@ -365,6 +368,7 @@ extension _TreasureTiles on _MarketWorkspaceState {
 
   Widget _recipeTile(_CraftCapacity p, VoidCallback onTap) {
     final name = p.recipe.name, selected = treasure.open == name;
+    if (_showImperial) return _treasurePreviewRow(p, onTap);
     final mode = p.recipe.skill == 'Cooking'
         ? CraftMode.cooking
         : CraftMode.alchemy;
@@ -596,7 +600,10 @@ class _TreasureSkillPaneState extends State<_TreasureSkillPane> {
         final docked = space.maxWidth >= 880 && selected != null;
         final detailWidth = (space.maxWidth * .41).clamp(365.0, 490.0);
         final gridWidth = space.maxWidth - (docked ? detailWidth + 18 : 0);
-        final columns = math.max(1, (gridWidth / 266).floor());
+        final columns = math.max(
+          1,
+          (gridWidth / (_showImperial ? 500 : 266)).floor(),
+        );
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -624,11 +631,35 @@ class _TreasureSkillPaneState extends State<_TreasureSkillPane> {
                     child: Text(
                       widget.skill,
                       style: ui.sectionTitle.copyWith(
-                        fontSize: 24,
+                        fontSize: studioTrial ? 29 : 24,
                         height: 1.18,
+                        shadows:
+                            studioTrial && ui.spec.brightness == Brightness.dark
+                            ? [
+                                Shadow(
+                                  color: ui.spec.palette.canvasDeep.withAlpha(
+                                    174,
+                                  ),
+                                  blurRadius: 5,
+                                  offset: const Offset(0, 2),
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
                   ),
+                  if (_showImperial)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 18),
+                      child: Text(
+                        ui.treasure.active
+                            ? 'Crafts'
+                            : '${widget.plans.length} recipes',
+                        style: ui.meta.copyWith(
+                          fontSize: studioTrial ? 16 : 15,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),

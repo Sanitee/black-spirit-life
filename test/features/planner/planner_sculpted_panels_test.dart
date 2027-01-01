@@ -129,6 +129,17 @@ void main() {
             ),
           );
           await tester.pumpAndSettle();
+          // A local preview can open setup even for a completed profile.
+          // Keep the fixture's theme and inventory by dismissing it in-app.
+          if (k('theme-continue').evaluate().isNotEmpty) {
+            await tap(tester, k('theme-continue'));
+          }
+          if (k('first-run-setup-skip').evaluate().isNotEmpty) {
+            await tap(tester, k('first-run-setup-skip'));
+          }
+          if (const bool.fromEnvironment('BSL_MARKET_TRIAL')) {
+            await tap(tester, k('top-workspace-tab-planner'));
+          }
           await tap(tester, k('planner-shopping-open'));
           expect(k('planner-shopping-list-panel'), findsOneWidget);
           final groups = shoppingGroups(mode);

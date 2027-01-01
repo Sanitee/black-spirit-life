@@ -1,14 +1,16 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
+import 'package:bdo_fishing_core/asset_sha256.dart';
 
+import '../../domain/gukbap_lab.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import 'gukbap_lab_catalog.dart';
 
 const productionCatalogSha256 =
-    '70bf6f8722ce651eac032471e509c8dd756ffc68f7dc3d11b701f66fe2e581e6';
-const productionCatalogByteCount = 31634288;
+    'c76a4665d7a0ac7bacd3d7397ea348a723be56ba65663e721754bce016f7b84c';
+const productionCatalogByteCount = 31915737;
 
 class CatalogFormatException implements Exception {
   const CatalogFormatException(this.message);
@@ -30,7 +32,7 @@ class BundledCatalogParser {
       _parse(bytes, () => utf8.decoder.fuse(json.decoder).convert(bytes));
 
   CatalogSnapshot _parse(List<int> bytes, Object? Function() decode) {
-    final sourceHash = sha256.convert(bytes).toString();
+    final sourceHash = assetSha256(bytes).toString();
     if (bytes.length != productionCatalogByteCount ||
         sourceHash != productionCatalogSha256) {
       throw CatalogFormatException(
@@ -99,7 +101,7 @@ class BundledCatalogParser {
       collisions: collisions,
     );
     _verifyProductionCounts(snapshot);
-    return snapshot;
+    return GukbapLab.enabled ? withGukbapLab(snapshot) : snapshot;
   }
 
   void _verifyNoBundledPersonalDefaults(Iterable<ModeCatalog> modes) {
@@ -369,17 +371,17 @@ class BundledCatalogParser {
       'case collisions': snapshot.collisions.length,
     };
     const expected = <String, int>{
-      'alchemy items': 368,
+      'alchemy items': 369,
       'alchemy craftable': 113,
       'alchemy ingredients': 472,
-      'cooking items': 610,
-      'cooking craftable': 172,
-      'cooking ingredients': 658,
-      'processing items': 717,
-      'processing craftable': 681,
-      'processing ingredients': 1745,
-      'total items': 1695,
-      'total ingredients': 2875,
+      'cooking items': 612,
+      'cooking craftable': 173,
+      'cooking ingredients': 663,
+      'processing items': 748,
+      'processing craftable': 711,
+      'processing ingredients': 1875,
+      'total items': 1729,
+      'total ingredients': 3010,
       'case collisions': 20,
     };
     for (final entry in expected.entries) {

@@ -16,6 +16,7 @@ import 'package:bdo_craft_planner_flutter/features/shared/profile_game_icon.dart
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_button.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_substitute_button.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_surface.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_vector_glyph.dart';
@@ -1119,7 +1120,18 @@ void main() {
         missing: '40',
       );
       await tester.ensureVisible(ownedField());
+      final id = harness.controller.active.plan.value.missing.single.key;
+      final fill = find.byKey(ValueKey('fill-draft:$id'));
+      await tester.tap(fill);
+      await tester.pump();
+      expect(tester.widget<TextField>(ownedField()).controller!.text, '40');
+      expect(harness.controller.active.state.value.inventory[name], isNull);
       await tester.enterText(ownedField(), '12');
+      await tester.tap(fill);
+      await tester.pump();
+      expect(tester.widget<TextField>(ownedField()).controller!.text, '12');
+      await tester.tap(ownedField());
+      await tester.pump();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pump(const Duration(milliseconds: 200));
 
@@ -1464,19 +1476,7 @@ void main() {
         ),
         findsNothing,
       );
-      expect(queueTitleChoice, findsOneWidget);
-      expect(
-        find.descendant(
-          of: queueTitleChoice,
-          matching: find.byWidgetPredicate(
-            (widget) =>
-                widget is AppVectorGlyph &&
-                widget.name == 'swap' &&
-                widget.size == 13,
-          ),
-        ),
-        findsOneWidget,
-      );
+      _expectSwapAction(tester, queueTitleChoice, 'Intermediate Reagent');
       expect(
         find.byKey(PlannerActionKeys.row('P10', 'Intermediate Powder')),
         findsOneWidget,
@@ -1694,14 +1694,24 @@ void main() {
         contains('special'),
       );
 
-      expect(find.byKey(PlannerActionKeys.p16), findsOneWidget);
-      await tester.tap(find.byKey(PlannerActionKeys.p16));
-      await tester.pump();
-      await tester.tap(find.byKey(PlannerActionKeys.p15));
+      // Editing a hidden price row uses the cache. Only Check Prices should
+      // open the full price table and request its alternatives.
+      await tester.pumpAndSettle();
+      expect(harness.marketRequest, isNull);
+      expect(find.byKey(PlannerActionKeys.p16), findsNothing);
+      expect(find.text('Estimated Cost'), findsNothing);
+      final check = find.byKey(PlannerActionKeys.p15);
+      expect(check.hitTestable(), findsOneWidget);
+      await tester.tap(check);
       await tester.pump(const Duration(milliseconds: 200));
       expect(harness.marketRequest, isNotNull);
+      final request = harness.marketRequest!;
+      expect(request.includeAlternatives, isTrue);
+      expect(request.materials, isNotEmpty);
+      expect(find.byKey(PlannerActionKeys.p16), findsOneWidget);
+      expect(check, findsNothing);
       expect(
-        harness.marketRequest!.namesForRefresh,
+        request.namesForRefresh,
         containsAll(<String>['Sunrise Herb', 'Silver Azalea']),
         reason: 'P15 refreshes alternative candidates, not only the selection.',
       );
@@ -1713,6 +1723,8 @@ void main() {
       expect(find.text('Estimated Cost'), findsOneWidget);
       await tester.tap(find.byKey(PlannerActionKeys.p16));
       await tester.pump();
+      expect(harness.marketRequest, same(request));
+      expect(find.text('Estimated Cost'), findsNothing);
       expect(
         harness.controller.active.state.value.market.prices['Sunrise Herb'],
         1200,
@@ -2376,8 +2388,8 @@ void main() {
         );
         expect(tester.getSize(queueCore).height, 40);
         expect(tester.getSize(needCore).height, 40);
-        final resetRect = tester.getRect(find.byKey(PlannerActionKeys.p07));
-        expect(resetRect.left - tester.getRect(queueCore).right, 10);
+        _expectLedgerHeader(tester, queueHeader, queueCore, 'Craft Queue');
+        _expectLedgerHeader(tester, needHeader, needCore, 'Need First');
         final needHeaderWidget = tester.widget<SectionHeader>(needHeader);
         expect(needHeaderWidget.meta, isNull);
         final regionSelector = find.descendant(
@@ -2387,10 +2399,8 @@ void main() {
         final checkPrices = find.byKey(PlannerActionKeys.p15);
         expect(find.textContaining(' missing'), findsNothing);
         expect(regionSelector, findsOneWidget);
-        expect(
-          tester.getRect(regionSelector).left - tester.getRect(needCore).right,
-          10,
-        );
+        expect(find.byKey(PlannerActionKeys.p07).hitTestable(), findsOneWidget);
+        expect(checkPrices.hitTestable(), findsOneWidget);
         expect(
           tester.getRect(checkPrices).left -
               tester.getRect(regionSelector).right,
@@ -2401,8 +2411,29 @@ void main() {
               widget is AppSurface &&
               widget.semanticLabel == 'Planner commands',
         );
-        // Long selected names may need a second command row.
-        expect(tester.getSize(commandHost).height, lessThanOrEqualTo(160));
+        // The block test font needs a second row at 916 px. Check the
+        // controls and the actual insets, including the taller light buttons.
+        final band = tester.getRect(commandHost);
+        final recipe = tester.getRect(find.byKey(PlannerActionKeys.p01));
+        final amount = tester.getRect(find.byKey(PlannerActionKeys.p02));
+        final lights = tester.getRect(find.byType(PlannerLightControls));
+        expect(lights.right, band.right - 12);
+        expect(lights.bottom, band.bottom - 12);
+        expect(lights.height, lessThanOrEqualTo(76));
+        expect(amount.right, lessThan(lights.left));
+        if (lights.top >= recipe.bottom) {
+          expect(metrics.content.width, 916);
+          expect(recipe.bottom - band.top, 76);
+          expect(lights.top - recipe.bottom, 8);
+          final amountGroup = tester
+              .getRect(find.text('AMOUNT'))
+              .expandToInclude(amount);
+          expect(amountGroup.center.dy, lights.center.dy);
+        } else {
+          expect(recipe.top - band.top, 30);
+          expect(lights.top, recipe.top);
+          expect(amount.left, greaterThan(recipe.right));
+        }
         expect(tester.takeException(), isNull);
         expect(
           tester.widget<AppSurface>(commandHost).role,
@@ -3327,25 +3358,7 @@ void main() {
       final toggle = find.byKey(
         PlannerActionKeys.row('P12', 'missing:Sunrise Herb:Wild Herbs'),
       );
-      expect(toggle, findsOneWidget);
-      expect(tester.getSize(toggle), const Size(30, 28));
-      final indicator = find.descendant(
-        of: toggle,
-        matching: find.byWidgetPredicate(
-          (widget) =>
-              widget is AppVectorGlyph &&
-              widget.name == 'swap' &&
-              widget.size == 13,
-        ),
-      );
-      expect(indicator, findsOneWidget);
-      expect(
-        find.descendant(
-          of: indicator,
-          matching: find.byType(FocusableActionDetector),
-        ),
-        findsNothing,
-      );
+      _expectSwapAction(tester, toggle, 'Sunrise Herb');
       final queueName = find.byKey(
         PlannerActionKeys.row('P10', 'Intermediate Reagent'),
       );
@@ -3724,6 +3737,64 @@ void main() {
   );
 }
 
+void _expectSwapAction(WidgetTester tester, Finder button, String name) {
+  expect(button.hitTestable(), findsOneWidget);
+  expect(tester.getSize(button), const Size(30, 28));
+  final control = tester.widget<AppSubstituteButton>(button);
+  expect(control.semanticLabel, contains(name));
+  expect(control.selected, isFalse);
+  final glyph = find.descendant(
+    of: button,
+    matching: find.byWidgetPredicate(
+      (widget) => widget is AppVectorGlyph && widget.name == 'swap',
+    ),
+  );
+  expect(glyph, findsOneWidget);
+  expect(tester.getSize(glyph), const Size.square(16));
+  expect(tester.getCenter(glyph), tester.getCenter(button));
+  expect(
+    find.descendant(of: glyph, matching: find.byType(FocusableActionDetector)),
+    findsNothing,
+  );
+}
+
+void _expectLedgerHeader(
+  WidgetTester tester,
+  Finder header,
+  Finder core,
+  String title,
+) {
+  final label = find.descendant(
+    of: header,
+    matching: find.byKey(SectionHeader.titleKey),
+  );
+  final paragraph = tester.renderObject<RenderParagraph>(label);
+  expect(paragraph.text.toPlainText(), title);
+  expect(paragraph.didExceedMaxLines, isFalse);
+  final fullWidth = paragraph.getMaxIntrinsicWidth(double.infinity);
+  expect(paragraph.size.width, greaterThanOrEqualTo(fullWidth));
+  final bounds = tester.getRect(header);
+  final heading = tester.getRect(core);
+  final actions = tester.getRect(
+    find.descendant(
+      of: header,
+      matching: find.byKey(SectionHeader.trailingKey),
+    ),
+  );
+  expect(heading.left, bounds.left);
+  expect(actions.right, bounds.right);
+  expect(heading.overlaps(actions), isFalse);
+  // The shared header preserves the whole title and gives the actions their
+  // own row only when the label and the 10 px gap cannot fit.
+  if (fullWidth.ceil() + 1 + 10 + actions.width <= bounds.width) {
+    expect(actions.left - heading.right, 10);
+    expect(actions.center.dy, heading.center.dy);
+  } else {
+    expect(heading.right, bounds.right);
+    expect(actions.top - heading.bottom, 6);
+  }
+}
+
 void _expectInsideViewport(Rect rect, Size viewport) {
   expect(rect.left, greaterThanOrEqualTo(12));
   expect(rect.top, greaterThanOrEqualTo(12));
@@ -3743,7 +3814,10 @@ void _expectNeedValues(
   final hint = tester.widget<AppTooltip>(
     find.ancestor(of: text, matching: find.byType(AppTooltip)).first,
   );
-  expect(hint.message, 'Needed $need · In inventory $have · Missing $missing');
+  expect(
+    hint.message,
+    'Needed $need · In inventory $have · Missing $missing · Fill amount',
+  );
 }
 
 Rect _inputContainerRect(WidgetTester tester, Finder fieldAncestor) {

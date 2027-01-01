@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../shared/overlays/anchored_popover.dart';
@@ -12,6 +14,7 @@ class SculptedPanel extends StatelessWidget {
     required this.body,
     this.footer,
     this.headerAction,
+    this.translucent = false,
     super.key,
   });
   final String title;
@@ -19,6 +22,7 @@ class SculptedPanel extends StatelessWidget {
   final Widget body;
   final Widget? footer;
   final Widget? headerAction;
+  final bool translucent;
 
   @override
   Widget build(BuildContext context) {
@@ -27,6 +31,14 @@ class SculptedPanel extends StatelessWidget {
     final sakura = spec.isSakuraNightGarden;
     final edge = sakura ? const Color(0xFF66545B) : p.trim;
     final radius = BorderRadius.circular(spec.isIlluminatedLedger ? 2 : 7);
+    final surface = sakura
+        ? const [Color(0xFF151317), Color(0xFF20191F)]
+        : [p.surfaceInset, p.surface];
+    final tint = translucent && !MediaQuery.highContrastOf(context);
+    final scroll = SingleChildScrollView(
+      key: const ValueKey('sculpted-panel-scroll'),
+      child: body,
+    );
     return Focus(
       autofocus: true,
       onKeyEvent: (_, event) {
@@ -45,9 +57,9 @@ class SculptedPanel extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: sakura
-                ? const [Color(0xFF151317), Color(0xFF20191F)]
-                : [p.surfaceInset, p.surface],
+            colors: tint
+                ? [for (final color in surface) color.withAlpha(224)]
+                : surface,
           ),
         ),
         clipBehavior: Clip.antiAlias,
@@ -126,10 +138,14 @@ class SculptedPanel extends StatelessWidget {
                   ),
                 ),
                 Flexible(
-                  child: SingleChildScrollView(
-                    key: const ValueKey('sculpted-panel-scroll'),
-                    child: body,
-                  ),
+                  child: tint
+                      ? ClipRect(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
+                            child: scroll,
+                          ),
+                        )
+                      : scroll,
                 ),
                 if (footer != null)
                   Padding(

@@ -64,7 +64,13 @@ void main() {
       await _settleImages(tester);
       expect(find.text('How to Obtain'), findsOneWidget);
       for (final note in original.acquisitionNotes) {
-        expect(find.text(note), findsOneWidget);
+        // Exchanges render as two item icons with a single spoken label.
+        expect(
+          original.exchangesByNote.containsKey(note)
+              ? find.bySemanticsLabel(note)
+              : find.text(note),
+          findsOneWidget,
+        );
       }
       expect(
         find.text(
@@ -121,7 +127,7 @@ void main() {
       await tester.pump();
       for (final heading in [
         'Effects',
-        'Used For',
+        'Used for',
         'How to Obtain',
         'Notes',
         'Recipe & materials',
@@ -546,6 +552,7 @@ void main() {
         .position;
     expect(position.pixels, 0);
     expect(position.maxScrollExtent, greaterThan(0));
+    await _captureImage(tester, 'harmony-2x');
     final rect = tester.getRect(panel);
     expect(rect.top, greaterThanOrEqualTo(0));
     expect(rect.bottom, lessThanOrEqualTo(420));

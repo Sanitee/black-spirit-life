@@ -180,10 +180,17 @@ void main() {
 
       final info = book.itemInfoFor('Elixir of Seal');
 
+      final alchemy = application.modes[CraftMode.alchemy]!;
+      expect(
+        alchemy.recipes['Elixir of Seal']!.ingredients
+            .firstWhere((input) => input.name == 'Dwarf Mushroom')
+            .options,
+        contains('Big Dwarf Mushroom'),
+      );
       expect(info?.howToObtain, hasLength(3));
       expect(
         info?.howToObtain.first,
-        'Alchemy: 3 Dwarf Mushroom + 1 Birch Sap + '
+        'Alchemy: 3 Dwarf Mushroom (or substitute) + 1 Birch Sap + '
         '4 Wolf Blood (or substitute) + 5 Purified Water.',
       );
       expect(info?.howToObtain.join(' '), isNot(contains('Gathering')));
@@ -760,8 +767,16 @@ void main() {
       addTearDown(book.dispose);
       addTearDown(environment.dispose);
 
+      book.setSearch('clowns blood');
+      expect(
+        book.snapshot.entries.map((entry) => entry.name),
+        contains("Clown's Blood"),
+      );
       book.setSearchByIngredient(true);
       book.setSearch('Wolf Blood');
+      final normal = book.snapshot.entries.map((entry) => entry.name).toList();
+      book.setSearch('blood   wolf');
+      expect(book.snapshot.entries.map((entry) => entry.name), normal);
       expect(
         book.snapshot.entries.map((entry) => entry.name),
         contains("Clown's Blood"),

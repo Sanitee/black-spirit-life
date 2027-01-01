@@ -1,5 +1,7 @@
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/acquisition_notes.dart';
+import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/opportunities/exchange_models.dart';
@@ -583,6 +585,15 @@ String recipeBookUseDescription(RecipeBookItemInfo info) {
 RecipeBookItemInfo? curatedRecipeBookInfoForName(String name) =>
     _curatedInfo[_fold(name)];
 
+extension GukbapFacts on GukbapMeal {
+  String get fitnessLevel => '$stat $levels';
+  String get fitnessExperience => '+${formatQuantity(xp.toDouble())} EXP';
+  String get sharedCooldown => '4 h cooldown shared with other $stat Gukbap.';
+}
+
+bool isGukbapVendorItem(String name) =>
+    GukbapLab.enabled && (name == GukbapLab.sauce || name == GukbapLab.broth);
+
 RecipeBookItemInfo? recipeBookInfoFor({
   required String name,
   required Recipe? recipe,
@@ -594,6 +605,36 @@ RecipeBookItemInfo? recipeBookInfoFor({
   final _ = searchTerms;
   final foldedName = _fold(name);
   final consumers = _distinctConsumers(consumerRecipes, name);
+  if (GukbapLab.find(foldedName) case final meal?) {
+    // Keep the public food registry independent of the local overlay.
+    return _finishItemInfo(
+      RecipeBookItemInfo(
+        title: meal.name,
+        kind: 'Fitness EXP food',
+        summary: meal.benefit,
+        effects: [
+          '${meal.fitnessLevel} · ${meal.fitnessExperience}',
+          meal.sharedCooldown,
+          if (meal.advanced || meal.special) ...[
+            'Fitness EXP boosts do not apply.',
+            // NA/EU Known Issues 184, 31 Dec 2026. Remove when resolved.
+            '31 Dec issue · Blocks Red Battlefield entry after use.',
+          ],
+        ],
+        craftUses: _compactCraftUses(consumers),
+        acquisitionFormulas: recipeBookFormulas(recipe),
+        acquisitionNotes: [
+          if (!meal.special) meal.productionLabel,
+          if (meal.special) '10× batch · 1 ${GukbapLab.batchSauce}',
+          for (final note in _compactAcquisitionNotes(recipe))
+            if (!note.startsWith('PC NA/EU · ')) note,
+        ],
+      ),
+      name: name,
+      recipe: recipe,
+      consumers: consumers,
+    );
+  }
   final exactBuff = exactBuffInfoByName[foldedName];
   if (exactBuff != null) {
     return _finishItemInfo(
@@ -1601,7 +1642,7 @@ RecipeBookItemInfo _compactItemInfo({
   return RecipeBookItemInfo(
     title: name,
     kind: _compactKind(name, recipe),
-    summary: '',
+    summary: isGukbapVendorItem(name) ? 'Gukbap ingredient' : '',
     craftUses: craftUses,
     acquisitionFormulas: recipeBookFormulas(recipe),
     acquisitionNotes: _compactAcquisitionNotes(recipe),

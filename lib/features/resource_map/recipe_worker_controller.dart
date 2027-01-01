@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:flutter/foundation.dart';
 
+import 'recipe_worker_adjustment.dart';
 import 'recipe_worker_catalog.dart';
+import 'recipe_worker_walk.dart';
 
 enum RecipeWorkerPage { recipe, items, nodes }
 
@@ -27,6 +30,9 @@ class RecipeWorkerController extends ChangeNotifier {
     required this.catalogBuilder,
     required this.loadMap,
     required this.loadEconomics,
+    this.loadLodging,
+    this.workerSettings,
+    this.onBudgetChanged,
     required BdoRecipeWorkerPreferences initial,
     required this.onSave,
   }) : _targets = [...initial.targets],
@@ -39,6 +45,11 @@ class RecipeWorkerController extends ChangeNotifier {
   final RecipeWorkerCatalog Function() catalogBuilder;
   final Future<BdoResourceMapDataset> Function() loadMap;
   final Future<BdoWorkerEconomicsDataset> Function() loadEconomics;
+  final Future<LodgingDataset> Function()? loadLodging;
+  final BdoNodeNetworkPreferences Function()? workerSettings;
+  final ValueChanged<int>? onBudgetChanged;
+  LodgingDataset? lodging;
+  BdoNodeNetworkPreferences? _lastSettings;
   final ValueChanged<BdoRecipeWorkerPreferences> onSave;
   RecipeWorkerCatalog? catalog;
   BdoResourceMapDataset? data;
@@ -58,6 +69,9 @@ class RecipeWorkerController extends ChangeNotifier {
     RecipeWorkerPage.nodes => 'Invest nodes',
   };
   void showPage(RecipeWorkerPage value) {
+    _walkIndex = null;
+    _undoWalkId = null;
+    _mapNetwork = null;
     _focusedSource = null;
     page = value;
     notifyListeners();
@@ -112,7 +126,19 @@ class RecipeWorkerController extends ChangeNotifier {
   }
 
   List<BdoWorkerRecipeDemand> _recipeDemands = const [];
-  _WorkerView? _view;
+  _WorkerView? _currentView;
+  _WorkerView? get _view => _currentView;
+  set _view(_WorkerView? value) {
+    final previous = walkNode?.id;
+    final oldFocus = _focus;
+    _currentView = value;
+    _updateVisiblePaths();
+    if (previous != null && oldFocus == _focus) {
+      final index = investmentNodes.indexWhere((node) => node.id == previous);
+      if (index >= 0) _walkIndex = index;
+    }
+  }
+
   bool busy = false;
   String? error;
   int _revision = 0;
@@ -132,8 +158,9 @@ class RecipeWorkerController extends ChangeNotifier {
 
   final _sourcePreviews = <(String, String?), _SourcePreview>{};
   (String, String?)? _focusedSource;
-  String? get previewNodeId =>
-      _view == null ? null : _sourcePreviews[_focusedSource]?.node.id;
+  String? get previewNodeId => _view == null
+      ? null
+      : walkNode?.id ?? _sourcePreviews[_focusedSource]?.node.id;
 
   ({
     BdoWorkerNode node,
@@ -194,9 +221,18 @@ class RecipeWorkerController extends ChangeNotifier {
       if (index < 0) return null;
       preview.index = index;
     }
+    // Explicitly previewing a farm takes over from the guided walk.
+    _walkIndex = null;
+    _undoWalkId = null;
+    _mapNetwork = null;
+    final siteId = preview.node.id;
+    if (_focus != null && !_visiblePaths.any((p) => p.targetNodeId == siteId)) {
+      _focus = (group: null, demand: demand, resource: resource);
+      _updateVisiblePaths();
+    }
     _focusedSource = key;
     notifyListeners();
-    return preview.node.id;
+    return siteId;
   }
 
   List<BdoWorkerNode> _orderedSources(
@@ -315,36 +351,242 @@ class RecipeWorkerController extends ChangeNotifier {
     if (grades.contains('special')) 'Special',
   ].join(' · ');
 
+  BdoRecipeWorkerPlan? _candidate(String id, bool add, String? resourceId) {
+    final view = _view;
+    if (busy || view == null || _disposed) return null;
+    return (add ? view.additions : view.removals)[(id, resourceId)];
+  }
+
   bool canAdd(String id, {String? resourceId}) =>
-      !busy && _view?.additions[(id, resourceId)] != null;
+      _candidate(id, true, resourceId) != null;
   bool canRemove(String id, {String? resourceId}) =>
-      !busy && _view?.removals[(id, resourceId)] != null;
+      _candidate(id, false, resourceId) != null;
+
+  // Hover/focus should only update the cost rows and the map overlay.
+  final adjustment = ValueNotifier<RecipeWorkerAdjustment?>(null);
+
+  void previewAdjustment(
+    BdoWorkerRecipeDemand demand, {
+    required bool add,
+    required Object owner,
+    String? resourceId,
+  }) {
+    final next = _candidate(demand.id, add, resourceId);
+    final view = _view;
+    if (next == null ||
+        view == null ||
+        identical(adjustment.value?.owner, owner)) {
+      return;
+    }
+    adjustment.value = RecipeWorkerAdjustment.compare(
+      owner: owner,
+      data: view.allocator.data,
+      before: view.plan,
+      after: next,
+      demand: demand,
+      add: add,
+      resourceId: resourceId,
+    );
+  }
+
+  void clearAdjustment([Object? owner]) {
+    if (_disposed ||
+        (owner != null && !identical(adjustment.value?.owner, owner))) {
+      return;
+    }
+    adjustment.value = null;
+  }
+
+  @override
+  void notifyListeners() {
+    clearAdjustment();
+    super.notifyListeners();
+  }
+
   List<BdoResourceDefinition> get addableItems =>
       (data?.resources
                 .where((r) => data!.workerNodesForResource(r.id).isNotEmpty)
                 .toList() ??
             [])
         ..sort((a, b) => a.name.compareTo(b.name));
-  List<BdoWorkerNode> get investmentNodes {
-    final paths = plan?.paths.values.toList() ?? <BdoProductionNodePath>[];
-    paths.sort((a, b) {
-      final root = (data?.workerNodesById[a.rootNodeId]?.name ?? a.rootNodeId)
-          .compareTo(data?.workerNodesById[b.rootNodeId]?.name ?? b.rootNodeId);
-      return root != 0 ? root : a.targetNodeId.compareTo(b.targetNodeId);
-    });
-    final roots = paths.map((p) => p.rootNodeId).toSet();
-    // Follow each town's paths outward, keeping shared connections once.
-    final ids = <String>{for (final path in paths) ...path.orderedNodeIds};
-    return ids
-        .where((id) => !roots.contains(id))
-        .map((id) => data!.workerNodesById[id])
-        .whereType<BdoWorkerNode>()
+  // Eyes change the map projection only. Never persist these paths as the
+  // allocation, even if the player changes CP or checks a node while focused.
+  ({String? group, String? demand, String? resource})? _focus;
+  String? _focusLabel;
+  String? get focusLabel => _focusLabel;
+  List<BdoProductionNodePath> _visiblePaths = const [];
+  List<BdoWorkerNode>? _walk;
+  int? _walkIndex;
+  String? _undoWalkId;
+  bool get canUndoWalk => _undoWalkId != null;
+  BdoNodeNetworkPlan? _mapNetwork;
+  BdoNodeNetworkPlan? get visibleNetwork => _mapNetwork ??= plan?.networkFor(
+    _visiblePaths,
+    stopAt: walkNode?.id,
+    investedNodeIds: investedNodeIds,
+  );
+  bool get isolatesRoutes => _focus != null || _walkIndex != null;
+
+  RecipeWorkerGroup? groupForRecipe(String name) {
+    final needs = demands
+        .where((d) => _ownersByDemand[d.id]?.contains(name) ?? false)
         .toList();
+    if (needs.isEmpty) return null;
+    return RecipeWorkerGroup('recipe:$name', name, [name], needs);
+  }
+
+  bool isGroupFocused(RecipeWorkerGroup group) => _focus?.group == group.id;
+  bool isDemandFocused(String demandId, [String? resourceId]) =>
+      _focus?.demand == demandId && _focus?.resource == resourceId;
+
+  void toggleGroupFocus(RecipeWorkerGroup group) {
+    _focus = isGroupFocused(group)
+        ? null
+        : (group: group.id, demand: null, resource: null);
+    _applyFocus();
+  }
+
+  void toggleDemandFocus(String demandId, [String? resourceId]) {
+    _focus = isDemandFocused(demandId, resourceId)
+        ? null
+        : (group: null, demand: demandId, resource: resourceId);
+    _applyFocus();
+  }
+
+  void clearFocus() {
+    _focus = null;
+    _applyFocus();
+  }
+
+  void _applyFocus() {
+    _focusedSource = null;
+    _updateVisiblePaths();
+    notifyListeners();
+  }
+
+  void _updateVisiblePaths() {
+    _walk = null;
+    _walkIndex = null;
+    _undoWalkId = null;
+    _mapNetwork = null;
+    _focusLabel = null;
+    final view = _view;
+    final focus = _focus;
+    if (view == null || focus == null) {
+      if (view == null) _focus = null;
+      _visiblePaths = view?.plan.paths.values.toList() ?? const [];
+      return;
+    }
+    // Resolve against the new allocation. A recipe's own header also
+    // includes its ingredients in the separate Shared section.
+    final sites = <String>{};
+    if (focus.group case final id?) {
+      final group = id.startsWith('recipe:')
+          ? groupForRecipe(id.substring('recipe:'.length))
+          : groups.where((g) => g.id == id).firstOrNull;
+      if (group != null) {
+        _focusLabel = group.title;
+        for (final d in group.demands) {
+          sites.addAll(view.plan.nodesFor(d.id));
+        }
+      }
+    } else {
+      final demand = demands.where((d) => d.id == focus.demand).firstOrNull;
+      final resource = focus.resource;
+      if (demand != null &&
+          (resource == null || demand.resourceUnits.containsKey(resource))) {
+        _focusLabel =
+            view.allocator.data.resourcesById[resource]?.name ?? demand.name;
+        sites.addAll(
+          view.allocator.sourceNodeIds(demand.id, resourceId: resource),
+        );
+      }
+    }
+    if (_focusLabel == null) _focus = null;
+    _visiblePaths = [
+      for (final path in view.plan.paths.values)
+        if (_focus == null || sites.contains(path.targetNodeId)) path,
+    ];
+  }
+
+  List<BdoWorkerNode> get investmentNodes => _walk ??= _visiblePaths.isEmpty
+      ? const []
+      : orderedWorkerWalk(data!, _visiblePaths);
+  int get walkCount => investmentNodes.length;
+  // Count only this route. Saved checks may also belong to a hidden crop,
+  // a previous recipe or a connection shared by several destinations.
+  int get walkRemaining =>
+      investmentNodes.where((n) => !investedNodeIds.contains(n.id)).length;
+  int get walkPosition => (_walkIndex ?? -1) + 1;
+  BdoWorkerNode? get walkNode =>
+      _walkIndex == null ? null : investmentNodes[_walkIndex!];
+
+  String? stepWalk(int delta) => _stepWalk(delta);
+
+  String? _stepWalk(int delta, {String? undoId}) {
+    if (busy || walkCount == 0) return null;
+    final nodes = investmentNodes;
+    final from = _walkIndex ?? (delta < 0 ? 0 : -1);
+    var index = (from + delta) % nodes.length;
+    // Opening and advancing find unfinished steps in the original order.
+    // Back always reaches checked nodes for corrections. If there is no
+    // other unfinished step, allow review instead of looping in place.
+    if (delta == 1) {
+      for (var i = 0; i < nodes.length; i++) {
+        final candidate = (index + i) % nodes.length;
+        if (candidate == from) break;
+        if (!investedNodeIds.contains(nodes[candidate].id)) {
+          index = candidate;
+          break;
+        }
+      }
+    }
+    _undoWalkId = undoId;
+    _walkIndex = index;
+    _focusedSource = null;
+    _mapNetwork = null;
+    final id = walkNode!.id;
+    notifyListeners();
+    return id;
+  }
+
+  void endWalk() {
+    if (_walkIndex == null) return;
+    _walkIndex = null;
+    _undoWalkId = null;
+    _mapNetwork = null;
+    notifyListeners();
+  }
+
+  // Only a new check in the guide moves the camera. Manual list checks stay put.
+  String? completeWalkNode(String id) {
+    if (busy || walkNode?.id != id || !investedNodeIds.add(id)) return null;
+    _save();
+    if (walkRemaining > 0) return _stepWalk(1, undoId: id);
+    _undoWalkId = id;
+    _mapNetwork = null;
+    notifyListeners();
+    return null;
+  }
+
+  String? undoWalk() {
+    final id = _undoWalkId;
+    if (busy || id == null) return null;
+    final index = investmentNodes.indexWhere((node) => node.id == id);
+    if (index < 0 || !investedNodeIds.remove(id)) return null;
+    _walkIndex = index;
+    _undoWalkId = null;
+    _mapNetwork = null;
+    _save();
+    notifyListeners();
+    return id;
   }
 
   void toggleInvested(String id) {
     if (!investmentNodes.any((n) => n.id == id)) return;
+    _undoWalkId = null;
     if (!investedNodeIds.remove(id)) investedNodeIds.add(id);
+    if (_walkIndex != null) _mapNetwork = null;
     _save();
     notifyListeners();
   }
@@ -387,10 +629,15 @@ class RecipeWorkerController extends ChangeNotifier {
     notifyListeners();
     try {
       catalog = catalogBuilder();
-      final loaded = await Future.wait<Object>([loadMap(), loadEconomics()]);
+      final loaded = await Future.wait<Object>([
+        loadMap(),
+        loadEconomics(),
+        if (loadLodging != null) loadLodging!(),
+      ]);
       if (_disposed) return;
       data = loaded[0] as BdoResourceMapDataset;
       economics = loaded[1] as BdoWorkerEconomicsDataset;
+      if (loaded.length > 2) lodging = loaded[2] as LodgingDataset;
       _targets.retainWhere(catalog!.targets.contains);
       if (target.isNotEmpty || extraResourceIds.isNotEmpty) {
         await _calculate(
@@ -450,9 +697,41 @@ class RecipeWorkerController extends ChangeNotifier {
     await _calculate();
   }
 
+  void receiveWorkerSettings(
+    BdoNodeNetworkPreferences value, {
+    required bool sharedBudget,
+  }) {
+    final cp = sharedBudget ? value.recipeWorkers.budget : budget;
+    if (cp == budget && (_lastSettings?.sameWorkerHousingAs(value) ?? true)) {
+      return;
+    }
+    receiveBudget(cp);
+  }
+
+  void receiveBudget(int value) {
+    // A profile edit can arrive before the first visit to the map. Retain the
+    // saved sites and checklist until the dataset is ready to restore them.
+    budget = value;
+    if (data == null || economics == null) {
+      notifyListeners();
+      return;
+    }
+    unawaited(
+      _calculate(
+        restore:
+            plan?.paths.keys.toSet() ??
+            (_saved.hasSelection ? _saved.nodeIds : null),
+        save: false,
+      ),
+    );
+  }
+
   Future<void> setBudget(int value) async {
     if (value < 0 || value == budget) return;
     budget = value;
+    // Imperial needs the total immediately, even while the worker isolate
+    // is still looking for a new allocation.
+    onBudgetChanged?.call(value);
     await _calculate();
   }
 
@@ -464,6 +743,7 @@ class RecipeWorkerController extends ChangeNotifier {
     notifyListeners();
     try {
       final source = catalog = catalogBuilder();
+      _lastSettings = workerSettings?.call();
       if (data == null ||
           economics == null ||
           (target.isEmpty && extraResourceIds.isEmpty)) {
@@ -489,6 +769,9 @@ class RecipeWorkerController extends ChangeNotifier {
           restore,
           {...extraResourceIds},
           {...manualNodeIds},
+          lodging,
+          _lastSettings,
+          restore != null && (plan?.legacyRoutes ?? !_saved.includesLodging),
         ),
       ));
       if (_disposed || generation != _revision) return;
@@ -501,8 +784,7 @@ class RecipeWorkerController extends ChangeNotifier {
       _view = view;
       _refreshSourcePreviews(view);
       manualNodeIds.retainAll(view.plan.paths.keys);
-      if (restore != null &&
-          !view.plan.paths.keys.toSet().containsAll(restore)) {
+      if (result.missingSavedSites) {
         error =
             'Some saved nodes are unavailable or no longer fit. Review the selection.';
       }
@@ -527,8 +809,7 @@ class RecipeWorkerController extends ChangeNotifier {
   }) async {
     final view = _view;
     if (busy || view == null) return;
-    final key = (id, resourceId);
-    final next = add ? view.additions[key] : view.removals[key];
+    final next = _candidate(id, add, resourceId);
     if (next == null) return;
     final revision = ++_revision;
     busy = true;
@@ -594,6 +875,9 @@ class RecipeWorkerController extends ChangeNotifier {
         oldIds,
         {...extraResourceIds, resourceId},
         manualNodeIds,
+        lodging,
+        _lastSettings,
+        plan!.legacyRoutes,
       );
       final next = await compute(_addExtra, (
         job,
@@ -623,6 +907,7 @@ class RecipeWorkerController extends ChangeNotifier {
       targets: targets,
       budget: budget,
       hasSelection: plan != null,
+      includesLodging: lodging != null && plan != null && !plan!.legacyRoutes,
       nodeIds: plan?.paths.keys.toSet() ?? {},
       checkedItems: checkedItems,
       extraResourceIds: extraResourceIds,
@@ -633,6 +918,7 @@ class RecipeWorkerController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    adjustment.dispose();
     _revision++;
     super.dispose();
   }
@@ -654,6 +940,9 @@ class _WorkerJob {
     this.restore,
     this.extraResourceIds,
     this.manualNodeIds,
+    this.lodging,
+    this.settings,
+    this.legacyRoutes,
   );
   final BdoResourceMapDataset data;
   final BdoWorkerEconomicsDataset economics;
@@ -661,10 +950,14 @@ class _WorkerJob {
   final int budget;
   final Set<String>? restore;
   final Set<String> extraResourceIds, manualNodeIds;
+  final LodgingDataset? lodging;
+  final BdoNodeNetworkPreferences? settings;
+  final bool legacyRoutes;
 }
 
 typedef _AutomaticPlan = ({
   _WorkerView view,
+  bool missingSavedSites,
   Map<String, List<RecipeWorkerLeaf>> byTarget,
   Map<String, Set<String>> owners,
   List<BdoWorkerRecipeDemand> demands,
@@ -686,6 +979,24 @@ _AutomaticPlan _automaticPlan(
           for (var i = 0; i < picks.length; i++) routes[i][picks[i]],
         ]),
       );
+
+  // A pin for one shop item must not restore every old automatic site for
+  // that item. Keep pins and any site that can supply another recipe need.
+  Set<String>? savedSites(List<BdoWorkerRecipeDemand> needs) {
+    final ids = job.restore;
+    if (ids == null) return null;
+    final requiredResources = {for (final d in needs) ...d.resourceUnits.keys};
+    return {
+      for (final id in ids)
+        if (job.manualNodeIds.contains(id) ||
+            !resources.replacedByShop(id) ||
+            job.data.workerNodesById[id]!.outputs.any(
+              (o) => requiredResources.contains(o.resourceId),
+            ))
+          id,
+    };
+  }
+
   (BdoRecipeWorkerAllocator, BdoRecipeWorkerPlan) allocate(
     List<BdoWorkerRecipeDemand> demands,
   ) => _allocate(
@@ -694,9 +1005,12 @@ _AutomaticPlan _automaticPlan(
       job.economics,
       demands,
       job.budget,
-      job.restore,
+      savedSites(demands),
       job.extraResourceIds,
       job.manualNodeIds,
+      job.lodging,
+      job.settings,
+      job.legacyRoutes,
     ),
   );
   var demands = recipeDemands(selected);
@@ -798,6 +1112,9 @@ _AutomaticPlan _automaticPlan(
   }
   return (
     view: _prepareView(best),
+    missingSavedSites:
+        savedSites(demands)?.any((id) => !best.$2.paths.containsKey(id)) ??
+        false,
     byTarget: byTarget,
     owners: owners,
     demands: demands,
@@ -839,6 +1156,9 @@ class _WorkerView {
     data: job.data,
     economics: job.economics,
     demands: demands,
+    lodging: job.lodging,
+    workerSettings: job.settings,
+    roots: job.settings?.rootNodeIds,
   );
   final plan = job.restore == null
       ? allocator.allocate(
@@ -846,7 +1166,12 @@ class _WorkerView {
           seedNodeIds: job.manualNodeIds,
           automaticDemandIds: job.demands.map((d) => d.id).toSet(),
         )
-      : allocator.restore(job.budget, job.restore!);
+      : allocator.restore(
+          job.budget,
+          job.restore!,
+          preserveSaved: true,
+          legacyRoutes: job.legacyRoutes,
+        );
   return (allocator, plan);
 }
 

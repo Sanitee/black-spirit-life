@@ -19,6 +19,8 @@ PlannerState setupDocument({bool filled = false}) {
       useMassProcessing: filled,
     ),
     afkWeightProfile: doc.afkWeightProfile.copyWith(
+      alchemySeconds: filled ? 1.25 : 0,
+      cookingSeconds: filled ? 1 : 0,
       maximumWeightLt: filled ? 4024 : 0,
       currentCarriedWeightLt: filled ? 107.1 : 0,
       safetyBufferLt: filled ? 100 : 0,
@@ -130,7 +132,7 @@ void main() {
             .widget<EditableText>(setupField('setup-cooking-mastery'))
             .controller
             .text,
-        '1200',
+        '1.200',
       );
       await tester.tap(find.byKey(const ValueKey('first-run-setup-finish')));
       expect(saved!.cookingMastery, 1200);
@@ -158,6 +160,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(saveButton(tester).onPressed, isNotNull);
   });
+  testWidgets('utensil seconds survive folding, save, and partial setup', (
+    tester,
+  ) async {
+    configureApplicationTestSurface(tester, const Size(1200, 752));
+    final base = setupDocument();
+    FirstRunSetupAnswers? saved;
+    await pumpSetup(tester, document: base, onFinish: (value) => saved = value);
+    final cooking = setupField('utensil-seconds:cooking');
+    final alchemy = setupField('utensil-seconds:alchemy');
+    await tester.enterText(cooking, '1,25');
+    await tester.pumpAndSettle();
+    expect(saveButton(tester).onPressed, isNotNull);
+    await tester.enterText(alchemy, '2.5');
+    await openSetup(tester, FirstRunSetupGroup.afkLoad);
+    await openSetup(tester, FirstRunSetupGroup.masteryAndOutput);
+    expect(tester.widget<EditableText>(cooking).controller.text, '1,25');
+    expect(tester.widget<EditableText>(alchemy).controller.text, '2,5');
+    await tester.tap(find.byKey(const ValueKey('first-run-setup-finish')));
+    final document = completeFirstRunSetupDocument(
+      base,
+      saved!,
+      groups: FirstRunSetupSchema.groups,
+    );
+    final values = FirstRunSetupAnswers.forInitialDisplay(document);
+    expect(values.cookingSeconds, 1.25);
+    expect(values.alchemySeconds, 2.5);
+    final partial = completeFirstRunSetupDocument(
+      document,
+      FirstRunSetupAnswers.fromDocument(base),
+      groups: [FirstRunSetupGroup.afkLoad],
+    );
+    expect(partial.afkWeightProfile.cookingSeconds, 1.25);
+    expect(partial.afkWeightProfile.alchemySeconds, 2.5);
+  });
+
   testWidgets('pending group cannot be enabled by hidden preexisting data', (
     tester,
   ) async {

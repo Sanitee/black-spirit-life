@@ -94,9 +94,17 @@ void main() {
         hasLength(exchangeCatalog.length),
       );
       final routeIds = <String>{};
+      final selectionIds = <int>{};
       for (final currency in exchangeCatalog) {
         expect(currency.sources, isNotEmpty);
-        expect(currency.item.id, greaterThan(0));
+        expect(selectionIds.add(currency.item.id), isTrue);
+        if (currency.id == 'wallet-shakatu-2027') {
+          expect(currency.item.id, lessThan(0));
+          expect(exchangeItems.containsKey(currency.item.id), isFalse);
+          expect(currency.item.marketable, isFalse);
+        } else {
+          expect(currency.item.id, greaterThan(0));
+        }
         for (final route in currency.routes) {
           expect(routeIds.add(route.id), isTrue, reason: route.id);
           expect(route.inputCount, greaterThan(0));
@@ -716,54 +724,179 @@ void main() {
     },
   );
 
-  test(
-    'offer deadlines and source filters keep eligible balances discoverable',
-    () {
-      final cutoff = DateTime.utc(2027, 1, 1);
-      expect(
-        exchangeCatalogAt(
-          cutoff.subtract(const Duration(seconds: 1)),
-        ).any((c) => c.item.id == 1000243),
-        isTrue,
-      );
-      expect(
-        exchangeCatalogAt(cutoff).any((c) => c.item.id == 1000243),
-        isFalse,
-      );
-      int balance(ExchangeCurrency c) => c.item.id == 768923 ? 12 : 0;
-      expect(findExchangeCurrencies('', owned: balance).first.item.id, 768923);
-      expect(
-        findExchangeCurrencies(
-          'Fairy’s Breath',
-          owned: balance,
-        ).any((c) => c.item.id == 821371),
-        isTrue,
-      );
-      expect(
-        findExchangeCurrencies('Hunters Seal', owned: balance).first.item.id,
-        44186,
-      );
+  test('2026 and 2027 Shakatu balances have distinct, stable choices', () {
+    final old = currency('wallet-1000243');
+    final rare = currency('wallet-shakatu-2027');
+    for (final at in [
+      DateTime.utc(2026, 12, 31, 23, 59, 59),
+      DateTime.utc(2027),
+      DateTime.utc(2028),
+    ]) {
+      expect(exchangeCatalogAt(at), containsAll([old, rare]));
+    }
+    expect(old.item.id, 1000243);
+    expect(old.routes, hasLength(24));
+    expect(old.sources.any((s) => s.url.contains('10916')), isTrue);
+    expect(rare.sources.any((s) => s.url.contains('11046')), isTrue);
+    expect(rare.item.iconAsset, isNot(old.item.iconAsset));
+    expect(
+      findExchangeCurrencies("Shakatu’s Seal", owned: (c) => c == old ? 1 : 0),
+      [old, rare],
+    );
+    expect(findExchangeCurrencies('Rare Shakatu', owned: (_) => 0).first, rare);
+    expect(findExchangeRewardOffers(old, 'Chiro').single.route.inputCount, 60);
+    expect(rare.routes, hasLength(25));
+    final options = {
+      for (final r in rare.routes)
+        r.id.replaceFirst('${rare.id}-', ''): (
+          r.inputCount,
+          r.rewards.single.quantity,
+        ),
+    };
+    expect(options, {
+      for (final id in ['45912', 'scroll', '760986', '16711']) id: (5, 1),
+      '1000245': (10, 1),
+      '8010': (10, 20),
+      '1000339': (10, 1),
+      for (final id in [49742, 49743, 49744, 49745, 16709, 16710])
+        '$id': (15, 1),
+      for (final id in [757008, 51013, 49009]) '$id': (20, 1),
+      '752220': (30, 1),
+      '44367': (50, 1),
+      'dream-horse': (70, 1),
+      for (final id in [705533, 705534, 705535, 705536]) 'tet-$id': (80, 1),
+      '761351': (100, 1),
+      'desert-star': (120, 1),
+    });
+    final quotes = evaluate(
+      rare.id,
+      owned: 160,
+      market: OpportunityMarketSnapshot(
+        region: 'eu',
+        items: {
+          for (final id in [705533, 705534, 705535, 705536])
+            '$id': marketItem(id),
+        },
+      ),
+    );
+    for (final id in [705533, 705534, 705535, 705536]) {
+      final quote = route(quotes, '${rare.id}-tet-$id');
+      expect(quote.route.rewards.single.name, startsWith('TET (IV) Preonne'));
+      expect(quote.netProceeds, isNull);
+      expect(quote.exchanges, 2);
+    }
+    final wind = route(quotes, '${rare.id}-16711');
+    expect(wind.availability, ExchangeAvailability.confirmationNeeded);
+    expect(wind.exchanges, 0);
+    expect(wind.netProceeds, isNull);
+    expect(route(quotes, '${rare.id}-1000245').netProceeds, isNull);
+    expect(route(quotes, '${rare.id}-dream-horse').netProceeds, isNull);
+    for (final asset in [
+      rare.item.iconAsset,
+      for (final r in rare.routes) r.rewards.single.iconAsset!,
+    ]) {
+      expect(File(asset).existsSync(), isTrue, reason: asset);
+    }
+  });
 
+  test('Plump Coelacanth respects all NA/EU limits and quantities', () {
+    final fish = currency('wallet-768923');
+    expect(fish.sources.any((s) => s.url.contains('10477')), isTrue);
+    const family = ExchangeLimitKind.oncePerFamily;
+    const week = ExchangeLimitKind.weekly;
+    const unlimited = ExchangeLimitKind.repeatable;
+    expect(
+      {
+        for (final r in fish.routes)
+          r.rewards.single.item!.id: (
+            r.inputCount,
+            r.rewards.single.quantity,
+            r.limit.kind,
+            r.limit.maximum,
+          ),
+      },
+      {
+        17859: (50, 1, family, 1),
+        830050: (25, 1, family, 1),
+        721096: (25, 7, family, 3),
+        760990: (20, 1, family, 3),
+        752189: (20, 1, week, 1),
+        16259: (12, 1, week, 1),
+        750708: (10, 5, week, 1),
+        17839: (7, 1, week, 1),
+        44350: (4, 5, week, 1),
+        4918: (3, 5, week, 1),
+        752023: (3, 5, week, 1),
+        4: (100, 5, unlimited, null),
+        3: (10, 5, unlimited, null),
+        2: (1, 5, unlimited, null),
+      },
+    );
+    final limited = fish.routes.where((r) => !r.limit.isRepeatable);
+    final unknown = evaluate(fish.id, owned: 1000);
+    final used = evaluate(
+      fish.id,
+      owned: 1000,
+      limits: {for (final r in limited) r.id: 0},
+    );
+    final unused = evaluate(
+      fish.id,
+      owned: 1000,
+      limits: {for (final r in limited) r.id: 999},
+      market: OpportunityMarketSnapshot(
+        region: 'eu',
+        items: {
+          for (final r in limited)
+            '${r.rewards.single.item!.id}': marketItem(
+              r.rewards.single.item!.id,
+            ),
+        },
+      ),
+    );
+    for (final r in limited) {
       expect(
-        findExchangeCurrencies(
-          'milk',
-          owned: balance,
-        ).any((c) => c.item.id == 890061),
-        isTrue,
+        route(unknown, r.id).availability,
+        ExchangeAvailability.confirmationNeeded,
       );
-      expect(
-        findExchangeCurrencies(
-          'Dalishain',
-          owned: balance,
-        ).any((c) => c.item.id == 821371),
-        isTrue,
-      );
-      expect(
-        findExchangeCurrencies('', owned: balance),
-        unorderedEquals(exchangeCatalog),
-      );
-    },
-  );
+      expect(route(used, r.id).availability, ExchangeAvailability.limitReached);
+      expect(route(unused, r.id).exchanges, r.limit.maximum, reason: r.id);
+    }
+  });
+
+  test('source filters keep eligible balances discoverable', () {
+    int balance(ExchangeCurrency c) => c.item.id == 768923 ? 12 : 0;
+    expect(findExchangeCurrencies('', owned: balance).first.item.id, 768923);
+    expect(
+      findExchangeCurrencies(
+        'Fairy’s Breath',
+        owned: balance,
+      ).any((c) => c.item.id == 821371),
+      isTrue,
+    );
+    expect(
+      findExchangeCurrencies('Hunters Seal', owned: balance).first.item.id,
+      44186,
+    );
+
+    expect(
+      findExchangeCurrencies(
+        'milk',
+        owned: balance,
+      ).any((c) => c.item.id == 890061),
+      isTrue,
+    );
+    expect(
+      findExchangeCurrencies(
+        'Dalishain',
+        owned: balance,
+      ).any((c) => c.item.id == 821371),
+      isTrue,
+    );
+    expect(
+      findExchangeCurrencies('', owned: balance),
+      unorderedEquals(exchangeCatalog),
+    );
+  });
 
   test(
     'Crow boxes use current weekly limits and never turn Crow resale into silver',

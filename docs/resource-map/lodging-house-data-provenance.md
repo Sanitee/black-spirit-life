@@ -24,8 +24,8 @@ No separate data licence was found. The project owner accepted credited use in t
 - Generator: `packages/bdo_map_core/tool/generate_lodging_houses.dart`
 - Asset: `packages/bdo_map_core/assets/data/lodging_houses.json`
 - Asset SHA-256:
-  `096d1205bbb12fd0ed0ad0f9ae1a613c680ae0e037cdaa4af91c7f4ad4efa6f6`
-- Bytes: `789050`
+  `1dd98ceebcaad517e7674ec67c15a4ae5c5a3b49f0a2f24cb93969ea39b54643`
+- Bytes: `789141`
 - Housing towns: `31`
 - Worker towns: `30`
 - Lodging houses: `225`
@@ -35,7 +35,12 @@ No separate data licence was found. The project owner accepted credited use in t
 
 The generator reads the pinned Git files and checks their hashes. It validates same-town prerequisites, no cycles and matching CP, coordinates and town relationships. Only listed lodging houses add capacity.
 
-World coordinates stay unchanged. Town IDs must match the exploration table. Muiquun's houses remain, with zero base worker capacity because it is not listed as a worker town. All house-use IDs, English names and maximum levels are retained.
+World coordinates stay unchanged. Town IDs must match the exploration table. Muiquun's houses remain, with zero base worker capacity because it is not listed as a worker town. All house-use IDs and maximum levels are retained.
+
+The generator applies two NA/EU PC corrections after verifying the upstream files.
+
+- House 2372 retains the English name Falres Dairy Farm 1. [December 3, 2026 patch](https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10890&countryType=en-US).
+- At Alejandro Farm, houses 2204 and 2205 both require 2203 directly. Opening 2205 from scratch costs 3 CP for the two houses. The second floor remains available separately. No lodging capacity changes. [December 31, 2026 patch](https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=11049&countryType=en-US).
 
 ## Planning rules
 

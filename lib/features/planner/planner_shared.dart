@@ -15,8 +15,10 @@ import '../../data/opportunities/market_eligibility.dart';
 import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import '../../domain/opportunities/opportunity_card_reading.dart';
 import '../../domain/planner/afk_weight_calculator.dart';
 import '../../domain/planner/ingredient_quality.dart';
 import '../../domain/planner/planner_models.dart';
@@ -27,10 +29,13 @@ import '../../domain/state/planner_state.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/components/app_number_fade.dart';
+import '../../visual/components/studio_finish.dart' show motionAllowed, studioTrial;
+import '../../visual/foundations/ticker_visibility.dart';
 import '../../visual/illuminated_ledger/ledger_ornament_painters.dart';
 import '../../visual/sakura_night_garden/sakura_motion.dart';
 import '../../visual/visual.dart';
 import '../opportunities/opportunity_silver_amount.dart';
+import '../recipe_book/gukbap_usage.dart';
 import '../recipe_book/recipe_book_controller.dart';
 import '../recipe_book/recipe_book_item_info.dart';
 import '../recipe_book/recipe_book_item_info_view.dart';
@@ -54,6 +59,7 @@ import 'planner_map_menu_presentation.dart';
 import 'planner_market_summary.dart';
 import 'planner_quantity_layout.dart';
 import 'planner_review_panels.dart';
+import 'queue_flight.dart';
 
 typedef SelectPlannerTarget = bool Function(String name);
 
@@ -163,13 +169,14 @@ class _PlannerTargetChooserState extends State<PlannerTargetChooser> {
 
   List<String> get _matches {
     final query = _text.text.trim().toLowerCase();
+    final words = query.split(RegExp(r'\s+'));
     final recent = _recents;
     final names = widget.target.names
         .where(
           (name) =>
               !recent.contains(name) &&
               (query.isEmpty ||
-                  itemDisplayName(name).toLowerCase().contains(query)),
+                  words.every(itemDisplayName(name).toLowerCase().contains)),
         )
         .toList();
     if (widget.recentScope != null) {
@@ -1026,6 +1033,9 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
   final Map<String, TextEditingController> _ownedDraftControllers =
       <String, TextEditingController>{};
   String? _openChoiceAnchor;
+  // A substitute popover and the open/closed state of a recipe are independent.
+  final _collapsedSteps = <String>{};
+  final _bonusExpanded = <String>{};
   String? _changedSubstitute;
   late final AnimationController _choiceMotion = AnimationController(
     vsync: this,
@@ -1126,6 +1136,14 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
       oldWidget.plan.target,
       widget.plan.target,
     );
+    if (targetChanged ||
+        (!(studioTrial && widget.bonusPlan) &&
+            oldWidget.plan.want != widget.plan.want) ||
+        oldWidget.controller != widget.controller ||
+        oldWidget.bonusPlan != widget.bonusPlan) {
+      _collapsedSteps.clear();
+      _bonusExpanded.clear();
+    }
     final resetIdentityChanged =
         oldWidget.scrollResetIdentity != widget.scrollResetIdentity;
     if (!targetChanged && !resetIdentityChanged) {
@@ -1233,7 +1251,7 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
   void _showSubstituteFeedback(String selection) {
     setState(() => _changedSubstitute = selection);
     if (MediaQuery.disableAnimationsOf(context) ||
-        !TickerMode.valuesOf(context).enabled) {
+        !TickerMode.getValuesNotifier(context).value.enabled) {
       _choiceMotion.value = 1;
     } else {
       _choiceMotion.forward(from: 0);
@@ -1347,23 +1365,32 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
 
   void _toggleStep(PlanStep step, int index) {
     final expanded = _stepExpanded(step, index);
-    if (expanded && index == 0) {
-      setState(() => _openChoiceAnchor = 'collapsed:${step.name}');
-      if (_containsFolded(widget.controller.expandedSteps.value, step.name)) {
-        widget.controller.toggleIngredients(step.name);
+    final name = step.name.toLowerCase();
+    setState(() {
+      _openChoiceAnchor = null;
+      if (expanded) {
+        _collapsedSteps.add(name);
+        _bonusExpanded.remove(name);
+      } else {
+        _collapsedSteps.remove(name);
+        if (widget.bonusPlan && studioTrial) _bonusExpanded.add(name);
       }
-      return;
+    });
+    if (widget.bonusPlan && studioTrial) return;
+    if (_containsFolded(widget.controller.expandedSteps.value, step.name) ||
+        (!expanded && index != 0)) {
+      widget.controller.toggleIngredients(step.name);
     }
-    if (_openChoiceAnchor == 'collapsed:${step.name}') {
-      setState(() => _openChoiceAnchor = null);
-      return;
-    }
-    widget.controller.toggleIngredients(step.name);
   }
 
   bool _stepExpanded(PlanStep step, int index) =>
-      _containsFolded(widget.controller.expandedSteps.value, step.name) ||
-      (index == 0 && _openChoiceAnchor != 'collapsed:${step.name}');
+      (widget.bonusPlan && studioTrial
+          ? _bonusExpanded.contains(step.name.toLowerCase())
+          : _containsFolded(
+              widget.controller.expandedSteps.value,
+              step.name,
+            )) ||
+      (index == 0 && !_collapsedSteps.contains(step.name.toLowerCase()));
 
   @override
   Widget build(BuildContext context) {
@@ -1371,7 +1398,7 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
     final denseLayout = context.visualTheme.usesDenseSplitLayout;
     // Viewport changes only rearrange these panels. Their data and controls
     // should rebuild on state changes, not every pixel of a window drag.
-    final queue = _QueuePanel(
+    final panel = _QueuePanel(
       controller: widget.controller,
       plan: widget.plan,
       steps: _visibleSteps,
@@ -1388,11 +1415,19 @@ class _PlannerPlanColumnsState extends State<PlannerPlanColumns>
       isExpanded: _stepExpanded,
       onToggleExpanded: _toggleStep,
     );
+    final queue = studioTrial && widget.allowCompletion
+        ? QueueFlight(
+            controller: widget.controller,
+            identity: (widget.controller, widget.plan.target, widget.plan.want, widget.bonusPlan),
+            child: panel,
+          )
+        : panel;
     final need = ValueListenableBuilder<bool>(
       valueListenable: widget.controller.priceRowsVisible,
       builder: (context, showPrices, _) => _NeedPanel(
         controller: widget.controller,
         plan: widget.plan,
+        bonusPlan: widget.bonusPlan,
         materials: orderedMissing,
         externalActions: widget.externalActions,
         title: widget.needTitle,
@@ -1556,6 +1591,10 @@ class _QueuePanel extends StatefulWidget {
 }
 
 class _QueuePanelState extends State<_QueuePanel> {
+  Set<String> get _marks => widget.bonusPlan
+      ? widget.controller.bonusCompleted.value
+      : widget.controller.state.value.completedSteps;
+
   bool _completedExpanded = false;
   final _completedProjection = PlannerCompletedProjection();
   Set<String> _observedCompleted = const {};
@@ -1567,16 +1606,13 @@ class _QueuePanelState extends State<_QueuePanel> {
   }
 
   void _rememberCompleted() {
-    _observedCompleted = {
-      for (final name in widget.controller.state.value.completedSteps)
-        name.trim().toLowerCase(),
-    };
+    _observedCompleted = {for (final name in _marks) name.trim().toLowerCase()};
   }
 
   @override
   void didUpdateWidget(_QueuePanel oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final completed = widget.controller.state.value.completedSteps;
+    final completed = _marks;
     final newCompletion = completed.any(
       (name) => !_observedCompleted.contains(name.trim().toLowerCase()),
     );
@@ -1602,8 +1638,11 @@ class _QueuePanelState extends State<_QueuePanel> {
     final title = widget.title;
     final countNoun = widget.countNoun;
     final scrollController = widget.scrollController;
-    final completedNames =
-        PlannerQuantityLayout.of(context) && allowCompletion && !bonusPlan
+    final completedNames = !allowCompletion
+        ? const <String>[]
+        : bonusPlan
+        ? _marks.toList(growable: false)
+        : PlannerQuantityLayout.of(context)
         ? _completedProjection.namesFor(controller)
         : const <String>[];
     final spec = context.visualTheme;
@@ -1622,7 +1661,19 @@ class _QueuePanelState extends State<_QueuePanel> {
             onPressed: () =>
                 setState(() => _completedExpanded = !_completedExpanded),
           ),
-        if (controller.canUndoCompletion())
+        if (bonusPlan && completedNames.isNotEmpty)
+          AppButton.label(
+            'Undo',
+            key: const ValueKey<String>('planner-undo-completion'),
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            semanticLabel: 'Show ${completedNames.last} in Bonus Recipes again',
+            onPressed: () {
+              controller.restoreBonusStep(completedNames.last);
+              QueueFlight.undo(context, completedNames.last);
+            },
+          ),
+        if (allowCompletion && !bonusPlan && controller.canUndoCompletion())
           PlannerUndoReview(
             controller: controller,
             onConflict: () => _showCompletionUndoConflict(context),
@@ -1637,7 +1688,7 @@ class _QueuePanelState extends State<_QueuePanel> {
               onPressed: toggle,
             ),
           ),
-        if (allowCompletion)
+        if (allowCompletion && (!bonusPlan || completedNames.isNotEmpty))
           AppButton.label(
             'Restart queue',
             key: PlannerActionKeys.p07,
@@ -1647,8 +1698,13 @@ class _QueuePanelState extends State<_QueuePanel> {
             semanticLabel: 'Restart queue and clear all completed-step marks',
             tooltip: 'Show the full queue again without changing owned items',
             onPressed: () {
+              QueueFlight.cancel(context);
               setState(() => _completedExpanded = false);
-              controller.resetCompleted();
+              if (bonusPlan) {
+                controller.bonusCompleted.value = const {};
+              } else {
+                controller.resetCompleted();
+              }
             },
           ),
       ],
@@ -1660,16 +1716,14 @@ class _QueuePanelState extends State<_QueuePanel> {
       },
       child: _QueuePresentationList(
         controller: controller,
+        bonusPlan: bonusPlan,
         steps: steps,
         completedNames: _completedExpanded ? completedNames : const [],
         fullSteps: _completedProjection.fullSteps,
         scrollController: scrollController,
         identity: (controller, plan.target, plan.want, bonusPlan),
         itemBuilder: (context, step, index, onComplete) {
-          final completed = _containsFolded(
-            controller.state.value.completedSteps,
-            step.name,
-          );
+          final completed = _containsFolded(_marks, step.name);
           return Padding(
             key: ValueKey<String>(
               '${onComplete == null ? 'completed-queue-content' : 'queue'}:${step.name}',
@@ -1723,7 +1777,9 @@ class _QueuePanelState extends State<_QueuePanel> {
               key: const ValueKey('planner-queue-header'),
               animatedRule: SakuraLayer.queue,
               title: title,
-              meta: bonusPlan ? '${plan.steps.length} $countNoun' : null,
+              meta: bonusPlan && completedNames.isEmpty
+                  ? '${plan.steps.length} $countNoun'
+                  : null,
               trailing: trailing,
               prioritizeTitle: true,
             ),
@@ -1780,14 +1836,19 @@ class _CompletedCraftDisclosure extends StatelessWidget {
                         Positioned(
                           left: i * 15,
                           top: 0,
-                          child: ModeItemIcon(
-                            key: ValueKey<String>(
-                              'planner-completed-preview:${previews[i]}',
+                          child: QueueFlight.anchor(
+                            context,
+                            previews[i],
+                            ModeItemIcon(
+                              key: ValueKey<String>(
+                                'planner-completed-preview:${previews[i]}',
+                              ),
+                              controller: controller,
+                              name: previews[i],
+                              size: 22,
+                              searchAcrossModes: true,
                             ),
-                            controller: controller,
-                            name: previews[i],
-                            size: 22,
-                            searchAcrossModes: true,
+                            preview: true,
                           ),
                         ),
                     ],
@@ -1822,6 +1883,7 @@ typedef _QueuePresentationBuilder =
 class _QueuePresentationList extends StatefulWidget {
   const _QueuePresentationList({
     required this.controller,
+    required this.bonusPlan,
     required this.steps,
     required this.completedNames,
     required this.fullSteps,
@@ -1831,6 +1893,7 @@ class _QueuePresentationList extends StatefulWidget {
   });
 
   final ModeFeatureController controller;
+  final bool bonusPlan;
   final List<PlanStep> steps;
   final List<String> completedNames;
   final List<PlanStep> fullSteps;
@@ -1842,16 +1905,15 @@ class _QueuePresentationList extends StatefulWidget {
   State<_QueuePresentationList> createState() => _QueuePresentationListState();
 }
 
-class _QueuePresentationListState extends State<_QueuePresentationList> {
+class _QueuePresentationListState extends State<_QueuePresentationList>
+    with TickerVisibility {
   final Map<String, ({PlanStep step, int index})> _completed = {};
   bool _motion = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _motion =
-        !MediaQuery.disableAnimationsOf(context) &&
-        TickerMode.valuesOf(context).enabled;
+    _motion = motionAllowed(context);
     if (!_motion) _completed.clear();
   }
 
@@ -1862,17 +1924,28 @@ class _QueuePresentationListState extends State<_QueuePresentationList> {
       _completed.clear();
       return;
     }
-    _completed.removeWhere(
-      (name, _) =>
-          !_containsFolded(widget.controller.state.value.completedSteps, name),
-    );
+    final marks = widget.bonusPlan
+        ? widget.controller.bonusCompleted.value
+        : widget.controller.state.value.completedSteps;
+    _completed.removeWhere((name, _) => !_containsFolded(marks, name));
+  }
+
+  @override
+  void onTickersDisabled() {
+    if (_completed.isNotEmpty) setState(_completed.clear);
   }
 
   void _complete(PlanStep step, int index) {
     if (_completed.containsKey(step.name.toLowerCase())) return;
     // No animation or timer is allowed to defer or repeat this transaction.
-    if (!widget.controller.completeStep(step) || !mounted || !_motion) return;
+    final recorded = widget.bonusPlan
+        ? widget.controller.markBonusMade(step)
+        : widget.controller.completeStep(step);
+    if (!recorded || !mounted || !_motion || !tickersEnabled) {
+      return;
+    }
     AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
+    QueueFlight.done(context, step.name);
     setState(() {
       _completed[step.name.toLowerCase()] = (step: step, index: index);
     });
@@ -1928,6 +2001,7 @@ class _QueuePresentationListState extends State<_QueuePresentationList> {
             key: ValueKey('planner-completed-step:$name'),
             controller: widget.controller,
             name: name,
+            bonusPlan: widget.bonusPlan,
             coveredStep: widget.fullSteps
                 .where((step) => _sameFolded(step.name, name))
                 .firstOrNull,
@@ -2056,6 +2130,16 @@ class _QueueStepCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final denseLayout = spec.usesDenseSplitLayout;
+    Widget queueIcon(double size) {
+      final icon = PlannerItemIcon(
+        key: ValueKey('planner-queue-icon:${step.name}'),
+        controller: controller,
+        name: step.name,
+        size: size,
+      );
+      return onComplete == null ? icon : QueueFlight.anchor(context, step.name, icon);
+    }
+
     final recipe = _resolveRecipe(controller, step.name);
     final incomingChoices =
         <({PlanStepIngredient source, Ingredient ingredient})>[
@@ -2090,7 +2174,8 @@ class _QueueStepCard extends StatelessWidget {
         : 'queue-title:${step.name}';
     final titleChooserOpen =
         titleAnchor != null && openChoiceAnchor == titleAnchor;
-    final hasVariants = recipe?.hasRecipeVariants ?? false;
+    final hasVariants =
+        step.marketBatches.isEmpty && (recipe?.hasRecipeVariants ?? false);
     final routeSelection = hasVariants
         ? controller.recipeRouteSelection(step.name, requestedOutput: step.net)
         : null;
@@ -2104,14 +2189,30 @@ class _QueueStepCard extends StatelessWidget {
         : denseLayout
         ? 10.0
         : 14.0;
+    final showQueueMarket = studioTrial && ownedLayout && !bonusPlan;
+    final method = showQueueMarket
+        ? _QueueMarketMethod(
+            controller: controller,
+            name: step.name,
+            recipe: recipe,
+          )
+        : _MethodPill(recipe: recipe, inline: ownedLayout && hasVariants);
+    // Keep both rows of choices clear of a wide inventory edit.
+    final separateSwitches =
+        ownedLayout &&
+        hasVariants &&
+        recipe!.hasRecipeRouteChoices &&
+        recipe.hasRecipeBatchChoices &&
+        (MediaQuery.sizeOf(context).width < 1200 ||
+            MediaQuery.textScalerOf(context).scale(14) > 18);
     final variants = hasVariants
         ? RecipeVariantSelector(
             recipe: recipe!,
             selectedVariantId: controller.selectedRecipeVariantId(step.name),
             compact: denseLayout,
-            leading: ownedLayout
+            leading: ownedLayout && !separateSwitches
                 ? [
-                    _MethodPill(recipe: recipe, inline: true),
+                    method,
                     for (final choice in qualityTitleChoices)
                       _QualitySwatches(
                         controller: controller,
@@ -2163,6 +2264,7 @@ class _QueueStepCard extends StatelessWidget {
             swapKey: PlannerActionKeys.row('P12', titleAnchor!),
             nameKey: PlannerActionKeys.row('P10', step.name),
             name: step.name,
+            maxLines: showQueueMarket ? null : 2,
             fontSize: denseLayout ? 18 : 19,
             isShowing: titleChooserOpen,
             semanticLabel: primaryTitleChoice == null
@@ -2180,6 +2282,7 @@ class _QueueStepCard extends StatelessWidget {
           _CopyNameButton(
             key: PlannerActionKeys.row('P10', step.name),
             name: step.name,
+            maxLines: showQueueMarket ? null : 2,
             fontSize: denseLayout ? 18 : 19,
             semanticPrefix: 'Copy queue item',
             onCopy: externalActions.copyName,
@@ -2191,17 +2294,17 @@ class _QueueStepCard extends StatelessWidget {
               ? 8
               : 10,
         ),
-        if (ownedLayout && variants != null)
+        if (ownedLayout && variants != null && !separateSwitches)
           variants
         else if (qualityTitleChoices.isEmpty)
-          _MethodPill(recipe: recipe)
+          method
         else
           Wrap(
             spacing: 8,
             runSpacing: 6,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              _MethodPill(recipe: recipe),
+              method,
               for (final choice in qualityTitleChoices)
                 _QualitySwatches(
                   controller: controller,
@@ -2257,7 +2360,11 @@ class _QueueStepCard extends StatelessWidget {
       radius: 8,
       child: AppSurface(
         role: AppSurfaceRole.card,
-        padding: ownedLayout ? EdgeInsets.zero : null,
+        padding: studioTrial && bonusPlan
+            ? EdgeInsets.fromLTRB(cardInset, 4, cardInset, cardInset)
+            : ownedLayout
+            ? EdgeInsets.zero
+            : null,
         ornamentIndex: index,
         tone: completed
             ? AppSurfaceTone.success
@@ -2312,29 +2419,15 @@ class _QueueStepCard extends StatelessWidget {
                                     controller: controller,
                                     itemName: step.name,
                                     iconSize: denseLayout ? 48 : 54,
-                                    iconBuilder: (size) => PlannerItemIcon(
-                                      key: ValueKey(
-                                        'planner-queue-icon:${step.name}',
-                                      ),
-                                      controller: controller,
-                                      name: step.name,
-                                      size: size,
-                                    ),
+                                    iconBuilder: queueIcon,
                                   ),
                                 )
                               else
                                 SizedBox(
-                                  key: ValueKey(
-                                    'planner-queue-icon:${step.name}',
-                                  ),
                                   width: denseLayout ? 52 : 58,
                                   child: Align(
                                     alignment: Alignment.center,
-                                    child: PlannerItemIcon(
-                                      controller: controller,
-                                      name: step.name,
-                                      size: denseLayout ? 48 : 54,
-                                    ),
+                                    child: queueIcon(denseLayout ? 48 : 54),
                                   ),
                                 ),
                               SizedBox(width: denseLayout ? 9 : 12),
@@ -2363,6 +2456,10 @@ class _QueueStepCard extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (separateSwitches) ...[
+                    const SizedBox(height: 8),
+                    variants!,
+                  ],
                   if (ownedLayout) ...[
                     const SizedBox(height: 12),
                     const WorkshopSectionRule(),
@@ -2402,7 +2499,10 @@ class _QueueStepCard extends StatelessWidget {
                       final showAfkLabel =
                           constraints.maxWidth >= 330 &&
                           MediaQuery.textScalerOf(context).scale(1) <= 1.3;
-                      final weight = recipe == null
+                      // Each split has a different load. Never divide the
+                      // combined quantities by the total craft count.
+                      final weight =
+                          recipe == null || step.marketBatches.isNotEmpty
                           ? null
                           : _AfkLoadPopover(
                               controller: controller,
@@ -2507,32 +2607,38 @@ class _QueueStepCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: <Widget>[
                   if (!compact) SizedBox(height: denseLayout ? 13 : 16),
-                  for (
-                    var ingredientIndex = 0;
-                    ingredientIndex < step.ingredients.length;
-                    ingredientIndex += 1
-                  )
-                    _QueueIngredientBand(
-                      key: ValueKey(
-                        'planner-ingredient-band:${step.name}:$ingredientIndex',
-                      ),
-                      last: ingredientIndex == step.ingredients.length - 1,
-                      alternate: ingredientIndex.isOdd,
-                      child: _PlannerChoiceFeedback(
-                        name: step.ingredients[ingredientIndex].baseName,
-                        child: _IngredientRow(
-                          controller: controller,
-                          ingredient: step.ingredients[ingredientIndex],
-                          editableTarget: compact && !bonusPlan && !completed
-                              ? sessionTargetName
-                              : null,
-                          externalActions: externalActions,
-                          openChoiceAnchor: openChoiceAnchor,
-                          onSubstituteSelected: onSubstituteSelected,
-                          onChoiceAnchorChanged: onChoiceAnchorChanged,
+                  if (step.marketBatches.isNotEmpty)
+                    ..._marketIngredients(context)
+                  else
+                    for (
+                      var ingredientIndex = 0;
+                      ingredientIndex < step.ingredients.length;
+                      ingredientIndex += 1
+                    )
+                      _QueueIngredientBand(
+                        key: ValueKey(
+                          'planner-ingredient-band:${step.name}:$ingredientIndex',
+                        ),
+                        last: ingredientIndex == step.ingredients.length - 1,
+                        alternate: ingredientIndex.isOdd,
+                        child: _PlannerChoiceFeedback(
+                          name: step.ingredients[ingredientIndex].baseName,
+                          child: _IngredientRow(
+                            controller: controller,
+                            ingredient: step.ingredients[ingredientIndex],
+                            bonusPlan: bonusPlan,
+                            editableTarget:
+                                !completed &&
+                                    (bonusPlan ? studioTrial : compact)
+                                ? sessionTargetName
+                                : null,
+                            externalActions: externalActions,
+                            openChoiceAnchor: openChoiceAnchor,
+                            onSubstituteSelected: onSubstituteSelected,
+                            onChoiceAnchorChanged: onChoiceAnchorChanged,
+                          ),
                         ),
                       ),
-                    ),
                 ],
               ),
             ),
@@ -2540,6 +2646,60 @@ class _QueueStepCard extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// Keep shared inputs in one row each. A change of ingredient starts a
+// labelled group so no per-craft quantity is averaged over different runs.
+extension on _QueueStepCard {
+  Iterable<Widget> _marketIngredients(BuildContext context) sync* {
+    final batches = step.marketBatches;
+    final first = batches.first.units;
+    final common = {
+      for (final name in first.keys)
+        if (batches.every((b) => b.units[name] == first[name])) name,
+    };
+    final inputs = {for (final item in step.ingredients) item.name: item};
+    var stripe = 0;
+    Widget row(String name, int crafts, int units) {
+      final item = inputs[name]!;
+      return _QueueIngredientBand(
+        last: false,
+        alternate: (stripe++).isOdd,
+        child: _IngredientRow(
+          controller: controller,
+          ingredient: item,
+          bonusPlan: false,
+          marketUnits: units,
+          marketCrafts: crafts,
+          externalActions: externalActions,
+          openChoiceAnchor: null,
+          onSubstituteSelected: onSubstituteSelected,
+          onChoiceAnchorChanged: onChoiceAnchorChanged,
+        ),
+      );
+    }
+
+    for (final name in common) {
+      yield row(name, step.count.toInt(), first[name]!);
+    }
+    for (final (index, batch) in batches.indexed) {
+      yield Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+        child: Text(
+          'Batch ${index + 1} · ${formatQuantity(batch.crafts.toDouble())} ${batch.crafts == 1 ? 'craft' : 'crafts'}',
+          style: context.visualTheme.typography.meta.copyWith(
+            fontWeight: FontWeight.w700,
+            color: context.visualTheme.palette.primaryBright,
+          ),
+        ),
+      );
+      for (final item in batch.units.entries) {
+        if (!common.contains(item.key)) {
+          yield row(item.key, batch.crafts, item.value);
+        }
+      }
+    }
   }
 }
 
@@ -2738,34 +2898,40 @@ class _AfkLoadPopover extends StatelessWidget {
                   role: AppButtonRole.secondary,
                   selected: isShowing,
                   minimumSize: Size(0, height),
-                  padding: showLabel
-                      ? EdgeInsets.symmetric(
-                          horizontal: denseLayout ? 10 : 12,
-                          vertical: 5,
-                        )
-                      : EdgeInsets.zero,
+                  // The button can shrink to a square in a single frame on
+                  // resize. Keep label padding with the label, so no animated
+                  // inset squeezes the icon during that transition.
+                  padding: EdgeInsets.zero,
                   semanticLabel:
                       'AFK Weight for ${step.name}, '
                       '${isShowing ? 'open' : 'closed'}',
                   tooltip: 'Plan ingredients around your character weight',
                   onPressed: toggle,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      ProfileIcon(
-                        artwork: ProfileArtwork.weight,
-                        size: showLabel ? 19 : 22,
-                      ),
-                      if (showLabel) ...<Widget>[
-                        const SizedBox(width: 6),
-                        const Text(
-                          'AFK Weight',
-                          maxLines: 1,
-                          softWrap: false,
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                  child: Padding(
+                    padding: showLabel
+                        ? EdgeInsets.symmetric(
+                            horizontal: denseLayout ? 10 : 12,
+                            vertical: 5,
+                          )
+                        : EdgeInsets.zero,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: <Widget>[
+                        ProfileIcon(
+                          artwork: ProfileArtwork.weight,
+                          size: showLabel ? 19 : 22,
                         ),
+                        if (showLabel) ...<Widget>[
+                          const SizedBox(width: 6),
+                          const Text(
+                            'AFK Weight',
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ),
@@ -4172,6 +4338,9 @@ class _PlannerMapQuickLookupRegionState
 
 class _IngredientRow extends StatelessWidget {
   const _IngredientRow({
+    this.marketUnits,
+    this.marketCrafts,
+    required this.bonusPlan,
     required this.controller,
     required this.ingredient,
     required this.externalActions,
@@ -4184,6 +4353,9 @@ class _IngredientRow extends StatelessWidget {
   final ModeFeatureController controller;
   final PlanStepIngredient ingredient;
   final String? editableTarget;
+  final int? marketUnits;
+  final int? marketCrafts;
+  final bool bonusPlan;
   final PlannerExternalActions externalActions;
   final String? openChoiceAnchor;
   final void Function(PlanStepIngredient source, String selection)
@@ -4210,15 +4382,17 @@ class _IngredientRow extends StatelessWidget {
               ingredientName: ingredient.original,
             ) ==
             null;
-    final perCraftQuantity = domainIngredient == null
-        ? null
-        : controller
-              .previewIngredientSelection(
-                parentName: ingredient.parentName,
-                ingredient: domainIngredient,
-                selectedIngredient: ingredient,
-              )
-              .need;
+    final perCraftQuantity =
+        marketUnits?.toDouble() ??
+        (domainIngredient == null
+            ? null
+            : controller
+                  .previewIngredientSelection(
+                    parentName: ingredient.parentName,
+                    ingredient: domainIngredient,
+                    selectedIngredient: ingredient,
+                  )
+                  .need);
     final stableId = '${ingredient.parentName}:${ingredient.key}';
     // Keep the right-aligned amount comfortably inside the card. Sakura's
     // fixed corner blossom occupies the final 54 px of the lowest row, so its
@@ -4247,12 +4421,16 @@ class _IngredientRow extends StatelessWidget {
                 : spec.typography.meta.copyWith(fontSize: 13),
           );
     final batchQuantity = Text(
-      formatQuantity(ingredient.need),
+      formatQuantity(
+        marketUnits == null
+            ? ingredient.need
+            : (marketUnits! * marketCrafts!).toDouble(),
+      ),
       key: ValueKey<String>(
         'planner-ingredient-batch-quantity:'
         '${ingredient.parentName}:${ingredient.original}',
       ),
-      style: plannerLayout
+      style: plannerLayout || editableTarget != null
           ? quantityStyle
           : spec.typography.meta.copyWith(
               color: spec.palette.text,
@@ -4273,7 +4451,7 @@ class _IngredientRow extends StatelessWidget {
             child: PlannerIngredientRowLayout(
               iconWidth: denseLayout ? 40 : 46,
               totalRightInset: quantityRightInset,
-              showQuantityBadge: !plannerLayout,
+              showQuantityBadge: !plannerLayout && editableTarget == null,
               total: batchQuantity,
               editTotal: editableTarget == null
                   ? null
@@ -4281,6 +4459,7 @@ class _IngredientRow extends StatelessWidget {
                       target: editableTarget!,
                       ingredient: ingredient,
                       units: units,
+                      bonus: bonusPlan,
                     ),
               ingredientName: ingredient.name,
               icon: ItemAcquisitionPopover(
@@ -4296,6 +4475,7 @@ class _IngredientRow extends StatelessWidget {
                 name: hasSubstitutes
                     ? PlannerOwnedChoices(
                         controller: controller,
+                        bonus: studioTrial && bonusPlan,
                         parentName: ingredient.parentName,
                         ingredient: domainIngredient,
                         overlayScope: 'queue:$stableId',
@@ -4365,11 +4545,12 @@ class _IngredientRow extends StatelessWidget {
                         child: PlannerQuantityBadge(child: perCraftValue!),
                       ),
                 quality:
-                    _qualityGrades(
-                      controller,
-                      ingredient.parentName,
-                      ingredient.baseName,
-                    ).isEmpty
+                    marketUnits != null ||
+                        _qualityGrades(
+                          controller,
+                          ingredient.parentName,
+                          ingredient.baseName,
+                        ).isEmpty
                     ? null
                     : _QualitySwatches(
                         controller: controller,
@@ -4422,11 +4603,14 @@ class ItemAcquisitionPopover extends StatelessWidget {
       gap: 12,
       placement: AnchoredPopoverPlacement.beside,
       consumeOutsideTap: true,
-      popoverBuilder: (context, close) => _IngredientAcquisitionCard(
-        controller: controller,
-        stableId: stableId,
-        name: name,
-        onClose: close,
+      popoverBuilder: (context, close) => Focus(
+        autofocus: true,
+        child: _IngredientAcquisitionCard(
+          controller: controller,
+          stableId: stableId,
+          name: name,
+          onClose: close,
+        ),
       ),
       anchorBuilder: (context, toggle, isShowing) => _IngredientInfoAnchor(
         key: PlannerActionKeys.row('P22', stableId),
@@ -4598,6 +4782,7 @@ class _NeedPanel extends StatelessWidget {
   const _NeedPanel({
     required this.controller,
     required this.plan,
+    required this.bonusPlan,
     required this.materials,
     required this.externalActions,
     required this.title,
@@ -4618,6 +4803,7 @@ class _NeedPanel extends StatelessWidget {
 
   final ModeFeatureController controller;
   final PlanResult plan;
+  final bool bonusPlan;
   final List<MissingMaterial> materials;
   final PlannerExternalActions externalActions;
   final String title;
@@ -4709,6 +4895,7 @@ class _NeedPanel extends StatelessWidget {
             child: _NeedRow(
               controller: controller,
               plan: plan,
+              bonusPlan: bonusPlan,
               row: row,
               externalActions: externalActions,
               draftController: ownedDraftController(row.name),
@@ -4793,6 +4980,7 @@ class _NeedRow extends StatelessWidget {
   const _NeedRow({
     required this.controller,
     required this.plan,
+    required this.bonusPlan,
     required this.row,
     required this.externalActions,
     required this.draftController,
@@ -4805,6 +4993,7 @@ class _NeedRow extends StatelessWidget {
 
   final ModeFeatureController controller;
   final PlanResult plan;
+  final bool bonusPlan;
   final MissingMaterial row;
   final PlannerExternalActions externalActions;
   final TextEditingController draftController;
@@ -4902,6 +5091,15 @@ class _NeedRow extends StatelessWidget {
                   need: row.need,
                   have: row.have,
                   missing: row.missing,
+                  onFill: () {
+                    final input = draftController.text.trim();
+                    if (input.isNotEmpty && parsePlannerNumber(input) != 0) return;
+                    final value = formatGroupedEditableQuantity(row.missing);
+                    draftController.value = TextEditingValue(
+                      text: value,
+                      selection: TextSelection.collapsed(offset: value.length),
+                    );
+                  },
                   leading: ItemAcquisitionPopover(
                     controller: controller,
                     name: row.name,
@@ -4921,6 +5119,7 @@ class _NeedRow extends StatelessWidget {
                                 ? choice != null && processingChoice == null
                                       ? PlannerOwnedChoices(
                                           controller: controller,
+                                          bonus: studioTrial && bonusPlan,
                                           parentName: choice.parentName,
                                           ingredient: domainIngredient,
                                           options: _visibleSubstituteOptions(
@@ -5108,12 +5307,14 @@ class _CompletedCraftRow extends StatelessWidget {
   const _CompletedCraftRow({
     required this.controller,
     required this.name,
+    required this.bonusPlan,
     required this.coveredStep,
     super.key,
   });
   final ModeFeatureController controller;
   final String name;
   final PlanStep? coveredStep;
+  final bool bonusPlan;
 
   @override
   Widget build(BuildContext context) {
@@ -5151,7 +5352,16 @@ class _CompletedCraftRow extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        if (controller.hasRecipeCompletion(name)) ...[
+        if (bonusPlan) ...[
+          arrow(
+            () {
+              controller.restoreBonusStep(name);
+              QueueFlight.undo(context, name);
+            },
+            'Show $name in Bonus Recipes again',
+          ),
+          const SizedBox(width: 8),
+        ] else if (controller.hasRecipeCompletion(name)) ...[
           PlannerUndoReview(
             controller: controller,
             recipeName: name,
@@ -5538,7 +5748,7 @@ class _SourceInfoCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: ItemDetailStyle.sectionGap),
-            Text('How to obtain', style: ItemDetailStyle.section(spec)),
+            Text('How to Obtain', style: ItemDetailStyle.section(spec)),
             const SizedBox(height: 8),
             Text(
               _sourceInfoText(request),
@@ -5582,6 +5792,7 @@ class _CopyAndSwapName extends StatelessWidget {
     required this.fontSize,
     required this.isShowing,
     required this.onToggle,
+    this.maxLines = 2,
     this.color,
     this.semanticLabel,
     this.npc = false,
@@ -5591,6 +5802,7 @@ class _CopyAndSwapName extends StatelessWidget {
   final Key nameKey;
   final Key swapKey;
   final CopyPlannerName onCopy;
+  final int? maxLines;
   final double fontSize;
   final bool isShowing;
   final VoidCallback onToggle;
@@ -5607,6 +5819,7 @@ class _CopyAndSwapName extends StatelessWidget {
         child: _CopyNameButton(
           key: nameKey,
           name: name,
+          maxLines: maxLines,
           semanticPrefix: 'Copy ingredient',
           onCopy: onCopy,
           fontSize: fontSize,
@@ -6485,6 +6698,57 @@ class _MethodTag extends StatelessWidget {
   }
 }
 
+/// Every queue output can be traded independently of the shopping list.
+/// Only read both sides of its market when prices are visible.
+class _QueueMarketMethod extends StatelessWidget {
+  const _QueueMarketMethod({
+    required this.controller,
+    required this.name,
+    required this.recipe,
+  });
+
+  final ModeFeatureController controller;
+  final String name;
+  final Recipe? recipe;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: controller.priceRowsVisible,
+    child: _MethodPill(recipe: recipe, inline: true),
+    builder: (context, visible, method) {
+      if (!visible ||
+          !TickerMode.valuesOf(context).enabled ||
+          choiceMarketIdentity(controller, name, acrossModes: true).marketId ==
+              null) {
+        return method!;
+      }
+      return PlannerChoiceMarket(
+        controller: controller,
+        names: [name],
+        resolveAcrossModes: true,
+        builder: (context, marketFor, now) {
+          final item = marketFor(name);
+          if (item?.unlisted == true) return method!;
+          final counts = OpportunityCardStock(item, now, sharedMarketFreshness);
+          return Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              method!,
+              SourceAvailabilityBadges(
+                key: ValueKey('planner-target-market:$name'),
+                stock: counts.stock,
+                preorders: counts.preorders,
+              ),
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
 class _MethodPill extends StatelessWidget {
   const _MethodPill({required this.recipe, this.inline = false});
 
@@ -6500,15 +6764,31 @@ class _MethodPill extends StatelessWidget {
         : type != null && type.isNotEmpty
         ? _displayMethod(type)
         : 'Recipe';
-    return Align(
+    final meal = GukbapLab.find(recipe?.name ?? '');
+    final pill = Align(
       alignment: Alignment.centerLeft,
-      widthFactor: inline ? 1 : null,
+      widthFactor: inline || meal != null ? 1 : null,
       child: _MethodTag(
         label: label,
         tone: recipe?.type == 'processing'
             ? AppSurfaceTone.info
             : AppSurfaceTone.warning,
       ),
+    );
+    if (meal == null) return pill;
+    final spec = context.visualTheme;
+    final meta = spec.typography.meta.copyWith(
+      color: spec.palette.textMuted,
+      fontSize: 13,
+    );
+    return Wrap(
+      spacing: 8,
+      runSpacing: 4,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        pill,
+        GukbapUsage(meal: meal, style: meta),
+      ],
     );
   }
 }
@@ -6527,6 +6807,7 @@ class _CopyNameButton extends StatelessWidget {
     required this.name,
     required this.semanticPrefix,
     required this.onCopy,
+    this.maxLines = 2,
     this.fontSize,
     this.color,
     super.key,
@@ -6535,6 +6816,7 @@ class _CopyNameButton extends StatelessWidget {
   final String name;
   final String semanticPrefix;
   final CopyPlannerName onCopy;
+  final int? maxLines;
   final double? fontSize;
   final Color? color;
 
@@ -6552,8 +6834,10 @@ class _CopyNameButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           child: Text(
             itemDisplayName(name),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
+            maxLines: maxLines,
+            overflow: maxLines == null
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
             style: spec.typography.body.copyWith(
               color: ledger ? const Color(0xFF6B2E29) : color,
               fontSize: fontSize,

@@ -9,10 +9,12 @@ void main() {
     final bytes = File('assets/data/lodging_houses.json').readAsBytesSync();
     final dataset = LodgingDataset.fromJsonString(String.fromCharCodes(bytes));
 
-    expect(bytes, hasLength(789050));
+    // The approved map update renamed Falres Dirt Farm to Falres Dairy Farm.
+    expect(dataset.housesById['house:2372']!.name, 'Falres Dairy Farm 1');
+    expect(bytes, hasLength(789141));
     expect(
       sha256.convert(bytes).toString(),
-      '096d1205bbb12fd0ed0ad0f9ae1a613c680ae0e037cdaa4af91c7f4ad4efa6f6',
+      '1dd98ceebcaad517e7674ec67c15a4ae5c5a3b49f0a2f24cb93969ea39b54643',
     );
     expect(
       dataset.manifest.sourceCommit,
@@ -36,6 +38,48 @@ void main() {
     expect(dataset.townsByRegionId[694]!.isWorkerTown, isFalse);
     expect(dataset.townsByRegionId[694]!.townNodeId, '1381');
     expect(dataset.townsByRegionId[694]!.houses, hasLength(2));
+  });
+
+  test('Alejandro Farm 1-2 needs the first floor only', () {
+    final dataset = LodgingDataset.fromJsonString(
+      File('assets/data/lodging_houses.json').readAsStringSync(),
+    );
+    final heidel = dataset.townsByNodeId['301']!;
+    // Restrict the comparison to this farm so another tool workshop
+    // elsewhere in Heidel cannot satisfy the request.
+    final farm = LodgingTown(
+      regionId: heidel.regionId,
+      townNodeId: heidel.townNodeId,
+      name: heidel.name,
+      baseWorkerSlots: heidel.baseWorkerSlots,
+      position: heidel.position,
+      houses: heidel.houses.where((h) => h.parentNodeId == '321'),
+    );
+    expect(farm.houses, hasLength(3));
+    expect(farm.lodgingHouses, isEmpty);
+    for (final id in ['house:2204', 'house:2205']) {
+      expect(farm.housesById[id]!.prerequisiteHouseId, 'house:2203');
+    }
+    HouseUseInvestmentPlan plan(Set<String> owned) =>
+        HouseUseInvestmentPlanner.solve(
+          town: farm,
+          usageTypeId: 16,
+          minimumLevel: 2,
+          requestedAdditionalFacilityCount: 1,
+          currentOwnedHouseIds: owned,
+        );
+    final fresh = plan({});
+    expect(fresh.isFeasible, isTrue);
+    expect(fresh.fullHouseClosureIds, ['house:2203', 'house:2205']);
+    expect(fresh.incrementalContributionPoints, 3);
+    for (final owned in [
+      {'house:2203'},
+      {'house:2203', 'house:2204'},
+    ]) {
+      final result = plan(owned);
+      expect(result.incrementalContributionPoints, 2);
+      expect(result.newlyRequiredHouseIds, ['house:2205']);
+    }
   });
 
   test(

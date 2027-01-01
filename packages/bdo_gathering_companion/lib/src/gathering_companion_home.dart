@@ -45,6 +45,7 @@ class CompanionHome extends StatefulWidget {
     this.onRetrySessionImport,
     this.recipeChecklistBuilder,
     this.recipeChecklistController,
+    this.onReturnToResourceMap,
   });
   final Catalog catalog;
   final SessionStore store;
@@ -59,6 +60,7 @@ class CompanionHome extends StatefulWidget {
   final VoidCallback? onRetrySessionImport;
   final GatheringRecipeChecklistBuilder? recipeChecklistBuilder;
   final GatheringRecipeChecklistController? recipeChecklistController;
+  final VoidCallback? onReturnToResourceMap;
   @override
   State<CompanionHome> createState() => _CompanionHomeState();
 }
@@ -68,6 +70,10 @@ class _CompanionHomeState extends State<CompanionHome> {
   bool _showSpotFinder = true;
   bool _recipeChecklistOpen = false;
   bool _returnToRecipeChecklist = false;
+  String? _guideMaterial;
+  (String?, String?)? _previousBuffContext;
+  bool _returnToResourceMap = false;
+  GatheringGuideReturn? _guideReturn;
   GatheringRecipeLocations? _recipeLocations;
   void _restoreRecipeChecklist() => setState(() {
     _recipeChecklistOpen = true;
@@ -75,9 +81,80 @@ class _CompanionHomeState extends State<CompanionHome> {
     _returnToRecipeChecklist = false;
   });
   void _checkRecipeRequest() {
-    if (!mounted || widget.recipeChecklistController?.pending != true) return;
-    widget.recipeChecklistController!.pending = false;
-    setState(() => _recipeChecklistOpen = true);
+    final controller = widget.recipeChecklistController;
+    if (!mounted || controller == null) return;
+    if (controller.takeMaterial() case final request?) {
+      _openMaterial(
+        request.name,
+        fromResourceMap: request.fromResourceMap,
+        returnTo: request.returnTo,
+      );
+    } else if (controller.pending) {
+      controller.pending = false;
+      setState(() {
+        _clearMaterial();
+        _recipeLocations = null;
+        _recipeChecklistOpen = true;
+      });
+    }
+  }
+
+  void _openMaterial(
+    String name, {
+    bool fromResourceMap = false,
+    bool fromChecklist = false,
+    GatheringGuideReturn? returnTo,
+  }) {
+    final guide = catalog.guidesForLoot(name).firstOrNull;
+    if (guide == null) return;
+    setState(() {
+      _guideVisited = true;
+      _page = 2;
+      _showSpotFinder = true;
+      _previousBuffContext ??= (_buffSpotId, _buffMethodId);
+      _guideMaterial = guide.item.name;
+      _guideRevision++;
+      _recipeChecklistOpen = false;
+      _returnToRecipeChecklist = fromChecklist;
+      _guideReturn = returnTo;
+      _returnToResourceMap =
+          fromResourceMap && widget.onReturnToResourceMap != null;
+      _recipeLocations = null;
+      _buffSpotId = guide.spot.id;
+      _buffMethodId = guide.methodId;
+    });
+  }
+
+  void _clearMaterial() {
+    if (_guideMaterial == null) return;
+    _guideMaterial = null;
+    if (_previousBuffContext case final previous?) {
+      _buffSpotId = previous.$1;
+      _buffMethodId = previous.$2;
+      _previousBuffContext = null;
+    }
+    _returnToResourceMap = false;
+    _guideReturn = null;
+    _returnToRecipeChecklist = false;
+    _guideRevision++;
+  }
+
+  void _leaveMaterial() {
+    final back =
+        _guideReturn?.action ??
+        (_returnToResourceMap ? widget.onReturnToResourceMap : null);
+    setState(() {
+      _recipeChecklistOpen = _returnToRecipeChecklist;
+      _clearMaterial();
+    });
+    back?.call();
+  }
+
+  void _toggleChecklist() {
+    setState(() {
+      _clearMaterial();
+      _recipeChecklistOpen = !_recipeChecklistOpen;
+    });
   }
 
   int _page = 2;
@@ -632,9 +709,16 @@ class _CompanionHomeState extends State<CompanionHome> {
     required VoidCallback? onTap,
   }) {
     if (GatheringMapFrame.maybeOf(context) != null) {
+      const atelier = bool.fromEnvironment('BSL_ATELIER_TRIAL', defaultValue: true);
+      final accent = context.gatheringColors.accent;
       return ListTile(
         key: ValueKey(keyName),
         onTap: onTap,
+        shape: atelier
+            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))
+            : null,
+        hoverColor: atelier ? accent.withValues(alpha: .15) : null,
+        focusColor: atelier ? accent.withValues(alpha: .19) : null,
         contentPadding: const EdgeInsets.symmetric(horizontal: 4),
         minVerticalPadding: 6,
         horizontalTitleGap: 10,
@@ -645,7 +729,11 @@ class _CompanionHomeState extends State<CompanionHome> {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: context.glass.row,
-            border: Border.all(color: context.glass.line),
+            border: Border.all(
+              color: atelier
+                  ? accent.withValues(alpha: .4)
+                  : context.glass.line,
+            ),
           ),
           child: GameIcon(
             artwork,
@@ -764,7 +852,8 @@ class _CompanionHomeState extends State<CompanionHome> {
           ListTile(
             key: const ValueKey('gathering-toggle-spots'),
             onTap: () => setState(() {
-              _showSpotFinder = !_showSpotFinder;
+              _showSpotFinder = _guideMaterial != null || !_showSpotFinder;
+              _clearMaterial();
               _recipeChecklistOpen = false;
               _recipeLocations = null;
             }),
@@ -855,8 +944,7 @@ class _CompanionHomeState extends State<CompanionHome> {
           const SizedBox(height: 10),
           TextButton.icon(
             key: const ValueKey('gathering-recipe-checklist'),
-            onPressed: () =>
-                setState(() => _recipeChecklistOpen = !_recipeChecklistOpen),
+            onPressed: _toggleChecklist,
             icon: const Icon(Icons.checklist_rounded),
             label: const Text('Checklist'),
           ),
@@ -978,8 +1066,7 @@ class _CompanionHomeState extends State<CompanionHome> {
         if (widget.recipeChecklistBuilder != null)
           TextButton.icon(
             key: const ValueKey('gathering-recipe-checklist'),
-            onPressed: () =>
-                setState(() => _recipeChecklistOpen = !_recipeChecklistOpen),
+            onPressed: _toggleChecklist,
             icon: const Icon(Icons.checklist_rounded),
             label: const Text('Checklist'),
           ),
@@ -1574,6 +1661,7 @@ class _CompanionHomeState extends State<CompanionHome> {
   }
 
   void _openGuide([Spot? s]) => setState(() {
+    _clearMaterial();
     _guideSpot = s;
     _guideRevision++;
     _guideVisited = true;
@@ -1932,6 +2020,10 @@ class _CompanionHomeState extends State<CompanionHome> {
                 context,
                 (name) => catalog.spotForLoot(name) != null,
                 (name) {
+                  if (widget.onReturnToResourceMap != null) {
+                    _openMaterial(name, fromChecklist: true);
+                    return;
+                  }
                   final selected = catalog.spotForLoot(name);
                   if (selected == null) return;
                   setState(() {
@@ -1972,6 +2064,10 @@ class _CompanionHomeState extends State<CompanionHome> {
       bairogSettings: _estimateSetup,
       initialSpot: _guideSpot,
       navigationRequest: _guideRevision,
+      materialName: _guideMaterial,
+      onLeaveMaterial: _leaveMaterial,
+      returnToResourceMap: _returnToResourceMap,
+      returnLabel: _guideReturn?.label,
       onReturnToChecklist: _returnToRecipeChecklist
           ? _restoreRecipeChecklist
           : null,
@@ -2003,15 +2099,24 @@ class _CompanionHomeState extends State<CompanionHome> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
-          final rail =
-              constraints.maxWidth >= 1100 * textScale &&
-              constraints.maxHeight >= 540 * textScale;
+          // Both glass panes cap their widths. Reserve room for the visible
+          // terrain between the finder and the zoom rail at larger text sizes.
+          final sharedDesk =
+              widget.onReturnToResourceMap != null &&
+              GatheringMapFrame.maybeOf(context) != null;
+          final preferredDock = (242.0 * textScale)
+              .clamp(242.0, 312.0)
+              .toDouble();
+          final rail = sharedDesk
+              ? constraints.maxWidth >=
+                        preferredDock + FieldGuide.finderWidth(context) + 436 &&
+                    constraints.maxHeight >= 520 * textScale.clamp(1, 1.25)
+              : constraints.maxWidth >= 1100 * textScale &&
+                    constraints.maxHeight >= 540 * textScale;
           // The row and retained stage slot never move when a window crosses
           // the rail breakpoint. Resizing must not recreate the map or draft.
           final glassDock = rail && GatheringMapFrame.maybeOf(context) != null;
-          final dockWidth = glassDock
-              ? (242.0 * textScale).clamp(242.0, 312.0).toDouble()
-              : 0.0;
+          final dockWidth = glassDock ? preferredDock : 0.0;
           return Stack(
             fit: StackFit.expand,
             children: [

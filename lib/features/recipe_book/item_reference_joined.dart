@@ -281,10 +281,8 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
     searchAcrossModes: true,
   );
 
-  Widget _inset(Widget child, {EdgeInsetsGeometry? padding}) => Padding(
-    padding: padding ?? const EdgeInsets.fromLTRB(18, 16, 18, 16),
-    child: child,
-  );
+  Widget _inset(Widget child, {EdgeInsetsGeometry? padding}) =>
+      Padding(padding: padding ?? const EdgeInsets.all(16), child: child);
 
   @override
   Widget build(BuildContext context) {
@@ -376,20 +374,11 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _header(details, hasUsed && card.interactive),
-                          if (card.interactive && shownNames.isNotEmpty)
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 4,
-                                ),
-                                child: ModeMarketRegionSelector(
-                                  book.modeController.owner.modes[card.mode]!,
-                                ),
-                              ),
-                            ),
+                          _header(
+                            details,
+                            hasUsed && card.interactive,
+                            card.interactive && shownNames.isNotEmpty,
+                          ),
                           Flexible(
                             child: DecoratedBox(
                               decoration: BoxDecoration(gradient: bodyGradient),
@@ -539,83 +528,105 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
     );
   }
 
-  Widget _header(RecipeBookItemInfo details, bool hasUsed) => LayoutBuilder(
-    builder: (context, constraints) {
-      final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
-      if (constraints.maxWidth / scale >= 210) {
-        return _wideHeader(details, hasUsed);
-      }
-      // At narrow/enlarged sizes give the full name the entire panel width.
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: headerGradient,
-          border: Border(bottom: BorderSide(color: seam)),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
+  Widget _region() =>
+      ModeMarketRegionSelector(book.modeController.owner.modes[card.mode]!);
+
+  Widget _header(RecipeBookItemInfo details, bool hasUsed, bool showRegion) =>
+      LayoutBuilder(
+        builder: (context, constraints) {
+          final scale = MediaQuery.textScalerOf(context).scale(20) / 20;
+          if (constraints.maxWidth / scale >= 210) {
+            return _wideHeader(
+              details,
+              hasUsed,
+              showRegion,
+              inlineRegion: constraints.maxWidth / scale >= 340,
+            );
+          }
+          // At narrow/enlarged sizes give the full name the entire panel width.
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: headerGradient,
+              border: Border(bottom: BorderSide(color: seam)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  _headerArt(),
-                  const SizedBox(width: 12),
-                  Expanded(child: Text(details.kind, style: meta)),
-                  if (card.onClose != null) ...[
-                    const SizedBox(width: 6),
-                    AppButton(
-                      key: card.closeKey,
-                      role: AppButtonRole.optionPill,
-                      minimumSize: const Size.square(30),
-                      padding: EdgeInsets.zero,
-                      semanticLabel: 'Close ${card.name} information',
-                      onPressed: card.onClose,
-                      child: const AppVectorGlyph('close', size: 9),
-                    ),
-                  ],
-                ],
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                child: AnchoredPopoverDragRegion(
-                  key: card.headerDragKey,
-                  child: itemNameWithVendor(
-                    book.modeController,
-                    card.name,
-                    _ReferenceItemName(
-                      name: card.name,
-                      label: details.title,
-                      style: ItemDetailStyle.title(spec),
-                    ),
+                  Row(
+                    children: [
+                      _headerArt(),
+                      const SizedBox(width: 12),
+                      Expanded(child: Text(details.kind, style: meta)),
+                      if (card.onClose != null) ...[
+                        const SizedBox(width: 6),
+                        AppButton(
+                          key: card.closeKey,
+                          role: AppButtonRole.optionPill,
+                          minimumSize: const Size.square(30),
+                          padding: EdgeInsets.zero,
+                          semanticLabel: 'Close ${card.name} information',
+                          onPressed: card.onClose,
+                          child: const AppVectorGlyph('close', size: 12),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-              ),
-              if (hasUsed)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _tab(
-                        details.acquisitionFormulas.isNotEmpty
-                            ? 'Recipe'
-                            : 'Details',
-                        Icons.science_outlined,
-                        false,
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    child: AnchoredPopoverDragRegion(
+                      key: card.headerDragKey,
+                      child: itemNameWithVendor(
+                        book.modeController,
+                        card.name,
+                        _ReferenceItemName(
+                          name: card.name,
+                          label: details.title,
+                          style: ItemDetailStyle.title(spec),
+                        ),
                       ),
                     ),
-                    const SizedBox(width: 5),
-                    Expanded(
-                      child: _tab('Used for', Icons.layers_outlined, true),
+                  ),
+                  if (showRegion)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _region(),
+                      ),
                     ),
-                  ],
-                ),
-            ],
-          ),
-        ),
+                  if (hasUsed)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _tab(
+                            details.acquisitionFormulas.isNotEmpty
+                                ? 'Recipe'
+                                : 'Details',
+                            Icons.science_outlined,
+                            false,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Expanded(
+                          child: _tab('Used for', Icons.layers_outlined, true),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       );
-    },
-  );
 
-  Widget _wideHeader(RecipeBookItemInfo details, bool hasUsed) => _edgeDetail(
+  Widget _wideHeader(
+    RecipeBookItemInfo details,
+    bool hasUsed,
+    bool showRegion, {
+    required bool inlineRegion,
+  }) => _edgeDetail(
     'header',
     DecoratedBox(
       decoration: BoxDecoration(
@@ -659,12 +670,16 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                                     style: ItemDetailStyle.title(spec),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 4),
                                 Text(details.kind, style: meta),
                               ],
                             ),
                           ),
                         ),
+                        if (showRegion && inlineRegion) ...[
+                          const SizedBox(width: 8),
+                          _region(),
+                        ],
                         if (card.onClose != null) ...[
                           const SizedBox(width: 6),
                           AppButton(
@@ -674,12 +689,20 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                             padding: EdgeInsets.zero,
                             semanticLabel: 'Close ${card.name} information',
                             onPressed: card.onClose,
-                            child: const AppVectorGlyph('close', size: 9),
+                            child: const AppVectorGlyph('close', size: 12),
                           ),
                         ],
                       ],
                     ),
                   ),
+                  if (showRegion && !inlineRegion)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 10, bottom: 6),
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: _region(),
+                      ),
+                    ),
                   if (hasUsed)
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -745,10 +768,9 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                 Flexible(
                   child: Text(
                     label,
-                    style: meta.copyWith(
-                      color: colour,
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: ItemDetailStyle.emphasis(
+                      spec,
+                    ).copyWith(color: colour),
                   ),
                 ),
               ],
@@ -764,39 +786,50 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
     List<RecipeBookFormula> formulas,
     bool footer,
   ) => [
-    _ReferenceReadingSection(
-      recipe: false,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (details.summary.trim().isNotEmpty)
-            _inset(
-              Text(details.summary),
-              padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-            ),
-          if (details.effects.isNotEmpty)
-            _inset(
-              _InfoSection(
-                title: details.effectsTitle,
-                values: details.effects,
-                style: body,
-                leadingSpacing: 0,
-              ),
-            ),
-          if (details.acquisitionNotes.isNotEmpty)
-            _inset(
-              _AcquisitionSection(
-                controller: book,
-                mode: card.mode,
-                name: card.name,
-                info: details,
-                style: body,
-                leadingSpacing: 0,
-              ),
-            ),
-        ],
+    if (details.summary.trim().isNotEmpty ||
+        details.effects.isNotEmpty ||
+        details.acquisitionNotes.isNotEmpty ||
+        (card.interactive && GukbapLab.find(card.name) != null))
+      _ReferenceReadingSection(
+        recipe: false,
+        child: _inset(
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (details.summary.trim().isNotEmpty)
+                Text(details.summary, style: body),
+              if (details.effects.isNotEmpty)
+                _InfoSection(
+                  title: details.effectsTitle,
+                  values: details.effects,
+                  meal: GukbapLab.find(card.name),
+                  style: body,
+                  leadingSpacing: details.summary.trim().isEmpty
+                      ? 0
+                      : ItemDetailStyle.sectionGap,
+                ),
+              if (card.interactive && GukbapLab.find(card.name) != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: GukbapKnowledgeLink(name: card.name),
+                ),
+              if (details.acquisitionNotes.isNotEmpty)
+                _AcquisitionSection(
+                  controller: book,
+                  mode: card.mode,
+                  name: card.name,
+                  info: details,
+                  style: body,
+                  leadingSpacing:
+                      details.summary.trim().isEmpty && details.effects.isEmpty
+                      ? 0
+                      : ItemDetailStyle.sectionGap,
+                ),
+            ],
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        ),
       ),
-    ),
     for (final formula in formulas)
       _ReferenceReadingSection(
         recipe: true,
@@ -896,7 +929,7 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
               ),
             ],
           ),
-          padding: const EdgeInsets.fromLTRB(18, 10, 18, 8),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
         ),
         if (book.itemInfoFor(use.output, mode: card.mode)
             case final output?) ...[
@@ -906,17 +939,18 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                       'A temporary draught buff.'))
             _inset(
               Text(recipeBookUseDescription(output), style: meta),
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             ),
           if (output.effects.isNotEmpty)
             _inset(
               _InfoSection(
                 title: output.effectsTitle,
                 values: output.effects,
+                meal: GukbapLab.find(use.output),
                 style: body,
                 leadingSpacing: 0,
               ),
-              padding: const EdgeInsets.fromLTRB(18, 6, 18, 16),
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
             ),
           if (output.example?.trim().isNotEmpty ?? false)
             _inset(Text('Example: ${output.example}', style: meta)),
@@ -1007,7 +1041,7 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
+                  horizontal: 16,
                   vertical: 8,
                 ),
                 decoration: BoxDecoration(
@@ -1045,14 +1079,14 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
         'formula-heading:${formula.outputName}:${formula.batchMultiplier}',
       ),
       children: [
-        _art(formula.outputName, 24, formula.mode),
+        _ReferenceCopyAction(
+          name: formula.outputName,
+          child: _art(formula.outputName, 28, formula.mode),
+        ),
         const SizedBox(width: 8),
         Text(
           label.startsWith('Output ') ? label.substring(7) : label,
-          style: meta.copyWith(
-            color: spec.palette.text,
-            fontWeight: FontWeight.w600,
-          ),
+          style: ItemDetailStyle.output(spec),
         ),
         const SizedBox(width: 18),
         Expanded(
@@ -1060,13 +1094,7 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
             spacing: 10,
             runSpacing: 4,
             children: [
-              Text(
-                formula.method,
-                style: meta.copyWith(
-                  color: spec.palette.text,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text(formula.method, style: ItemDetailStyle.ingredient(spec)),
               if (formula.batchMultiplier != 1 &&
                   !(formula.outputMinimum == formula.batchMultiplier &&
                       formula.outputMaximum == formula.batchMultiplier &&
@@ -1103,7 +1131,7 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
             minimumSize: const Size(0, 34),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
             semanticLabel:
-                'Use ${formula.outputName}, ${formula.method}'
+                '${book.callingContext.targetLabel} · ${formula.outputName}, ${formula.method}'
                 '${formula.routeLabel?.trim().isNotEmpty == true ? ', ${formula.routeLabel}' : ''}'
                 '${formula.batchMultiplier != 1 ? ', ${formula.batchMultiplier}× batch' : ''}',
             onPressed: () {
@@ -1118,12 +1146,17 @@ class _JoinedItemReferenceState extends State<_JoinedItemReference> {
                 );
               }
             },
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.north_east, size: 14),
-                SizedBox(width: 7),
-                Flexible(child: Text('Use recipe')),
+                const Icon(Icons.playlist_add_check, size: 18),
+                const SizedBox(width: 7),
+                Flexible(
+                  child: Text(
+                    book.callingContext.targetLabel,
+                    style: ItemDetailStyle.emphasis(spec),
+                  ),
+                ),
               ],
             ),
           ),

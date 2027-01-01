@@ -4,7 +4,6 @@ import 'dart:ui' as ui;
 import 'package:bdo_map_core/bdo_map_core.dart';
 import 'package:bdo_map_core/src/lodging/town_house_investment.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_atlas_shell.dart';
-import 'package:bdo_map_core/src/widgets/resource_map_field_desk.dart';
 import 'package:bdo_map_core/src/widgets/resource_map_panel_metrics.dart';
 import 'package:bdo_map_core/src/widgets/town_house_panel.dart';
 import 'package:flutter/material.dart';

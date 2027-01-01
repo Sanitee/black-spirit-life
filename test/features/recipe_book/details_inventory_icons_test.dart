@@ -246,7 +246,16 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.text('Owned'), findsNothing);
-        expect(find.byType(AvailabilityGameIcon), findsNWidgets(3));
+        // Sugar also has a vendor icon. Only ownership artwork belongs in
+        // amount inputs, one per item.
+        final vendor = find.descendant(
+          of: find.byKey(InventoryActionKeys.row('I09', 'Sugar')),
+          matching: find.byType(AvailabilityGameIcon),
+        );
+        expect(
+          tester.widget<AvailabilityGameIcon>(vendor).artwork,
+          AvailabilityArtwork.npc,
+        );
         final amountRects = [
           for (final name in amounts.keys)
             tester.getRect(find.byKey(InventoryActionKeys.row('I10', name))),
@@ -255,9 +264,19 @@ void main() {
           expect(rect.left, closeTo(amountRects.first.left, .1));
         }
         for (final name in amounts.keys) {
-          final amount = tester.getRect(
-            find.byKey(InventoryActionKeys.row('I10', name)),
+          final field = find.byKey(InventoryActionKeys.row('I10', name));
+          final amount = tester.getRect(field);
+          final icon = find.descendant(
+            of: field,
+            matching: find.byType(AvailabilityGameIcon),
           );
+          expect(icon, findsOneWidget);
+          expect(
+            tester.widget<AvailabilityGameIcon>(icon).artwork,
+            AvailabilityArtwork.inventory,
+          );
+          expect(tester.getSize(icon), const Size.square(20));
+          expect(tester.getCenter(icon).dy, closeTo(amount.center.dy, .1));
           final edit = tester.getRect(
             find.byKey(InventoryActionKeys.row('I11', name)),
           );

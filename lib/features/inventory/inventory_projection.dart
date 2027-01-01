@@ -45,19 +45,28 @@ final class InventoryItemRecord {
   final bool savedOnly;
   final bool equipmentLike;
 
-  bool matches(String query) {
+  bool matches(String query) => predicateFor(query)(this);
+
+  /// Share one parsed query across all rows and across workspace search.
+  /// A player can combine words from an item name and a vendor or region.
+  static bool Function(InventoryItemRecord) predicateFor(String query) {
     final normalized = _fold(query);
-    if (normalized.isEmpty) return true;
-    return <String?>[
-      itemDisplayName(name),
-      category,
-      section,
-      subsection,
-      sourceNote,
-      vendor,
-      location,
-      searchKeywords,
-    ].whereType<String>().any((value) => _fold(value).contains(normalized));
+    if (normalized.isEmpty) return (_) => true;
+    final terms = normalized.split(RegExp(r'\s+'));
+    return (item) {
+      final text = [
+        itemDisplayName(item.name),
+        item.name,
+        item.category,
+        item.section,
+        item.subsection,
+        ?item.sourceNote,
+        ?item.vendor,
+        ?item.location,
+        ?item.searchKeywords,
+      ].join(' ').toLowerCase();
+      return terms.every(text.contains);
+    };
   }
 }
 
@@ -362,9 +371,12 @@ final class InventoryProjection {
   List<InventoryItemRecord> visibleItems({
     required String category,
     required String search,
-  }) => items
-      .where((item) => _same(item.category, category) && item.matches(search))
-      .toList(growable: false);
+  }) {
+    final matches = InventoryItemRecord.predicateFor(search);
+    return items
+        .where((item) => _same(item.category, category) && matches(item))
+        .toList(growable: false);
+  }
 }
 
 const _craftedBloods = <String>{

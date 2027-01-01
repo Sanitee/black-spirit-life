@@ -10,6 +10,7 @@ import 'package:flutter/services.dart';
 import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/market/shared_market_models.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
@@ -23,6 +24,7 @@ import '../planner/planner_choice_market.dart';
 import '../planner/planner_contracts.dart';
 import '../planner/planner_map_menu_presentation.dart';
 import '../shared/availability_game_icon.dart';
+import '../shared/gukbap_knowledge_link.dart';
 import '../shared/inventory_count_badge.dart';
 import '../shared/item_name_copy_scope.dart';
 import '../shared/item_source_navigation_scope.dart';
@@ -35,6 +37,7 @@ import '../shared/quality_grade_button.dart';
 import '../shared/shared_silver_amount.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
+import 'gukbap_usage.dart';
 import 'mystic_beast_exchanges.dart';
 import 'recipe_book_controller.dart';
 import 'recipe_book_item_info.dart';
@@ -62,6 +65,8 @@ class RecipeBookItemInfoHover extends StatelessWidget {
     this.mode,
     this.info,
     this.referenceIcon,
+    this.onUseFormula,
+    this.beside = false,
     this.interactivePreview = true,
     super.key,
   });
@@ -72,6 +77,8 @@ class RecipeBookItemInfoHover extends StatelessWidget {
   final CraftMode? mode;
   final RecipeBookItemInfo? info;
   final Widget? referenceIcon;
+  final ValueChanged<RecipeBookFormula>? onUseFormula;
+  final bool beside;
   final bool interactivePreview;
 
   @override
@@ -86,6 +93,8 @@ class RecipeBookItemInfoHover extends StatelessWidget {
         mode: itemMode,
         info: info,
         referenceIcon: referenceIcon,
+        onUseFormula: onUseFormula,
+        beside: beside,
         interactivePreview: interactivePreview,
         triggerMode: TooltipTriggerMode.manual,
         child: child,
@@ -103,6 +112,8 @@ class _RecipeBookItemInfoTooltip extends StatelessWidget {
     required this.child,
     this.triggerMode,
     this.referenceIcon,
+    this.onUseFormula,
+    this.beside = false,
     this.interactivePreview = true,
   });
 
@@ -113,12 +124,31 @@ class _RecipeBookItemInfoTooltip extends StatelessWidget {
   final Widget child;
   final TooltipTriggerMode? triggerMode;
   final Widget? referenceIcon;
+  final ValueChanged<RecipeBookFormula>? onUseFormula;
+  final bool beside;
   final bool interactivePreview;
 
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final width = itemReferenceCardMaxWidth(context);
+    // Measure only the hovered icon. A tall card must leave that icon free
+    // for both mouse buttons and use the larger side of the viewport.
+    double availableWidth() {
+      if (!beside || !context.mounted) return width;
+      final box = context.findRenderObject();
+      final overlay = Overlay.of(context).context.findRenderObject();
+      if (box is! RenderBox ||
+          !box.hasSize ||
+          overlay is! RenderBox ||
+          !overlay.hasSize) {
+        return width;
+      }
+      final x = box.localToGlobal(Offset.zero, ancestor: overlay).dx;
+      final space = math.max(x, overlay.size.width - x - box.size.width);
+      return math.min(width, math.max(280.0, space - 24));
+    }
+
     // The panel scales its own text. Do not also scale the entire WidgetSpan,
     // which would double-enlarge the card and push it outside the viewport.
     return MediaQuery(
@@ -131,6 +161,7 @@ class _RecipeBookItemInfoTooltip extends StatelessWidget {
         showDuration: const Duration(seconds: 12),
         exitDuration: const Duration(milliseconds: 300),
         preferBelow: false,
+        positionDelegate: beside ? _besideArtwork : null,
         ignorePointer: !interactivePreview,
         // Tabs, copying and scrolling inside the preview must not dismiss it.
         enableTapToDismiss: !interactivePreview,
@@ -164,10 +195,11 @@ class _RecipeBookItemInfoTooltip extends StatelessWidget {
                     mode: mode,
                     name: name,
                     info: details,
-                    maxWidth: width,
+                    maxWidth: availableWidth(),
                     spec: context.visualTheme,
                     icon: referenceIcon,
                     interactive: interactivePreview,
+                    onUseFormula: onUseFormula,
                     onClose: interactivePreview
                         ? () => Tooltip.dismissAllToolTips()
                         : null,
@@ -181,6 +213,23 @@ class _RecipeBookItemInfoTooltip extends StatelessWidget {
       ),
     );
   }
+}
+
+Offset _besideArtwork(TooltipPositionContext position) {
+  final view = position.overlaySize;
+  final card = position.tooltipSize;
+  final target = position.target;
+  final space = position.targetSize.width / 2 + 6;
+  final x = target.dx < view.width / 2
+      ? target.dx + space
+      : target.dx - space - card.width;
+  return Offset(
+    x.clamp(8.0, math.max(8.0, view.width - card.width - 8)),
+    (target.dy - card.height / 2).clamp(
+      8.0,
+      math.max(8.0, view.height - card.height - 8),
+    ),
+  );
 }
 
 double itemReferenceCardMaxWidth(BuildContext context) =>
@@ -224,7 +273,7 @@ double itemReferenceCardWidth(
               marketFor: marketFor,
               now: now,
             ) +
-            32,
+            34, // Two 16px insets and the card border.
       );
     }
   }
@@ -258,13 +307,11 @@ double itemReferenceCardHeight(BuildContext context) {
   return (available - 32).clamp(0.0, double.infinity);
 }
 
-double _itemInfoSpacing(BuildContext context, double value) =>
-    value * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5);
-
-// Accents must remain readable on every theme's raised reading surface.
-Color _referenceAccent(ThemeSpec spec) {
-  return ItemDetailStyle.accent(spec);
-}
+// Let larger type supply its own leading instead of doubling the gaps too.
+double _itemInfoSpacing(BuildContext context, double value) => math.min(
+  24,
+  value * (MediaQuery.textScalerOf(context).scale(14) / 14).clamp(1.0, 1.5),
+);
 
 List<RecipeBookFormula> _distinctReferenceFormulas(
   Iterable<RecipeBookFormula> formulas,
@@ -529,10 +576,6 @@ List<Widget> _itemReferenceSectionWidgets(
   required ThemeSpec spec,
 }) {
   final body = ItemDetailStyle.body(spec);
-  final accent = body.copyWith(
-    color: _referenceAccent(spec),
-    fontWeight: FontWeight.w500,
-  );
   return <Widget>[
     if (info.summary.trim().isNotEmpty) ...<Widget>[
       SizedBox(height: _itemInfoSpacing(context, 24)),
@@ -544,7 +587,13 @@ List<Widget> _itemReferenceSectionWidgets(
       _InfoSection(
         title: info.effectsTitle,
         values: info.effects,
-        style: accent,
+        style: body,
+        meal: GukbapLab.find(name),
+      ),
+    if (GukbapLab.find(name) != null)
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: GukbapKnowledgeLink(name: name),
       ),
     if (info.acquisitionNotes.isNotEmpty)
       _AcquisitionSection(
@@ -622,6 +671,24 @@ class _ReferenceItemName extends StatelessWidget {
   final String? label;
 
   @override
+  Widget build(BuildContext context) => _ReferenceCopyAction(
+    name: name,
+    label: label,
+    child: Text(itemDisplayLabel(name, label), style: style),
+  );
+}
+
+class _ReferenceCopyAction extends StatelessWidget {
+  const _ReferenceCopyAction({
+    required this.name,
+    required this.child,
+    this.label,
+  });
+  final String name;
+  final Widget child;
+  final String? label;
+
+  @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     label: 'Copy ${itemDisplayName(name)}',
@@ -641,9 +708,7 @@ class _ReferenceItemName extends StatelessWidget {
           unawaited(_copyReferenceName(context, name));
         }
       },
-      child: ExcludeSemantics(
-        child: Text(itemDisplayLabel(name, label), style: style),
-      ),
+      child: ExcludeSemantics(child: child),
     ),
   );
 }
@@ -762,12 +827,7 @@ class _FormulaCard extends StatelessWidget {
       if (showRouteLabel && routeLabel.isNotEmpty) routeLabel,
       if (showBatchLabel) '${formula.batchMultiplier}× batch',
     ];
-    final meta = spec.typography.meta.copyWith(
-      color: spec.palette.textMuted,
-      fontSize: 13,
-      fontWeight: FontWeight.w500,
-      height: 1.3,
-    );
+    final meta = ItemDetailStyle.meta(spec);
     final output = _formulaOutputLabel(formula);
     return _ReferenceFormulaMarket(
       book: controller,
@@ -813,10 +873,7 @@ class _FormulaCard extends StatelessWidget {
                         children: <Widget>[
                           Text(
                             formula.method,
-                            style: style.copyWith(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            style: ItemDetailStyle.ingredient(spec),
                           ),
                           SizedBox(height: _itemInfoSpacing(context, 6)),
                           Wrap(
@@ -827,9 +884,7 @@ class _FormulaCard extends StatelessWidget {
                               _ReferenceItemName(
                                 name: formula.outputName,
                                 label: output,
-                                style: meta.copyWith(
-                                  color: _referenceAccent(spec),
-                                ),
+                                style: ItemDetailStyle.output(spec),
                               ),
                             ],
                           ),
@@ -863,7 +918,7 @@ class _FormulaCard extends StatelessWidget {
                             vertical: 5,
                           ),
                           semanticLabel:
-                              'Use ${formula.outputName}, ${formula.method}'
+                              '${controller.callingContext.targetLabel} · ${formula.outputName}, ${formula.method}'
                               '${tags.isEmpty ? '' : ', ${tags.join(', ')}'}',
                           onPressed: () {
                             if (!controller.canActivateFormula(formula)) return;
@@ -888,7 +943,7 @@ class _FormulaCard extends StatelessWidget {
                               );
                             }
                           },
-                          child: const Text('Use recipe'),
+                          child: Text(controller.callingContext.targetLabel),
                         ),
                       ),
                     ],
@@ -963,13 +1018,8 @@ String _formulaOutputLabel(RecipeBookFormula formula) {
   return '$prefix ×${_displayQuantity(formula.baseOutput)}';
 }
 
-String _displayQuantity(double value) {
-  if (value == value.roundToDouble()) return value.toInt().toString();
-  return value
-      .toStringAsFixed(3)
-      .replaceFirst(RegExp(r'0+$'), '')
-      .replaceFirst(RegExp(r'\.$'), '');
-}
+String _displayQuantity(double value) =>
+    formatGroupedEditableQuantity(value, fractionDigits: 3);
 
 class _UsedForSection extends StatelessWidget {
   const _UsedForSection({
@@ -998,7 +1048,7 @@ class _UsedForSection extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          _InfoSectionHeading(title: 'Used For', spec: spec),
+          _InfoSectionHeading(title: 'Used for', spec: spec),
           SizedBox(height: _itemInfoSpacing(context, 8)),
           for (final value in readable)
             _InfoBullet(
@@ -1069,10 +1119,7 @@ class _CraftUseEntry extends StatelessWidget {
         ? ''
         : recipeBookUseDescription(outputInfo);
     final example = outputInfo?.example?.trim() ?? '';
-    final contextStyle = style.copyWith(
-      color: spec.palette.textMuted,
-      fontSize: (style.fontSize ?? 12.5) - .5,
-    );
+    final contextStyle = ItemDetailStyle.meta(spec);
     final routeIds = formulas
         .map((formula) => (formula.routeId ?? formula.routeLabel ?? '').trim())
         .where((value) => value.isNotEmpty)
@@ -1101,10 +1148,7 @@ class _CraftUseEntry extends StatelessWidget {
               Expanded(
                 child: _ReferenceItemName(
                   name: craftUse.output,
-                  style: style.copyWith(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                  ),
+                  style: ItemDetailStyle.recipe(spec),
                 ),
               ),
             ],
@@ -1113,32 +1157,14 @@ class _CraftUseEntry extends StatelessWidget {
             SizedBox(height: _itemInfoSpacing(context, 6)),
             Text(description, style: contextStyle),
           ],
-          if (effects.isNotEmpty) ...<Widget>[
-            SizedBox(height: _itemInfoSpacing(context, 6)),
-            if (effectHeading != 'Effects') ...[
-              _InfoSectionHeading(title: effectHeading, spec: spec),
-              SizedBox(height: _itemInfoSpacing(context, 4)),
-            ],
-            if (effectHeading == 'Effects')
-              _EffectColumns(
-                effects: effects,
-                style: style.copyWith(
-                  color: spec.palette.textMuted,
-                  fontWeight: FontWeight.w400,
-                  height: 1.4,
-                ),
-              )
-            else
-              for (final effect in effects)
-                _InfoBullet(
-                  value: effect,
-                  style: style.copyWith(
-                    color: spec.palette.textMuted,
-                    fontWeight: FontWeight.w400,
-                    height: 1.4,
-                  ),
-                ),
-          ],
+          if (effects.isNotEmpty)
+            _InfoSection(
+              title: effectHeading,
+              values: effects,
+              meal: GukbapLab.find(craftUse.output),
+              style: style,
+              leadingSpacing: 8,
+            ),
           if (example.isNotEmpty) ...<Widget>[
             const SizedBox(height: 3),
             Text.rich(
@@ -1180,9 +1206,11 @@ class _InfoSection extends StatelessWidget {
     required this.title,
     required this.values,
     required this.style,
-    this.leadingSpacing = 20,
+    this.leadingSpacing = ItemDetailStyle.sectionGap,
+    this.meal,
   });
 
+  final GukbapMeal? meal;
   final String title;
   final List<String> values;
   final TextStyle style;
@@ -1201,7 +1229,13 @@ class _InfoSection extends StatelessWidget {
         children: <Widget>[
           _InfoSectionHeading(title: title, spec: spec),
           SizedBox(height: _itemInfoSpacing(context, 8)),
-          if (title == 'Effects')
+          if (meal case final dish?
+              when readable.first ==
+                  '${dish.fitnessLevel} · ${dish.fitnessExperience}') ...[
+            GukbapUsage(meal: dish, style: style),
+            const SizedBox(height: 4),
+            for (final note in readable.skip(1)) Text(note, style: style),
+          ] else if (title == 'Effects')
             _EffectColumns(effects: readable, style: style)
           else
             for (final value in readable)

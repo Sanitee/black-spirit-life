@@ -139,9 +139,9 @@ void main() {
         await tester.sendKeyEvent(LogicalKeyboardKey.escape);
         await tester.pumpAndSettle();
         expect(substituteChooser(), findsNothing);
-        expect(find.text('Use recipe'), findsOneWidget);
-        await tester.ensureVisible(find.text('Use recipe'));
-        await click(find.text('Use recipe'));
+        expect(find.text('Set planner target'), findsOneWidget);
+        await tester.ensureVisible(find.text('Set planner target'));
+        await click(find.text('Set planner target'));
         await tester.pumpAndSettle();
         if (host == 'inline') {
           expect(routed.single.ingredientChoiceNames, {

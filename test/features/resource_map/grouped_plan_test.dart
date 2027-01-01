@@ -332,31 +332,31 @@ void main() {
       await c.select('Fruit Juice');
       expect(c.sourcePreview(grain.id, 'item:7003'), isNull);
       expect(c.previewNodeId, isNull);
-      final fruit = c.demands.singleWhere(
-        (d) => d.resourceUnits.containsKey('item:7304'),
-      );
-      final berries = c
-          .materialChoices(fruit)
-          .where((row) => row.label.contains('Strawberry'));
-      expect(berries.map((row) => row.label), ['Strawberry']);
-      expect(c.visitSource(fruit.id, berries.single.resource.id), '1633');
+      // Shop fruit has no automatic sites, but its shared production site
+      // remains reachable through Add items.
+      expect(c.leaves.any((l) => l.name == 'Strawberry' && l.vendor), isTrue);
+      expect(c.plan!.paths, isNot(contains('1633')));
+      expect(await c.addItem('item:7304'), isTrue);
+      expect(c.visitSource('extra:item:7304', null), '1633');
       expect(
         c.data!.workerNodesById['1633']!.resourceIds,
         containsAll(['item:7304', 'item:7321']),
       );
 
       await c.select('Elixir of Swiftness');
-      final mushroom = c.demands.singleWhere(
-        (d) => d.resourceUnits.containsKey('item:5408'),
+      expect(
+        c.leaves.any((l) => l.name == 'Arrow Mushroom' && l.vendor),
+        isTrue,
       );
-      final rows = c.materialChoices(mushroom);
-      final forest = rows.singleWhere((r) => r.resource.id == 'item:5427');
-      final cliff = rows.singleWhere((r) => r.resource.id == 'item:5471');
-      expect(c.available(mushroom.id, resourceId: forest.resource.id), 1);
-      expect(c.available(mushroom.id, resourceId: cliff.resource.id), 1);
-      expect(c.visitSource(mushroom.id, forest.resource.id), '164');
-      expect(c.visitSource(mushroom.id, cliff.resource.id), '1559');
-      expect(rows.any((r) => r.resource.id == 'item:5408'), isTrue);
+      expect(c.plan!.paths.keys.toSet().intersection({'164', '1559'}), isEmpty);
+      for (final (resource, site) in [
+        ('item:5427', '164'),
+        ('item:5471', '1559'),
+      ]) {
+        expect(await c.addItem(resource), isTrue);
+        expect(c.available('extra:$resource'), 1);
+        expect(c.visitSource('extra:$resource', null), site);
+      }
     },
   );
 }

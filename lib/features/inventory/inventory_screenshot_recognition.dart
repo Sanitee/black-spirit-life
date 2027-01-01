@@ -452,6 +452,26 @@ final class InventoryOcrMaterialCatalog {
       }
     }
 
+    // Some distinct items share one native icon. Only reuse bundled art
+    // when the native atlas agrees with the explicit alias. Display-only
+    // aliases (e.g. Cream → Milk) must never be treated as OCR evidence.
+    final aliases = catalog.supportingData['iconAliases'];
+    if (aliases is Map<Object?, Object?>) {
+      for (final family in materialsByIcon.values) {
+        if (family.length < 2) continue;
+        for (final material in family) {
+          final key = _fold(material.name);
+          if (iconUrisByName.containsKey(key)) continue;
+          final target = aliases[material.name];
+          if (target is! String || !family.any((m) => _same(m.name, target))) {
+            continue;
+          }
+          final artwork = allAppIcons[_fold(target)];
+          if (artwork != null) iconUrisByName[key] = artwork;
+        }
+      }
+    }
+
     for (final family in materialsByIcon.values) {
       family.sort(_compareMaterials);
     }
@@ -604,6 +624,9 @@ final class InventoryOcrMaterialCatalog {
   /// bridge so source-resolution matching is not limited to the helper's
   /// low-resolution top-N result.
   Iterable<String> get nativeArtworkPaths => _materialsByIcon.keys;
+
+  /// Includes only usable decoded artwork, with the original item identity.
+  bool hasAppArtwork(String name) => _templatesByName.containsKey(_fold(name));
 
   bool _isKnownOutOfScopeIcon(String icon) =>
       _knownOutOfScopeIcons.contains(icon);

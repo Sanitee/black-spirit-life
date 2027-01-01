@@ -626,7 +626,9 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                               message:
                                   'Residence · Treasure drop: ${r.skill} ${r.level}+',
                               child: Text(
-                                r.skill == 'Cooking'
+                                r.name == 'Broken Alchemy Stone Shard'
+                                    ? 'Failed Alchemy Stone synthesis'
+                                    : r.skill == 'Cooking'
                                     ? 'Cooking Utensil'
                                     : 'Alchemy Tool',
                                 style: small.copyWith(fontSize: 14),
@@ -810,16 +812,12 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   heading(
-                    'Feed Jar',
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _treasureArt('Simple Alchemy', 19, openInfo: false),
-                        const SizedBox(width: 4),
-                        Text('Simple Alchemy', style: small),
-                      ],
+                    'Jar of Plenty',
+                    ProcessingMethodLabel(
+                      bowl['method'] as String,
+                      style: small,
                     ),
-                    _treasureArt('Feed Jar', 47),
+                    _treasureArt('Jar of Plenty', 47),
                   ),
                   const SizedBox(height: 9),
                   Wrap(
@@ -856,11 +854,11 @@ extension _TreasureCrafts on _MarketWorkspaceState {
                     ingredient(
                       e,
                       source: switch (e.$1) {
-                        'Flavor Crystal' =>
+                        'Crystal of Flavor' =>
                           'Chance from eligible Cooking recipes',
                         'Trace of Blessing' =>
                           'Chance from eligible Alchemy recipes',
-                        _ => 'Made with Simple Alchemy',
+                        _ => 'Made with ${bowl['method']}',
                       },
                     ),
                   const SizedBox(height: 13),

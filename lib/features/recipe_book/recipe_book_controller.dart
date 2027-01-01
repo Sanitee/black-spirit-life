@@ -22,6 +22,7 @@ import '../../domain/planner/planner_models.dart' show ResolvedSourceInfo;
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/transactions/state_transactions.dart';
+import '../../visual/components/studio_finish.dart' show studioTrial;
 import '../planner/planner_choice_market.dart';
 import '../planner/planner_contracts.dart';
 import '../shared/npc_vendor_hint.dart';
@@ -79,6 +80,13 @@ final class RecipeBookController extends ChangeNotifier {
   final DeleteRecipeBookSelection _deleteSelection;
 
   _RecipeBookQuery _query;
+  // Keep the text index local to this book and mode. Never cache a user's
+  // grade, substitute, quantity, or market state in the text index.
+  final _searchInputs = Map<Ingredient, List<String>>.identity();
+  final _searchAliases = <String, List<String>>{};
+  RecipeBookUsageIndex? _gradeIndex;
+  String? _gradeQuery;
+  final _gradeHits = <String, RecipeBookUseEntry>{};
   RecipeBookDensity _density = RecipeBookDensity.fourByThree;
   ProcessingRecipeGroup _group = ProcessingRecipeGroup.all;
   int _page = 0;
@@ -179,6 +187,7 @@ final class RecipeBookController extends ChangeNotifier {
   bool _marketChecked = false;
   bool _marketLoading = false;
   bool _outOfStockOnly = false;
+  bool _ingredientsAvailableOnly = false;
   bool _profitableOnly = false;
   RecipeBookMarketSort _marketSort = RecipeBookMarketSort.none;
   String? _marketMessage;
@@ -196,6 +205,19 @@ final class RecipeBookController extends ChangeNotifier {
   Set<String>? _hiddenItemsSource;
   Map<String, Recipe>? _hiddenRecipeCache;
   RecipeBookUsageIndex? _usageIndex;
+  RecipeBookUsageIndex? _countIndex;
+  final Map<String, int> _useCounts = {};
+  // Only the active query. Never cache prices, stock, favorites or inventory.
+  final _queryHits = Map<Recipe, _RecipeSearchEvaluation>.identity();
+  int _displayUseCount(String name) {
+    final index = _usageIndexForState();
+    if (!identical(index, _countIndex)) {
+      _countIndex = index;
+      _useCounts.clear();
+    }
+    return _useCounts.putIfAbsent(name, () => usedInFor(name).recipeCount);
+  }
+
   final Map<CraftMode, Map<String, Recipe>> _usageRecipeSources =
       <CraftMode, Map<String, Recipe>>{};
   // Hover and card rebuilds ask for the same immutable reference repeatedly.
@@ -256,6 +278,7 @@ final class RecipeBookController extends ChangeNotifier {
       .._group = _group
       .._marketChecked = _marketChecked
       .._outOfStockOnly = _outOfStockOnly
+      .._ingredientsAvailableOnly = _ingredientsAvailableOnly
       .._profitableOnly = _profitableOnly
       .._marketSort = _marketSort;
     return child;
@@ -396,6 +419,7 @@ final class RecipeBookController extends ChangeNotifier {
   bool get marketLoading => _marketLoading;
   bool get marketControlsVisible => _marketChecked || _marketLoading;
   bool get outOfStockOnly => _outOfStockOnly;
+  bool get ingredientsAvailableOnly => _ingredientsAvailableOnly;
   bool get profitableOnly => _profitableOnly;
   RecipeBookMarketSort get marketSort => _marketSort;
   String? get marketMessage => _marketMessage;
@@ -549,6 +573,12 @@ final class RecipeBookController extends ChangeNotifier {
           !_knownOutOfStock(name)) {
         continue;
       }
+      if (!hidden &&
+          _ingredientsAvailableOnly &&
+          marketControlsVisible &&
+          !availabilityFor(name).canBuyMissing) {
+        continue;
+      }
       if (!hidden && _profitableOnly && marketControlsVisible) {
         if (!_hasProfitabilityMarketIds(recipe, recipes)) continue;
         final quote = quoteFor(name, recipe);
@@ -588,7 +618,7 @@ final class RecipeBookController extends ChangeNotifier {
             hidden: isHidden,
             processingGroup:
                 processingGroups[name] ?? ProcessingRecipeGroup.other,
-            usedInCount: usedInFor(name).recipeCount,
+            usedInCount: _displayUseCount(name),
             marketStock:
                 !isHidden && (marketControlsVisible || _marketSort.sortsStock)
                 ? marketStockFor(name)
@@ -657,8 +687,22 @@ final class RecipeBookController extends ChangeNotifier {
         recipe.resolvedVariantId(_savedRecipeVariantId(recipe));
   }
 
-  RecipeBookUseSnapshot usedInFor(String name) =>
-      _usageIndexForState().snapshotFor(name, currentMode: modeController.mode);
+  RecipeBookUseSnapshot usedInFor(String name) {
+    final snapshot = _usageIndexForState().snapshotFor(
+      name,
+      currentMode: modeController.mode,
+    );
+    return displayUses(snapshot, catalogRepository);
+  }
+
+  /// Item search and the book must count identical formulas the same way.
+  static RecipeBookUseSnapshot displayUses(
+    RecipeBookUseSnapshot snapshot,
+    CatalogRepository catalog,
+  ) {
+    if (!studioTrial || snapshot.entries.length < 2) return snapshot;
+    return snapshot.groupCopies((recipe) => _identityOf(recipe, catalog));
+  }
 
   bool canActivateUsedIn(RecipeBookUseEntry entry) =>
       !entry.hidden &&
@@ -700,9 +744,16 @@ final class RecipeBookController extends ChangeNotifier {
           ),
         )
         .toList(growable: true);
+    // An alternate target uses the choices from the single visible table.
+    // Validate them against the destination rather than silently reverting.
+    final displayed = entry.sharedTable;
     final chosenFormula = referenceFormulaForActivation(
-      recipeBookUseRouteFormula(entry.name, entry.mode, route),
-    );
+      recipeBookUseRouteFormula(
+        entry.name,
+        displayed?.mode ?? entry.mode,
+        displayed?.preferredRoute(route.variantId) ?? route,
+      ),
+    ).copyWith(mode: entry.mode);
     if (chosenFormula.ingredientChoiceNames.isNotEmpty) {
       List<RecipeTargetIngredientSelection> explicit;
       try {
@@ -790,7 +841,10 @@ final class RecipeBookController extends ChangeNotifier {
       recipeName: name,
       variantId: variantId,
     );
-    if (changed) _manualSearchVariantNames.add(_fold(name));
+    if (changed) {
+      _manualSearchVariantNames.add(_fold(name));
+      _queryHits.clear();
+    }
     if (removedPreviewOverride && !changed) notifyListeners();
     return changed;
   }
@@ -1078,6 +1132,7 @@ final class RecipeBookController extends ChangeNotifier {
       return;
     }
     _showHidden = value;
+    _queryHits.clear();
     _usageIndex = null;
     if (!value && _previewName != null) {
       final hidden = _foldedEntry(_hiddenRecipeMap(), _previewName!);
@@ -1151,6 +1206,12 @@ final class RecipeBookController extends ChangeNotifier {
     _resetPageAndScroll();
   }
 
+  void setIngredientsAvailableOnly(bool value) {
+    if (!marketControlsVisible || _ingredientsAvailableOnly == value) return;
+    _ingredientsAvailableOnly = value;
+    _resetPageAndScroll();
+  }
+
   void setProfitableOnly(bool value) {
     if (!marketControlsVisible || _profitableOnly == value) return;
     _profitableOnly = value;
@@ -1174,6 +1235,7 @@ final class RecipeBookController extends ChangeNotifier {
     if (!marketControlsVisible) return;
     _marketChecked = false;
     _outOfStockOnly = false;
+    _ingredientsAvailableOnly = false;
     _profitableOnly = false;
     _marketSort = RecipeBookMarketSort.none;
     _marketMessage = null;
@@ -1310,6 +1372,7 @@ final class RecipeBookController extends ChangeNotifier {
     if (_availabilityMarket == null ||
         !(_marketSort.sortsAvailability ||
             _marketSort.sortsProfit ||
+            _ingredientsAvailableOnly ||
             _profitableOnly)) {
       return;
     }
@@ -1479,10 +1542,13 @@ final class RecipeBookController extends ChangeNotifier {
     }, immediate: true);
   }
 
-  String _listingIdentity(Recipe recipe) => recipeBookListingIdentity(
-    recipe,
-    marketId: recipe.marketId ?? catalogRepository.bundledMarketId(recipe.name),
-  );
+  String _listingIdentity(Recipe recipe) =>
+      _identityOf(recipe, catalogRepository);
+  static String _identityOf(Recipe recipe, CatalogRepository catalog) =>
+      recipeBookListingIdentity(
+        recipe,
+        marketId: recipe.marketId ?? catalog.bundledMarketId(recipe.name),
+      );
 
   Set<String> _favoriteIdentities() => {
     for (final source in modeController.owner.modes.values)
@@ -1610,6 +1676,7 @@ final class RecipeBookController extends ChangeNotifier {
     var changed = false;
     if ((!editorOptionsEnabled || totalHiddenItemCount == 0) && _showHidden) {
       _showHidden = false;
+      _queryHits.clear();
       _usageIndex = null;
       changed = true;
     }
@@ -2093,15 +2160,21 @@ final class RecipeBookController extends ChangeNotifier {
         _manualSearchVariantNames.contains(_fold(name))) {
       return null;
     }
-    for (final entry in usedInFor(search.trim()).entries) {
-      if (entry.mode == modeController.mode &&
-          _sameName(entry.name, name) &&
-          !entry.hidden &&
-          entry.kinds.contains(RecipeBookUseKind.qualitySubstitute)) {
-        return entry;
+    final index = _usageIndexForState();
+    final term = search.trim();
+    if (!identical(index, _gradeIndex) || term != _gradeQuery) {
+      _gradeIndex = index;
+      _gradeQuery = term;
+      _gradeHits.clear();
+      for (final entry in usedInFor(term).entries) {
+        if (entry.mode == modeController.mode &&
+            !entry.hidden &&
+            entry.kinds.contains(RecipeBookUseKind.qualitySubstitute)) {
+          _gradeHits.putIfAbsent(_fold(entry.name), () => entry);
+        }
       }
     }
-    return null;
+    return _gradeHits[_fold(name)];
   }
 
   String? _methodSearchVariantId(Recipe recipe) {
@@ -2136,7 +2209,6 @@ final class RecipeBookController extends ChangeNotifier {
   _RecipeIngredientSearchMatch? _concreteIngredientSearchMatch(
     String name,
     Recipe recipe,
-    String query,
   ) {
     if (_manualSearchVariantNames.contains(_fold(name))) return null;
     final formulas = <_RecipeSearchFormula>[];
@@ -2191,7 +2263,7 @@ final class RecipeBookController extends ChangeNotifier {
         final ingredient = formula.ingredients[ingredientIndex];
         final options = substituteOptions(ingredient);
         for (var optionIndex = 0; optionIndex < options.length; optionIndex++) {
-          final rank = _searchValueRank(options[optionIndex], query);
+          final rank = _inputRank(options[optionIndex]);
           if (rank == null) continue;
           final candidate = _RecipeIngredientSearchMatch(
             variantId: formula.variantId,
@@ -2266,6 +2338,7 @@ final class RecipeBookController extends ChangeNotifier {
       '${_fold(parentName)}\u0000${_fold(ingredient.substituteGroup ?? ingredient.name)}';
 
   void _clearManualSearchSelections() {
+    _queryHits.clear();
     _availabilityCache.clear();
     _profitCache.clear();
     _selectionCache.clear();
@@ -2274,7 +2347,52 @@ final class RecipeBookController extends ChangeNotifier {
     _manualSearchVariantNames.clear();
   }
 
+  // A term can be present in hundreds of recipes. Normalize the small
+  // set of actual input names once, instead of once per input per keypress.
+  List<String> _indexedNames(Ingredient ingredient) =>
+      _searchInputs.putIfAbsent(
+        ingredient,
+        () => [
+          if (ingredient.substituteGroup != null) ingredient.substituteGroup!,
+          for (final candidate in <String>{
+            ingredient.name,
+            ...ingredient.options,
+            ...ingredient.substituteRatios.keys,
+          })
+            if (!isTemporarilyArchivedItem(
+              candidate,
+              itemId: _foldedEntry(
+                modeController.recipes,
+                candidate,
+              )?.value.marketId,
+            ))
+              candidate,
+        ],
+      );
+
+  bool _matchesAlias(String name) {
+    final aliases = _searchAliases.putIfAbsent(
+      name,
+      () => _processingSearchTerms(
+        name,
+      ).map(_fold).where((term) => term.isNotEmpty).toList(growable: false),
+    );
+    if (aliases.isEmpty) return false;
+    return aliases.any((term) => term.contains(_query.folded)) ||
+        (_query.tokens.isNotEmpty &&
+            _query.tokens.every(
+              (token) => aliases.any((term) => term.contains(token)),
+            ));
+  }
+
   _RecipeSearchEvaluation _evaluateSearch(String name, Recipe recipe) {
+    if (search.isEmpty || name != recipe.name) {
+      return _matchRecipe(name, recipe);
+    }
+    return _queryHits.putIfAbsent(recipe, () => _matchRecipe(name, recipe));
+  }
+
+  _RecipeSearchEvaluation _matchRecipe(String name, Recipe recipe) {
     final query = searchByIngredient ? _query.folded : _query.nameText;
     if (query.isEmpty) return const _RecipeSearchEvaluation(matches: true);
     // Match the recipe itself. Its inputs belong in Details, even when the
@@ -2303,43 +2421,19 @@ final class RecipeBookController extends ChangeNotifier {
     }
     if (modeController.mode == CraftMode.processing &&
         (searchByIngredient
-            ? _ingredientTermsMatch(_processingSearchTerms(name), query)
+            ? _matchesAlias(name)
             : _processingSearchTerms(name).any(_query.matchesName))) {
       return const _RecipeSearchEvaluation(matches: true);
     }
     if (searchByIngredient) {
       var ingredientVisible = false;
       for (final ingredient in _allRecipeIngredients(recipe)) {
-        final values = <String>[
-          ingredient.substituteGroup ?? '',
-          ...<String>{
-            ingredient.name,
-            ...ingredient.options,
-            ...ingredient.substituteRatios.keys,
-          }.where(
-            (candidate) => !isTemporarilyArchivedItem(
-              candidate,
-              itemId: _foldedEntry(
-                modeController.recipes,
-                candidate,
-              )?.value.marketId,
-            ),
-          ),
-        ];
-        if (values.any(
-          (value) =>
-              _fold(value).contains(query) ||
-              itemDisplayName(value).toLowerCase().contains(query),
-        )) {
+        final values = _indexedNames(ingredient);
+        if (values.any((value) => _inputRank(value) != null) ||
+            (modeController.mode == CraftMode.processing &&
+                values.any(_matchesAlias))) {
           ingredientVisible = true;
-          continue;
-        }
-        if (modeController.mode == CraftMode.processing &&
-            values.any(
-              (value) =>
-                  _ingredientTermsMatch(_processingSearchTerms(value), query),
-            )) {
-          ingredientVisible = true;
+          break;
         }
       }
       if (!ingredientVisible) {
@@ -2349,7 +2443,7 @@ final class RecipeBookController extends ChangeNotifier {
       }
       return _RecipeSearchEvaluation(
         matches: true,
-        ingredientContext: _concreteIngredientSearchMatch(name, recipe, query),
+        ingredientContext: _concreteIngredientSearchMatch(name, recipe),
       );
     }
     return const _RecipeSearchEvaluation(matches: false);
@@ -2551,17 +2645,13 @@ final class RecipeBookController extends ChangeNotifier {
       _foldedValue(catalogRepository.snapshot.processing.searchAliases, name) ??
       '';
 
-  bool _ingredientTermsMatch(Iterable<String> terms, String query) {
-    final tokens = query
-        .split(RegExp(r'[\s\-_/:;,\.\[\]\(\)\\]+'))
-        .where((token) => token.length >= 2)
-        .toList(growable: false);
-    final aliases = terms.map(_fold).where((term) => term.isNotEmpty).toList();
-    return aliases.any((term) => term.contains(query)) ||
-        (tokens.isNotEmpty &&
-            tokens.every(
-              (token) => aliases.any((term) => term.contains(token)),
-            ));
+  final _inputNames = <String, (String, String)>{};
+  int? _inputRank(String value) {
+    final text = _inputNames.putIfAbsent(
+      value,
+      () => (_searchText(_fold(value)), _searchText(itemDisplayName(value))),
+    );
+    return _query.ingredientRank(text.$1) ?? _query.ingredientRank(text.$2);
   }
 
   void _resetPageAndScroll({bool notify = true}) {
@@ -2580,6 +2670,10 @@ final class RecipeBookController extends ChangeNotifier {
   }
 
   void _documentStateChanged() {
+    _queryHits.clear();
+    _searchInputs.clear();
+    _inputNames.clear();
+    _searchAliases.clear();
     // Cross-mode identity edits also affect the shared card resolver.
     _identityCache.clear();
     _selectionCache.clear();
@@ -2618,6 +2712,7 @@ final class RecipeBookController extends ChangeNotifier {
   }
 
   void _editorOptionsChanged() {
+    _queryHits.clear();
     _usageIndex = null;
     _synchronizeDocumentSettings();
     notifyListeners();
@@ -2628,7 +2723,11 @@ final class RecipeBookController extends ChangeNotifier {
     _documentStateChanged();
   }
 
-  void _availabilityChanged() => notifyListeners();
+  void _availabilityChanged() {
+    notifyListeners();
+    final host = _routeHost;
+    if (host != null && host._searchesAllModes) host.notifyListeners();
+  }
 
   Set<String> get _estimatedOutputNames {
     final cached = _estimatedOutputNamesCache;
@@ -2875,13 +2974,8 @@ String? _foldedIn(Iterable<String> values, String name) {
 bool _containsFolded(Iterable<String> values, String name) =>
     _foldedIn(values, name) != null;
 
-int? _searchValueRank(String value, String foldedQuery) {
-  final candidate = _fold(value);
-  if (candidate == foldedQuery) return 0;
-  if (candidate.startsWith(foldedQuery)) return 1;
-  if (candidate.contains(foldedQuery)) return 2;
-  return null;
-}
+String _searchText(String s) =>
+    s.toLowerCase().replaceAll("'", '').replaceAll('’', '');
 
 final class _RecipeSearchFormula {
   const _RecipeSearchFormula({
@@ -2900,16 +2994,37 @@ final class _RecipeBookQuery {
 
   final String raw;
   late final String folded = _fold(raw);
+  late final List<String> tokens = folded
+      .split(RegExp(r'[\s\-_/:;,\.\[\]\(\)\\]+'))
+      .where((token) => token.length >= 2)
+      .toList(growable: false);
   late final String nameText = folded
       .replaceFirst(RegExp(r'\*+$'), '')
       .trimRight()
       .replaceAll(RegExp(r'\s+'), ' ');
-  late final List<String> _words = nameText.split(' ');
+  late final List<String> _words = _searchText(nameText).split(' ');
+  late final String _ingredient = _searchText(
+    folded,
+  ).replaceAll(RegExp(r'\s+'), ' ');
+  late final List<String> _ingredientWords = _ingredient.split(' ');
 
-  bool matchesName(String name) {
-    final display = itemDisplayName(name).toLowerCase();
-    return _words.every(display.contains);
+  // The result filter and the variant selection must agree on one input.
+  // Never combine a word from one ingredient with a word from another.
+  int? ingredientRank(String candidate) {
+    if (_ingredient.isEmpty) return null;
+    if (candidate == _ingredient) return 0;
+    if (candidate.startsWith(_ingredient)) return 1;
+    if (candidate.contains(_ingredient)) return 2;
+    if (_ingredientWords.length > 1 &&
+        _ingredientWords.every(candidate.contains)) {
+      return 3;
+    }
+    return null;
   }
+
+  bool matchesName(String name) =>
+      _words.first.isNotEmpty &&
+      _words.every(_searchText(itemDisplayName(name)).contains);
 }
 
 final class _RecipeSearchEvaluation {

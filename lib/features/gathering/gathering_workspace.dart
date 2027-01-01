@@ -9,6 +9,7 @@ import '../../visual/foundations/theme_spec.dart';
 import '../resource_map/resource_map_theme_adapter.dart';
 import '../shared/shared_silver_amount.dart';
 import '../shared/source_availability_badges.dart';
+import 'gathering_field_points.dart';
 
 CompanionVisualPalette gatheringPaletteForTheme(ThemeSpec theme) {
   final p = theme.palette;
@@ -46,6 +47,9 @@ class GatheringWorkspace extends StatelessWidget {
     this.recipeChecklistBuilder,
     this.itemLabel,
     this.recipeChecklistController,
+    this.onReturnToResourceMap,
+    this.loadGuideMap,
+    this.guideArtwork,
     super.key,
   });
 
@@ -59,6 +63,9 @@ class GatheringWorkspace extends StatelessWidget {
   final Widget Function(String, Widget)? itemLabel;
   final GatheringRecipeChecklistBuilder? recipeChecklistBuilder;
   final GatheringRecipeChecklistController? recipeChecklistController;
+  final VoidCallback? onReturnToResourceMap;
+  final Future<BdoResourceMapDataset> Function()? loadGuideMap;
+  final Widget Function(String name, double size)? guideArtwork;
 
   @override
   Widget build(BuildContext context) {
@@ -75,11 +82,30 @@ class GatheringWorkspace extends StatelessWidget {
     );
   }
 
-  Widget _presentedFeature(ThemeSpec theme) {
+  Widget _presentedFeature(ThemeSpec theme) => presentation(
+    theme: theme,
+    itemLabel: itemLabel,
+    guideArtwork: guideArtwork,
+    loadGuideMap: loadGuideMap,
+    child: _feature(gatheringPaletteForTheme(theme)),
+  );
+
+  /// Same desktop glass, map tools and item labels for live and preview hosts.
+  static Widget presentation({
+    required ThemeSpec theme,
+    required Widget child,
+    Widget Function(String, Widget)? itemLabel,
+    Widget Function(String, double)? guideArtwork,
+    Future<BdoResourceMapDataset> Function()? loadGuideMap,
+  }) {
     final colors = resourceMapChromeThemeForPlannerTheme(theme);
     final ornament = mapHeaderOrnament(theme);
     return GatheringMapFrame(
       ornament: ornament,
+      guideArtwork: guideArtwork,
+      guideLocations: loadGuideMap == null
+          ? null
+          : (spot) => gatheringFieldPoints(spot, loadGuideMap),
       dock: (opacity, menu, tools, footer) => ResourceMapChromeTheme(
         data: colors.withUiOpacity(opacity),
         child: ResourceMapFieldDesk(
@@ -117,16 +143,14 @@ class GatheringWorkspace extends StatelessWidget {
         data: colors.withUiOpacity(opacity),
         child: ResourceMapGlassPane(radius: radius, child: content),
       ),
-      child: GatheringSharedMarketStyle(
-        itemLabel: itemLabel,
-        child: _feature(gatheringPaletteForTheme(theme)),
-      ),
+      child: GatheringSharedMarketStyle(itemLabel: itemLabel, child: child),
     );
   }
 
   Widget _feature(CompanionVisualPalette? palette) => GatheringCompanionFeature(
     recipeChecklistBuilder: recipeChecklistBuilder,
     recipeChecklistController: recipeChecklistController,
+    onReturnToResourceMap: onReturnToResourceMap,
     visualPalette: palette,
     dataDirectory: dataDirectory,
     durabilityController: durabilityController,

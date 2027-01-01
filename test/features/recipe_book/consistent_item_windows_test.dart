@@ -341,7 +341,7 @@ void main() {
       }
       expect(find.byKey(_recipe), findsNothing);
       expect(find.byKey(_used), findsNothing);
-      expect(find.text('Use recipe'), findsNothing);
+      expect(find.text('Set planner target'), findsNothing);
       expect(
         find.byKey(const ValueKey('attached-reference-scroll')),
         findsOneWidget,

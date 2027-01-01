@@ -4531,7 +4531,7 @@ List<Map<String, Object?>> _buildDairyCowSpots(
               ? farm.locationName
               : '${farm.locationName} Dairy Cows',
           'region': farm.region,
-          'nearestNode': farm.locationName,
+          'nearestNode': farm.nodeName,
           'x': node['x']! as double,
           'z': node['z']! as double,
           'resourceIds': <String>['item:9065'],
@@ -4545,10 +4545,11 @@ List<Map<String, Object?>> _buildDairyCowSpots(
             },
           ],
           'quality': 'Named milking-area focus',
-          'summary':
-              'Dairy Cows can be milked near ${farm.locationName}. This '
-              'marker identifies the named farm or node center; look nearby '
-              'for the cows because it is not an individual spawn dot.',
+          'summary': farm.nodeId == '1623'
+              ? 'The pin marks Grána. The dairy farm is west of the city.'
+              : 'Dairy Cows can be milked near ${farm.locationName}. This '
+                    'marker identifies the named farm or node center; look nearby '
+                    'for the cows because it is not an individual spawn dot.',
           'verification': 'crossChecked',
           'provenanceId': _dairyCowProvenanceId,
           'verifiedAt': _dairyCowReviewedAt,

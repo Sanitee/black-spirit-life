@@ -471,7 +471,7 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Yields: Bairog Haan · BDO Workshop · 20 routes'),
+        find.text('Yields: Bairog Haan · BDO Workshop · 22 routes'),
         findsNothing,
       );
       final routeCards = find.byWidgetPredicate(
@@ -492,7 +492,7 @@ void main() {
             .widget<ListView>(find.byKey(const ValueKey('spot-list')))
             .childrenDelegate
             .estimatedChildCount,
-        20,
+        22,
       );
       expect(find.textContaining('gathers/h'), findsWidgets);
       expect(find.text('At 878 gathers/h'), findsOneWidget);
@@ -524,7 +524,7 @@ void main() {
             .widget<ListView>(find.byKey(const ValueKey('spot-list')))
             .childrenDelegate
             .estimatedChildCount,
-        20,
+        22,
         reason: 'Returning from Prepare keeps the selected Sharp ranking.',
       );
       expect(

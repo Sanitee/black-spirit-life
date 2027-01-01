@@ -16,11 +16,88 @@ import 'package:bdo_map_core/bdo_map_core.dart'
         BdoGatherChecklistSourceKind,
         BdoMapVisualStyle,
         BdoNodeNetworkPreferences,
+        BdoRecipeWorkerPreferences,
         BdoTownWorkerCapacity,
         ResourceMapInterfaceStyle;
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test(
+    'shared CP respects replacement networks and explicit resets from Plan',
+    () async {
+      final app = _controller();
+      addTearDown(app.dispose);
+      BdoNodeNetworkPreferences current() =>
+          app.resourceMapNodeNetworkPreferences.value;
+      void check(int cp) {
+        expect(current().contributionPointBudget, cp);
+        expect(current().recipeWorkers.budget, cp);
+      }
+
+      app.setResourceMapNodeNetworkPreferences(
+        current().copyWith(contributionPointBudget: 325),
+      );
+      check(325);
+      app.setResourceMapNodeNetworkPreferences(
+        BdoNodeNetworkPreferences(contributionPointBudget: 280),
+      );
+      check(280);
+      for (final budget in [400, 610]) {
+        app.setResourceMapNodeNetworkPreferences(
+          current().copyWith(
+            recipeWorkers: BdoRecipeWorkerPreferences(budget: budget),
+          ),
+        );
+        check(budget);
+      }
+      app.setResourceMapNodeNetworkPreferences(
+        current().copyWith(contributionPointBudget: 400),
+      );
+      check(400);
+    },
+    skip: !shareContributionPoints,
+  );
+
+  test(
+    'restoring shared CP uses map totals and keeps Plan-only legacy edits',
+    () async {
+      for (final (map, plan, expected) in const [
+        (550, 600, 550),
+        (550, null, 550),
+        (null, 551, 551),
+        (400, 550, 550),
+        (550, 400, 550),
+        (0, 600, 0),
+      ]) {
+        final app = PlannerApplicationController(
+          catalog: _catalog(),
+          initialState: _document().copyWith(
+            extensions: {
+              'resourceMap': {
+                'nodeNetwork': {
+                  'contributionPointBudget': ?map,
+                  'recipeWorkers': {
+                    'budget': ?plan,
+                    'targets': ['Beer'],
+                    'nodeIds': ['155'],
+                  },
+                },
+              },
+            },
+          ),
+          saveState: (state) async => state,
+        );
+        addTearDown(app.dispose);
+        final restored = app.resourceMapNodeNetworkPreferences.value;
+        expect(restored.contributionPointBudget, expected);
+        expect(restored.recipeWorkers.budget, expected);
+        expect(restored.recipeWorkers.targets, ['Beer']);
+        expect(restored.recipeWorkers.nodeIds, {'155'});
+      }
+    },
+    skip: !shareContributionPoints,
+  );
+
   group('Planner content size', () {
     test(
       'live preview and commit leave plans, modes and themes untouched',
@@ -2081,7 +2158,6 @@ void main() {
         (state) =>
             state.copyWith(bonusTarget: 'Potion', bonusWant: 7, view: 'bonus'),
       );
-
 
       expect(
         alchemy.state.value.substituteChoices.values,

@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/state/planner_state.dart';
 
@@ -29,10 +30,27 @@ final class InventorySessionController {
   }
 }
 
-final class InventoryModeSession {
+final class InventoryModeSession extends ChangeNotifier {
   InventoryModeSession();
 
   String search = '';
+  String? _requestedItem;
+  String? get requestedItem => _requestedItem;
+
+  /// Workspace search can target a retained Inventory, or one not built yet.
+  void showItem(String name) {
+    if (name.trim().isEmpty) return;
+    _requestedItem = selectedItem = name;
+    search = itemDisplayName(name);
+    displayFilters = {InventoryDisplayFilter.all};
+    notifyListeners();
+  }
+
+  void editSearch(String value) {
+    _requestedItem = null;
+    search = value;
+  }
+
   String selectedCategory = '';
   String selectedSmartGroup = 'All materials';
   Set<InventoryDisplayFilter> displayFilters = <InventoryDisplayFilter>{
@@ -46,9 +64,11 @@ final class InventoryModeSession {
   final ScrollController itemScrollController = ScrollController();
   final ScrollController categoryScrollController = ScrollController();
 
+  @override
   void dispose() {
     itemScrollController.dispose();
     categoryScrollController.dispose();
+    super.dispose();
   }
 }
 

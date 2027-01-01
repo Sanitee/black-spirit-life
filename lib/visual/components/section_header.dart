@@ -11,6 +11,7 @@ import 'section_header_flow.dart';
 class SectionHeader extends StatelessWidget {
   const SectionHeader({
     required this.title,
+    this.titleFontSize,
     this.spec,
     this.meta,
     this.leading,
@@ -23,6 +24,7 @@ class SectionHeader extends StatelessWidget {
   });
 
   final String title;
+  final double? titleFontSize;
   final ThemeSpec? spec;
   final String? meta;
   final Widget? leading;
@@ -42,11 +44,11 @@ class SectionHeader extends StatelessWidget {
     final tokens = spec ?? context.visualTheme;
     final manuscript = tokens.family == RetainedVisualFamily.illuminatedLedger;
     final illustrated = tokens.isIllustrated;
-    final sectionFontSize = manuscript
-        ? (tokens.typography.section.fontSize ?? 25)
-        : illustrated
-        ? (tokens.typography.section.fontSize ?? 25)
-        : 28.0;
+    final sectionFontSize =
+        titleFontSize ??
+        (manuscript || illustrated
+            ? (tokens.typography.section.fontSize ?? 25)
+            : 28.0);
     final textScale =
         MediaQuery.textScalerOf(context).scale(sectionFontSize) /
         sectionFontSize;
@@ -64,24 +66,42 @@ class SectionHeader extends StatelessWidget {
             ? 1
             : 2,
         overflow: prioritizeTitle ? TextOverflow.clip : TextOverflow.ellipsis,
-        style: (switch (tokens.family) {
-          RetainedVisualFamily.illuminatedLedger =>
-            tokens.typography.section.copyWith(color: tokens.palette.primary),
-          RetainedVisualFamily.sakuraNightGarden ||
-          RetainedVisualFamily.water => tokens.typography.section.copyWith(
-            color: tokens.palette.text,
-            fontFamily: 'Georgia',
-            fontWeight: FontWeight.w600,
-          ),
-          RetainedVisualFamily.standard => tokens.typography.section.copyWith(
-            color: const Color(0xFFFFF1BB),
-            fontFamily: 'Georgia',
-            fontSize: 28,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-            height: 1.08,
-          ),
-        }).smallCapsHeading,
+        style:
+            (switch (tokens.family) {
+                  RetainedVisualFamily.illuminatedLedger =>
+                    tokens.typography.section.copyWith(
+                      color: tokens.palette.primary,
+                    ),
+                  RetainedVisualFamily.sakuraNightGarden ||
+                  RetainedVisualFamily.water =>
+                    tokens.typography.section.copyWith(
+                      color: tokens.palette.text,
+                      fontFamily: 'Georgia',
+                      fontWeight: FontWeight.w600,
+                    ),
+                  RetainedVisualFamily.standard =>
+                    tokens.typography.section.copyWith(
+                      color: const Color(0xFFFFF1BB),
+                      fontFamily: 'Georgia',
+                      fontSize: 28,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0,
+                      height: 1.08,
+                    ),
+                })
+                .copyWith(
+                  fontSize: titleFontSize,
+                  shadows: tokens.brightness == Brightness.dark
+                      ? [
+                          Shadow(
+                            color: tokens.palette.canvasDeep.withAlpha(174),
+                            blurRadius: 5,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                )
+                .smallCapsHeading,
       );
       return label;
     }

@@ -13,10 +13,15 @@ import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_quantity_layout.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/market_count_badges.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/missing_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/npc_source_marker.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/quality_grade_button.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/workshop_presentation.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart'
+    show studioTrial;
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -162,10 +167,28 @@ void main() {
             ?.fontSize,
         13,
       );
-      _expectOriginalTotalColumn(
-        tester,
-        _quantity('Intermediate Reagent', 'Sunrise Herb'),
-      );
+      final bonusTotal = _quantity('Intermediate Reagent', 'Sunrise Herb');
+      if (studioTrial) {
+        expect(tester.widget<Text>(bonusTotal).style?.fontSize, 16);
+        final row = find.ancestor(
+          of: bonusTotal,
+          matching: find.byType(PlannerIngredientRowLayout),
+        );
+        expect(
+          tester.widget<PlannerIngredientRowLayout>(row).editTotal,
+          isNotNull,
+        );
+        expect(
+          find.ancestor(of: bonusTotal, matching: find.byType(FittedBox)),
+          findsNothing,
+        );
+        expect(
+          tester.getRect(bonusTotal).right,
+          lessThanOrEqualTo(tester.getRect(row).right),
+        );
+      } else {
+        _expectOriginalTotalColumn(tester, bonusTotal);
+      }
       expect(
         find.byKey(const ValueKey('planner-step-summary:Intermediate Reagent')),
         findsOneWidget,
@@ -584,11 +607,16 @@ void main() {
             .data,
         '10',
       );
-      // The manual quality choice already fetched and revealed prices.
+      // Changing grade keeps hidden prices quiet until Check Prices.
+      expect(harness.marketRequest, isNull);
+      expect(find.byKey(PlannerActionKeys.p16), findsNothing);
+      await _tap(tester, find.byKey(PlannerActionKeys.p15));
+      final request = harness.marketRequest;
+      expect(request, isNotNull);
       expect(find.byKey(PlannerActionKeys.p16), findsOneWidget);
       await _tap(tester, find.byKey(PlannerActionKeys.p16));
-      await _tap(tester, find.byKey(PlannerActionKeys.p15));
-      expect(harness.marketRequest, isNotNull);
+      expect(harness.marketRequest, same(request));
+      expect(find.byKey(PlannerActionKeys.p15), findsOneWidget);
       expect(
         harness.controller.active.state.value.market.prices['Sunrise Herb'],
         1200,
@@ -760,24 +788,31 @@ void main() {
           isTrue,
         );
 
-        final elixirChoice = find.byKey(
-          PlannerActionKeys.row('P12', 'queue-title:Helix Elixir'),
+        // A declared green/blue pair uses the queue's quality swatches.
+        final elixirChoice = find.descendant(
+          of: find.byKey(
+            PlannerActionKeys.row(
+              'P14',
+              'queue-title:Adaptation Draught:Helix Elixir',
+            ),
+          ),
+          matching: find.byWidgetPredicate(
+            (w) => w is QualityGradeButton && w.grade == 'blue',
+          ),
         );
         await tester.scrollUntilVisible(
           elixirChoice,
           250,
           scrollable: find
               .descendant(
-                of: find.byType(ListView).first,
+                of: find.byKey(
+                  const PageStorageKey<String>('planner-craft-queue'),
+                ),
                 matching: find.byType(Scrollable),
               )
               .first,
         );
         await _tap(tester, elixirChoice);
-        await _tap(
-          tester,
-          find.byKey(PlannerActionKeys.row('P13', 'Splendid Helix Elixir')),
-        );
         final draught = controller.plan.value.steps.singleWhere(
           (step) => step.name == 'Adaptation Draught',
         );
@@ -1228,14 +1263,30 @@ void _expectNeedQuantities(
     tester.widget<Text>(missing).data,
     'Missing ${formatCompactQuantity(row.missing)}',
   );
-  expect(tester.widget<Text>(missing).style!.fontSize, 15);
+  final badge = tester.widget<MissingCountBadge>(
+    find.ancestor(of: missing, matching: find.byType(MissingCountBadge)),
+  );
+  expect(badge.emphasized, isTrue);
+  expect(
+    tester.widget<Text>(missing).style!.fontSize,
+    badge.style(tester.element(missing)).fontSize,
+  );
   expect(
     rootBounds.inflate(1).contains(tester.getRect(missing).bottomRight),
     isTrue,
   );
+  // AppTooltip exposes the precise counts to accessibility without opening a
+  // RawTooltip on hover. Scope the check to this material's missing amount.
+  final details =
+      'Needed ${formatQuantity(row.need)} · In inventory ${formatQuantity(row.have)} · Missing ${formatQuantity(row.missing)}';
+  final tooltip = find.ancestor(of: missing, matching: find.byType(AppTooltip));
+  expect(tester.widget<AppTooltip>(tooltip).message, details);
   expect(
-    find.byTooltip(
-      'Needed ${formatQuantity(row.need)} · In inventory ${formatQuantity(row.have)} · Missing ${formatQuantity(row.missing)}',
+    find.descendant(
+      of: tooltip,
+      matching: find.byWidgetPredicate(
+        (w) => w is Semantics && w.properties.label == details,
+      ),
     ),
     findsOneWidget,
   );

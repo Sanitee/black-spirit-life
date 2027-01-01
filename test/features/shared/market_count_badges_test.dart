@@ -5,6 +5,7 @@ import 'package:bdo_craft_planner_flutter/features/opportunities/opportunity_cra
 import 'package:bdo_craft_planner_flutter/features/shared/availability_game_icon.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/inventory_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/market_count_badges.dart';
+import 'package:bdo_craft_planner_flutter/features/shared/missing_count_badge.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/npc_source_marker.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
@@ -38,6 +39,8 @@ void main() {
                     showMarket: true,
                   ),
                   InventoryCountBadge(owned: 69200),
+                  BuyCountBadge(quantity: 12345),
+                  PreorderCountBadge(quantity: 67890),
                 ],
               ),
             ),
@@ -47,6 +50,12 @@ void main() {
       expect(stockBadgeText('32,1k'), findsOneWidget);
       expect(find.text('Orders 5k'), findsOneWidget);
       expect(find.text('69,2k'), findsOneWidget);
+      expect(find.widgetWithText(BuyCountBadge, 'Buy 12.345'), findsOneWidget);
+      expect(
+        find.widgetWithText(PreorderCountBadge, 'Preorder 67.890'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('Preorder 67.890'), findsOneWidget);
       expect(find.textContaining('Stock '), findsNothing);
       expect(find.textContaining('Preorders '), findsNothing);
       final tips = tester

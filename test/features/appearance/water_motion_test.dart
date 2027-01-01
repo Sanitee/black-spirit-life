@@ -61,7 +61,7 @@ void main() {
   );
 
   test(
-    'older profiles use still artwork and malformed controls stay in range',
+    'unselected water themes stay unset and malformed controls stay in range',
     () {
       final old = buildStateFixture().toJson()..remove('waterMotion');
       final settings = codec.decode(jsonEncode(old)).waterMotion;

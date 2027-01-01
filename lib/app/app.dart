@@ -18,17 +18,21 @@ import '../visual/components/app_surface.dart';
 import '../visual/components/section_header.dart';
 import '../visual/foundations/app_scroll_behavior.dart';
 import '../visual/foundations/theme_spec.dart';
+import '../visual/sakura_night_garden/sakura_motion.dart';
 import '../visual/sakura_night_garden/sakura_spec.dart';
 import '../visual/standard/standard_spec.dart';
+import '../visual/water/water_motion.dart';
 import '../visual/water/water_themes.dart';
 import 'application_bootstrap.dart';
 import 'first_launch_migration_view.dart';
 import 'first_run_setup.dart';
 import 'first_run_setup_view.dart';
+import 'trial_welcome.dart';
 import 'update/beta_update.dart';
 import 'window/app_startup_frame.dart';
 import 'window/window_host_service.dart';
 import 'workspace/application_workspace.dart';
+import 'workspace/application_workspace_presentation.dart';
 import 'workspace/retained_workspace_viewport.dart';
 
 /// Creates the app-owned Fish service host without waiting for the full
@@ -359,17 +363,57 @@ class _BootstrapGateState extends State<_BootstrapGate> {
             ? AppIdentity.applicationVersion
             : '',
       );
-      if (!_setupDismissedForSession &&
-          (setupProgress.shouldShow || _setupCompletionPending)) {
+      final groups = setupProgress.pendingGroups;
+      // Local Beta tests setup from Editor Settings, even on a fresh profile.
+      if (!AppIdentity.localBeta &&
+          !_setupDismissedForSession &&
+          (groups.isNotEmpty || _setupCompletionPending)) {
+        final controller = bundle.controller;
+        if (const bool.fromEnvironment('BSL_WELCOME_TRIAL', defaultValue: true)) {
+          return _withPrewarmedFishMap(
+            TrialWelcome(
+              document: controller.documentSnapshot,
+              groups: groups,
+              busy: _setupBusy,
+              error: _setupError,
+              onSkip: () => _skipSetup(bundle),
+              onFinish: (answers, choice) =>
+                  _finishSetup(bundle, groups, answers, choice: choice),
+            ),
+          );
+        }
+        final presentation = ApplicationWorkspacePresentation.resolve(
+          destination: ApplicationWorkspaceDestination.planner,
+          appearance: controller.active.state.value.appearance,
+        );
+        final spec = presentation.spec;
+        final setup = FirstRunSetupView(
+          document: controller.documentSnapshot,
+          groups: groups,
+          busy: _setupBusy,
+          error: _setupError,
+          onSkip: () => _skipSetup(bundle),
+          onFinish: (answers) => _finishSetup(bundle, groups, answers),
+        );
         return _withPrewarmedFishMap(
-          FirstRunSetupView(
-            document: bundle.controller.documentSnapshot,
-            groups: setupProgress.pendingGroups,
-            busy: _setupBusy,
-            error: _setupError,
-            onSkip: () => _skipSetup(bundle),
-            onFinish: (answers) =>
-                _finishSetup(bundle, setupProgress.pendingGroups, answers),
+          ThemeSpecScope(
+            spec: spec,
+            child: StandardVisualScope(
+              settings: presentation.standardSettings,
+              child: Theme(
+                data: spec.materialTheme(),
+                child: spec.isWater
+                    ? WaterMotionScope(
+                        notifier: controller.waterMotion,
+                        child: setup,
+                      )
+                    : SakuraMotionHost(
+                        active: spec.isSakuraNightGarden,
+                        settings: controller.sakuraMotion,
+                        child: setup,
+                      ),
+              ),
+            ),
           ),
         );
       }
@@ -519,8 +563,9 @@ class _BootstrapGateState extends State<_BootstrapGate> {
   Future<void> _finishSetup(
     ApplicationBundle bundle,
     List<FirstRunSetupGroup> groups,
-    FirstRunSetupAnswers answers,
-  ) async {
+    FirstRunSetupAnswers answers, {
+    TrialThemeChoice? choice,
+  }) async {
     if (_setupBusy) return;
     setState(() {
       _setupBusy = true;
@@ -528,6 +573,27 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       _setupError = null;
     });
     try {
+      if (choice != null) {
+        await bundle.controller.updateDocumentDurably(
+          (document) => completeFirstRunSetupDocument(
+            choice.apply(document),
+            answers,
+            groups: groups,
+            completedForApplicationVersion:
+                widget.repeatFullSetupEveryApplicationVersion
+                ? AppIdentity.applicationVersion
+                : '',
+          ),
+        );
+        if (mounted) {
+          setState(() {
+            _setupDismissedForSession = true;
+            _setupBusy = false;
+            _setupCompletionPending = false;
+          });
+        }
+        return;
+      }
       await bundle.controller.finishFirstRunSetup(
         answers,
         groups: groups,
@@ -568,6 +634,7 @@ class _BootstrapGateState extends State<_BootstrapGate> {
       return;
     }
     setState(() {
+      _setupDismissedForSession = true;
       _setupBusy = false;
       _setupCompletionPending = false;
     });

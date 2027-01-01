@@ -162,7 +162,13 @@ class MarketCraftRoute {
         if (cap.isFinite) limits[item.key] = math.max(0, cap.floor());
       }
     }
-    return CraftStopComparison(baseline, stops, best, limits);
+    return CraftStopComparison(
+      baseline,
+      stops,
+      best,
+      limits,
+      purchases: Map.unmodifiable(bought),
+    );
   }
 }
 
@@ -171,12 +177,40 @@ class CraftStopComparison {
     this.sellIngredients,
     this.stops,
     this.best,
-    this.maxBuyPrices,
-  );
+    this.maxBuyPrices, {
+    this.purchases = const {},
+  });
   final double? sellIngredients;
   final List<CraftStop> stops;
   final Map<String, int> maxBuyPrices;
 
+  /// Units to buy after pooling shared requirements, making intermediates
+  /// and consuming owned ingredients once. Prices do not imply availability.
+  final Map<String, double> purchases;
+
+  List<MarketSupplyGap> supplyGaps({
+    required int? Function(String) stockFor,
+    required bool Function(String) isNpc,
+  }) {
+    final short = <MarketSupplyGap>[], unknown = <MarketSupplyGap>[];
+    for (final entry in purchases.entries) {
+      if (isNpc(entry.key)) continue;
+      final stock = stockFor(entry.key);
+      if (stock != null && stock >= entry.value - 1e-8) continue;
+      final gap = MarketSupplyGap(entry.key, entry.value, stock);
+      (stock == null ? unknown : short).add(gap);
+    }
+    return short..addAll(unknown);
+  }
+
   /// Empty means sell the starting ingredients. Null means prices are missing.
   final String? best;
+}
+
+class MarketSupplyGap {
+  const MarketSupplyGap(this.name, this.quantity, this.stock);
+  final String name;
+  final double quantity;
+  final int? stock;
+  double? get missing => stock == null ? null : quantity - stock!;
 }

@@ -55,7 +55,7 @@ void main() {
     }
   });
 
-  test('production quality alternatives match Avalonia inventory groups', () {
+  test('production inventory includes only recorded quality grades', () {
     final catalog = const BundledCatalogParser().parse(
       File('assets/data/app-data.json').readAsStringSync(),
     );
@@ -139,19 +139,51 @@ void main() {
         .visibleItems(category: 'Mushrooms', search: '')
         .map((item) => item.name)
         .toList(growable: false);
+    // Both Umbrella mushrooms have ordinary catalog entries only. Sky has
+    // two recorded grades and a separate Big substitute.
+    for (final name in [
+      'Blue Umbrella Mushroom',
+      'Volcanic Umbrella Mushroom',
+    ]) {
+      expect(mushrooms, contains(name));
+      for (final prefix in ['High-Quality', 'Special']) {
+        expect(
+          projectedInventoryNames,
+          isNot(contains('$prefix $name'.toLowerCase())),
+        );
+      }
+    }
     expect(
       mushrooms,
       containsAll(<String>[
-        'High-Quality Blue Umbrella Mushroom',
-        'High-Quality Volcanic Umbrella Mushroom',
-        'Special Blue Umbrella Mushroom',
-        'Special Volcanic Umbrella Mushroom',
+        'Sky Mushroom',
+        'Big Sky Mushroom',
+        'High-Quality Sky Mushroom',
+        'Special Sky Mushroom',
       ]),
     );
     expect(
       mushrooms,
       orderedEquals(<String>[...mushrooms]..sort(_compareNames)),
     );
+
+    // Older releases could generate grades based on a name alone. An entry
+    // that a player actually saved must stay accessible in All Items.
+    const legacy = 'Special Volcanic Umbrella Mushroom';
+    final saved = PlannerApplicationController(
+      catalog: catalog,
+      initialState: state.copyWith(
+        alchemy: state.alchemy.copyWith(inventory: const {legacy: 42}),
+      ),
+      saveState: (state) async => state,
+      saveDebounce: Duration.zero,
+    );
+    addTearDown(saved.dispose);
+    final recovered = InventoryProjection.assemble(
+      saved.active,
+    ).items.singleWhere((item) => item.name == legacy);
+    expect(recovered.savedOnly, isTrue);
+    expect(recovered.owned, 42);
   });
 
   test('production blood and meat families use human BDO group labels', () {

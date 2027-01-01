@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:bdo_craft_planner_flutter/app/window/window_host_service.dart';
 import 'package:bdo_craft_planner_flutter/app/workspace/application_workspace.dart';
+import 'package:bdo_craft_planner_flutter/features/market/market_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_controller.dart';
 import 'package:bdo_craft_planner_flutter/features/opportunities/opportunities_workspace.dart';
 import 'package:bdo_craft_planner_flutter/features/resource_map/resource_map_workspace.dart';
@@ -18,6 +19,53 @@ import '../../support/application_test_harness.dart';
 
 void main() {
   setUpAll(_loadFonts);
+  testWidgets(
+    'inactive Market and Exchanges keep inputs across unrelated switches',
+    (tester) async {
+      final fixture = await _mount(tester, size: const Size(1575, 987));
+      final market = find.byType(MarketWorkspace, skipOffstage: false);
+      final exchanges = find.byType(
+        OpportunitiesWorkspace,
+        skipOffstage: false,
+      );
+      final input = find.descendant(
+        of: find.byKey(const ValueKey('market-browse-search')),
+        matching: find.byType(TextField),
+      );
+      Future<void> go(String tab) async {
+        await tester.tap(_tab(tab));
+        await _settle(tester);
+      }
+
+      try {
+        await go('market');
+        expect(tester.widget<MarketWorkspace>(market).active, isTrue);
+        final activeState = tester.state(market);
+        await tester.enterText(input, 'Ash Timber');
+        await _settle(tester);
+        await go('planner');
+        final marketPane = tester.widget<MarketWorkspace>(market);
+        final exchangePane = tester.widget<OpportunitiesWorkspace>(exchanges);
+        expect(marketPane.active, isFalse);
+        expect(exchangePane.active, isFalse);
+        await go('fish-map');
+        expect(tester.widget<MarketWorkspace>(market), same(marketPane));
+        expect(
+          tester.widget<OpportunitiesWorkspace>(exchanges),
+          same(exchangePane),
+        );
+        await go('opportunities');
+        expect(tester.widget<OpportunitiesWorkspace>(exchanges).active, isTrue);
+        await go('market');
+        expect(tester.state(market), same(activeState));
+        expect(tester.widget<MarketWorkspace>(market).active, isTrue);
+        expect(tester.widget<TextField>(input).controller!.text, 'Ash Timber');
+      } finally {
+        await _dispose(tester, fixture);
+      }
+    },
+  );
+
   testWidgets(
     'search rewards and activities, keep currency when returning from Planner',
     (tester) async {
@@ -63,7 +111,15 @@ void main() {
         await _settle(tester);
         expect(find.text('No matching currencies'), findsOneWidget);
         expect(controller.currency.item.name, 'Plump Coelacanth');
-        await tester.tap(find.byTooltip('Clear search'));
+        await tester.tap(
+          find.descendant(
+            of: find.byKey(const ValueKey('exchange-search')),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is IconButton && widget.tooltip == 'Clear search',
+            ),
+          ),
+        );
         await _settle(tester);
         expect(controller.preferences.exchangeSearch, isEmpty);
         expect(tester.widget<EditableText>(input).focusNode.hasFocus, isTrue);

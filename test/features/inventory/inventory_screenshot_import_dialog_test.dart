@@ -23,20 +23,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('Saving to'), findsNothing);
-      expect(find.text('Replace current inventory'), findsOneWidget);
+      final save = find.byKey(const ValueKey<String>('inventory-import-save'));
+      final replace = find.text('Replace…');
       expect(find.text('Add to inventory'), findsOneWidget);
-      expect(
-        tester
-            .widget<AppButton>(
-              find.byKey(const ValueKey<String>('inventory-import-add-mode')),
-            )
-            .selected,
-        isTrue,
-        reason: 'A new storage screenshot must add by default.',
-      );
       expect(find.text('Add screenshot'), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget);
+      expect(find.text('Done'), findsNothing);
       expect(find.text('Cancel'), findsNothing);
+      expect(tester.widget<AppButton>(save).role, AppButtonRole.primary);
+      final original = tester.getCenter(replace);
+      expect(original.dy, closeTo(tester.getCenter(save).dy, 2));
+      await tester.tap(replace);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getRect(save).contains(original),
+        isFalse,
+        reason: 'A double click on Replace must never confirm the action.',
+      );
+      expect(tester.widget<AppButton>(save).role, AppButtonRole.danger);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(find.text('Add to inventory'), findsOneWidget);
       expect(find.text('Choose another'), findsNothing);
       final frame = tester.getSize(
         find.byKey(const ValueKey<String>('inventory-import-dialog-frame')),
@@ -47,9 +53,7 @@ void main() {
         find.byKey(const ValueKey<String>('inventory-import-actions')),
       );
       final firstScreenshot = tester.getRect(
-        find.byKey(
-          const ValueKey<String>('inventory-import-screenshot-section-0'),
-        ),
+        find.byKey(const ValueKey<String>('inventory-import-rows')),
       );
       expect(firstScreenshot.top - actions.bottom, inInclusiveRange(10, 24));
       expect(
@@ -61,7 +65,11 @@ void main() {
         const Size(60, 48),
       );
 
-      expect(find.text('Screenshot'), findsOneWidget);
+      expect(
+        find.text('Screenshot'),
+        findsNothing,
+        reason: 'Numbered headings are only needed with multiple screenshots.',
+      );
       expect(
         find.byKey(
           const ValueKey<String>('inventory-import-screenshot-bookmarks'),
@@ -1225,6 +1233,8 @@ void main() {
       final addButton = find.byKey(
         const ValueKey<String>('inventory-import-add-screenshot'),
       );
+      await tester.tap(find.text('Replace…'));
+      await tester.pumpAndSettle();
       await tester.tap(addButton);
       await tester.pump();
 
@@ -1242,6 +1252,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Screenshot'), findsNWidgets(2));
+      expect(find.text('Add to inventory'), findsOneWidget);
+      expect(find.text('Cancel'), findsNothing);
       expect(
         find.descendant(
           of: addButton,

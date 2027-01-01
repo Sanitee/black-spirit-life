@@ -73,6 +73,8 @@ const immutablePaths = [
   'static/game-pins.css',
   'static/game-pin-points.json',
   saleSpotsPath,
+  'static/fish-enjoyers.js',
+  'static/fish-enjoyers.css',
 ];
 const snapshotPaths = [
   'data/cache/derived-index.v1.json',

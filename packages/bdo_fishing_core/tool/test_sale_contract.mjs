@@ -109,6 +109,21 @@ check("state.salePlanner.offers[0].name", 'Old town & trader');
 check("state.salePlanner.offers[0].distance", 123);
 check("saleBargainBonus(salePlannerSession())", 12.5);
 check("els.saleFinalAmount.value", '12.345');
+// An actual receipt can be edited. A different haul must start empty, even
+// after recording an estimate. Neither silver field should offer past values.
+for (const id of ['saleFinalAmount', 'haulSoldAmount']) {
+  const field = html.match(new RegExp(`<input\\b[^>]*\\bid="${id}"[^>]*>`))?.[0];
+  assert.match(field, /\sautocomplete="off"/);
+  checks++;
+}
+run(`
+  state.sessions.push({...state.sessions[0], id:'new', sale:null});
+  state.nodes=[{name:'Test trader',waypointId:1,world:{x:0,z:0}}];
+  openSalePlanner('new');
+`);
+check("els.saleFinalAmount.value", '');
+run("els.saleFinalAmount.value='42'; state.sessions[0].sale.details={kind:'estimated'}; openSalePlanner('old'); state.nodes=[]");
+check("els.saleFinalAmount.value", '');
 run('renderSaleOffers=savedRender; renderSaleClock=savedClock');
 run(`globalThis.synthetic = {
   id:'synthetic-sale', tradingRank:'Guru', tradingLevel:100,

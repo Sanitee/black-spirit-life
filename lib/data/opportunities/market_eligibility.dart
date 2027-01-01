@@ -181,11 +181,13 @@ const reviewedNonMarketableOpportunityIds = <String>{
   '9018',
   '9019',
   '9021',
+  '9023', // Matsul (food vendor)
   '9024',
   '9059',
   '9080',
   '9082',
   '9083',
+  '9734', // Broken Alchemy Stone Shard
   '9788',
   '15276',
   '15277',

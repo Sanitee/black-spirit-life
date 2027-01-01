@@ -414,12 +414,7 @@ class _RecipeCalculatorState extends State<_RecipeCalculator> {
     bool useInventory,
   ) {
     final badges = ui._treasureBadges(name, useInventory: useInventory);
-    final source = [
-      if (buy != null && buy.listed > 0) 'Buy ${quantity(buy.listed)}',
-      if (buy != null && buy.vendor > 0) 'NPC ×${quantity(buy.vendor)}',
-      if (buy != null && buy.short > 0)
-        '${buy.bid != null ? 'Preorder' : 'Need'} ${quantity(buy.short)}',
-    ].join(' · ');
+    final desk = _Desk(ui.spec, ui._itemArtwork);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
       child: Row(
@@ -432,7 +427,21 @@ class _RecipeCalculatorState extends State<_RecipeCalculator> {
               icon: ui._treasureArt(name, 42),
               badges: [
                 ?badges,
-                if (source.isNotEmpty) Text(source, style: ui.small),
+                if (buy != null && buy.listed > 0)
+                  if (ui.isNpc(name))
+                    desk.buy(buy.listed, npc: false)
+                  else
+                    BuyCountBadge(quantity: buy.listed.toDouble()),
+                if (buy != null && buy.vendor > 0)
+                  if (ui.hasMarketSource(name))
+                    desk.buy(buy.vendor, npc: true)
+                  else
+                    BuyCountBadge(quantity: buy.vendor.toDouble()),
+                if (buy != null && buy.short > 0)
+                  if (buy.bid != null)
+                    PreorderCountBadge(quantity: buy.short.toDouble())
+                  else
+                    NeedCountBadge(need: buy.short.toDouble()),
               ],
             ),
           ),

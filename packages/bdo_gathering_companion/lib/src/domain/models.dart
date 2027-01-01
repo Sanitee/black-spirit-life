@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/services.dart';
 import '../assets.dart';
 import 'bairog_calculator.dart';
@@ -6,6 +7,8 @@ import 'world_map.dart';
 import 'session_import.dart';
 
 export 'session_import.dart' show SessionImportMetadata, SessionImportItem;
+
+part 'reviewed_field_areas.dart';
 
 Map<String, dynamic> objectMap(Object? value) =>
     value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
@@ -206,6 +209,9 @@ class GameItem {
   final String id, name, icon;
 }
 
+/// One mapped guide per spot. The activity must actually yield this item.
+typedef GatheringLootGuide = ({Spot spot, GameItem item, String methodId});
+
 class Catalog {
   Catalog({
     required this.methods,
@@ -234,26 +240,52 @@ class Catalog {
   final List<String> stackingNotes;
   final List<String> limitations;
   final String reviewedAt, ordering;
-  static Future<Catalog> load() async {
-    final values = await Future.wait(
-      ['buffs', 'spots', 'loot_catalog', 'map_nodes', 'bairog_calculator'].map(
-        (s) async => objectMap(
-          jsonDecode(
-            await rootBundle.loadString(
-              gatheringBundleAsset('assets/data/$s.json'),
-            ),
-          ),
-        ),
-      ),
-    );
+  // Only immutable bundled definitions are shared. Session data, settings and
+  // prices belong to each host. A failed asset read can be retried.
+  static Future<Catalog>? _shared;
+  static Catalog? _loaded;
+  static Catalog? get sharedIfLoaded => _loaded;
+  static Future<Catalog> shared() => _shared ??= _loadShared();
+
+  static Future<Catalog> _loadShared() async {
+    try {
+      final catalog = await compute(
+        _indexedCatalog,
+        await _readAssets(),
+        debugLabel: 'Gathering guides',
+      );
+      _loaded = catalog;
+      return catalog;
+    } catch (_) {
+      _shared = null;
+      rethrow;
+    }
+  }
+
+  static Future<List<String>> _readAssets() => Future.wait(
+    ['buffs', 'spots', 'loot_catalog', 'map_nodes', 'bairog_calculator'].map(
+      (s) => rootBundle.loadString(gatheringBundleAsset('assets/data/$s.json')),
+    ),
+  );
+
+  static Future<Catalog> load() async => _parse(await _readAssets());
+
+  static Catalog _indexedCatalog(List<String> assets) {
+    final catalog = _parse(assets);
+    catalog._guidesByLoot = catalog._indexMappedLoot();
+    return catalog;
+  }
+
+  static Catalog _parse(List<String> assets) {
+    final values = assets.map((s) => objectMap(jsonDecode(s))).toList();
     final b = values[0], s = values[1], l = values[2];
     return Catalog(
       methods: objectList(s['methods']).map(Method.new).toList(),
-      spots: objectList(s['spots']).map(Spot.new).toList()
+      spots: _reviewedGuides(objectList(s['spots'])).map(Spot.new).toList()
         ..sort((a, b) => a.priority.compareTo(b.priority)),
       buffs: objectList(b['buffs']).map(Buff.new).toList()
         ..sort((a, b) => a.priority.compareTo(b.priority)),
-      items: objectList(l['items']).map(GameItem.new).toList()
+      items: _reviewedItems(objectList(l['items'])).map(GameItem.new).toList()
         ..sort((a, b) => a.name.compareTo(b.name)),
       categories: objectList(b['categories']),
       stats: objectList(b['stats']),
@@ -289,21 +321,31 @@ class Catalog {
 
   late final _itemIndex = {for (final item in items) item.id: item};
 
-  late final _spotsByLoot = _indexMappedLoot();
+  Map<String, List<GatheringLootGuide>>? _guidesByLoot;
 
-  Map<String, Spot> _indexMappedLoot() {
-    final results = <String, Spot>{};
+  Map<String, List<GatheringLootGuide>> _indexMappedLoot() {
+    final results = <String, List<GatheringLootGuide>>{};
     for (final spot in spots.where((s) => s.mapped)) {
+      final seen = <String>{};
       for (final method in spot.methodIds) {
         for (final item in lootForSpot(spot, method)) {
-          results.putIfAbsent(item.name.toLowerCase(), () => spot);
+          final key = item.name.toLowerCase().trim();
+          if (!seen.add(key)) continue;
+          (results[key] ??= []).add((spot: spot, methodId: method, item: item));
         }
       }
     }
-    return results;
+    return results.map(
+      (key, guides) => MapEntry(key, List.unmodifiable(guides)),
+    );
   }
 
-  Spot? spotForLoot(String name) => _spotsByLoot[name.toLowerCase()];
+  List<GatheringLootGuide> guidesForLoot(String name) {
+    final index = _guidesByLoot ??= _indexMappedLoot();
+    return index[name.toLowerCase().trim()] ?? const [];
+  }
+
+  Spot? spotForLoot(String name) => guidesForLoot(name).firstOrNull?.spot;
 
   /// Verified drops for this activity. Group labels without item identities are
   /// deliberately excluded; unexpected drops can still be entered manually.

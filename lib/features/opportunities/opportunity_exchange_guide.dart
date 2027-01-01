@@ -121,19 +121,8 @@ class _GuideSection extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: context.visualTheme.typography.section.copyWith(
-            fontSize: 16,
-            color: Color.lerp(
-              context.visualTheme.palette.text,
-              context.visualTheme.palette.primaryBright,
-              .45,
-            ),
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-        const SizedBox(height: 7),
+        Text(title, style: ItemDetailStyle.section(context.visualTheme)),
+        const SizedBox(height: 8),
         child,
       ],
     ),
@@ -190,13 +179,9 @@ class _GuideContact extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  name,
-                  style: spec.typography.body.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                if (place.isNotEmpty) Text(place, style: spec.typography.meta),
+                Text(name, style: ItemDetailStyle.ingredient(spec)),
+                if (place.isNotEmpty)
+                  Text(place, style: ItemDetailStyle.meta(spec)),
                 if (detail != null) ...[const SizedBox(height: 5), detail!],
               ],
             ),
@@ -245,7 +230,7 @@ class _CurrencyGuide extends StatelessWidget {
         children: [
           Text(
             '${_quantity(single!.inputCount)} ${currency.id == 'sangpyeong-chest' ? 'chests' : currency.item.name}',
-            style: spec.typography.body,
+            style: ItemDetailStyle.body(spec),
           ),
           Row(
             mainAxisSize: MainAxisSize.min,
@@ -289,13 +274,13 @@ class _CurrencyGuide extends StatelessWidget {
         if (single != null && !single.limit.isRepeatable)
           Padding(
             padding: const EdgeInsets.only(top: 5),
-            child: Text(single.limit.label, style: spec.typography.meta),
+            child: Text(single.limit.label, style: ItemDetailStyle.meta(spec)),
           ),
         if (single != null)
           for (final line in [...single.requirements, ...single.notes])
             Padding(
               padding: const EdgeInsets.only(top: 3),
-              child: Text(line, style: spec.typography.meta),
+              child: Text(line, style: ItemDetailStyle.meta(spec)),
             ),
       ],
     );
@@ -324,14 +309,14 @@ class _CurrencyGuide extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _GuideSection(
-          'How to obtain',
+          'How to Obtain',
           contactSource != null
               ? _GuideContact(
                   contactSource.group(1)!,
                   place: contactSource.group(2)!,
                   detail: Text(
                     contactSource.group(3)!,
-                    style: spec.typography.body,
+                    style: ItemDetailStyle.body(spec),
                   ),
                 )
               : contactAtEnd != null
@@ -342,7 +327,7 @@ class _CurrencyGuide extends StatelessWidget {
                       0,
                       source.length - contactAtEnd.length - 6,
                     ),
-                    style: spec.typography.body,
+                    style: ItemDetailStyle.body(spec),
                   ),
                 )
               : Row(
@@ -387,7 +372,7 @@ class _CurrencyGuide extends StatelessWidget {
             'NPC sale price',
             OpportunitySilverAmount(
               value: price,
-              style: spec.typography.body,
+              style: ItemDetailStyle.body(spec),
               showIcon: true,
             ),
           ),

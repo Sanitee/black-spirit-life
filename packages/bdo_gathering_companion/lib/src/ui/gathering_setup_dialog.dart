@@ -122,6 +122,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
   late BairogMinigameMode _minigame;
   late BairogHedgehogTier _hedgehog;
   late bool _agris;
+  late bool _bookOfMargahanCompleted;
   late bool _afuaru;
   late bool _chest;
   late bool _chestX10;
@@ -155,6 +156,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
     _minigame = initial.minigameMode;
     _hedgehog = initial.hedgehogTier;
     _agris = initial.agrisEnabled;
+    _bookOfMargahanCompleted = initial.bookOfMargahanCompleted;
     _afuaru = initial.includeAfuaru;
     _chest = initial.includeChest;
     _chestX10 = initial.includeChestX10;
@@ -358,6 +360,7 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
       minigameMode: _minigame,
       hedgehogTier: _hedgehog,
       agrisEnabled: _agris,
+      bookOfMargahanCompleted: _bookOfMargahanCompleted,
       enabledExpenseItemIds: Set<int>.unmodifiable(_expenses),
       yourEnergy: energy,
       naturalEnergyRecoveryPerThreeMinutes: recovery,
@@ -821,12 +824,42 @@ class _GatheringSetupDialogState extends State<_GatheringSetupDialog> {
         spacing: 10,
         runSpacing: 10,
         children: [
-          _toggle(
-            key: 'agris',
-            label: 'Agris',
-            help: 'Uses Agris Fever points to increase the main material.',
-            selected: _agris,
-            assign: (value) => _agris = value,
+          SizedBox(
+            // Keep the two rates together when they wrap at larger text sizes.
+            width: _agris ? double.infinity : null,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                _toggle(
+                  key: 'agris',
+                  label: 'Agris',
+                  help:
+                      'Uses Agris Fever points for +200% base loot on eligible '
+                      'materials, or +300% after completing the Book of Margahan.',
+                  selected: _agris,
+                  assign: (value) => _agris = value,
+                ),
+                if (_agris)
+                  for (final completed in [false, true])
+                    Semantics(
+                      button: true,
+                      inMutuallyExclusiveGroup: true,
+                      selected: _bookOfMargahanCompleted == completed,
+                      child: _choice(
+                        key: completed ? 'agris-book' : 'agris-normal',
+                        label: completed
+                            ? 'Book of Margahan +300%'
+                            : 'Normal +200%',
+                        selected: _bookOfMargahanCompleted == completed,
+                        onTap: () => _updateDraft(
+                          () => _bookOfMargahanCompleted = completed,
+                        ),
+                      ),
+                    ),
+              ],
+            ),
           ),
           _toggle(
             key: 'afuaru',

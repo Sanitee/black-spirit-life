@@ -1,4 +1,4 @@
-/// Shared across the three craft modes. Old profiles keep the still theme.
+/// Shared across the three craft modes. Older profiles without a motion choice start animated.
 final class SakuraMotionSettings {
   const SakuraMotionSettings({
     this.animated = false,

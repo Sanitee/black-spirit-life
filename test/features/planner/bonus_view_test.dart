@@ -3,6 +3,8 @@ import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_command_geometry.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_shared.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart'
+    show studioTrial;
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -355,26 +357,33 @@ void main() {
       final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
       final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
       for (final rect in <Rect>[target, recipes, amount, rebuild]) {
-        expect(rect.height, plannerStandardCommandControlHeight);
+        expect(
+          rect.height,
+          studioTrial ? 56 : plannerStandardCommandControlHeight,
+        );
         expect(rect.top, target.top);
         expect(rect.bottom, target.bottom);
       }
-      expect(
-        _inputContainerRect(tester, find.byKey(BonusActionKeys.b01)),
-        target,
-      );
-      expect(
-        tester
-            .widget<TextField>(
-              find.descendant(
-                of: find.byKey(BonusActionKeys.b01),
-                matching: find.byType(TextField),
-              ),
-            )
-            .style!
-            .fontSize,
-        plannerStandardTargetFontSize,
-      );
+      if (studioTrial) {
+        _expectBonusButtons(tester, target);
+      } else {
+        expect(
+          _inputContainerRect(tester, find.byKey(BonusActionKeys.b01)),
+          target,
+        );
+        expect(
+          tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(BonusActionKeys.b01),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .style!
+              .fontSize,
+          plannerStandardTargetFontSize,
+        );
+      }
       expect(
         _inputContainerRect(tester, find.byKey(BonusActionKeys.b02)),
         amount,
@@ -446,8 +455,18 @@ void main() {
           final recipes = tester.getRect(find.byKey(BonusActionKeys.b03));
           final rebuild = tester.getRect(find.byKey(BonusActionKeys.b04));
 
-          expect(recipes.size, const Size(112, 46), reason: '$size ${spec.id}');
-          expect(rebuild.size, const Size(48, 46), reason: '$size ${spec.id}');
+          final quick = studioTrial && size.width == 1500;
+          if (quick) _expectBonusButtons(tester, target);
+          expect(
+            recipes.size,
+            Size(quick ? 122 : 112, quick ? 56 : 46),
+            reason: '$size ${spec.id}',
+          );
+          expect(
+            rebuild.size,
+            Size(quick ? 68 : 48, quick ? 56 : 46),
+            reason: '$size ${spec.id}',
+          );
           expect(recipes.center.dy, closeTo(target.center.dy, .01));
           expect(rebuild.center.dy, closeTo(amount.center.dy, .01));
           expect(rebuild.right, lessThanOrEqualTo(command.right));
@@ -694,6 +713,45 @@ void main() {
       await processing.controller.dispose();
     },
   );
+}
+
+void _expectBonusButtons(WidgetTester tester, Rect target) {
+  final boxes = <Rect>[];
+  for (final name in [
+    'Clear Liquid Reagent',
+    'Pure Powder Reagent',
+    "Clown's Blood",
+  ]) {
+    final button = find.byKey(ValueKey('bonus-quick:$name'));
+    expect(button.hitTestable(), findsOneWidget);
+    final bounds = tester.getRect(button);
+    boxes.add(bounds);
+    expect(bounds.top, target.top);
+    expect(bounds.bottom, target.bottom);
+    expect(
+      tester.widget<AppButton>(button).selected,
+      name == 'Clear Liquid Reagent',
+    );
+    final framedIcon = tester.widget<PlannerItemIcon>(
+      find.descendant(of: button, matching: find.byType(PlannerItemIcon)),
+    );
+    expect(framedIcon.name, name);
+    expect(framedIcon.showFrame, isTrue);
+    expect(framedIcon.size, greaterThanOrEqualTo(42));
+    final label = find.descendant(of: button, matching: find.text(name));
+    final paragraph = tester.renderObject<RenderParagraph>(label);
+    expect(paragraph.didExceedMaxLines, isFalse);
+    expect(
+      paragraph.size.width,
+      greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+    );
+  }
+  boxes.sort((a, b) => a.left.compareTo(b.left));
+  expect(boxes.first.left, target.left);
+  expect(boxes.last.right, target.right);
+  for (var i = 1; i < boxes.length; i++) {
+    expect(boxes[i].left - boxes[i - 1].right, 8);
+  }
 }
 
 Widget _ledgerHost(PlannerTestHarness harness) => MaterialApp(

@@ -106,7 +106,8 @@ class _PlannerContentViewportState extends State<PlannerContentViewport> {
 /// Stay on the current command/column/Need-row layout branch. These are the
 /// existing Planner layout thresholds, expressed in body-viewport coordinates.
 /// Round down to a whole percentage so the slider never crosses a fit boundary.
-@visibleForTesting
+/// Appearance and the live Planner use the same fit limit, even when the
+/// offstage Planner has retained a previous window size.
 double plannerContentMaximumScale({
   required Size size,
   required bool denseLayout,

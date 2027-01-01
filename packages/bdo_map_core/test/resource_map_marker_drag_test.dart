@@ -151,10 +151,18 @@ void main() {
         find.byKey(const ValueKey('resource-map-sidebar-details')),
         findsOneWidget,
       );
-      expect(
-        _canvas(tester).cameraController.camera.center,
-        beforeClick.center,
+      // Selecting a town centers it in the space between the details
+      // panel and the zoom controls. Pointer jitter must not offset it.
+      final viewport = tester.getSize(find.byType(BdoMapCanvas));
+      final dock = tester.getRect(
+        find.byKey(const ValueKey('resource-map-atlas-dock')),
       );
+      final anchor = _canvas(tester).cameraController.worldToScreen(
+        town.location.mapPoint,
+        viewport,
+      );
+      expect(anchor.dx, closeTo((dock.right + viewport.width - 64) / 2, .01));
+      expect(anchor.dy, closeTo(viewport.height / 2, .01));
       expect(_canvas(tester).cameraController.camera.zoom, beforeClick.zoom);
       expect(preferenceChanges, isEmpty);
       expect(tester.takeException(), isNull);

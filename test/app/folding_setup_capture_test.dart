@@ -91,6 +91,27 @@ Future<void> _capture(WidgetTester tester, String name) async {
 
 void main() {
   setUpAll(_fonts);
+  testWidgets(
+    'desktop setup keeps compact selectors in place while switching',
+    (tester) async {
+      configureApplicationTestSurface(tester, const Size(800, 600));
+      await pumpSetup(tester, document: setupDocument(filled: true));
+      Rect header(FirstRunSetupGroup group) =>
+          tester.getRect(find.byKey(ValueKey('setup-section-${group.name}')));
+      final before = FirstRunSetupSchema.groups.map(header).toList();
+      expect(before.map((r) => r.top).toSet(), hasLength(1));
+      expect(before.every((r) => r.width < 220), isTrue);
+      expect(
+        tester.getSize(setupField('setup-cooking-mastery')).width,
+        lessThan(120),
+      );
+      for (final group in FirstRunSetupSchema.groups.skip(1)) {
+        await openSetup(tester, group);
+        expect(FirstRunSetupSchema.groups.map(header).toList(), before);
+      }
+    },
+    skip: !Platform.isWindows, // Use the real Windows fonts loaded by _fonts.
+  );
   testWidgets('actual Flutter setup captures with synthetic values only', (
     tester,
   ) async {

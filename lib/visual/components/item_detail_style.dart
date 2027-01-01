@@ -23,29 +23,37 @@ abstract final class ItemDetailStyle {
     fontWeight: FontWeight.w700,
     color: spec.palette.text,
   );
-  static TextStyle ingredient(ThemeSpec spec) => spec.typography.body.copyWith(
-    fontSize: 15,
-    height: 1.4,
-    fontWeight: FontWeight.w600,
-    color: spec.palette.text,
-  );
+  static TextStyle ingredient(ThemeSpec spec) =>
+      body(spec).copyWith(fontWeight: FontWeight.w600, height: 1.3);
   static TextStyle section(ThemeSpec spec) => spec.typography.label.copyWith(
-    fontSize: 15,
+    fontSize: 16,
     height: 1.3,
     fontWeight: FontWeight.w600,
     color: accent(spec),
   );
   static TextStyle body(ThemeSpec spec) => spec.typography.body.copyWith(
-    fontSize: 14,
+    fontSize: 15,
     height: 1.4,
+    fontWeight: FontWeight.w400,
     color: spec.palette.text,
   );
-  static TextStyle meta(ThemeSpec spec) => spec.typography.meta.copyWith(
-    fontSize: 13,
+  static TextStyle meta(ThemeSpec spec) => spec.typography.body.copyWith(
+    fontSize: 14,
     height: 1.3,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w400,
     color: spec.palette.textMuted,
   );
+  static TextStyle emphasis(ThemeSpec spec) => meta(
+    spec,
+  ).copyWith(fontWeight: FontWeight.w600, color: spec.palette.text);
+  static TextStyle column(ThemeSpec spec) =>
+      emphasis(spec).copyWith(color: spec.palette.textMuted);
+  static TextStyle quantity(ThemeSpec spec) => emphasis(spec).copyWith(
+    fontWeight: FontWeight.w500,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+  static TextStyle output(ThemeSpec spec) =>
+      emphasis(spec).copyWith(color: accent(spec));
 
   static Color accent(ThemeSpec spec) {
     final foreground = spec.palette.primaryBright;

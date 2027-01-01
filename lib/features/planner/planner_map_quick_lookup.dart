@@ -11,6 +11,7 @@ enum _PlannerMapQuickAction {
   plannerTarget,
   npcVendors,
   manualGathering,
+  workerNodes,
   addToGatherChecklist,
   addToPlannedNetwork,
 }
@@ -28,6 +29,8 @@ class PlannerMapQuickLookupRegion extends StatefulWidget {
     required this.child,
     this.resolveGatherDemand,
     this.plannerTarget,
+    this.onSetPlannerTarget,
+    this.targetContext = RecipeBookCallingContext.planner,
     this.openRecipeCalculator,
     super.key,
   });
@@ -38,6 +41,11 @@ class PlannerMapQuickLookupRegion extends StatefulWidget {
   final VoidCallback? openRecipeCalculator;
   final Widget child;
   final PlannerTargetRequest? plannerTarget;
+  final RecipeBookCallingContext targetContext;
+
+  /// A recipe inside a dialog completes through its own navigation handler.
+  /// Its parent must stay mounted until the menu returns a choice.
+  final VoidCallback? onSetPlannerTarget;
   final PlannerGatherDemand? Function()? resolveGatherDemand;
 
   @override
@@ -50,7 +58,8 @@ class _PlannerMapQuickLookupRegionState
   @override
   Widget build(BuildContext context) {
     final actions = widget.externalActions;
-    if (widget.openRecipeCalculator == null &&
+    if (widget.onSetPlannerTarget == null &&
+        widget.openRecipeCalculator == null &&
         (actions?.openPlannerTarget == null || widget.plannerTarget == null) &&
         (actions?.resolveMapLookup == null ||
             (actions?.openMapLookup == null &&
@@ -74,11 +83,13 @@ class _PlannerMapQuickLookupRegionState
   }
 
   Future<void> _showMenu({required Offset globalPosition}) async {
+    Tooltip.dismissAllToolTips();
     final resolver = widget.externalActions?.resolveMapLookup;
     final opener = widget.externalActions?.openMapLookup;
     final canSetTarget =
-        widget.plannerTarget != null &&
-        widget.externalActions?.openPlannerTarget != null;
+        widget.onSetPlannerTarget != null ||
+        (widget.plannerTarget != null &&
+            widget.externalActions?.openPlannerTarget != null);
     var availability = PlannerMapLookupAvailability(
       materialName: widget.materialName,
     );
@@ -92,6 +103,7 @@ class _PlannerMapQuickLookupRegionState
     if (!mounted) return;
     final canOpenNpcVendors = availability.hasNpcVendors && opener != null;
     final canOpenManual = availability.hasManualGathering && opener != null;
+    final canOpenWorker = availability.hasWorkerNodes && opener != null;
     final canAddToChecklist =
         (availability.hasManualGathering || availability.hasWorkerNodes) &&
         widget.externalActions?.addToGatherChecklist != null;
@@ -102,6 +114,7 @@ class _PlannerMapQuickLookupRegionState
         !canSetTarget &&
         !canOpenNpcVendors &&
         !canOpenManual &&
+        !canOpenWorker &&
         !canAddToChecklist &&
         !canAddToPlannedNetwork) {
       return;
@@ -123,7 +136,9 @@ class _PlannerMapQuickLookupRegionState
               '${availability.workerNodeCount == 1 ? 'node' : 'nodes'} available'
         : 'Worker nodes available';
 
-    AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
+    if (widget.onSetPlannerTarget == null) {
+      AppOverlayCoordinatorScope.maybeOf(context)?.dismissTop();
+    }
     final overlay = Navigator.of(
       context,
       rootNavigator: true,
@@ -135,9 +150,10 @@ class _PlannerMapQuickLookupRegionState
       viewportSize: overlay.size,
       actionLabels: <String>[
         if (widget.openRecipeCalculator != null) 'Recipe calculator',
-        if (canSetTarget) 'Set planner target',
+        if (canSetTarget) widget.targetContext.targetLabel,
         if (canOpenNpcVendors) 'Show NPC vendors',
         if (canOpenManual) manualActionLabel,
+        if (canOpenWorker) 'Show worker nodes',
         if (canAddToChecklist) 'Add to to-do list',
         if (canAddToPlannedNetwork) 'Add to planned network',
       ],
@@ -145,7 +161,7 @@ class _PlannerMapQuickLookupRegionState
         if (canOpenNpcVendors) npcVendorDetail,
         if (canOpenManual) manualDetail,
         if (canAddToChecklist) checklistDetail,
-        if (canAddToPlannedNetwork) plannedNetworkDetail,
+        if (canAddToPlannedNetwork || canOpenWorker) plannedNetworkDetail,
       ],
     );
     final selected = await showMenu<_PlannerMapQuickAction>(
@@ -158,7 +174,9 @@ class _PlannerMapQuickLookupRegionState
       color: spec.palette.surfaceRaised,
       surfaceTintColor: Colors.transparent,
       elevation: 18,
-      constraints: BoxConstraints.tightFor(width: menuWidth),
+      constraints: widget.onSetPlannerTarget == null
+          ? BoxConstraints.tightFor(width: menuWidth)
+          : BoxConstraints(maxWidth: menuWidth),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(spec.geometry.cardRadius),
         side: BorderSide(color: spec.palette.trim.withAlpha(132)),
@@ -186,7 +204,7 @@ class _PlannerMapQuickLookupRegionState
                 const SizedBox(width: 10),
                 Flexible(
                   child: Text(
-                    'Set planner target',
+                    widget.targetContext.targetLabel,
                     style: spec.typography.body,
                   ),
                 ),
@@ -223,7 +241,21 @@ class _PlannerMapQuickLookupRegionState
               detail: manualDetail,
             ),
           ),
-        if ((canOpenNpcVendors || canOpenManual) &&
+        if (canOpenWorker)
+          PopupMenuItem<_PlannerMapQuickAction>(
+            key: PlannerActionKeys.mapLookupAction(
+              widget.stableId,
+              PlannerMapLookupSource.workerNodes.name,
+            ),
+            value: _PlannerMapQuickAction.workerNodes,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: PlannerMapMenuLabel(
+              emblem: PlannerMapEmblem.network,
+              label: 'Show worker nodes',
+              detail: plannedNetworkDetail,
+            ),
+          ),
+        if ((canOpenNpcVendors || canOpenManual || canOpenWorker) &&
             (canAddToChecklist || canAddToPlannedNetwork))
           const PopupMenuDivider(height: 1),
         if (canAddToChecklist)
@@ -264,6 +296,10 @@ class _PlannerMapQuickLookupRegionState
       return;
     }
     if (selected == _PlannerMapQuickAction.plannerTarget) {
+      if (widget.onSetPlannerTarget case final setTarget?) {
+        setTarget();
+        return;
+      }
       final target = widget.plannerTarget;
       if (target != null) {
         widget.externalActions?.openPlannerTarget?.call(target);
@@ -283,9 +319,11 @@ class _PlannerMapQuickLookupRegionState
       widget.externalActions?.addToPlannedNetwork?.call(availability);
       return;
     }
-    final source = selected == _PlannerMapQuickAction.npcVendors
-        ? PlannerMapLookupSource.npcVendors
-        : PlannerMapLookupSource.manualGathering;
+    final source = switch (selected) {
+      _PlannerMapQuickAction.npcVendors => PlannerMapLookupSource.npcVendors,
+      _PlannerMapQuickAction.workerNodes => PlannerMapLookupSource.workerNodes,
+      _ => PlannerMapLookupSource.manualGathering,
+    };
     opener?.call(
       PlannerMapLookupRequest(
         materialName: availability.materialName,

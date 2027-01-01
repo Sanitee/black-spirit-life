@@ -153,6 +153,7 @@ class _ReferenceIngredientsTable extends StatelessWidget {
         child: RecipeIngredientTable(
           controller: book,
           fitBadges: true,
+          wrapLabels: true,
           minimumContentWidth: _referenceTableWidth(
             context,
             book,
@@ -213,7 +214,7 @@ class _ReferenceIngredientsTable extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(
                         '×${_displayQuantity(row.quantity)}',
-                        style: ItemDetailStyle.meta(context.visualTheme),
+                        style: ItemDetailStyle.quantity(context.visualTheme),
                       ),
                     ],
                   ),
@@ -232,7 +233,9 @@ class _ReferenceIngredientsTable extends StatelessWidget {
                         row.name,
                     onChoose: (choice) =>
                         book.selectReferenceIngredient(formula, choice),
-                  ),
+                  )
+                else
+                  const SizedBox(width: 4),
               ],
             ),
           ),

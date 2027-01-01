@@ -155,7 +155,8 @@ void main() {
               cacheDirectory: cache,
               tileHttpClient: client,
               showSourceNotice: false,
-              recipeWorkerPlan: c.plan?.network,
+              recipeWorkerPlan: c.visibleNetwork,
+              isolateRecipeRoutes: c.isolatesRoutes,
               recipeWorkerPreviewNodeId: c.previewNodeId,
               recipePlanArtwork: const SizedBox(
                 key: ValueKey('test-harmony-artwork'),
@@ -226,6 +227,44 @@ void main() {
       final canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       expect(canvas.nodeNetworkChangeKinds.keys.toSet(), c.plan!.nodeIds);
       expect(canvas.nodeNetworkEdgeChanges, isNotEmpty);
+      BdoMapCanvas current() =>
+          tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
+      Future<void> tapPlan(String key) async {
+        final button = find.byKey(ValueKey(key));
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+
+      final selectedA = c.plan!.nodesFor('A');
+      await tapPlan('recipe-focus-demand-A');
+      expect(
+        current().workerNodes.map((n) => n.id),
+        unorderedEquals(['root', 'bridge', ...selectedA]),
+      );
+      expect(current().showAllNetworkConnections, isFalse);
+      await tapPlan('recipe-walk-start');
+      expect(current().emphasizedNodeIds, {'bridge'});
+      expect(
+        current().workerNodes.map((n) => n.id),
+        unorderedEquals(['root', 'bridge']),
+      );
+      expect(current().nodeNetworkEdgeChanges, hasLength(1));
+      expect(current().cameraController.camera.zoom, closeTo(8.3, .001));
+      await tapPlan('recipe-walk-next');
+      expect(current().emphasizedNodeIds, {c.walkNode!.id});
+      expect(selectedA, contains(c.walkNode!.id));
+      expect(current().nodeNetworkEdgeChanges, hasLength(2));
+      await tapPlan('recipe-walk-previous');
+      expect(current().emphasizedNodeIds, {'bridge'});
+      await tapPlan('recipe-walk-close');
+      expect(
+        current().workerNodes.map((n) => n.id),
+        unorderedEquals(['root', 'bridge', ...selectedA]),
+      );
+      await tapPlan('recipe-focus-clear');
+      expect(current().nodeNetworkChangeKinds.keys.toSet(), c.plan!.nodeIds);
+      expect(current().emphasizedNodeIds, isEmpty);
       final source = find.byKey(const ValueKey('worker-source-label-A/null'));
       // Open the list from its eastern end so proximity and alphabetic order differ.
       final cameraSize = tester.getSize(find.byType(BdoMapCanvas));

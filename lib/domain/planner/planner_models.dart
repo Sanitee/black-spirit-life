@@ -319,6 +319,15 @@ final class PlanStepIngredient {
   };
 }
 
+/// One run of an exact Market Picks formula. Quantities are per whole craft.
+/// Price levels and saved recipe preferences never travel with the order.
+final class PlannerMarketBatch {
+  PlannerMarketBatch(this.crafts, Map<String, int> units)
+    : units = Map.unmodifiable(units);
+  final int crafts;
+  final Map<String, int> units;
+}
+
 final class PlanStep {
   PlanStep({
     required this.name,
@@ -331,6 +340,7 @@ final class PlanStep {
     required this.net,
     required this.depth,
     required Iterable<PlanStepIngredient> ingredients,
+    this.marketBatches = const [],
   }) : ingredients = List.unmodifiable(ingredients);
 
   final String name;
@@ -342,6 +352,7 @@ final class PlanStep {
   final double demand;
   final double net;
   final int depth;
+  final List<PlannerMarketBatch> marketBatches;
   final List<PlanStepIngredient> ingredients;
 
   Map<String, Object?> toJson() => <String, Object?>{

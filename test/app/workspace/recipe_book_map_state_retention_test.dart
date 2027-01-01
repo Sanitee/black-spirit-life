@@ -5,7 +5,6 @@ import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book.dart';
 import 'package:bdo_craft_planner_flutter/features/resource_map/resource_map_workspace.dart';
 import 'package:bdo_map_core/bdo_map_core.dart';
-import 'package:bdo_map_core/src/widgets/map_canvas.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,6 +200,27 @@ void main() {
       );
       expect(bookController.scrollOffset, closeTo(savedScrollOffset, 0.1));
       expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        find.byKey(RecipeBookKeys.r14ClosePreview('Insectivore Plant Powder')),
+      );
+      await tester.pump(const Duration(milliseconds: 220));
+      await tester.tap(find.byKey(RecipeBookKeys.r02Close));
+      await tester.pump(const Duration(milliseconds: 220));
+      expect(find.byType(RecipeBookModal), findsNothing);
+      await tester.tap(find.byKey(PlannerActionKeys.p03));
+      await _pumpWorkspace(tester);
+      final reopened = tester
+          .widget<RecipeBookModal>(find.byType(RecipeBookModal))
+          .controller;
+      expect(reopened.previewName, isNull);
+      expect(reopened.search, 'e');
+      expect(reopened.searchByIngredient, isTrue);
+      expect(
+        tester.state<ScrollableState>(cardScroll).position.pixels,
+        closeTo(savedScrollOffset, .1),
+      );
+      expect(details.hitTestable(), findsOneWidget);
 
       await _disposeWidgetHarness(tester, harness);
     },

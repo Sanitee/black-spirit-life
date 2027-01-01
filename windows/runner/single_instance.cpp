@@ -81,7 +81,9 @@ SingleInstance::Result SingleInstance::AcquireOrActivate(DWORD timeout_ms) {
   // Released/previously built copies cannot answer the new activation message.
   // Identify their actual main window before claiming a new UI instance, even
   // when a failed newer copy already owns the UI mutex. No saved files are read.
-  if (const HWND legacy = FindLegacyWindow()) {
+  const bool isolated = identity_ == kLocalBetaIdentity ||
+                        identity_ == L"BlackSpiritLife.MarketTrial.v13";
+  if (const HWND legacy = isolated ? nullptr : FindLegacyWindow()) {
     return ActivateLegacy(legacy, timeout_ms);
   }
   if (mutex_ == nullptr) {

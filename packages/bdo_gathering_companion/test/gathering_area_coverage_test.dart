@@ -80,7 +80,37 @@ void main() {
     }
   });
 
+  test(
+    'Navarn tanning links Ferrica evidence and a distinct Ferrina video',
+    () {
+      final spot = guide('navarn-steppe-ferrica');
+      expect(spot.nodeName, 'Navarn Steppe');
+      expect(spot.mapPrecision, 'landmark');
+      expect(spot.methodIds, ['tanning']);
+      expect(loot(spot.id, 'tanning'), containsAll(['6025', '6157', '40754']));
+      expect(loot(spot.id, 'butcher'), isEmpty);
+      expect(catalog.guidesForLoot('Soft Ferri Feather').single.spot, spot);
+      expect(spot.media.single.author, 'bunnygirl');
+      expect(spot.media.single.title, contains('Ferrina'));
+      expect(spot.directions.join(' '), contains('two Ferrica sessions'));
+      expect(spot.media.single.url, endsWith('MbaXRRuvan4'));
+    },
+  );
+
+  test(
+    'the Grána dairy guide points to the city and gives farm directions',
+    () {
+      final spot = guide('dairy-cow-1623');
+      final city = catalog.mapNodes.singleWhere((node) => node.id == '1623');
+      expect(spot.nodeName, city.name);
+      expect(spot.mapPrecision, 'landmark');
+      expect(spot.summary, contains('west of Grána'));
+    },
+  );
+
   for (final id in [
+    'navarn-steppe-ferrica',
+    'edania-basalt-magnetite-bunnygirl-guide',
     'edania-sensitive-coral-crab',
     'donghae-truffle-caves',
     'terminus-khalk-gargoyle',
@@ -94,10 +124,13 @@ void main() {
         MaterialApp(
           theme: companionTheme(),
           home: Scaffold(
-            body: FieldGuide(
-              catalog: catalog,
-              initialSpot: spot,
-              onUse: (_) {},
+            body: TickerMode(
+              enabled: false,
+              child: FieldGuide(
+                catalog: catalog,
+                initialSpot: spot,
+                onUse: (_) {},
+              ),
             ),
           ),
         ),
@@ -108,7 +141,12 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('guide-directions')));
       await tester.pumpAndSettle();
       expect(
-        find.text(spot.guideLinks.first['label'] as String),
+        find.text(
+          spot.guideLinks.firstWhere(
+                (link) => link['type'] != 'video' || spot.media.isEmpty,
+              )['label']
+              as String,
+        ),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

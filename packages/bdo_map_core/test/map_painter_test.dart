@@ -2677,6 +2677,45 @@ void main() {
   );
 
   testWidgets(
+    'guide colors both the incoming connection and its stop, then turns them green',
+    (tester) async {
+      Future<Uint8List> render(Set<String> invested) =>
+          _renderPlannedNetworkFocus(
+            prioritizePlannedNetwork: true,
+            guide: BdoInvestmentGuide(
+              stopId: 'production',
+              invested: invested,
+              predecessors: const {
+                'production': 'junction',
+                'junction': 'town',
+              },
+            ),
+          );
+      final skipped = (await tester.runAsync(() => render({})))!;
+      final active = (await tester.runAsync(() => render({'junction'})))!;
+      final done = (await tester.runAsync(
+        () => render({'junction', 'production'}),
+      ))!;
+      String colorAt(Uint8List bytes, int x, int y) {
+        final i = (y * 256 + x) * 4;
+        final r = bytes[i], g = bytes[i + 1], b = bytes[i + 2];
+        if (r > 210 && g > 170 && b < 130) return 'yellow';
+        if (g > 170 && g > r + 45 && g > b + 25) return 'green';
+        return 'neutral';
+      }
+
+      expect(colorAt(skipped, 88, 160), 'neutral');
+      expect(colorAt(active, 88, 160), 'green');
+      expect(colorAt(active, 128, 149), 'green');
+      for (final (x, y) in [(168, 160), (208, 145)]) {
+        expect(colorAt(skipped, x, y), 'yellow');
+        expect(colorAt(active, x, y), 'yellow');
+        expect(colorAt(done, x, y), 'green');
+      }
+    },
+  );
+
+  testWidgets(
     'planned-network focus removes the neutral mesh without weakening the route',
     (tester) async {
       await tester.runAsync(() async {
@@ -2728,7 +2767,7 @@ void main() {
   );
 
   testWidgets(
-    'planned-network focus exposes towns and production sites instead of every junction',
+    'planned-network focus exposes the complete route and excludes unrelated nodes',
     (tester) async {
       await tester.runAsync(() async {
         const source = BdoTileSource(
@@ -2872,7 +2911,7 @@ void main() {
             .map((target) => target.hit.id)
             .toSet();
 
-        expect(hitIds, <String>{'town', 'production'});
+        expect(hitIds, <String>{'town', 'junction', 'production'});
         final mapSemantics = find.byWidgetPredicate(
           (widget) =>
               widget is Semantics &&
@@ -2882,7 +2921,7 @@ void main() {
         );
         expect(
           tester.widget<Semantics>(mapSemantics).properties.label,
-          contains('2 worker nodes'),
+          contains('3 worker nodes'),
         );
 
         await tester.pumpWidget(const SizedBox.shrink());
@@ -3271,6 +3310,7 @@ Future<Uint8List> _renderNetworkEdge({
 
 Future<Uint8List> _renderPlannedNetworkFocus({
   required bool prioritizePlannedNetwork,
+  BdoInvestmentGuide? guide,
 }) async {
   const source = BdoTileSource(
     id: 'planned-network-focus-test',
@@ -3400,7 +3440,8 @@ Future<Uint8List> _renderPlannedNetworkFocus({
     nodeNetworkEdgeChanges: edges,
     nodeNetworkChangeKinds: kinds,
     prioritizePlannedNetwork: prioritizePlannedNetwork,
-    selectedNodeId: null,
+    investmentGuide: guide,
+    selectedNodeId: guide?.stopId,
     selectedSpotId: null,
     selectedRouteId: null,
     colorScheme: const ColorScheme.dark(),

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 
 import '../catalog/temporarily_archived_items.dart';
+import '../gukbap_lab.dart';
 import '../models/catalog_models.dart';
 import '../models/craft_mode.dart';
 
@@ -43,12 +44,38 @@ RecipeExperience? experienceFor(Recipe recipe, CraftMode mode) {
       '${mode.key}|${_fold(recipe.name)}|${recipeExperienceSignature(recipe)}';
   final reference =
       _reviewedRecipeExperienceReferences[key] ??
-      _recipeExperienceReferences[key];
+      _recipeExperienceReferences[key] ??
+      (GukbapLab.enabled ? _gukbapExperience[key] : null);
   if (reference == null || reference.skill != experienceSkillFor(recipe)) {
     return null;
   }
   return reference;
 }
+
+// Exact NA/EU formulas reviewed 31 Dec 2026, including the expanded group 4.
+// Simple Cooking records with zero XP remain outside the EXP calculation.
+const _gukbapRecipeKeys = {
+  'cooking|moodle gukbap|22c30d9830d1b3ac21cb62000339406669fa214fa634401a66cd108e7b0085c5':
+      '820856:d17d841f28f2',
+  'cooking|byeot county gukbap|a7ce770eb1ec15eca8586c431a491d7fec8b66da6a342e336c6357b60c22c106':
+      '820858:3372faa0e2bb',
+  'cooking|bukpo gukbap|0b94694df1370ee8bda59c41dad727437d87985a2764c42d93dbdaa18fbdaf10':
+      '821489:1806d66793e0',
+  'cooking|yukjo gukbap|33e0f206f2f7e79b0e28340e809e4709bd690a4ac3b6787beccaef432beb0473':
+      '821490:e74bd4a272c8',
+  'cooking|unjongga gukbap|08aac05ca6fd8a2c26a34876de13e854764c54e8fb63b1500609d9f2a052861a':
+      '821491:8259bbaf028e',
+};
+final _gukbapExperience = {
+  for (final entry in _gukbapRecipeKeys.entries)
+    entry.key: RecipeExperience(
+      value: 1000,
+      estimated: false,
+      skill: 'cooking',
+      sourceReference:
+          'https://bdolytics.com/api/trpc/calculator.getCraftingRecipes recipes=${entry.value}',
+    ),
+};
 
 /// The life skill rewarded by the active method, independent of the tab that
 /// contains it. Worker/refinery and unsupported production methods are omitted.

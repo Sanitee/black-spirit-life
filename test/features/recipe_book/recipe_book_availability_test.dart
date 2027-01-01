@@ -157,6 +157,69 @@ void main() {
     },
   );
 
+  test(
+    'Ingredients available requires one selected craft and reacts to real stock',
+    () async {
+      final app = fixture.controller(catalog, CraftMode.cooking, 'Beer', 1);
+      final book = bookFor(app);
+      final transport = ChoiceMarketTransport();
+      final broker = SharedMarketRepository(
+        transport: transport,
+        requestSpacing: Duration.zero,
+      );
+      addTearDown(broker.dispose);
+      addTearDown(app.dispose);
+      addTearDown(book.dispose);
+      book.connectAvailabilityMarket(broker);
+      final grain = app.active.recipes['Beer']!.ingredients.firstWhere(
+        (i) => i.options.contains('Wheat'),
+      );
+      final wheat = book
+          .ingredientChoices('Beer', grain)
+          .firstWhere((row) => row.name == 'Wheat');
+      book.selectIngredientChoice('Beer', wheat);
+      book.setSearch('Beer');
+      bool visible() => book.snapshot.entries.any((e) => e.name == 'Beer');
+      book.setIngredientsAvailableOnly(true);
+      expect(book.ingredientsAvailableOnly, isFalse);
+      await book.checkMarket();
+      book.setMarketSort(RecipeBookMarketSort.availability);
+      book.recordScrollOffset(100);
+      book.setIngredientsAvailableOnly(true);
+      expect(book.scrollOffset, 0);
+      expect(book.marketSort, RecipeBookMarketSort.availability);
+      expect(visible(), isFalse, reason: 'Missing quotes are not stock.');
+      app.active.commitInventory('Wheat', '2');
+      final id = repository.bundledMarketId('Wheat')!;
+      final key = SharedMarketKey(
+        region: app.active.state.value.market.region.toLowerCase(),
+        itemId: id,
+      );
+      Future<void> stock(int count) async {
+        transport.values[id] = (price: 500, stock: count, preorders: 5000);
+        await broker.fetch(bookKeys: [key], forceRefresh: true);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      await stock(2);
+      expect(visible(), isFalse, reason: 'Orders cannot cover missing stock.');
+      await stock(3);
+      expect(visible(), isTrue, reason: 'Two owned, three listed and NPCs.');
+      await stock(0);
+      expect(visible(), isFalse);
+      app.active.commitInventory('Wheat', '5');
+      expect(visible(), isTrue);
+      book.setSearch('Pure Powder Reagent');
+      expect(book.snapshot.entries, isEmpty, reason: 'Apply across modes.');
+      book.hideMarket();
+      expect(book.ingredientsAvailableOnly, isFalse);
+      expect(
+        book.snapshot.entries.map((e) => e.name),
+        contains('Pure Powder Reagent'),
+      );
+    },
+  );
+
   test('duplicate inputs share one inventory pool', () async {
     final app = fixture.controller(catalog, CraftMode.cooking, 'Beer', 1);
     app.active.updateState(

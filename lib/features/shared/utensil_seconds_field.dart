@@ -12,10 +12,12 @@ class UtensilSecondsField extends StatefulWidget {
     required this.skill,
     required this.seconds,
     required this.onChanged,
+    this.enabled = true,
     super.key,
   });
 
   final CraftMode skill;
+  final bool enabled;
   final double seconds;
   final ValueChanged<double> onChanged;
 
@@ -73,6 +75,7 @@ class _UtensilSecondsFieldState extends State<UtensilSecondsField> {
             child: Semantics(
               label: '${widget.skill.label} seconds per utensil action',
               child: TextField(
+                enabled: widget.enabled,
                 key: ValueKey('utensil-seconds:${widget.skill.key}'),
                 controller: _controller,
                 focusNode: _focus,

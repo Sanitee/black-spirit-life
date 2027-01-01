@@ -142,6 +142,24 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('Backspace regroups an existing whole loot count', (
+    tester,
+  ) async {
+    final entries = fixture();
+    final validity = <bool>[];
+    await tester.pumpWidget(host(entries, onValid: validity.add));
+    await tester.pumpAndSettle();
+    await tester.enterText(total(), '12.345');
+    final controller = tester.widget<TextField>(total()).controller!;
+    expect(controller.selection, const TextSelection.collapsed(offset: 6));
+    await tester.enterText(total(), '12.34');
+    await tester.pump();
+    expect(controller.text, '1.234');
+    expect(entries[_stone.id]!.rawTotal, 1234);
+    expect(validity.last, isTrue);
+    await tester.pumpWidget(const SizedBox());
+  });
+
   testWidgets('Fractions, malformed grouping and overflow cannot change loot', (
     tester,
   ) async {
@@ -158,6 +176,13 @@ void main() {
       '1234.567',
       '12,34',
       '1 23',
+      '1  234',
+      '1\t234',
+      '12 345.678',
+      '.123',
+      ',123',
+      '0.125',
+      '0,125',
       '-1',
       '1e3',
       'NaN',
@@ -168,6 +193,13 @@ void main() {
       await tester.enterText(total(), '12.345');
       await tester.pump();
       final before = entries[_stone.id]!.toJson();
+      // A replacement selects the old count. With the caret at the end,
+      // changing 12.345 to 12.34 is indistinguishable from backspace.
+      final controller = tester.widget<TextField>(total()).controller!;
+      controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: controller.text.length,
+      );
       await tester.enterText(total(), bad);
       await tester.pump();
       expect(find.text('Whole number'), findsOneWidget, reason: bad);
@@ -184,14 +216,17 @@ void main() {
     await tester.pumpWidget(host(entries));
     await tester.pumpAndSettle();
     await openAction(tester, 'Add maid deposit');
-    await tester.enterText(find.byKey(const ValueKey('maid-quantity')), '0');
-    await tester.pump();
-    expect(
-      tester
-          .widget<FilledButton>(find.byKey(const ValueKey('maid-add')))
-          .onPressed,
-      isNull,
-    );
+    for (final bad in ['0', '1 23', '.123', '0.125']) {
+      await tester.enterText(find.byKey(const ValueKey('maid-quantity')), bad);
+      await tester.pump();
+      expect(
+        tester
+            .widget<FilledButton>(find.byKey(const ValueKey('maid-add')))
+            .onPressed,
+        isNull,
+        reason: bad,
+      );
+    }
     await tester.enterText(
       find.byKey(const ValueKey('maid-quantity')),
       '1.000',

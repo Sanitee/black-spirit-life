@@ -178,6 +178,76 @@
       "sha256": "d2bbe3b57d858956ed2515f593504f66adb02546ff176f7eff54bde63890bf6a",
       "byteLength": 2290,
       "reviewedAt": "2026-12-14"
+    },
+    {
+      "itemId": 4078,
+      "name": "Melted Vanadium Shard",
+      "icon": "assets/icons/items/4078.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00004078.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00004078.webp",
+      "sha256": "322edf4aa0d52d06d0f7de24f6436c621f1e93ca534841e5f5da0a5b5ab2044a",
+      "byteLength": 2320,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 4081,
+      "name": "Melted Titanium Shard",
+      "icon": "assets/icons/items/4081.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00004081.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00004081.webp",
+      "sha256": "745946bc224c88320527aa6dafc718602863e928017fe0ec204e23e09d1c638d",
+      "byteLength": 2306,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 4801,
+      "name": "Powder of Darkness",
+      "icon": "assets/icons/items/4801.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00004801.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00004801.webp",
+      "sha256": "3d944b53f31ed323089408b9d854b056c76f976e37b13f88213571c9a74584bd",
+      "byteLength": 2294,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 6025,
+      "name": "Soft Ferri Feather",
+      "icon": "assets/icons/items/6025.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00006017.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00006017.webp",
+      "sha256": "84bf39408f05c4296f77646936ff698e6f8fb05bc7adc85011c4a14e169cbadc",
+      "byteLength": 2454,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 6157,
+      "name": "Lightweight Plume",
+      "icon": "assets/icons/items/6157.webp",
+      "clientIcon": "New_Icon/03_ETC/07_ProductMaterial/00006157.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/07_productmaterial/00006157.webp",
+      "sha256": "d1cd5b4a9d7d68b900a09e488dcaa24f27f26689d17e278239b5f5b91d641da8",
+      "byteLength": 2414,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 40754,
+      "name": "Valtarra's Memory",
+      "icon": "assets/icons/items/40754.webp",
+      "clientIcon": "New_Icon/03_ETC/03_Quest_Item/00040754.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/03_quest_item/00040754.webp",
+      "sha256": "6cc583e371f7b95e8ac58cd98bc54c150fc7a81199585a57902fa3f2b5d9fe07",
+      "byteLength": 2502,
+      "reviewedAt": "2026-12-29"
+    },
+    {
+      "itemId": 721057,
+      "name": "Rift's Fragment",
+      "icon": "assets/icons/items/721057.webp",
+      "clientIcon": "New_Icon/03_ETC/00721057.dds",
+      "extractedFrom": "Patch Research/client-2026-09-03-audit/icons/new_icon/03_etc/00721057.webp",
+      "sha256": "6a56f8bad95f73a508a552b0392d245d6acf88902d1386d2fbd7e7bf5ea1dbc5",
+      "byteLength": 2508,
+      "reviewedAt": "2026-12-29"
     }
   ]
 }

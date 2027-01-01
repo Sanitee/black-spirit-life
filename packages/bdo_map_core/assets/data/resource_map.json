@@ -37645,7 +37645,7 @@
       "id": "gathering:dairy-cow:1623",
       "name": "Grána Dairy Farm",
       "region": "Kamasylvia",
-      "nearestNode": "Grána Dairy Farm",
+      "nearestNode": "Grána",
       "x": -512507.30999999994,
       "z": -455101.9400000001,
       "resourceIds": [
@@ -37665,7 +37665,7 @@
         }
       ],
       "quality": "Named milking-area focus",
-      "summary": "Dairy Cows can be milked near Grána Dairy Farm. This marker identifies the named farm or node center; look nearby for the cows because it is not an individual spawn dot.",
+      "summary": "The pin marks Grána. The dairy farm is west of the city.",
       "verification": "crossChecked",
       "provenanceId": "pearl-abyss-dairy-cow-farms-reference",
       "verifiedAt": "2026-08-27T00:00:00Z"

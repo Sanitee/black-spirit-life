@@ -39,6 +39,16 @@ foreach(CONFIG_LINE IN LISTS BSL_RESOURCE_REDRAW_CONFIG_LINES)
   endif()
 endforeach()
 bsl_resource_redraw_flag("${BSL_RESOURCE_REDRAW_DEFINES}" BSL_RESOURCE_REDRAW_ENABLED)
+string(REPLACE "," ";" BSL_TRIAL_FLAGS "${BSL_RESOURCE_REDRAW_DEFINES}")
+# Local Beta shares Live's personal profile, but retains the trial window
+# behavior, separate executable identity and disabled public updater.
+if("QlNMX0xPQ0FMX0JFVEE9dHJ1ZQ==" IN_LIST BSL_TRIAL_FLAGS)
+  target_compile_definitions(${BINARY_NAME} PRIVATE BSL_LOCAL_BETA=1 BSL_MARKET_TRIAL=1)
+elseif("QlNMX01BUktFVF9UUklBTD10cnVl" IN_LIST BSL_TRIAL_FLAGS)
+  target_compile_definitions(${BINARY_NAME} PRIVATE BSL_MARKET_TRIAL=1)
+else()
+  target_compile_definitions(${BINARY_NAME} PRIVATE BSL_MARKET_TRIAL=0)
+endif()
 target_compile_definitions(${BINARY_NAME} PRIVATE
   "BSL_DIAGNOSTIC_RESOURCE_REDRAW=${BSL_RESOURCE_REDRAW_ENABLED}")
 

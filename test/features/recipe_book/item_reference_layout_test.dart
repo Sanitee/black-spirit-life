@@ -341,7 +341,7 @@ void main() {
             );
           }
           if (name == 'Splendid Spirit Stone of Destruction') {
-            expect(find.text('Use recipe'), findsNothing);
+            expect(find.text('Set planner target'), findsNothing);
             expect(find.text('Removed item'), findsOneWidget);
             expect(find.text('Simple Alchemy'), findsNothing);
           }

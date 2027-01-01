@@ -9,6 +9,8 @@ import 'package:bdo_craft_planner_flutter/domain/state/recipe_search_recents.dar
 import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_shared.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart'
+    show studioTrial;
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -131,6 +133,36 @@ void main() {
       isEmpty,
     );
   });
+
+  testWidgets(
+    'wide Bonus recipe selection feeds compact search history on resize',
+    (tester) async {
+      final c = await host(tester, width: 1440);
+      final main = c.active.state.value.target;
+      const name = 'Pure Powder Reagent';
+      if (studioTrial) {
+        await tester.tap(find.byKey(const ValueKey('bonus-quick:$name')));
+      } else {
+        await tester.tap(clear());
+        await tester.pumpAndSettle();
+        await tester.tap(option(name));
+      }
+      await tester.pumpAndSettle();
+      expect(c.active.state.value.bonusTarget, name);
+      expect(c.active.recentRecipeChoices('bonus'), [name]);
+      tester.view.physicalSize = const Size(800, 900);
+      await tester.pumpAndSettle();
+      expect(field(tester).controller!.text, name);
+      await tester.tap(clear());
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('remove-recent:bonus:$name')),
+        findsOneWidget,
+      );
+      expect(c.active.state.value.target, main);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets(
     'clear opens all Bonus choices; recent removal does not select or erase a recipe',
@@ -262,7 +294,10 @@ void main() {
               w is AppSurface &&
               w.semanticLabel == 'Bonus recipe target choices',
         );
-        expect(tester.getRect(popup).right, lessThanOrEqualTo(1440));
+        expect(
+          tester.getRect(popup).right,
+          lessThanOrEqualTo(tester.view.physicalSize.width),
+        );
         await capture(
           tester,
           'recent-${theme.id}-$scale',
@@ -298,8 +333,12 @@ Future<PlannerApplicationController> host(
   bool bonus = true,
   ThemeSpec? spec,
   double scale = 1,
+  double? width,
 }) async {
-  await setPlannerTestSize(tester, const Size(1440, 900));
+  // Wide trial windows expose all choices directly. The search field is
+  // retained in compact windows and when the UI text is enlarged.
+  final compact = studioTrial && bonus && scale <= 1.25;
+  await setPlannerTestSize(tester, Size(width ?? (compact ? 800 : 1440), 900));
   final fixture = PlannerTestHarness();
   final c = PlannerApplicationController(
     catalog: catalog,

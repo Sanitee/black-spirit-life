@@ -88,6 +88,8 @@ final class FirstRunSetupProgress {
 
 final class FirstRunSetupAnswers {
   const FirstRunSetupAnswers({
+    this.alchemySeconds = 0,
+    this.cookingSeconds = 0,
     required this.alchemyMastery,
     required this.cookingMastery,
     required this.processingMastery,
@@ -103,6 +105,8 @@ final class FirstRunSetupAnswers {
 
   factory FirstRunSetupAnswers.fromDocument(PlannerState document) =>
       FirstRunSetupAnswers(
+        alchemySeconds: document.afkWeightProfile.alchemySeconds,
+        cookingSeconds: document.afkWeightProfile.cookingSeconds,
         alchemyMastery: document.alchemy.alchemyMastery,
         cookingMastery: document.cooking.cookingMastery,
         processingMastery: document.processing.processingMastery,
@@ -138,6 +142,8 @@ final class FirstRunSetupAnswers {
       return answers;
     }
     return FirstRunSetupAnswers(
+      alchemySeconds: answers.alchemySeconds,
+      cookingSeconds: answers.cookingSeconds,
       alchemyMastery: 0,
       cookingMastery: 0,
       processingMastery: 0,
@@ -152,6 +158,8 @@ final class FirstRunSetupAnswers {
     );
   }
 
+  final double alchemySeconds;
+  final double cookingSeconds;
   final int alchemyMastery;
   final int cookingMastery;
   final int processingMastery;
@@ -165,6 +173,8 @@ final class FirstRunSetupAnswers {
   final double familyFameBonus;
 
   FirstRunSetupAnswers normalized() => FirstRunSetupAnswers(
+    alchemySeconds: _nonNegativeFinite(alchemySeconds),
+    cookingSeconds: _nonNegativeFinite(cookingSeconds),
     alchemyMastery: alchemyMastery.clamp(0, 3000),
     cookingMastery: cookingMastery.clamp(0, 3000),
     processingMastery: processingMastery.clamp(0, 3000),
@@ -201,6 +211,28 @@ PlannerState completeFirstRunSetupDocument(
   final includesMarket = submittedGroups.contains(
     FirstRunSetupGroup.marketSales,
   );
+
+  var weight = document.afkWeightProfile;
+  if (includesAfkLoad &&
+      (normalized.maximumWeightLt != weight.maximumWeightLt ||
+          normalized.currentCarriedWeightLt != weight.currentCarriedWeightLt ||
+          normalized.safetyBufferLt != weight.safetyBufferLt ||
+          normalized.featheryStepsLevel != weight.featheryStepsLevel)) {
+    weight = weight.copyWith(
+      maximumWeightLt: normalized.maximumWeightLt,
+      currentCarriedWeightLt: normalized.currentCarriedWeightLt,
+      safetyBufferLt: normalized.safetyBufferLt,
+      featheryStepsLevel: normalized.featheryStepsLevel,
+    );
+  }
+  if (includesMastery &&
+      (normalized.alchemySeconds != weight.alchemySeconds ||
+          normalized.cookingSeconds != weight.cookingSeconds)) {
+    weight = weight.copyWith(
+      alchemySeconds: normalized.alchemySeconds,
+      cookingSeconds: normalized.cookingSeconds,
+    );
+  }
   final completed = document.copyWith(
     alchemy: includesMastery
         ? normalized.alchemyMastery == document.alchemy.alchemyMastery
@@ -234,23 +266,7 @@ PlannerState completeFirstRunSetupDocument(
                   useMassProcessing: normalized.useMassProcessing,
                 )
         : document.processing,
-    afkWeightProfile: includesAfkLoad
-        ? normalized.maximumWeightLt ==
-                      document.afkWeightProfile.maximumWeightLt &&
-                  normalized.currentCarriedWeightLt ==
-                      document.afkWeightProfile.currentCarriedWeightLt &&
-                  normalized.safetyBufferLt ==
-                      document.afkWeightProfile.safetyBufferLt &&
-                  normalized.featheryStepsLevel ==
-                      document.afkWeightProfile.featheryStepsLevel
-              ? document.afkWeightProfile
-              : document.afkWeightProfile.copyWith(
-                  maximumWeightLt: normalized.maximumWeightLt,
-                  currentCarriedWeightLt: normalized.currentCarriedWeightLt,
-                  safetyBufferLt: normalized.safetyBufferLt,
-                  featheryStepsLevel: normalized.featheryStepsLevel,
-                )
-        : document.afkWeightProfile,
+    afkWeightProfile: weight,
     marketTax: includesMarket
         ? normalized.valuePack == document.marketTax.valuePack &&
                   normalized.merchantRing == document.marketTax.merchantRing &&

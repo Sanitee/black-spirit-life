@@ -141,11 +141,13 @@ class AppFilterButton extends StatelessWidget {
     required this.selected,
     required this.label,
     required this.onChanged,
+    this.marker,
     this.semanticLabel,
     super.key,
   });
 
   final bool selected;
+  final Widget? marker;
   final String label;
   final ValueChanged<bool>? onChanged;
   final String? semanticLabel;
@@ -170,7 +172,7 @@ class AppFilterButton extends StatelessWidget {
           children: <Widget>[
             SizedBox.square(
               dimension: markerSize,
-              child: AppSelectionMarker(selected: selected),
+              child: marker ?? AppSelectionMarker(selected: selected),
             ),
             const SizedBox(width: 7),
             DefaultTextStyle.merge(

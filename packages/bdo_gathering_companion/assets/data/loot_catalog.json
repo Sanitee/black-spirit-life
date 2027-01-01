@@ -1407,6 +1407,62 @@
       "name": "Zinc Ore",
       "icon": "assets/icons/items/4005.webp",
       "nativeIcon": "icons/items/2bf8f481ae258d5151b40e02d0954ee3184c122fd1a50ca240e7aa77bdfb34f7.webp"
+    },
+    {
+      "id": 4078,
+      "name": "Melted Vanadium Shard",
+      "icon": "assets/icons/items/4078.webp",
+      "nativeIcon": "icons/new_icon/03_etc/07_productmaterial/00004078.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/4078/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 4081,
+      "name": "Melted Titanium Shard",
+      "icon": "assets/icons/items/4081.webp",
+      "nativeIcon": "icons/new_icon/03_etc/07_productmaterial/00004081.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/4081/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 4801,
+      "name": "Powder of Darkness",
+      "icon": "assets/icons/items/4801.webp",
+      "nativeIcon": "icons/new_icon/03_etc/07_productmaterial/00004801.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/4801/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 6025,
+      "name": "Soft Ferri Feather",
+      "icon": "assets/icons/items/6025.webp",
+      "nativeIcon": "icons/new_icon/03_etc/07_productmaterial/00006017.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/6025/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 6157,
+      "name": "Lightweight Plume",
+      "icon": "assets/icons/items/6157.webp",
+      "nativeIcon": "icons/new_icon/03_etc/07_productmaterial/00006157.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/6157/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 40754,
+      "name": "Valtarra's Memory",
+      "icon": "assets/icons/items/40754.webp",
+      "nativeIcon": "icons/new_icon/03_etc/03_quest_item/00040754.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/40754/",
+      "verifiedAt": "2026-12-29"
+    },
+    {
+      "id": 721057,
+      "name": "Rift's Fragment",
+      "icon": "assets/icons/items/721057.webp",
+      "nativeIcon": "icons/new_icon/03_etc/00721057.webp",
+      "sourceItemUrl": "https://bdocodex.com/us/item/721057/",
+      "verifiedAt": "2026-12-29"
     }
   ],
   "additionalSource": "Current PC client 2026-08-28 item identities and unchanged local game icons; spot-specific method provenance in spots.json and research/spots.md."

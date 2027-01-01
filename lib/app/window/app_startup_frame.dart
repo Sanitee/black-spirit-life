@@ -4,7 +4,7 @@ import '../../visual/foundations/theme_spec.dart';
 import '../../visual/sakura_night_garden/sakura_backdrop.dart';
 import '../../visual/standard/standard_backdrop.dart';
 import '../../visual/standard/standard_spec.dart';
-import '../../visual/water/water_themes.dart';
+import '../../visual/water/water_motion.dart';
 import 'app_title_bar.dart';
 
 /// Native client-area frame shared by loading, failure, and first-launch
@@ -39,7 +39,7 @@ class AppStartupFrame extends StatelessWidget {
                   : spec.isWater
                   ? Stack(
                       fit: StackFit.expand,
-                      children: [WaterBackdrop(spec), content],
+                      children: [WaterScene(spec), content],
                     )
                   : StandardBackdrop(
                       backgroundId: context.standardVisual.backgroundId,

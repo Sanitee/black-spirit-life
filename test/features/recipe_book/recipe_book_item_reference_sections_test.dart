@@ -131,6 +131,13 @@ void main() {
             ).style.merge(tester.widget<Text>(f).style);
             expect(effective(b).fontFamily, effective(a).fontFamily);
             expect(effective(b).fontSize, effective(a).fontSize);
+            expect(
+              effective(b).fontWeight,
+              effective(a).fontWeight,
+              reason: text,
+            );
+            expect(effective(b).color, effective(a).color, reason: text);
+            expect(effective(b).height, effective(a).height, reason: text);
             expect(tester.getSize(b), tester.getSize(a), reason: text);
           }
           expect(
@@ -138,7 +145,7 @@ void main() {
             findsOneWidget,
           );
           expect(
-            find.descendant(of: inline, matching: find.text('Used For')),
+            find.descendant(of: inline, matching: find.text('Used for')),
             findsOneWidget,
           );
           expect(
@@ -248,7 +255,7 @@ void main() {
     );
     expect(copied, ['Trace of Earth']);
     expect(book.lastRouteActivation, isNull);
-    await tester.tap(find.text('Use recipe'));
+    await tester.tap(find.text('Set planner target'));
     await tester.pumpAndSettle();
     expect(events, ['close']);
     expect(book.lastRouteActivation?.variantId, 'trace-route');
@@ -292,7 +299,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Use recipe'));
+    await tester.tap(find.text('Set planner target'));
     await tester.pumpAndSettle();
     expect(routed, [same(formula)]);
     expect(defaultClosed, isFalse);
@@ -379,7 +386,7 @@ void main() {
       );
     }
     await tester.pumpAndSettle();
-    expect(find.text('Used For'), findsOneWidget);
+    expect(find.text('Used for'), findsOneWidget);
     expect(find.text(liquor), findsOneWidget);
     for (final effect in [
       'All Damage Reduction +5',
@@ -388,7 +395,7 @@ void main() {
     ]) {
       expect(find.text(effect), findsOneWidget);
     }
-    expect(find.text('Use recipe'), findsOneWidget);
+    expect(find.text('Set planner target'), findsOneWidget);
     expect(find.text('Recipe & materials'), findsNothing);
     expect(book.itemInfoFor(name), same(info));
     expect(app.documentSnapshot, same(before));

@@ -1,6 +1,7 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import '../../domain/catalog/item_name_presentation.dart';
 import '../../domain/formatting/compact_quantity.dart';
 import '../../domain/formatting/compact_silver.dart';
 import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/market/recipe_profitability.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
@@ -23,12 +25,17 @@ import '../opportunities/opportunity_craft_card_material.dart';
 import '../planner/planner_choice_market.dart';
 import '../planner/planner_contracts.dart';
 import '../planner/planner_map_quick_lookup.dart';
+import '../shared/gukbap_knowledge_link.dart';
 import '../shared/market_region_selector.dart';
 import '../shared/npc_source_marker.dart';
+import '../shared/open_item_search.dart';
 import '../shared/processing_method_label.dart';
 import '../shared/recipe_variant_selector.dart';
 import '../shared/source_availability_badges.dart';
 import '../shared/workshop_presentation.dart';
+import 'gukbap_guide.dart';
+import 'gukbap_usage.dart';
+import 'gukbap_worker_guide.dart';
 import 'recipe_book_controller.dart';
 import 'recipe_book_item_info.dart';
 import 'recipe_book_item_info_view.dart';
@@ -128,7 +135,12 @@ class _RecipeBookModalState extends State<RecipeBookModal> {
     _lastPreviewName = widget.controller.previewName;
     widget.controller.addListener(_controllerChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _searchFocus.requestFocus();
+      if (!mounted) return;
+      if (widget.controller.previewName == null) {
+        _searchFocus.requestFocus();
+      } else {
+        _previewCloseFocus.requestFocus();
+      }
     });
   }
 
@@ -139,6 +151,14 @@ class _RecipeBookModalState extends State<RecipeBookModal> {
     oldWidget.controller.removeListener(_controllerChanged);
     widget.controller.addListener(_controllerChanged);
     _search.text = widget.controller.search;
+    _previewAnchorGlobal = null;
+    if (widget.controller.previewName != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && widget.controller.previewName != null) {
+          _previewCloseFocus.requestFocus();
+        }
+      });
+    }
     widget.controller.connectAvailabilityMarket(
       PlannerChoiceMarketScope.of(context),
     );
@@ -326,6 +346,7 @@ class _RecipeBookModalState extends State<RecipeBookModal> {
                                 semanticLabel: 'Recipe Book dialog',
                                 child: _RecipeBookBody(
                                   controller: widget.controller,
+                                  externalActions: widget.externalActions,
                                   snapshot: snapshot,
                                   searchController: _search,
                                   searchFocus: _searchFocus,
@@ -400,6 +421,7 @@ class _RecipeBookModalState extends State<RecipeBookModal> {
 class _RecipeBookBody extends StatelessWidget {
   const _RecipeBookBody({
     required this.controller,
+    required this.externalActions,
     required this.snapshot,
     required this.searchController,
     required this.searchFocus,
@@ -412,6 +434,7 @@ class _RecipeBookBody extends StatelessWidget {
 
   final RecipeBookController controller;
   final RecipeBookSnapshot snapshot;
+  final PlannerExternalActions? externalActions;
   final TextEditingController searchController;
   final FocusNode searchFocus;
   final ScrollController scrollController;
@@ -426,6 +449,14 @@ class _RecipeBookBody extends StatelessWidget {
     final spec = context.visualTheme;
     final ledger = spec.isIlluminatedLedger;
     final denseLayout = spec.usesDenseSplitLayout;
+    final title = Text(
+      ledger ? 'RECIPE BOOK' : 'Recipe Book',
+      style: spec.typography.display.copyWith(
+        fontSize: ledger ? 25 : 28,
+        fontWeight: ledger ? FontWeight.w600 : FontWeight.w700,
+        letterSpacing: ledger ? 1.3 : 0,
+      ),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
@@ -436,18 +467,30 @@ class _RecipeBookBody extends StatelessWidget {
                 key: RecipeBookKeys.bookDragRegion,
                 child: Align(
                   alignment: Alignment.centerLeft,
-                  child: Text(
-                    ledger ? 'RECIPE BOOK' : 'Recipe Book',
-                    style: spec.typography.display.copyWith(
-                      fontSize: ledger ? 25 : 28,
-                      fontWeight: ledger ? FontWeight.w600 : FontWeight.w700,
-                      letterSpacing: ledger ? 1.3 : 0,
-                    ),
-                  ),
+                  child: studioTrial
+                      ? Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 16,
+                          children: [
+                            title,
+                            _RecipeCount(
+                              controller: controller,
+                              snapshot: snapshot,
+                            ),
+                          ],
+                        )
+                      : title,
                 ),
               ),
             ),
-            ModeMarketRegionSelector(controller.modeController),
+            if (GukbapLab.enabled &&
+                controller.callingContext == RecipeBookCallingContext.planner &&
+                !controller.deleteSelectionMode) ...[
+              GukbapGuideButton(controller: controller, onTarget: onActivate),
+              const SizedBox(width: 12),
+            ],
+            if (!studioTrial)
+              ModeMarketRegionSelector(controller.modeController),
             const SizedBox(width: 8),
             AppButton(
               key: RecipeBookKeys.r02Close,
@@ -481,8 +524,13 @@ class _RecipeBookBody extends StatelessWidget {
           searchController: searchController,
           searchFocus: searchFocus,
         ),
-        const SizedBox(height: 8),
-        _RecipeBookMeta(controller: controller, snapshot: snapshot),
+        if (!studioTrial ||
+            controller.deletionError != null ||
+            controller.statusMessage != null ||
+            controller.canUndoDeletion) ...[
+          const SizedBox(height: 8),
+          _RecipeBookMeta(controller: controller, snapshot: snapshot),
+        ],
         const SizedBox(height: 8),
         Expanded(
           child: Stack(
@@ -491,6 +539,7 @@ class _RecipeBookBody extends StatelessWidget {
               if (snapshot.entries.isNotEmpty)
                 _RecipeGrid(
                   controller: controller,
+                  externalActions: externalActions,
                   snapshot: snapshot,
                   scrollController: scrollController,
                   onActivate: onActivate,
@@ -500,7 +549,10 @@ class _RecipeBookBody extends StatelessWidget {
               AppRevealTransition(
                 key: RecipeBookKeys.emptyReveal,
                 visible: snapshot.entries.isEmpty,
-                child: _RecipeBookEmpty(controller: controller),
+                child: _RecipeBookEmpty(
+                  controller: controller,
+                  active: snapshot.entries.isEmpty,
+                ),
               ),
             ],
           ),
@@ -641,6 +693,13 @@ class _RecipeBookToolbar extends StatelessWidget {
     final favorites = AppFilterButton(
       key: RecipeBookKeys.r04FavoritesOnly,
       selected: controller.favoritesOnly,
+      marker: AppVectorGlyph(
+        'star',
+        size: 17,
+        color: controller.favoritesOnly
+            ? spec.palette.warning
+            : spec.palette.textMuted,
+      ),
       label: 'Favorites',
       semanticLabel: 'Favorites only',
       onChanged: controller.setFavoritesOnly,
@@ -696,6 +755,72 @@ class _RecipeBookToolbar extends StatelessWidget {
     final layoutScale = MediaQuery.textScalerOf(
       context,
     ).scale(1).clamp(1.0, 2.0).toDouble();
+    if (studioTrial) {
+      // Let the controls wrap at their natural widths when the window narrows.
+      // Keep optional editor actions separate from the price toggle.
+      return LayoutBuilder(
+        builder: (context, bounds) {
+          // Reserve the fixed controls, including the category for Processing.
+          final width =
+              (bounds.maxWidth / layoutScale -
+                      (controller.usesProcessingPaging ? 1070 : 865))
+                  .clamp(210.0, 292.0);
+          final height = 42 + (layoutScale - 1) * 20;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _RecipeBookMarketControls(
+                controller: controller,
+                filters: [
+                  SizedBox(
+                    width: width * layoutScale,
+                    height: height,
+                    child: Semantics(
+                      label: controller.searchByIngredient
+                          ? 'Search recipes by ingredient'
+                          : 'Search recipes',
+                      child: OpenItemSearch(
+                        key: RecipeBookKeys.r03Search,
+                        controller: searchController,
+                        focusNode: searchFocus,
+                        hint: controller.searchByIngredient
+                            ? 'Find an ingredient'
+                            : 'Find a recipe',
+                        fontSize: 16,
+                        showIdleUnderline: true,
+                        submit: () =>
+                            controller.setSearch(searchController.text),
+                        onChanged: controller.setSearch,
+                        clearButton: AppSearchClear(
+                          key: RecipeBookKeys.r03ClearSearch,
+                          controller: searchController,
+                          semanticLabel: 'Clear recipe search',
+                          onClear: () {
+                            searchController.clear();
+                            controller.setSearch('');
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                  _RecipeBookSearchScope(
+                    key: RecipeBookKeys.r05ScopeGroup,
+                    controller: controller,
+                    minimumHeight: height,
+                  ),
+                  ...viewControls,
+                  favorites,
+                ],
+              ),
+              if (deleteControls.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Align(alignment: Alignment.centerRight, child: deleteActions),
+              ],
+            ],
+          );
+        },
+      );
+    }
     final estimatedBrowseWidth =
         (controller.usesProcessingPaging ? 420.0 : 156) * layoutScale;
     final estimatedDeleteWidth =
@@ -809,6 +934,7 @@ class _RecipeBookSearchScope extends StatelessWidget {
   const _RecipeBookSearchScope({
     required this.controller,
     required this.minimumHeight,
+    super.key,
   });
 
   final RecipeBookController controller;
@@ -816,37 +942,49 @@ class _RecipeBookSearchScope extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final name = _RecipeBookScopeOption(
+      key: RecipeBookKeys.r05RecipeNameScope,
+      minimumHeight: minimumHeight,
+      selected: !controller.searchByIngredient,
+      label: 'Recipe name',
+      semanticLabel: 'Search by recipe name',
+      onPressed: () => controller.setSearchByIngredient(false),
+    );
+    final ingredient = _RecipeBookScopeOption(
+      key: RecipeBookKeys.r05SearchByIngredient,
+      minimumHeight: minimumHeight,
+      selected: controller.searchByIngredient,
+      label: 'Ingredient',
+      semanticLabel: 'Search by ingredient',
+      onPressed: () => controller.setSearchByIngredient(true),
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(13) / 13;
     return Semantics(
       container: true,
       label: 'Recipe search scope',
-      child: Row(
-        mainAxisSize: MainAxisSize.max,
-        children: <Widget>[
-          Expanded(
-            flex: 11,
-            child: _RecipeBookScopeOption(
-              key: RecipeBookKeys.r05RecipeNameScope,
-              minimumHeight: minimumHeight,
-              selected: !controller.searchByIngredient,
-              label: 'Recipe name',
-              semanticLabel: 'Search by recipe name',
-              onPressed: () => controller.setSearchByIngredient(false),
+      child: studioTrial
+          ? Wrap(
+              spacing: 4,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: 128 * scale),
+                  child: name,
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(minWidth: 116 * scale),
+                  child: ingredient,
+                ),
+              ],
+            )
+          : Row(
+              children: [
+                Expanded(flex: 11, child: name),
+                const SizedBox(width: 4),
+                Expanded(flex: 10, child: ingredient),
+              ],
             ),
-          ),
-          const SizedBox(width: 4),
-          Expanded(
-            flex: 10,
-            child: _RecipeBookScopeOption(
-              key: RecipeBookKeys.r05SearchByIngredient,
-              minimumHeight: minimumHeight,
-              selected: controller.searchByIngredient,
-              label: 'Ingredient',
-              semanticLabel: 'Search by ingredient',
-              onPressed: () => controller.setSearchByIngredient(true),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -877,7 +1015,7 @@ class _RecipeBookScopeOption extends StatelessWidget {
     onPressed: onPressed,
     child: DefaultTextStyle.merge(
       style: const TextStyle(
-        fontSize: 11.5,
+        fontSize: studioTrial ? 13 : 11.5,
         fontWeight: FontWeight.w600,
         letterSpacing: .05,
         height: 1,
@@ -921,7 +1059,12 @@ class _RecipeBookToolbarDivider extends StatelessWidget {
 }
 
 class _RecipeBookMarketControls extends StatelessWidget {
-  const _RecipeBookMarketControls({required this.controller});
+  const _RecipeBookMarketControls({
+    required this.controller,
+    this.filters = const [],
+  });
+
+  final List<Widget> filters;
 
   final RecipeBookController controller;
 
@@ -931,10 +1074,13 @@ class _RecipeBookMarketControls extends StatelessWidget {
     final status = controller.marketLoading
         ? null
         : _conciseMarketStatus(controller.marketMessage);
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
     final marketToggle = SizedBox(
-      height: 40,
+      height: studioTrial ? 40 + (scale - 1).clamp(0, 1) * 20.0 : 40,
       child: AppButton.label(
-        controller.marketControlsVisible ? 'Hide Market' : 'Check Market',
+        controller.marketControlsVisible
+            ? (studioTrial ? 'Hide Prices' : 'Hide Market')
+            : (studioTrial ? 'Check Prices' : 'Check Market'),
         key: RecipeBookKeys.r21CheckMarket,
         role: controller.marketControlsVisible
             ? AppButtonRole.primary
@@ -955,7 +1101,7 @@ class _RecipeBookMarketControls extends StatelessWidget {
           const SizedBox(width: 8),
           SizedBox(
             key: RecipeBookKeys.r23MarketSort,
-            width: 212 * MediaQuery.textScalerOf(context).scale(14) / 14,
+            width: (studioTrial ? 192 : 212) * scale,
             child: AppSelect<RecipeBookMarketSort>(
               value: controller.marketSort,
               items: RecipeBookMarketSort.values,
@@ -968,7 +1114,10 @@ class _RecipeBookMarketControls extends StatelessWidget {
           ),
         ],
       ),
+      if (studioTrial) ModeMarketRegionSelector(controller.modeController),
       marketToggle,
+    ];
+    final priceFilters = <Widget>[
       if (controller.marketControlsVisible) ...<Widget>[
         _MarketRefreshButton(
           loading: controller.marketLoading,
@@ -981,6 +1130,17 @@ class _RecipeBookMarketControls extends StatelessWidget {
           label: 'Out of stock',
           semanticLabel: 'Out of stock only',
           onChanged: controller.setOutOfStockOnly,
+        ),
+        AppTooltip(
+          message:
+              'One craft with the selected ingredients from inventory, NPCs or market stock.',
+          child: AppFilterButton(
+            key: RecipeBookKeys.r29IngredientsAvailable,
+            selected: controller.ingredientsAvailableOnly,
+            label: 'Ingredients available',
+            semanticLabel: 'Ingredients available for one craft',
+            onChanged: controller.setIngredientsAvailableOnly,
+          ),
         ),
         AppTooltip(
           message:
@@ -1010,6 +1170,38 @@ class _RecipeBookMarketControls extends StatelessWidget {
               style: spec.typography.meta.copyWith(color: spec.palette.warning),
             ),
           );
+    if (studioTrial) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              ...filters,
+              Semantics(
+                container: true,
+                label: 'Recipe Book market command',
+                child: _RecipeBookMarketControlWrap(children: commandControls),
+              ),
+            ],
+          ),
+          if (priceFilters.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Semantics(
+              container: true,
+              label: 'Recipe Book market controls',
+              child: _RecipeBookMarketControlWrap(
+                key: RecipeBookKeys.r25MarketControls,
+                children: priceFilters,
+              ),
+            ),
+          ],
+          if (statusText != null) ...[const SizedBox(height: 4), statusText],
+        ],
+      );
+    }
     return Semantics(
       container: true,
       label: controller.marketControlsVisible
@@ -1023,7 +1215,7 @@ class _RecipeBookMarketControls extends StatelessWidget {
             key: controller.marketControlsVisible
                 ? RecipeBookKeys.r25MarketControls
                 : null,
-            children: commandControls,
+            children: [...commandControls, ...priceFilters],
           ),
           if (statusText != null) ...<Widget>[
             const SizedBox(height: 4),
@@ -1162,8 +1354,10 @@ class _ProcessingGroupSelect extends StatelessWidget {
     final groups = snapshot.groupCounts.map((value) => value.group).toList();
     return SizedBox(
       key: RecipeBookKeys.r07Groups,
-      width: 238,
-      height: 40,
+      width: studioTrial
+          ? 190 * MediaQuery.textScalerOf(context).scale(1)
+          : 238,
+      height: studioTrial ? null : 40,
       child: AppSelect<ProcessingRecipeGroup>(
         value: controller.group,
         items: groups,
@@ -1183,8 +1377,8 @@ class _ProcessingGroupSelect extends StatelessWidget {
   }
 }
 
-class _RecipeBookMeta extends StatelessWidget {
-  const _RecipeBookMeta({required this.controller, required this.snapshot});
+class _RecipeCount extends StatelessWidget {
+  const _RecipeCount({required this.controller, required this.snapshot});
 
   final RecipeBookController controller;
   final RecipeBookSnapshot snapshot;
@@ -1193,7 +1387,7 @@ class _RecipeBookMeta extends StatelessWidget {
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
     final noun = controller.favoritesOnly ? 'favorite' : 'recipe';
-    final count = Text(
+    return Text(
       '${snapshot.filteredCount} $noun${snapshot.filteredCount == 1 ? '' : 's'}',
       style: spec.usesDenseSplitLayout
           ? spec.typography.body.copyWith(
@@ -1203,6 +1397,17 @@ class _RecipeBookMeta extends StatelessWidget {
             )
           : spec.typography.label,
     );
+  }
+}
+
+class _RecipeBookMeta extends StatelessWidget {
+  const _RecipeBookMeta({required this.controller, required this.snapshot});
+  final RecipeBookController controller;
+  final RecipeBookSnapshot snapshot;
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = context.visualTheme;
     final statusText = controller.deletionError ?? controller.statusMessage;
     final status = statusText == null
         ? const SizedBox.shrink()
@@ -1234,8 +1439,10 @@ class _RecipeBookMeta extends StatelessWidget {
                 : controller.undoLastDeletion,
           ),
         ],
-        const SizedBox(width: 10),
-        count,
+        if (!studioTrial) ...[
+          const SizedBox(width: 10),
+          _RecipeCount(controller: controller, snapshot: snapshot),
+        ],
       ],
     );
   }
@@ -1244,6 +1451,7 @@ class _RecipeBookMeta extends StatelessWidget {
 class _RecipeGrid extends StatelessWidget {
   const _RecipeGrid({
     required this.controller,
+    required this.externalActions,
     required this.snapshot,
     required this.scrollController,
     required this.onActivate,
@@ -1254,6 +1462,7 @@ class _RecipeGrid extends StatelessWidget {
   final RecipeBookController controller;
   final RecipeBookSnapshot snapshot;
   final ScrollController scrollController;
+  final PlannerExternalActions? externalActions;
   final void Function(String, CraftMode) onActivate;
   final bool Function(RecipeBookUseEntry, String?) onActivateUsedIn;
   final void Function(String name, Offset anchorGlobal, CraftMode mode)
@@ -1274,11 +1483,22 @@ class _RecipeGrid extends StatelessWidget {
               RecipeBookDensity.fiveByFour => 410.0 * textScale,
               RecipeBookDensity.fourByThree => 460.0 * textScale,
             };
-      final columns = (constraints.maxWidth / preferredWidth).floor().clamp(
+      final cardWidth =
+          !availabilityView &&
+              textScale > 1.0 &&
+              constraints.maxWidth < 2 * preferredWidth &&
+              constraints.maxWidth >= 2 * 392 * textScale
+          ? 392 * textScale
+          : preferredWidth;
+      final columns = (constraints.maxWidth / cardWidth).floor().clamp(
         1,
         controller.density.columns,
       );
       final fittedMetrics = _RecipeCardMetrics(
+        targetWidth: _RecipeCardMetrics.measureTarget(
+          context,
+          controller.callingContext,
+        ),
         cardWidth: (constraints.maxWidth / columns - 16).clamp(
           0,
           availabilityView ? preferredWidth + 80 * textScale : 620 * textScale,
@@ -1331,6 +1551,7 @@ class _RecipeGrid extends StatelessWidget {
                                             .controllerForMode(mode),
                                         entry: entry,
                                         metrics: fittedMetrics,
+                                        externalActions: externalActions,
                                         onActivate: (name) =>
                                             onActivate(name, mode),
                                         onActivateUsedIn: onActivateUsedIn,
@@ -1369,6 +1590,7 @@ class _RecipeGrid extends StatelessWidget {
 class _RecipeCard extends StatelessWidget {
   const _RecipeCard({
     required this.controller,
+    required this.externalActions,
     required this.entry,
     required this.metrics,
     required this.onActivate,
@@ -1380,6 +1602,7 @@ class _RecipeCard extends StatelessWidget {
   final RecipeBookController controller;
   final RecipeBookEntry entry;
   final _RecipeCardMetrics metrics;
+  final PlannerExternalActions? externalActions;
   final ValueChanged<String> onActivate;
   final bool Function(RecipeBookUseEntry, String?) onActivateUsedIn;
   final void Function(String name, Offset anchorGlobal) onPreview;
@@ -1403,6 +1626,7 @@ class _RecipeCard extends StatelessWidget {
     final reference = isBrowsableRecipeBookReference(entry.recipe);
     final deleteMode = controller.deleteSelectionMode;
     final displayedRecipe = controller.recipeFor(entry.name) ?? entry.recipe;
+    final meal = GukbapLab.find(entry.name);
     final activeName =
         controller.callingContext == RecipeBookCallingContext.bonus
         ? controller.modeController.state.value.bonusTarget
@@ -1416,7 +1640,20 @@ class _RecipeCard extends StatelessWidget {
         ? entry.selectedForDeletion
               ? 'Selected'
               : 'Select'
-        : 'Target';
+        : controller.callingContext.targetLabel;
+    final canTarget = !reference && !entry.hidden && !deleteMode;
+    final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+    // Keep the action on the same row as Details and Used in. The shared
+    // icon retains its full action label on hover and for screen readers.
+    final compactTarget =
+        canTarget &&
+        (metrics.targetWidth > metrics.cardWidth * .5 ||
+            metrics.cardWidth -
+                    metrics.padding.horizontal -
+                    metrics.iconSize -
+                    16 <
+                metrics.targetWidth +
+                    (entry.usedInCount > 0 ? 160 : 90) * scale);
     final target = reference
         ? Padding(
             padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
@@ -1430,6 +1667,7 @@ class _RecipeCard extends StatelessWidget {
                 ? RecipeBookKeys.r19DeleteSelection(entry.name)
                 : RecipeBookKeys.r11Target(entry.name),
             selected: active || entry.selectedForDeletion,
+            tooltip: canTarget ? actionLabel : null,
             semanticLabel: entry.hidden
                 ? 'Restore ${entry.name}'
                 : '$actionLabel ${entry.name}',
@@ -1441,22 +1679,27 @@ class _RecipeCard extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                AppVectorGlyph(
-                  entry.hidden
-                      ? 'reset'
-                      : deleteMode
-                      ? entry.selectedForDeletion
-                            ? 'check'
-                            : 'add'
-                      : 'target',
-                  size: 14,
-                ),
-                const SizedBox(width: 4),
-                Text(actionLabel),
+                if (canTarget)
+                  const Icon(Icons.playlist_add_check, size: 18)
+                else
+                  AppVectorGlyph(
+                    entry.hidden
+                        ? 'reset'
+                        : deleteMode
+                        ? entry.selectedForDeletion
+                              ? 'check'
+                              : 'add'
+                        : 'target',
+                    size: 14,
+                  ),
+                if (!compactTarget) ...[
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(actionLabel)),
+                ],
               ],
             ),
           );
-    return Semantics(
+    final card = Semantics(
       container: true,
       selected: entry.selectedForDeletion,
       label: entry.hidden
@@ -1464,7 +1707,20 @@ class _RecipeCard extends StatelessWidget {
           : '${entry.name} recipe card',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: entry.hidden ? null : _cardAction,
+        onTap: entry.hidden || reference
+            ? null
+            : deleteMode
+            ? _cardAction
+            : () {
+                if (controller.activationSuppressed) return;
+                final box = context.findRenderObject();
+                if (box is RenderBox && box.hasSize) {
+                  onPreview(
+                    entry.name,
+                    box.localToGlobal(box.size.center(Offset.zero)),
+                  );
+                }
+              },
         child: AppInteractionFrame(
           enabled: !entry.hidden || controller.restoringHiddenName == null,
           selected: active || entry.selectedForDeletion,
@@ -1594,7 +1850,9 @@ class _RecipeCard extends StatelessWidget {
                                         : '${entry.favorite ? 'Remove' : 'Add'} ${entry.name} favorite',
                                     tooltip: deleteMode
                                         ? 'Select for deletion'
-                                        : 'Favorite',
+                                        : entry.favorite
+                                        ? 'Remove from Favorites'
+                                        : 'Add to Favorites',
                                     onPressed: deleteMode
                                         ? () => controller
                                               .toggleDeleteSelection(entry.name)
@@ -1612,6 +1870,13 @@ class _RecipeCard extends StatelessWidget {
                                   ),
                               ],
                             ),
+                            if (meal != null) ...[
+                              const SizedBox(height: 4),
+                              GukbapUsage(
+                                meal: meal,
+                                style: ItemDetailStyle.meta(spec),
+                              ),
+                            ],
                             if (!entry.hidden &&
                                 controller.showsMarketStockFor(entry.name)) ...[
                               const SizedBox(height: 8),
@@ -1633,7 +1898,7 @@ class _RecipeCard extends StatelessWidget {
                               offset: const Offset(-5, 0),
                               child: Wrap(
                                 key: ValueKey('recipe-actions:${entry.name}'),
-                                spacing: 14,
+                                spacing: 8,
                                 runSpacing: 10,
                                 children: [
                                   target,
@@ -1690,7 +1955,9 @@ class _RecipeCard extends StatelessWidget {
                                                 'Used in ${entry.usedInCount} recipe ${entry.usedInCount == 1 ? 'path' : 'paths'}',
                                             onPressed: toggle,
                                             child: Text(
-                                              'Used for ${entry.usedInCount}',
+                                              studioTrial
+                                                  ? 'Used in ${entry.usedInCount}'
+                                                  : 'Used for ${entry.usedInCount}',
                                             ),
                                           ),
                                       popoverBuilder: (context, close) =>
@@ -1748,6 +2015,16 @@ class _RecipeCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!canTarget) return card;
+    return PlannerMapQuickLookupRegion(
+      materialName: entry.name,
+      stableId:
+          'recipe-card:${controller.modeController.mode.key}:${entry.name}',
+      externalActions: externalActions,
+      targetContext: controller.callingContext,
+      onSetPlannerTarget: _cardAction,
+      child: card,
     );
   }
 }
@@ -1887,8 +2164,34 @@ class _RecipeBookStockPill extends StatelessWidget {
 
 @immutable
 class _RecipeCardMetrics {
-  const _RecipeCardMetrics({required this.cardWidth});
+  const _RecipeCardMetrics({
+    required this.cardWidth,
+    required this.targetWidth,
+  });
   final double cardWidth;
+  final double targetWidth;
+
+  static double measureTarget(
+    BuildContext context,
+    RecipeBookCallingContext origin,
+  ) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: origin.targetLabel,
+        style: context.visualTheme.typography.body.copyWith(
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width.ceilToDouble() + 32;
+    painter.dispose();
+    return width;
+  }
+
   final double iconSize = 60;
   final double margin = 8;
   final EdgeInsets padding = const EdgeInsets.symmetric(
@@ -1902,21 +2205,85 @@ bool _sameRecipeName(String left, String right) =>
     left.trim().toLowerCase() == right.trim().toLowerCase();
 
 class _RecipeBookEmpty extends StatelessWidget {
-  const _RecipeBookEmpty({required this.controller});
+  const _RecipeBookEmpty({required this.controller, required this.active});
 
   final RecipeBookController controller;
+  final bool active;
 
   @override
   Widget build(BuildContext context) {
     final filters = <String>[
       if (controller.search.trim().isNotEmpty) 'search',
-      if (controller.favoritesOnly) 'Favorites Only',
+      if (controller.favoritesOnly) 'Favorites',
       if (controller.outOfStockOnly) 'Out of stock',
+      if (controller.ingredientsAvailableOnly) 'Ingredients available',
       if (controller.profitableOnly) 'Profitable',
       if (controller.usesProcessingPaging &&
           controller.group != ProcessingRecipeGroup.all)
         '${controller.group.label} group',
     ];
+    final term = controller.search.trim();
+    final offer =
+        active &&
+        !controller.searchByIngredient &&
+        term.isNotEmpty &&
+        filters.length == 1 &&
+        !controller.showHidden &&
+        !controller.deleteSelectionMode &&
+        controller.callingContext == RecipeBookCallingContext.planner &&
+        controller.usedInFor(term).entries.any((e) => !e.hidden);
+    final stars =
+        active &&
+        controller.favoritesOnly &&
+        filters.length == 1 &&
+        !controller.deleteSelectionMode &&
+        !controller.showHidden &&
+        controller.callingContext == RecipeBookCallingContext.planner;
+    if (offer || stars) {
+      final spec = context.visualTheme;
+      return Center(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (offer)
+                RecipeBookItemIcon(
+                  controller: controller,
+                  name: term,
+                  size: 58,
+                  anchorId: 'empty:$term',
+                )
+              else
+                AppVectorGlyph('star', color: spec.palette.warning, size: 38),
+              const SizedBox(height: 12),
+              Text(
+                offer ? term : 'No favorites yet',
+                style: spec.typography.body.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 14),
+              AppButton(
+                key: const ValueKey('book-recover'),
+                role: AppButtonRole.primary,
+                onPressed: () {
+                  if (offer) {
+                    controller.setSearchByIngredient(true);
+                  } else {
+                    controller.setFavoritesOnly(false);
+                  }
+                },
+                child: Text(
+                  offer ? 'Search by ingredient' : 'Show all recipes',
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     final reason = filters.isEmpty
         ? 'No usable recipes are available for this calling context.'
         : 'No recipes match the current ${filters.join(', ')} ${filters.length == 1 ? 'filter' : 'filters'}.';
@@ -1959,6 +2326,7 @@ class _RecipePreviewOverlay extends StatelessWidget {
     final recipe = controller.recipeFor(recipeName);
     if (recipe == null) return const SizedBox.shrink();
     final hidden = controller.isHiddenRecipe(recipeName);
+    final meal = GukbapLab.find(recipeName);
     final methods = {
       for (final route in controller.previewRoutesFor(recipeName))
         route.mode: route.label,
@@ -1995,7 +2363,7 @@ class _RecipePreviewOverlay extends StatelessWidget {
             key: hidden
                 ? RecipeBookKeys.r27RestoreHidden('$recipeName:preview')
                 : RecipeBookKeys.r11Target('$recipeName:preview'),
-            width: 95,
+            width: hidden ? 95 : null,
             height: 38,
             child: AppButton(
               role: hidden ? AppButtonRole.secondary : AppButtonRole.primary,
@@ -2011,9 +2379,16 @@ class _RecipePreviewOverlay extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: <Widget>[
-                    AppVectorGlyph(hidden ? 'reset' : 'target', size: 13),
+                    if (hidden)
+                      const AppVectorGlyph('reset', size: 13)
+                    else
+                      const Icon(Icons.playlist_add_check, size: 18),
                     const SizedBox(width: 5),
-                    Text(hidden ? 'Restore' : 'Target'),
+                    Text(
+                      hidden
+                          ? 'Restore'
+                          : controller.callingContext.targetLabel,
+                    ),
                   ],
                 ),
               ),
@@ -2084,6 +2459,9 @@ class _RecipePreviewOverlay extends StatelessWidget {
                                 ).scale(1).clamp(1, 2)
                           : 0) +
                       (recipe.hasRecipeVariants ? 39 : 0) +
+                      (meal == null
+                          ? 0
+                          : MediaQuery.textScalerOf(context).scale(86)) +
                       (recipe.ingredients.isEmpty
                               ? 1
                               : recipe.ingredients.length) *
@@ -2099,6 +2477,9 @@ class _RecipePreviewOverlay extends StatelessWidget {
               : overlayBox is RenderBox
               ? overlayBox.globalToLocal(anchorGlobal!)
               : anchorGlobal!;
+          // Search can open a recipe directly. On wide windows the result card
+          // remains visible on the left. At smaller sizes centre the preview.
+          final direct = studioTrial && anchorGlobal == null;
           final localX = anchor.dx - contentLeft;
           final localY = anchor.dy - contentTop;
           var panelLeft = localX + 18;
@@ -2117,6 +2498,21 @@ class _RecipePreviewOverlay extends StatelessWidget {
                 (contentHeight - panelHeight - 4).clamp(4.0, double.infinity),
               )
               .toDouble();
+          Widget ingredients() => RecipeIngredientTable(
+            key: const ValueKey('recipe-preview-ingredients-heading'),
+            controller: controller,
+            parent: recipeName,
+            rows: rows,
+            marketFor: marketFor,
+            now: now,
+            minimumContentWidth: contentSize,
+            switchBuilder: (row) => _RecipeIngredientSwitch(
+              controller: controller,
+              parent: recipeName,
+              row: row,
+            ),
+            labelWrapper: _lookupLabel,
+          );
           return Stack(
             children: <Widget>[
               Positioned.fill(
@@ -2134,8 +2530,19 @@ class _RecipePreviewOverlay extends StatelessWidget {
               ),
               DraggableOverlaySurface(
                 overlayId: 'recipe-preview:$recipeName',
-                initialPosition: (_, _) =>
-                    Offset(contentLeft + panelLeft, contentTop + panelTop),
+                initialPosition: (viewport, panel) {
+                  if (!direct) {
+                    return Offset(
+                      contentLeft + panelLeft,
+                      contentTop + panelTop,
+                    );
+                  }
+                  final spare = viewport.width - panel.width;
+                  return Offset(
+                    spare >= 560 ? spare * .78 : spare / 2,
+                    (viewport.height - panel.height) / 2,
+                  );
+                },
                 margin: 12,
                 child: SizedBox(
                   width: panelWidth,
@@ -2326,24 +2733,40 @@ class _RecipePreviewOverlay extends StatelessWidget {
                                           ),
                                         )
                                       : SingleChildScrollView(
-                                          child: RecipeIngredientTable(
-                                            key: const ValueKey(
-                                              'recipe-preview-ingredients-heading',
-                                            ),
-                                            controller: controller,
-                                            parent: recipeName,
-                                            rows: rows,
-                                            marketFor: marketFor,
-                                            now: now,
-                                            minimumContentWidth: contentSize,
-                                            switchBuilder: (row) =>
-                                                _RecipeIngredientSwitch(
-                                                  controller: controller,
-                                                  parent: recipeName,
-                                                  row: row,
+                                          child: meal == null
+                                              ? ingredients()
+                                              : Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Wrap(
+                                                      spacing: 10,
+                                                      runSpacing: 4,
+                                                      crossAxisAlignment:
+                                                          WrapCrossAlignment
+                                                              .center,
+                                                      children: [
+                                                        GukbapUsage(
+                                                          meal: meal,
+                                                          style:
+                                                              ItemDetailStyle.body(
+                                                                spec,
+                                                              ),
+                                                        ),
+                                                        GukbapWorkerButton(
+                                                          name: meal.name,
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    GukbapKnowledgeLink(
+                                                      name: meal.name,
+                                                    ),
+                                                    const SizedBox(height: 12),
+                                                    ingredients(),
+                                                  ],
                                                 ),
-                                            labelWrapper: _lookupLabel,
-                                          ),
                                         ),
                                 ),
                               ],
@@ -2393,7 +2816,7 @@ class _RecipePreviewOverlay extends StatelessWidget {
         painter.width.ceilToDouble().clamp(badgeWidth, double.infinity) +
         ItemDetailStyle.headerIcon +
         ItemDetailStyle.itemGap +
-        95 +
+        _RecipeCardMetrics.measureTarget(context, controller.callingContext) +
         48;
     painter.dispose();
     final desired = (tableWidth + 32).clamp(headerWidth, double.infinity);
@@ -2562,6 +2985,10 @@ String _recipeTypeLabel(String type) => switch (type.trim().toLowerCase()) {
 };
 
 String _recipeProductionMethodLabel(Recipe recipe) {
+  final meal = GukbapLab.find(recipe.name);
+  if (meal != null && !meal.special) {
+    return meal.productionLabel;
+  }
   final method = recipe.method?.trim();
   if (method != null && method.isNotEmpty) return method;
   return _recipeTypeLabel(recipe.type);

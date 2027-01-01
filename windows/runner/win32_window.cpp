@@ -38,12 +38,6 @@ static int g_active_window_count = 0;
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
-// Scale helper to convert logical scaler values to physical using passed in
-// scale factor
-int Scale(int source, double scale_factor) {
-  return static_cast<int>(source * scale_factor);
-}
-
 // Dynamically loads the |EnableNonClientDpiScaling| from the User32 module.
 // This API is only needed for PerMonitor V1 awareness mode.
 void EnableFullDpiSupportIfAvailable(HWND hwnd) {
@@ -141,18 +135,32 @@ bool Win32Window::Create(const std::wstring& title,
   const POINT target_point = {static_cast<LONG>(origin.x),
                               static_cast<LONG>(origin.y)};
   HMONITOR monitor = MonitorFromPoint(target_point, MONITOR_DEFAULTTONEAREST);
-  UINT dpi = FlutterDesktopGetDpiForMonitor(monitor);
-  double scale_factor = dpi / 96.0;
+#if BSL_MARKET_TRIAL && !defined(BSL_LOCAL_BETA)
+  if (!use_native_frame) {
+    EnumDisplayMonitors(nullptr, nullptr,
+      [](HMONITOR candidate, HDC, LPRECT, LPARAM data) -> BOOL {
+        MONITORINFO info = {};
+        info.cbSize = sizeof(info);
+        if (GetMonitorInfo(candidate, &info) && !(info.dwFlags & MONITORINFOF_PRIMARY)) {
+          *reinterpret_cast<HMONITOR*>(data) = candidate;
+          return FALSE;
+        }
+        return TRUE;
+      }, reinterpret_cast<LPARAM>(&monitor));
+  }
+#endif
+  const int dpi = static_cast<int>(FlutterDesktopGetDpiForMonitor(monitor));
 
   const DWORD window_style = use_native_frame
       ? WS_OVERLAPPEDWINDOW
       : WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX |
             WS_SYSMENU;
-  int window_x = Scale(origin.x, scale_factor);
-  int window_y = Scale(origin.y, scale_factor);
-  int window_width = Scale(size.width, scale_factor);
-  int window_height = Scale(size.height, scale_factor);
-  if (use_native_frame) {
+  // Match Windows' rounding on a round trip through another monitor.
+  int window_x = MulDiv(origin.x, dpi, USER_DEFAULT_SCREEN_DPI);
+  int window_y = MulDiv(origin.y, dpi, USER_DEFAULT_SCREEN_DPI);
+  int window_width = MulDiv(size.width, dpi, USER_DEFAULT_SCREEN_DPI);
+  int window_height = MulDiv(size.height, dpi, USER_DEFAULT_SCREEN_DPI);
+  {
     MONITORINFO monitor_info = {};
     monitor_info.cbSize = sizeof(monitor_info);
     if (GetMonitorInfo(monitor, &monitor_info)) {
@@ -161,6 +169,8 @@ bool Win32Window::Create(const std::wstring& title,
           (std::min)(window_width, static_cast<int>(work.right - work.left));
       window_height =
           (std::min)(window_height, static_cast<int>(work.bottom - work.top));
+      window_x = work.left + (work.right - work.left - window_width) / 2;
+      window_y = work.top + (work.bottom - work.top - window_height) / 2;
       window_x = std::clamp(window_x, static_cast<int>(work.left),
                             static_cast<int>(work.right) - window_width);
       window_y = std::clamp(window_y, static_cast<int>(work.top),
@@ -297,6 +307,21 @@ void Win32Window::SetChildContent(HWND content) {
 
   MoveWindow(content, frame.left, frame.top, frame.right - frame.left,
              frame.bottom - frame.top, true);
+
+  // Flutter 3.44 seeds its view with the primary DPI. The detached child
+  // can already have the destination HWND's DPI, so SetParent may send no
+  // DPI change. Refresh Flutter's cached ratio and publish it with the real
+  // client size before the first frame, even when MoveWindow was a no-op.
+  if (FlutterDesktopGetDpiForHWND(content) !=
+      FlutterDesktopGetDpiForHWND(nullptr)) {
+    RECT client{};
+    if (GetClientRect(content, &client) && client.right > 0 &&
+        client.bottom > 0) {
+      SendMessage(content, WM_DPICHANGED_BEFOREPARENT, 0, 0);
+      SendMessage(content, WM_SIZE, SIZE_RESTORED,
+                  MAKELPARAM(client.right, client.bottom));
+    }
+  }
 
   SetFocus(child_content_);
 }

@@ -2,6 +2,7 @@
 final class WaterMotionSettings {
   const WaterMotionSettings() : _themes = const {};
   const WaterMotionSettings._(this._themes);
+  static const themeIds = {'stillwater', 'blue-below', 'koi-rain'};
   final Map<String, WaterMotion> _themes;
 
   WaterMotion forTheme(String id) => _themes[id] ?? WaterMotion.defaultsFor(id);

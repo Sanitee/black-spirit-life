@@ -7,7 +7,12 @@ const map = JSON.parse(source);
 // Keep vendor lookups off the UI thread. This mode emits only silver prices.
 if (process.argv.includes('--vendor-prices')) {
   const prices = new Map();
+  // The atlas stores offers in the shop's currency, including Crow Coins.
+  const exchanges = new Set(map.vendorNpcs
+    .filter(npc => npc.role === 'Crow Coin Exchange')
+    .map(npc => npc.id));
   for (const listing of map.vendorListings) {
+    if (exchanges.has(listing.vendorId)) continue;
     const {itemId, priceSilver} = listing;
     if (!Number.isSafeInteger(itemId) || !Number.isSafeInteger(priceSilver) || priceSilver <= 0) continue;
     prices.set(itemId, Math.min(prices.get(itemId) ?? Infinity, priceSilver));

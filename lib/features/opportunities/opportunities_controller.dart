@@ -322,6 +322,8 @@ class OpportunitiesController extends ChangeNotifier {
   Set<String> _bestUseDepthIds = {};
   Map<String, Recipe> recipes = {};
   bool loading = true;
+  bool _preferencesLoaded = false;
+  bool get preferencesLoaded => _preferencesLoaded;
   bool scanning = false;
   bool _disposed = false;
   final Map<String, String> _regionNotices = {};
@@ -1567,6 +1569,7 @@ class OpportunitiesController extends ChangeNotifier {
       preferences = await _preferencesStore.load(
         fallbackRegion: appController.active.state.value.market.region,
       );
+      _preferencesLoaded = true;
       if (!_disposed) contentScale.value = preferences.contentScale;
       // Start on Crafting with fresh searches; restore filters and balances.
       // Tab/category navigation keeps these values on the current controller.

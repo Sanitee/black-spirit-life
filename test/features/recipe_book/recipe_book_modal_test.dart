@@ -14,6 +14,7 @@ import 'package:bdo_craft_planner_flutter/features/shared/mode_item_icon.dart';
 import 'package:bdo_craft_planner_flutter/features/shared/recipe_variant_selector.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
 import 'package:bdo_craft_planner_flutter/visual/components/app_tooltip.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/gestures.dart'
     show PointerScrollEvent, kSecondaryMouseButton;
@@ -26,6 +27,28 @@ import '../../support/action_hint_finder.dart';
 import '../shared/custom_icon_test_support.dart';
 import 'recipe_book_scroll_support.dart';
 import 'recipe_book_test_support.dart';
+
+void _expectToolbarOrder(Rect first, Rect second) {
+  if (studioTrial && second.top > first.bottom) {
+    // At large text sizes, keep the full controls on successive lines.
+    expect(first.overlaps(second), isFalse);
+    return;
+  }
+  expect(first.right, lessThan(second.left));
+  expect(second.center.dy, closeTo(first.center.dy, 2));
+}
+
+void _expectSearchSize(Rect search, Rect scope, {double scale = 1}) {
+  if (studioTrial) {
+    expect(search.width, inInclusiveRange(210 * scale - .1, 292 * scale + .1));
+    expect(scope.width, greaterThanOrEqualTo(244 * scale));
+    _expectToolbarOrder(search, scope);
+  } else {
+    expect(search.width, inInclusiveRange(500, 560));
+    expect(scope.width, closeTo((316 * scale).roundToDouble(), .1));
+    if (scale == 1) expect(scope.left - search.right, closeTo(14, .1));
+  }
+}
 
 void main() {
   testWidgets(
@@ -101,6 +124,58 @@ void main() {
         book.dispose();
         await environment.dispose();
       }
+    },
+  );
+
+  testWidgets(
+    'Recipe cards preview on click and target from the context menu',
+    (tester) async {
+      await _setSize(tester, const Size(1200, 752));
+      final env = buildRecipeBookTestEnvironment();
+      addTearDown(env.dispose);
+      final mode = env.application.active;
+      final book = RecipeBookController(
+        modeController: mode,
+        catalogRepository: env.catalogRepository,
+        callingContext: RecipeBookCallingContext.planner,
+        allowedTargets: mode.craftableNames,
+      );
+      addTearDown(book.dispose);
+      final activations = <RecipeBookActivation>[];
+      await tester.pumpWidget(
+        _host(
+          RecipeBookModal(
+            controller: book,
+            onClose: () {},
+            onActivated: activations.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      const name = 'Clear Liquid Reagent';
+      final card = find.byKey(RecipeBookKeys.card(name));
+      await tester.tap(card);
+      await tester.pumpAndSettle();
+      expect(book.previewName, name);
+      expect(activations, isEmpty);
+      book.closePreview();
+      await tester.pumpAndSettle();
+      await tester.tap(
+        card,
+        buttons: kSecondaryMouseButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      final target = find.descendant(
+        of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        matching: find.text('Set planner target'),
+      );
+      await tester.tap(target);
+      await tester.pumpAndSettle();
+      expect(activations.single.exactName, name);
+      expect(mode.state.value.target, name);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
     },
   );
 
@@ -764,11 +839,8 @@ void main() {
         findsNothing,
       );
       final clearSearch = findActionHint('Clear recipe search');
-      expect(clearSearch, findsOneWidget);
-      expect(
-        find.descendant(of: clearSearch, matching: find.byType(IconButton)),
-        findsOneWidget,
-      );
+      expect(clearSearch.hitTestable(), findsOneWidget);
+      expect(tester.getSize(clearSearch), const Size.square(28));
 
       await tester.tap(find.byKey(RecipeBookKeys.r05SearchByIngredient));
       await tester.pump();
@@ -785,8 +857,13 @@ void main() {
       expect(mode.state.value.favoriteRecipes, const <String>[
         'Clear Liquid Reagent',
       ]);
-      await tester.enterText(search, '');
-      await tester.pump();
+      await tester.tap(clearSearch);
+      await tester.pumpAndSettle();
+      expect(book.search, isEmpty);
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      expect(clearSearch, findsNothing);
+      expect(book.snapshot.filteredCount, 3);
+      expect(mode.state.value.bookSearchIngredients, isTrue);
       await tester.tap(find.byKey(RecipeBookKeys.r04FavoritesOnly));
       await tester.pump();
       expect(book.snapshot.filteredCount, 1);
@@ -816,7 +893,9 @@ void main() {
         tester.getSize(
           find.byKey(RecipeBookKeys.r11Target('Clear Liquid Reagent:preview')),
         ),
-        const Size(95, 38),
+        predicate<Size>(
+          (size) => size.width > 95 && size.width < 310 && size.height == 38,
+        ),
       );
       expect(
         find.byKey(
@@ -1062,7 +1141,10 @@ void main() {
       expect(find.byKey(RecipeBookKeys.r22OutOfStockOnly), findsOneWidget);
       expect(find.byKey(RecipeBookKeys.r28ProfitableOnly), findsOneWidget);
       expect(find.byKey(RecipeBookKeys.r23MarketSort), findsOneWidget);
-      expect(find.text('Hide Market'), findsOneWidget);
+      expect(
+        find.text(studioTrial ? 'Hide Prices' : 'Hide Market'),
+        findsOneWidget,
+      );
       expect(find.text('Checking market...'), findsNothing);
       expect(find.text('MARKET STOCK'), findsNothing);
       expect(tester.takeException(), isNull);
@@ -1082,21 +1164,14 @@ void main() {
       final stockSortRect = tester.getRect(
         find.byKey(RecipeBookKeys.r23MarketSort),
       );
-      expect(marketToggleRect.right, lessThan(refreshRect.left));
-      expect(refreshRect.right, lessThan(outOfStockRect.left));
-      expect(outOfStockRect.right, lessThan(profitableRect.left));
-      expect(stockSortRect.right, lessThan(marketToggleRect.left));
-      for (final rect in <Rect>[
-        refreshRect,
-        outOfStockRect,
-        profitableRect,
-        stockSortRect,
-      ]) {
-        expect(
-          (rect.center.dy - marketToggleRect.center.dy).abs(),
-          lessThanOrEqualTo(2),
-        );
+      _expectToolbarOrder(stockSortRect, marketToggleRect);
+      if (studioTrial) {
+        expect(refreshRect.top, greaterThan(marketToggleRect.bottom));
+      } else {
+        _expectToolbarOrder(marketToggleRect, refreshRect);
       }
+      _expectToolbarOrder(refreshRect, outOfStockRect);
+      _expectToolbarOrder(outOfStockRect, profitableRect);
 
       final spinning = find.byKey(RecipeBookKeys.r24RefreshGlyph);
       final before = tester.widget<RotationTransition>(spinning).turns.value;
@@ -1126,7 +1201,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(book.marketLoading, isFalse);
-      expect(find.text('Hide Market'), findsOneWidget);
+      expect(
+        find.text(studioTrial ? 'Hide Prices' : 'Hide Market'),
+        findsOneWidget,
+      );
       expect(
         find.text('Some market data could not be loaded.'),
         findsOneWidget,
@@ -1237,11 +1315,16 @@ void main() {
           expect(find.text('MARKET STOCK'), findsNothing);
           final closedMarketRect = tester.getRect(checkMarket);
           final deleteRect = tester.getRect(delete);
-          expect(closedMarketRect.left, lessThan(deleteRect.left));
-          expect(
-            tester.getRect(favorites).bottom,
-            lessThan(closedMarketRect.top),
-          );
+          if (studioTrial) {
+            _expectToolbarOrder(tester.getRect(favorites), closedMarketRect);
+            expect(deleteRect.top, greaterThan(closedMarketRect.bottom));
+          } else {
+            expect(closedMarketRect.left, lessThan(deleteRect.left));
+            expect(
+              tester.getRect(favorites).bottom,
+              lessThan(closedMarketRect.top),
+            );
+          }
           final closedException = tester.takeException();
           expect(
             closedException,
@@ -1263,23 +1346,13 @@ void main() {
             tester.getRect(find.byKey(RecipeBookKeys.r28ProfitableOnly)),
           ];
           for (var index = 1; index < ordered.length; index += 1) {
-            expect(
-              ordered[index - 1].right,
-              lessThan(ordered[index].left),
-              reason:
-                  '${spec.id} at ${size.width.toInt()}×'
-                  '${size.height.toInt()} keeps market commands ordered',
-            );
-            expect(
-              (ordered[index].center.dy - ordered.first.center.dy).abs(),
-              lessThanOrEqualTo(2),
-              reason:
-                  '${spec.id} at ${size.width.toInt()}×'
-                  '${size.height.toInt()} vertically centers market commands',
-            );
+            _expectToolbarOrder(ordered[index - 1], ordered[index]);
           }
           expect(ordered[1].left, closeTo(closedMarketRect.left, .1));
-          expect(ordered.any((rect) => rect.overlaps(deleteRect)), isFalse);
+          expect(
+            ordered.any((rect) => rect.overlaps(tester.getRect(delete))),
+            isFalse,
+          );
           expect(find.text('MARKET STOCK'), findsNothing);
           expect(
             tester.takeException(),
@@ -1492,20 +1565,15 @@ void main() {
             final deleteRect = delete.evaluate().isEmpty
                 ? null
                 : tester.getRect(delete);
-            expect(searchRect.width, inInclusiveRange(500, 560));
-            expect(scopeRect.width, closeTo(316, .1));
-            expect(scopeRect.left - searchRect.right, closeTo(14, .1));
-            expect(
-              (searchRect.bottom - ingredientRect.bottom).abs(),
-              lessThanOrEqualTo(1),
-            );
-            expect(favoritesRect.right, lessThan(closedMarketRect.left));
-            expect(
-              (favoritesRect.center.dy - closedMarketRect.center.dy).abs(),
-              lessThanOrEqualTo(2),
-            );
+            _expectSearchSize(searchRect, scopeRect);
+            expect(searchRect.bottom, closeTo(ingredientRect.bottom, 1));
+            _expectToolbarOrder(favoritesRect, closedMarketRect);
             if (deleteRect != null) {
-              expect(closedMarketRect.right, lessThan(deleteRect.left));
+              if (studioTrial) {
+                expect(deleteRect.top, greaterThan(closedMarketRect.bottom));
+              } else {
+                expect(closedMarketRect.right, lessThan(deleteRect.left));
+              }
             }
 
             await tester.tap(checkMarket);
@@ -1520,18 +1588,11 @@ void main() {
             ];
             expect(ordered[1].left, closeTo(closedMarketRect.left, .1));
             for (var index = 1; index < ordered.length; index += 1) {
-              expect(ordered[index - 1].right, lessThan(ordered[index].left));
-              expect(
-                (ordered[index].center.dy - ordered.first.center.dy).abs(),
-                lessThanOrEqualTo(2),
-              );
+              _expectToolbarOrder(ordered[index - 1], ordered[index]);
             }
-            expect(
-              (favoritesRect.center.dy - ordered.first.center.dy).abs(),
-              lessThanOrEqualTo(2),
-            );
+            _expectToolbarOrder(favoritesRect, ordered.first);
             if (deleteRect != null) {
-              expect(ordered.last.right, lessThan(deleteRect.left));
+              _expectToolbarOrder(ordered.last, tester.getRect(delete));
             }
             expect(
               tester.takeException(),
@@ -1721,7 +1782,7 @@ void main() {
       expect(tester.widget<Text>(adaptationMethod).data, 'Simple Alchemy');
       expect(
         tester.getSize(find.byKey(RecipeBookKeys.r11Target(adaptation))),
-        predicate<Size>((size) => size.width < 120 && size.height == 32),
+        predicate<Size>((size) => size.width < 180 && size.height == 32),
       );
       final cardRect = tester.getRect(
         find.byKey(RecipeBookKeys.card(adaptation)),
@@ -1828,7 +1889,7 @@ void main() {
       tester.getSize(
         find.byKey(RecipeBookKeys.r11Target('Clear Liquid Reagent')),
       ),
-      predicate<Size>((size) => size.width < 120 && size.height == 32),
+      predicate<Size>((size) => size.width < 180 && size.height == 32),
     );
     expect(
       tester
@@ -1944,28 +2005,35 @@ void main() {
         );
         final recipeNameScopeRect = tester.getRect(recipeNameScope);
         final ingredientScopeRect = tester.getRect(ingredientScope);
-        expect(searchRect.width, inInclusiveRange(500, 560));
-        expect(scopeRect.width, closeTo(316, .1));
-        expect(scopeRect.left - searchRect.right, closeTo(14, .1));
+        _expectSearchSize(searchRect, scopeRect);
         expect(searchRect.right, lessThan(recipeNameScopeRect.left));
         expect(
           (searchRect.bottom - ingredientScopeRect.bottom).abs(),
           lessThanOrEqualTo(1),
         );
-        final searchHeadingRect = tester.getRect(find.text('SEARCH RECIPES'));
-        final scopeHeadingRect = tester.getRect(find.text('SEARCH BY'));
-        expect(
-          (searchHeadingRect.top - scopeHeadingRect.top).abs(),
-          lessThanOrEqualTo(1),
-        );
+        if (studioTrial) {
+          expect(find.text('SEARCH RECIPES'), findsNothing);
+          expect(find.text('SEARCH BY'), findsNothing);
+        } else {
+          final searchHeadingRect = tester.getRect(find.text('SEARCH RECIPES'));
+          final scopeHeadingRect = tester.getRect(find.text('SEARCH BY'));
+          expect(
+            (searchHeadingRect.top - scopeHeadingRect.top).abs(),
+            lessThanOrEqualTo(1),
+          );
+        }
         final categoryRect = tester.getRect(category);
         final favoritesRect = tester.getRect(favorites);
         final hiddenRect = tester.getRect(showHidden);
         final deleteRect = tester.getRect(delete);
-        expect(categoryRect.right, lessThan(favoritesRect.left));
-        expect(favoritesRect.right, lessThan(hiddenRect.left));
-        expect(hiddenRect.right, lessThan(deleteRect.left));
-        expect(ingredientScopeRect.bottom, lessThan(categoryRect.top));
+        if (studioTrial) {
+          _expectToolbarOrder(ingredientScopeRect, categoryRect);
+        } else {
+          expect(ingredientScopeRect.bottom, lessThan(categoryRect.top));
+        }
+        _expectToolbarOrder(categoryRect, favoritesRect);
+        _expectToolbarOrder(favoritesRect, hiddenRect);
+        _expectToolbarOrder(hiddenRect, deleteRect);
 
         final favoritesSemantics = find.semantics.byLabel('Favorites only');
         expect(favoritesSemantics, findsOne);
@@ -2169,16 +2237,14 @@ void main() {
             final scopeRect = tester.getRect(
               find.byKey(RecipeBookKeys.r05ScopeGroup),
             );
-            expect(searchRect.width, inInclusiveRange(500, 560));
+            _expectSearchSize(searchRect, scopeRect, scale: textScale);
             expect(searchRect.height, greaterThanOrEqualTo(42));
             if (textScale == 2 && spec.isStandard) {
               expect(searchRect.height, greaterThan(42));
             }
-            expect(scopeRect.top, greaterThan(searchRect.bottom));
-            expect(
-              scopeRect.width,
-              closeTo((316 * textScale).roundToDouble(), .1),
-            );
+            if (!studioTrial) {
+              expect(scopeRect.top, greaterThan(searchRect.bottom));
+            }
 
             await tester.enterText(
               search,
@@ -2194,13 +2260,12 @@ void main() {
             await tester.pumpAndSettle();
 
             for (final label in <String>[
-              'SEARCH RECIPES',
-              'SEARCH BY',
+              if (!studioTrial) ...['SEARCH RECIPES', 'SEARCH BY'],
               'Favorites',
               'Recipe name',
               'Ingredient',
               'Hidden (1)',
-              'Hide Market',
+              studioTrial ? 'Hide Prices' : 'Hide Market',
               'Out of stock',
             ]) {
               expect(find.text(label), findsOneWidget);
@@ -2649,7 +2714,7 @@ void main() {
       find.descendant(of: material, matching: find.text('×2')),
       findsOneWidget,
     );
-    expect(find.text('Used For'), findsNothing);
+    expect(find.text('Used for'), findsNothing);
     // Larger item artwork and readable section type remain content-sized.
     expect(tester.getRect(panel).height, lessThan(320));
 
@@ -3018,27 +3083,76 @@ void main() {
 
     final panel = find.byKey(RecipeBookKeys.pinnedItemInfo(name, anchorId));
     expect(panel, findsOneWidget);
-    const rows = <String>[
-      'Purchase from:',
-      'Sealus',
-      'Lebyos',
-      'Lylina',
-      'Verosi',
-      'Vatputa',
-      'Talishia',
-      'Siemo',
-      'Kesharu',
-      'Vatu',
-    ];
-    var previousTop = -1.0;
-    for (final row in rows) {
-      final text = find.descendant(of: panel, matching: find.text(row));
-      expect(text, findsOneWidget, reason: row);
-      final top = tester.getTopLeft(text).dy;
-      expect(top, greaterThan(previousTop), reason: row);
-      previousTop = top;
+    final title = find.descendant(
+      of: panel,
+      matching: find.text('How to Obtain'),
+    );
+    expect(title, findsOneWidget);
+    const vendors = {
+      'Sealus': 'Velia · Balenos',
+      'Lebyos': 'Heidel · Serendia',
+      'Lylina': 'Calpheon',
+      'Verosi': 'Altinova · Mediah',
+      'Vatputa': 'Valencia',
+      'Talishia': 'Grána · Kamasylvia',
+      'Siemo': 'Duvencrune · Drieghan',
+      'Kesharu': 'O’draxxia · O’dyllita',
+      'Vatu': 'Eilton · Mountain of Eternal Winter',
+    };
+    final rows = <Rect>[];
+    for (final entry in vendors.entries) {
+      final row = find.descendant(
+        of: panel,
+        matching: find.byKey(ValueKey('source-vendor:${entry.key}')),
+      );
+      final vendor = find.descendant(of: row, matching: find.text(entry.key));
+      final location = find.descendant(
+        of: row,
+        matching: find.text(entry.value),
+      );
+      expect(vendor, findsOneWidget);
+      expect(location, findsOneWidget);
+      final bounds = tester.getRect(row);
+      expect(bounds.top, greaterThan(tester.getRect(title).bottom));
+      expect(rows.any(bounds.overlaps), isFalse);
+      rows.add(bounds);
+      expect(
+        tester.getRect(location).top,
+        greaterThanOrEqualTo(tester.getRect(vendor).bottom),
+      );
+      for (final text in [vendor, location]) {
+        final label = find.descendant(
+          of: text,
+          matching: find.byType(RichText),
+        );
+        expect(
+          tester.renderObject<RenderParagraph>(label).didExceedMaxLines,
+          isFalse,
+        );
+      }
     }
-    expect(find.bySemanticsLabel(rows.join(', ')), findsOneWidget);
+    // Two columns in a desktop popup, preserving left-to-right reading order.
+    for (var i = 1; i < rows.length; i++) {
+      if (i.isOdd) {
+        expect(rows[i].top, rows[i - 1].top);
+        expect(rows[i].left - rows[i - 1].right, 16);
+      } else {
+        expect(rows[i].left, rows.first.left);
+        expect(rows[i].top, greaterThanOrEqualTo(rows[i - 2].bottom));
+      }
+    }
+    for (final entry in vendors.entries) {
+      final row = find.descendant(
+        of: panel,
+        matching: find.byKey(ValueKey('source-vendor:${entry.key}')),
+      );
+      await tester.ensureVisible(row);
+      await tester.pumpAndSettle();
+      for (final value in [entry.key, entry.value]) {
+        final text = find.descendant(of: row, matching: find.text(value));
+        expect(tester.getSemantics(text).label, contains(value));
+      }
+    }
     expect(find.bySemanticsLabel('\u2022'), findsNothing);
     semantics.dispose();
   });

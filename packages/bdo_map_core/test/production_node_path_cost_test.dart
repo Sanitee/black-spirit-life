@@ -9,6 +9,46 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('BdoProductionNodePathCostService', () {
+    test(
+      'a cheaper available bed can outweigh a shorter route, without billing it twice',
+      () {
+        final graph = BdoWorkerPathIndex(
+          _dataset([
+            _node('west', type: 'City', cp: 0, links: ['w']),
+            _node('w', cp: 1, links: ['site', 'other']),
+            _node('east', type: 'Town', cp: 0, links: ['e']),
+            _node('e', cp: 2, links: ['site', 'other']),
+            _production('site', cp: 1, links: []),
+            _production('other', cp: 1, links: []),
+          ]),
+        );
+        const allowed = {
+          'site': {'west', 'east'},
+          'other': {'west'},
+        };
+        final paths = graph.cheapest(
+          current: {},
+          bedCosts: {'west': 4, 'east': 1},
+          eligibleTowns: allowed,
+        );
+        expect(paths['site']!.rootNodeId, 'east');
+        expect(paths['site']!.incrementalContributionPoints, 3);
+        expect(paths['other']!.rootNodeId, 'west');
+        expect(paths['other']!.incrementalContributionPoints, 2);
+        final fullWest = graph.cheapest(
+          current: {'e'},
+          bedCosts: {'east': 0},
+          eligibleTowns: allowed,
+        );
+        expect(fullWest['site']!.incrementalContributionPoints, 1);
+        expect(fullWest, isNot(contains('other')));
+        expect(
+          graph.cheapest(current: {}, bedCosts: {}, eligibleTowns: allowed),
+          isEmpty,
+        );
+      },
+    );
+
     test('chooses the cheapest default city or town root', () {
       final data = _dataset(<BdoWorkerNode>[
         _node('city', type: 'City', cp: 0, links: const <String>['expensive']),

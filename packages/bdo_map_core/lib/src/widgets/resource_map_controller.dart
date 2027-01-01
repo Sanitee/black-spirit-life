@@ -18,10 +18,14 @@ class BdoResourceMapFocusRequest {
     required this.source,
     this.resourceId,
     this.vendorId,
+    this.workerNodeId,
   });
 
   final String materialName;
   final String? resourceId;
+
+  /// Only focus this production site if it actually produces the material.
+  final String? workerNodeId;
 
   /// Optional exact seller to focus instead of fitting every seller.
   final String? vendorId;

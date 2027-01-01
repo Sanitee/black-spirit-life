@@ -11,6 +11,7 @@ import '../../app/window/native_folder_service.dart';
 import '../../data/portable/portable_custom_icon_bridge.dart';
 import '../../data/portable/portable_file_service.dart';
 import '../../data/portable/portable_v4_codec.dart';
+import '../../domain/devour/devour_plan.dart' show devourItemNames;
 import '../../domain/formatting/planner_formatters.dart';
 import '../../domain/market/market_calculations.dart';
 import '../../domain/models/craft_mode.dart';
@@ -18,7 +19,9 @@ import '../../domain/planner/mastery_yields.dart';
 import '../../domain/state/planner_state.dart';
 import '../../domain/state/state_copy.dart';
 import '../../domain/state/transactions/state_transactions.dart';
+import '../../visual/components/studio_finish.dart' show studioTrial;
 import '../../visual/visual.dart';
+import '../shared/mode_item_icon.dart';
 import '../shared/utensil_seconds_field.dart';
 import '../shared/workshop_presentation.dart';
 import 'market_bonus_icon.dart';
@@ -41,6 +44,7 @@ final class DataSessionController extends ChangeNotifier {
   final TextEditingController _personalDataPath = TextEditingController();
   bool _jsonVisible = false;
   int _afkWeightFocusRequest = 0;
+  ({int base, int goal})? _failstackRange;
   bool _editorSettingsUnlocked = false;
   int _editorUnlockTaps = 0;
   DateTime? _editorUnlockStartedAt;
@@ -59,6 +63,12 @@ final class DataSessionController extends ChangeNotifier {
   /// Brings the permanently open weight controls into view from another tool.
   void showAfkWeightSettings() {
     _update(() => _afkWeightFocusRequest += 1);
+  }
+
+  /// The last calculator inputs, shared with the title-bar shortcut.
+  void setFailstackRange(int base, int goal) {
+    final range = (base: base, goal: goal);
+    if (_failstackRange != range) _update(() => _failstackRange = range);
   }
 
   bool get editorSettingsUnlocked => _editorSettingsUnlocked;
@@ -112,6 +122,8 @@ class DataView extends StatefulWidget {
     this.iconImporter,
     this.showDeveloperBackup = false,
     this.onTestUpdate,
+    this.onTestSetup,
+    this.onFailstacks,
     this.personalDataPath,
     this.onMovePersonalData,
     super.key,
@@ -131,6 +143,8 @@ class DataView extends StatefulWidget {
   /// developer backup surface absent, independently of editor-tool unlocking.
   final bool showDeveloperBackup;
   final VoidCallback? onTestUpdate;
+  final VoidCallback? onTestSetup;
+  final VoidCallback? onFailstacks;
   final String? personalDataPath;
   final Future<void> Function(String destinationPath)? onMovePersonalData;
 
@@ -500,6 +514,9 @@ class _DataViewState extends State<DataView> {
                         ),
                       );
                       final marketSale = _marketSaleSettings(context);
+                      final failstacks = widget.onFailstacks == null
+                          ? null
+                          : _failstackSection(context);
                       final personalData = _personalDataSettings(context);
                       final editorSettings = _session._editorSettingsUnlocked
                           ? _editorSettings(context)
@@ -533,6 +550,10 @@ class _DataViewState extends State<DataView> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 craftOutput,
+                                if (!split && failstacks != null) ...[
+                                  const SizedBox(height: 14),
+                                  failstacks,
+                                ],
                                 const SizedBox(height: 14),
                                 afkLoad,
                                 if (split && editorSettings != null) ...[
@@ -548,6 +569,10 @@ class _DataViewState extends State<DataView> {
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 marketSale,
+                                if (split && failstacks != null) ...[
+                                  const SizedBox(height: 14),
+                                  failstacks,
+                                ],
                                 const SizedBox(height: 14),
                                 personalData,
                                 if (!split && editorSettings != null) ...[
@@ -645,6 +670,81 @@ class _DataViewState extends State<DataView> {
     );
   }
 
+  Widget _failstackSection(BuildContext context) {
+    final range = _session._failstackRange;
+    return AppSurface(
+      key: const ValueKey('data-failstacks-card'),
+      role: AppSurfaceRole.row,
+      padding: const EdgeInsets.all(12),
+      semanticLabel: 'Failstacks',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final scaler = MediaQuery.textScalerOf(context);
+          final compact = constraints.maxWidth < 144 + scaler.scale(223);
+          return Row(
+            children: [
+              ExcludeSemantics(
+                child: WorkshopItemMount(
+                  child: ModeItemIcon(
+                    controller: widget.controller.active,
+                    name: devourItemNames['65319']!,
+                    size: 46,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Failstacks', style: ProfileTypography.section(context)),
+                  Text(
+                    range == null
+                        ? 'Devouring'
+                        : '+${range.base} → +${range.goal}',
+                    style: ProfileTypography.supporting(context).copyWith(
+                      color: range == null
+                          ? ProfileTypography.secondary(context)
+                          : context.visualTheme.palette.trimBright,
+                    ),
+                  ),
+                ],
+              ),
+              const Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: WorkshopSectionRule(emphasis: true),
+                ),
+              ),
+              AppButton(
+                key: const ValueKey('profile-failstacks'),
+                role: AppButtonRole.secondary,
+                minimumSize: const Size(46, 42),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                semanticLabel: 'Open Failstacks calculator',
+                tooltip: compact ? 'Calculate cost' : null,
+                onPressed: widget.onFailstacks,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const AppVectorGlyph('calc', size: 20),
+                    if (!compact) ...[
+                      const SizedBox(width: 8),
+                      const Text('Calculate cost'),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   Widget _afkLoad() {
     final afkWeight = widget.controller.documentSnapshot.afkWeightProfile;
     return _DataEditorCard(
@@ -715,6 +815,9 @@ class _DataViewState extends State<DataView> {
         builder: (context, constraints) {
           final textScale = MediaQuery.textScalerOf(context).scale(1);
           final wide = constraints.maxWidth >= 500 * textScale;
+          final inlineFame =
+              studioTrial && !wide && constraints.maxWidth >= 385 * textScale;
+          final compactFame = inlineFame || (studioTrial && wide);
           final options = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: <Widget>[
@@ -758,10 +861,12 @@ class _DataViewState extends State<DataView> {
                     '4,000–6,999 grants +1.0%, and 7,000+ grants +1.5%.',
                 child: _DataField(
                   label: 'Family Fame bonus',
-                  stretchChild: true,
+                  stretchChild: !compactFame,
+                  inline: inlineFame,
                   child: SizedBox(
                     key: const ValueKey<String>('D17'),
-                    height: 42,
+                    width: compactFame ? 215 * textScale : null,
+                    height: studioTrial && textScale > 1.25 ? 52 : 42,
                     child: AppSelect<double>(
                       value: tax.familyFameBonus,
                       items: familyFameOptions,
@@ -979,16 +1084,25 @@ class _DataViewState extends State<DataView> {
               ),
             ),
           ),
-          if (widget.onTestUpdate != null) ...<Widget>[
+          if (widget.onTestSetup != null || widget.onTestUpdate != null) ...[
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AppButton.label(
-                'Test update',
-                key: const ValueKey<String>('data-test-update'),
-                role: AppButtonRole.secondary,
-                onPressed: widget.onTestUpdate,
-              ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 8,
+              children: [
+                if (widget.onTestSetup != null)
+                  AppButton.label(
+                    'Test setup',
+                    key: const ValueKey('data-test-setup'),
+                    onPressed: widget.onTestSetup,
+                  ),
+                if (widget.onTestUpdate != null)
+                  AppButton.label(
+                    'Test update',
+                    key: const ValueKey('data-test-update'),
+                    onPressed: widget.onTestUpdate,
+                  ),
+              ],
             ),
           ],
           const SizedBox(height: 12),
@@ -1081,6 +1195,17 @@ class _DataEditorCard extends StatelessWidget {
     final spec = context.visualTheme;
     final inset = spec.usesDenseSplitLayout ? 12.0 : 14.0;
     final short = MediaQuery.sizeOf(context).height < 800;
+    final heading = Text(
+      title,
+      style: refinedProfile
+          ? ProfileTypography.section(context)
+          : spec.typography.body.copyWith(
+              color: _dataTitleColor(spec),
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
+    );
     return FocusTraversalGroup(
       policy: OrderedTraversalPolicy(secondary: WidgetOrderTraversalPolicy()),
       child: AppSurface(
@@ -1093,17 +1218,7 @@ class _DataEditorCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Text(
-              title,
-              style: refinedProfile
-                  ? ProfileTypography.section(context)
-                  : spec.typography.body.copyWith(
-                      color: _dataTitleColor(spec),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                    ),
-            ),
+            heading,
             Padding(
               padding: EdgeInsets.only(
                 top: 4,
@@ -1124,27 +1239,38 @@ class _DataField extends StatelessWidget {
     required this.label,
     required this.child,
     this.stretchChild = false,
+    this.inline = false,
   });
 
   final String label;
   final Widget child;
   final bool stretchChild;
+  final bool inline;
 
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
+    final caption = Text(
+      label.toUpperCase(),
+      style: spec.typography.label.copyWith(
+        color: _dataFieldLabelColor(spec),
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        height: 1.2,
+      ),
+    );
+    if (inline) {
+      return Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [caption, child],
+      );
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        Text(
-          label.toUpperCase(),
-          style: spec.typography.label.copyWith(
-            color: _dataFieldLabelColor(spec),
-            fontSize: 12,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
-          ),
-        ),
+        caption,
         const SizedBox(height: 4),
         if (stretchChild)
           child

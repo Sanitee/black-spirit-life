@@ -136,8 +136,8 @@ void main() {
       onUse: selected.add,
     );
     expect(find.byKey(_used), findsNothing);
-    expect(find.text('Use recipe'), findsOneWidget);
-    await tester.tap(find.text('Use recipe'));
+    expect(find.text('Set planner target'), findsOneWidget);
+    await tester.tap(find.text('Set planner target'));
     await tester.pumpAndSettle();
     expect(selected, [formula]);
     expect(closed, 0);
@@ -266,7 +266,7 @@ void main() {
       expect(find.byKey(_used), findsNothing);
       expect(find.byKey(_recipe), findsNothing);
       expect(find.text('Second details.'), findsOneWidget);
-      expect(find.text('Use recipe'), findsNothing);
+      expect(find.text('Set planner target'), findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
     },
@@ -374,7 +374,7 @@ void main() {
       expect(recipeHeight, greaterThan(shortHeight));
       expect(recipeHeight, lessThan(760));
       expect(position().maxScrollExtent, 0);
-      final action = find.text('Use recipe');
+      final action = find.text('Set planner target');
       expect(action.hitTestable(), findsOneWidget);
       final lastRow = find.byKey(
         RecipeBookKeys.itemInfoMaterial(

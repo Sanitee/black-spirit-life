@@ -389,6 +389,57 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+  for (final (width, scale) in [(1152.0, 1.0), (600.0, 1.5), (420.0, 2.0)]) {
+    testWidgets('Agris selects one bonus and saves at $width × $scale', (
+      tester,
+    ) async {
+      final previews = <BairogCalculatorSettings>[];
+      final captureKey = GlobalKey();
+      BairogCalculatorSettings? saved;
+      await open(
+        tester,
+        size: Size(width, 800),
+        textScale: scale,
+        captureKey: captureKey,
+        onPreview: previews.add,
+        onResult: (value) => saved = value,
+      );
+      await advanced(tester);
+      final agris = find.byKey(const ValueKey('loot-option-agris'));
+      final normal = find.byKey(const ValueKey('agris-normal'));
+      final book = find.byKey(const ValueKey('agris-book'));
+      Future<void> tap(Finder target) async {
+        await tester.ensureVisible(target);
+        await tester.pumpAndSettle();
+        await tester.tap(target);
+        await tester.pumpAndSettle();
+      }
+
+      expect(normal, findsNothing);
+      await tap(agris);
+      expect(previews.last.agrisEnabled, isTrue);
+      expect(previews.last.agrisBonusPercent, 200);
+      await tap(book);
+      expect(previews.last.agrisBonusPercent, 300);
+      await tap(agris);
+      expect(previews.last.agrisEnabled, isFalse);
+      expect(book, findsNothing);
+      await tap(agris);
+      expect(previews.last.agrisBonusPercent, 300);
+      await tap(normal);
+      if (const bool.fromEnvironment('CAPTURE_GATHERING_SETUP')) {
+        await Scrollable.ensureVisible(tester.element(agris), alignment: .28);
+        await tester.pumpAndSettle();
+        await _captureSetup(tester, captureKey, 'agris-${width.toInt()}');
+      }
+      await tap(find.text('Save stats'));
+      expect(saved!.agrisEnabled, isTrue);
+      final restored = BairogCalculatorSettings.fromJson(saved!.toJson());
+      expect(restored.agrisBonusPercent, 200);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('Royal medicine selection replaces the conflicting medicine', (
     tester,
   ) async {

@@ -1,8 +1,8 @@
 {
   "source": "Black Spirit Life 0.1.12 Fish payload with local-only empty-on-first-run personal storage",
   "sourceFileCount": 3572,
-  "sourceByteCount": 555612300,
-  "sourceAggregateSha256": "cc715f1c40b0e8532867db0e77b8f5485056b41a0de0ff51be6982c33226d7de",
+  "sourceByteCount": 555620862,
+  "sourceAggregateSha256": "af033522b9e2aee9d884d63a692d47c992f06d2eb4f3ec3cd64f2401898ceacf",
   "serviceByteCount": 28801364,
   "serviceSha256": "2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c"
 }

@@ -57,7 +57,7 @@ class _Mesh {
   }
 
   void petal(
-    _Garden garden,
+    List<_Sprite> petals,
     _Petal p,
     double t,
     double x,
@@ -66,7 +66,7 @@ class _Mesh {
     double alpha,
   ) {
     if (alpha < .002) return;
-    final sprite = garden.petals[p.texture];
+    final sprite = petals[p.texture];
     final f = p.flutter(t);
     final bank = sin(f) + .25 * sin(2.17 * f + .61);
     final turn =
@@ -90,7 +90,7 @@ class _Mesh {
     );
   }
 
-  void draw(Canvas canvas, _Garden garden) {
+  void draw(Canvas canvas, ui.ImageShader shader) {
     if (_count == 0) return;
     final vertices = ui.Vertices.raw(
       ui.VertexMode.triangles,
@@ -103,7 +103,7 @@ class _Mesh {
     canvas.drawVertices(
       vertices,
       BlendMode.modulate,
-      _paint..shader = garden.shader,
+      _paint..shader = shader,
     );
     vertices.dispose();
   }
@@ -132,7 +132,7 @@ class _SakuraPainter extends CustomPainter {
       case SakuraLayer.need:
         _divider(canvas, size, g.sprigs[layer == SakuraLayer.queue ? 0 : 1]);
     }
-    g.mesh.draw(canvas, g);
+    g.mesh.draw(canvas, g.shader);
     canvas.restore();
   }
 
@@ -159,7 +159,7 @@ class _SakuraPainter extends CustomPainter {
           p.width *
           (1 + p.z * .00047) *
           (p.aloft ? 1 : .72 + .28 * _smooth(a / .53));
-      g.mesh.petal(g, p, a, p.x, p.y, width, alpha);
+      g.mesh.petal(g.petals, p, a, p.x, p.y, width, alpha);
     }
   }
 
@@ -190,7 +190,7 @@ class _SakuraPainter extends CustomPainter {
           _smooth(y / 42) *
           (.51 + .36 * p.depth);
       final width = p.width * g.scale * (1 + .07 * sin(f * .53));
-      g.mesh.petal(g, p, t * .79, x, y, width, alpha);
+      g.mesh.petal(g.petals, p, t * .79, x, y, width, alpha);
     }
   }
 
@@ -222,9 +222,9 @@ class _SakuraPainter extends CustomPainter {
           _smooth((17 - y) / 13) *
           _smooth((y + 46) / 12) *
           _smooth((x + anchor) / 14);
-      g.mesh.petal(g, p, age, x, y, p.width * g.scale, opacity);
+      g.mesh.petal(g.petals, p, age, x, y, p.width * g.scale, opacity);
     }
-    g.mesh.draw(canvas, g);
+    g.mesh.draw(canvas, g.shader);
     canvas.scale(.25);
     final s = g.season - .22 - .72 * head.index;
     final up = .7 * (3.45 * _air(s) + 1.85 * sin(s * 1.14 + .52));

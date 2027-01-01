@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 
+import 'package:bdo_map_core/bdo_map_core.dart' show BdoResourceMapDataset;
+import 'package:bdo_number_input/bdo_number_input.dart';
 import 'package:crypto/crypto.dart' show sha256;
 import 'package:flutter/foundation.dart' show compute, listEquals, mapEquals;
 import 'package:flutter/material.dart';
@@ -10,28 +12,44 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../app/state/planner_application_controller.dart';
+import '../../app/update/beta_update_indicator.dart';
 import '../../data/catalog/catalog_repository.dart';
-import '../../data/catalog/resource_map_vendor_prices.dart';
 import '../../data/market/daily_market_snapshot.dart';
 import '../../data/market/market_activity_archive.dart';
 import '../../data/market/shared_market_repository.dart';
+import '../../data/opportunities/exchange_catalog.dart';
 import '../../data/opportunities/market_eligibility.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
+import '../../domain/devour/devour_plan.dart';
 import '../../domain/formatting/planner_formatters.dart';
+import '../../domain/market/guide_sale.dart';
+import '../../domain/market/market_batch.dart';
 import '../../domain/market/market_calculations.dart';
 import '../../domain/market/market_craft_route.dart';
 import '../../domain/market/market_inventory_picks.dart';
 import '../../domain/market/market_pick_search.dart';
+import '../../domain/market/profit_guide.dart';
 import '../../domain/market/recipe_craft_comparison.dart';
+import '../../domain/market/verified_profit_guide.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
+import '../../domain/opportunities/exchange_models.dart';
 import '../../domain/planner/ingredient_quality.dart';
-import '../../domain/planner/planner_models.dart' show PlannerRules;
+import '../../domain/planner/mastery_yields.dart' show alchemyExpectedOutput;
+import '../../domain/planner/planner_models.dart'
+    show PlannerRules, PlannerMarketBatch;
 import '../../domain/state/planner_state.dart' show MarketLoadingSpirit;
+import '../../domain/state/state_copy.dart';
+import '../../shared/formatting/silver_price_input_formatter.dart';
+import '../../visual/components/app_interaction_frame.dart';
 import '../../visual/components/app_tooltip.dart';
+import '../../visual/components/studio_finish.dart';
 import '../../visual/visual.dart';
 import '../../visual/water/water_motion.dart';
 import '../appearance/appearance_scene_backdrop.dart';
+import '../opportunities/devour_market.dart';
+import '../opportunities/opportunities_controller.dart'
+    show OpportunitiesController;
 import '../opportunities/opportunities_visuals.dart';
 import '../opportunities/opportunity_silver_amount.dart';
 import '../planner/planner_contracts.dart';
@@ -45,24 +63,55 @@ import '../shared/market_count_badges.dart';
 import '../shared/market_refresh_menu.dart';
 import '../shared/market_region_selector.dart';
 import '../shared/missing_count_badge.dart';
+import '../shared/mode_item_icon.dart';
 import '../shared/npc_source_marker.dart';
 import '../shared/open_item_search.dart';
+import '../shared/processing_method_label.dart';
 import '../shared/silver_amount_content.dart';
+import 'assistant_spirit.dart';
 import 'market_history.dart';
 import 'market_spirit_scene.dart';
+import 'profit_guide_progress.dart';
+import 'profit_guide_sources.dart';
 
 export '../shared/open_item_search.dart';
 
+part 'guide_sale_panel.dart';
+part 'market_assistant.dart';
 part 'market_chart_stack.dart';
+part 'market_devour.dart';
 part 'market_feed.dart';
+part 'market_imperial.dart';
+part 'market_recommendations.dart';
+part 'market_rewards.dart';
+part 'market_trade_preview.dart';
+part 'market_trial.dart';
 part 'market_layout.dart';
+part 'market_pick_feed.dart';
 part 'market_picks.dart';
 part 'market_recipe_detail.dart';
 part 'market_treasure.dart';
 part 'market_treasure_calculator.dart';
 part 'market_treasure_tiles.dart';
 
-enum _MarketSection { browse, craft, picks, treasure }
+enum _MarketSection {
+  browse,
+  craft,
+  picks,
+  assistant,
+  imperial,
+  treasure,
+  currencies,
+}
+
+const _showImperial = bool.fromEnvironment('BSL_IMPERIAL_PREVIEW', defaultValue: true);
+const _noPreorders = 'No pre-orders';
+const previewRewards = _showImperial;
+const _trial =
+    bool.fromEnvironment('BSL_MARKET_TRIAL', defaultValue: true) ||
+    bool.fromEnvironment('BSL_TRIAL_TEST');
+const previewMarketExchange =
+    _showImperial && bool.fromEnvironment('BSL_MARKET_EXCHANGE_TRIAL', defaultValue: true);
 
 const categories = [
   'All items',
@@ -98,6 +147,14 @@ const sortNames = {
 };
 String compact(num? n) => n == null ? '—' : formatCompactOpportunitySilver(n);
 
+/// A fresh request from the workspace search. A retained request must not
+/// override navigation inside Market on a later profile or theme change.
+class MarketDestination {
+  MarketDestination(this.section, {this.item});
+  final String section;
+  final String? item;
+}
+
 class MarketWorkspace extends StatefulWidget {
   const MarketWorkspace({
     super.key,
@@ -106,19 +163,31 @@ class MarketWorkspace extends StatefulWidget {
     required this.market,
     required this.active,
     this.preparePicks = false,
+    this.loadGuideMap,
+    this.openGuideGathering,
+    this.rewards = false,
+    this.walletController,
+    this.treasureOnly = false,
     this.activityArchive,
     this.dailyFeed,
     this.itemActions,
+    this.destination,
   });
   final PlannerApplicationController app;
   final CatalogRepository catalog;
   final SharedMarketRepository market;
   final bool active;
+  final Future<BdoResourceMapDataset> Function()? loadGuideMap;
+  final ValueChanged<String>? openGuideGathering;
   final bool preparePicks;
+  final bool rewards;
+  final OpportunitiesController? walletController;
+  final bool treasureOnly;
 
   final MarketActivityArchive? activityArchive;
   final DailyMarketFeed? dailyFeed;
   final PlannerExternalActions? itemActions;
+  final MarketDestination? destination;
   @override
   State<MarketWorkspace> createState() => _MarketWorkspaceState();
 }
@@ -129,9 +198,59 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
       supply = 'any',
       sort = 'profit';
   _MarketSection section = _MarketSection.browse;
+  MarketDestination? _guideRequest;
   bool get craftOrSell => section == _MarketSection.craft;
   bool suggested = true;
   bool _picksVisited = false;
+  final _seal = ValueNotifier<int>(890061);
+  final _wallet = GlobalKey<_WalletPreviewState>();
+  _WalletPreview? _walletPane;
+  _ImperialPreview? _imperialPane;
+  Object? _imperialInputs;
+  Map<String, double>? _pricedInventory;
+  int _catalogRevision = 0;
+
+  // Keep the wallet mounted for cross-links, without rebuilding every
+  // exchange and dish when only the active tab or scan progress changed.
+  _WalletPreview _walletView() {
+    final rate = _trial
+        ? (marketNetRate(widget.app.marketTax.value) * 100000).round()
+        : 85475;
+    final previous = _walletPane;
+    if (studioTrial &&
+        previous != null &&
+        previous.rate == rate &&
+        previous.controller == widget.walletController) {
+      return previous;
+    }
+    return _walletPane = _WalletPreview(
+      key: _wallet,
+      controller: widget.walletController,
+      art: _itemArtwork,
+      market: this,
+      seal: _seal,
+      rate: rate,
+    );
+  }
+
+  _ImperialPreview _imperialView() {
+    final inputs = studioTrial ? (region, widget.active, section == _MarketSection.imperial, _trialPriceInputs(this)) : null;
+    final previous = _imperialPane;
+    if (studioTrial && previous != null && inputs == _imperialInputs) {
+      return previous;
+    }
+    _imperialInputs = inputs;
+    return _imperialPane = _ImperialPreview(
+      market: this,
+      art: _itemArtwork,
+      onSeals: (id, count) {
+        _wallet.currentState?.showItem(null);
+        if (_trial) _wallet.currentState?.compareSeals(id, count);
+        _seal.value = id;
+        change(() => section = _MarketSection.currencies);
+      },
+    );
+  }
 
   bool useInventory = false;
   String browseQuery = '';
@@ -282,6 +401,7 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
   final consumers = <String, List<String>>{};
   final _dependentRecipes = <String, List<String>>{};
   final routeOutputs = <String, double>{};
+  final routeRemainders = <String, Map<String, double>>{};
   final labels = <String, List<String>>{};
   final gatheredMethods = <String, Set<String>>{};
   final huntedNames = <String>{};
@@ -328,6 +448,19 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
   @override
   void initState() {
     super.initState();
+    if (_showImperial) {
+      section = widget.rewards
+          ? _MarketSection.currencies
+          : _MarketSection.picks;
+      _picksVisited = !widget.rewards;
+      if (widget.rewards) treasure.market = false;
+      if (widget.treasureOnly) {
+        section = _MarketSection.treasure;
+        _picksVisited = false;
+        treasure.market = false;
+        unawaited(_openTreasure());
+      }
+    }
     focus.addListener(_restoreSearch);
     final path = widget.market.cacheStore?.path;
     history = MarketHistory(
@@ -375,6 +508,64 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     }
     _ready = true;
     _stateChanged();
+    _followDestination();
+  }
+
+  MarketDestination? _lastDestination;
+
+  void _followDestination() {
+    final request = widget.destination;
+    if (!_ready ||
+        !widget.active ||
+        widget.treasureOnly ||
+        request == null ||
+        request == _lastDestination) {
+      return;
+    }
+    _lastDestination = request;
+    final target = _MarketSection.values
+        .where((section) => section.name == request.section)
+        .firstOrNull;
+    if (target == null) return;
+    // Let the active page finish attaching its fields before updating
+    // autocomplete and scroll controllers. A newer jump takes precedence.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.active || widget.destination != request) return;
+      _openMarketPage(target, item: request.item);
+    });
+  }
+
+  void _openMarketPage(_MarketSection target, {String? item}) {
+    final name = item?.trim() ?? '';
+    _searchDelay?.cancel();
+    browseFocus.unfocus();
+    focus.unfocus();
+    if (name.isNotEmpty) _top();
+    change(() {
+      if (target != section) _clearItem();
+      section = target;
+      if (target == _MarketSection.assistant && name.isNotEmpty) {
+        _guideRequest = MarketDestination('assistant', item: name);
+      } else if (target != _MarketSection.assistant) {
+        _guideRequest = null;
+      }
+      if (target == _MarketSection.browse && name.isNotEmpty) {
+        category = categories.first;
+        method = methods.first;
+        supply = 'any';
+        browseSearchController.text = name;
+        browseQuery = name.toLowerCase();
+        selected = ids[name];
+        recipeOpen = true;
+        fromScratch = true;
+        expandedBranches.clear();
+      } else if (target == _MarketSection.craft && ids.containsKey(name)) {
+        inputName = name;
+        searchController.text = name;
+        route = '';
+        _routes();
+      }
+    });
   }
 
   @override
@@ -394,13 +585,14 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
       if (widget.active && section == _MarketSection.browse) {
         browseQuery = browseSearchController.text.trim().toLowerCase();
       }
-      if (widget.active && craftOrSell) _clearItem();
+      if (widget.active && craftOrSell && !studioTrial) _clearItem();
       _resetChartRequest();
       _request?.cancel();
       _request = null;
       _signature = '';
       if (widget.active && _ready) _stateChanged();
     }
+    _followDestination();
   }
 
   void _clearItem() {
@@ -419,6 +611,7 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
 
   @override
   void dispose() {
+    _seal.dispose();
     if (widget.dailyFeed == null) dailyFeed.close();
     _marketExpiry?.cancel();
     _signals?.removeListener(_stateChanged);
@@ -464,11 +657,19 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
         m.state.value.recipeVariantChoices,
       ],
     ];
+    // ModeState defensively copies variants even on simple navigation.
+    // An equivalent copy doesn't require a new full catalog index.
+    bool unchanged(int i) {
+      final current = sources[i], previous = _indexSources[i];
+      return identical(current, previous) ||
+          (studioTrial &&
+              current is Map<String, String> &&
+              previous is Map<String, String> &&
+              mapEquals(current, previous));
+    }
+
     if (_indexSources.length != sources.length ||
-        List.generate(
-          sources.length,
-          (i) => !identical(sources[i], _indexSources[i]),
-        ).contains(true)) {
+        sources.asMap().keys.any((i) => !unchanged(i))) {
       _indexSources
         ..clear()
         ..addAll(sources);
@@ -524,6 +725,7 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
   }
 
   void _index() {
+    _catalogRevision++;
     _detailRoute = null;
     ids.clear();
     recipes.clear();
@@ -640,6 +842,7 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
 
   void _routes() {
     routeOutputs.clear();
+    routeRemainders.clear();
     if (inputName.isEmpty) return;
     routeOutputs[inputName] = usesExample
         ? _exampleQuantity.toDouble()
@@ -652,6 +855,12 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
         final r = recipes[name]!.recipe;
         final count = (routeOutputs[material]! / r.ingredients.single.quantity)
             .floor();
+        final rest =
+            routeOutputs[material]! - count * r.ingredients.single.quantity;
+        routeRemainders[name] = {
+          ...?routeRemainders[material],
+          if (rest > 0) material: rest,
+        };
         routeOutputs[name] = count * _yieldFor(name);
         queue.add(name);
       }
@@ -689,14 +898,8 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     };
   }
 
-  double? vendorPrice(String name) {
-    final price =
-        widget.catalog.npcPurchasePrices[name.trim().toLowerCase()] ??
-        widget.app.plannerRules.vendorInfo[name]?.price;
-    return price != null && price > 0
-        ? price.toDouble()
-        : resourceMapVendorPrices[ids[name]];
-  }
+  double? vendorPrice(String name) =>
+      npcUnitPrice(widget.app, widget.catalog, name, marketId: ids[name]);
 
   double? ingredientPrice(String name) {
     final vendor = vendorPrice(name);
@@ -748,12 +951,15 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
   int? stockFor(String name) => quote(name)?.stockFor(today, _displayAge);
   double? saleFor(String name) {
     final price = priceFor(name);
-    return price == null
-        ? null
-        : marketNetProceeds(
-            outputFor(name) * price,
-            widget.app.marketTax.value,
-          );
+    if (price == null) return null;
+    var gross = outputFor(name) * price;
+    for (final e
+        in (routeRemainders[name] ?? const <String, double>{}).entries) {
+      final extra = priceFor(e.key);
+      if (extra == null) return null;
+      gross += extra * e.value;
+    }
+    return marketNetProceeds(gross, widget.app.marketTax.value);
   }
 
   String saleText(String name) =>
@@ -853,6 +1059,9 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     final previous = section;
     setState(action);
     if (previous != section) {
+      if (previous == _MarketSection.currencies) {
+        _wallet.currentState?.clearComparison();
+      }
       if (section == _MarketSection.picks) _picksVisited = true;
       _moving = false;
       _pendingRefresh = false;
@@ -1032,7 +1241,10 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
 
   void _schedule({bool force = false, MarketRefreshSource? source}) {
     if (!widget.active || !_ready) return;
-    if (section == _MarketSection.picks) {
+    if (section == _MarketSection.picks ||
+        section == _MarketSection.assistant ||
+        section == _MarketSection.imperial ||
+        section == _MarketSection.currencies) {
       _request?.cancel();
       _request = null;
       _signature = '';
@@ -1329,6 +1541,9 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
   Widget art(String name, double size) =>
       itemInfoArt(name, size, _itemArtwork(name, size));
 
+  Widget trialArt(String name, double size) =>
+      itemSources(name, 'trial-art', art(name, size));
+
   Widget _itemArtwork(String name, double size) {
     final bytes = artCache.putIfAbsent(name, () {
       final uri = widget.catalog.iconDataUriAcrossModes(
@@ -1385,10 +1600,18 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     onSelected: (source) =>
         setState(() => _schedule(force: true, source: source)),
   );
+  // Match the Recipe Book's all-words search. Rank exact names above prefix
+  // and scattered matches, including names with extra words in the middle.
+  bool _matchesItem(String name, String query) {
+    final lower = name.toLowerCase();
+    return studioTrial && query.contains(' ')
+        ? query.split(' ').every(lower.contains)
+        : lower.contains(query);
+  }
+
   bool _browseMatches(Map<String, dynamic> row) =>
       _categoryMatch(row) &&
-      (browseQuery.isEmpty ||
-          (row['name'] as String).toLowerCase().contains(browseQuery));
+      (browseQuery.isEmpty || _matchesItem(row['name'] as String, browseQuery));
 
   void _editBrowseSearch(String text, {bool picked = false}) {
     _searchDelay?.cancel();
@@ -1414,40 +1637,70 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
     }
   }
 
-  Widget itemSearch(double width, bool browse) => RawAutocomplete<String>(
-    textEditingController: browse ? browseSearchController : searchController,
-    focusNode: browse ? browseFocus : focus,
+  Widget itemSearch(
+    double width,
+    bool browse, {
+    TextEditingController? itemController,
+    FocusNode? itemFocus,
+    ValueChanged<String>? useItem,
+  }) => RawAutocomplete<String>(
+    textEditingController:
+        itemController ?? (browse ? browseSearchController : searchController),
+    focusNode: itemFocus ?? (browse ? browseFocus : focus),
     optionsBuilder: (value) {
       final query = value.text.trim().toLowerCase();
       if (query.isEmpty) return const <String>[];
-      return names
-          .where((n) {
-            if (!n.toLowerCase().contains(query)) return false;
-            final row = rows[n];
-            return !browse ||
-                row != null && _categoryMatch(row) && _stockMatches(row);
-          })
-          .take(30);
+      final matches = names.where((n) {
+        if (!_matchesItem(n, query)) return false;
+        final row = rows[n];
+        return !browse ||
+            row != null && _categoryMatch(row) && _stockMatches(row);
+      });
+      if (!studioTrial) return matches.take(30);
+      final exact = <String>[], prefix = <String>[], rest = <String>[];
+      for (final name in matches) {
+        final lower = name.toLowerCase();
+        if (lower == query) {
+          exact.add(name);
+        } else if (lower.startsWith(query)) {
+          if (prefix.length < 30) prefix.add(name);
+        } else if (rest.length < 30) {
+          rest.add(name);
+        }
+      }
+      return [...exact, ...prefix, ...rest].take(30);
     },
-    onSelected: (name) => browse
-        ? _editBrowseSearch(name, picked: true)
-        : change(() {
-            inputName = name;
-            route = '';
-            _routes();
-          }),
+    onSelected:
+        useItem ??
+        (name) => browse
+            ? _editBrowseSearch(name, picked: true)
+            : change(() {
+                inputName = name;
+                route = '';
+                _routes();
+              }),
     fieldViewBuilder: (ctx, ctl, node, submit) => OpenItemSearch(
+      hint: useItem == null ? 'Find an item' : 'What can I do with…?',
       controller: ctl,
       focusNode: node,
       submit: submit,
-      onClear: browse && ctl.text.isNotEmpty
+      onClear: (browse || studioTrial) && ctl.text.isNotEmpty
           ? () {
-              ctl.clear();
-              _editBrowseSearch('');
+              if (useItem != null) {
+                ctl.clear();
+                useItem('');
+              } else if (browse) {
+                ctl.clear();
+                _editBrowseSearch('');
+              } else {
+                change(_clearItem);
+              }
               node.requestFocus();
             }
           : null,
-      onChanged: browse
+      onChanged: useItem != null
+          ? (_) => useItem('')
+          : browse
           ? _editBrowseSearch
           : (value) {
               if (inputName.isNotEmpty && value != inputName) {
@@ -1473,142 +1726,267 @@ class _MarketWorkspaceState extends State<MarketWorkspace> {
             padding: EdgeInsets.zero,
             children: [
               for (final n in options)
-                ListTile(dense: true, title: Text(n), onTap: () => pick(n)),
+                ListTile(
+                  dense: true,
+                  leading: studioTrial ? _itemArtwork(n, 32) : null,
+                  title: Text(n),
+                  onTap: () => pick(n),
+                ),
             ],
           ),
         ),
       ),
     ),
   );
-  Widget browseHeader() => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      const SizedBox(height: 18),
-      Row(
-        children: [
-          Text(
-            'Market',
-            style: spec.typography.section.smallCapsHeading.copyWith(
-              fontSize: 42,
-              fontWeight: FontWeight.w700,
-              height: 1.1,
+  Widget browseHeader() => studioTrial
+      ? Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionHeader(
+              title: 'Browse market',
+              prioritizeTitle: true,
+              trailing: priceStatus(),
             ),
-          ),
-          const Spacer(),
-          priceStatus(),
-        ],
-      ),
-      const SizedBox(height: 30),
-      toolbar(),
-    ],
-  );
+            const SizedBox(height: 16),
+            toolbar(),
+          ],
+        )
+      : Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 18),
+            Row(
+              children: [
+                Text(
+                  'Market',
+                  style: spec.typography.section.smallCapsHeading.copyWith(
+                    fontSize: 42,
+                    fontWeight: FontWeight.w700,
+                    height: 1.1,
+                  ),
+                ),
+                const Spacer(),
+                priceStatus(),
+              ],
+            ),
+            const SizedBox(height: 30),
+            toolbar(),
+          ],
+        );
   @override
-  Widget build(BuildContext context) => Stack(
-    fit: StackFit.expand,
-    children: [
-      switch (spec.family) {
-        RetainedVisualFamily.water => WaterScene(spec, active: widget.active),
-        RetainedVisualFamily.sakuraNightGarden => const SakuraBackdrop(),
-        RetainedVisualFamily.illuminatedLedger => const LedgerBackdrop(
-          showCenterFold: false,
-          showMarginalia: false,
-        ),
-        RetainedVisualFamily.standard => ValueListenableBuilder(
-          valueListenable: widget.app.active.state,
-          builder: (context, state, _) => appearanceSceneBackdrop(
-            state.appearance,
-            backgroundId: context.standardVisual.backgroundId,
-            reducedMotion:
-                !widget.active || MediaQuery.disableAnimationsOf(context),
-          ),
-        ),
-      },
-      Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 0, 18),
-            child: SizedBox(
-              width: 226,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (spec.isWater)
-                    WaterScene.rail(
-                      spec,
-                      active: widget.active,
-                      transparentStill: true,
-                    ),
-                  rail(),
-                ],
+  Widget build(BuildContext context) => widget.treasureOnly
+      ? Padding(
+          padding: const EdgeInsets.fromLTRB(14, 11, 12, 0),
+          child: _treasurePage(),
+        )
+      : Stack(
+          fit: StackFit.expand,
+          children: [
+            switch (spec.family) {
+              RetainedVisualFamily.water => WaterScene(
+                spec,
+                active: widget.active,
               ),
-            ),
-          ),
-          SizedBox(width: craftOrSell ? 14 : 10),
-          Expanded(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: spec.palette.surface.withAlpha(233),
-                border: Border(
-                  left: BorderSide(color: spec.palette.trim.withAlpha(45)),
+              RetainedVisualFamily.sakuraNightGarden => const SakuraBackdrop(),
+              RetainedVisualFamily.illuminatedLedger => const LedgerBackdrop(
+                showCenterFold: false,
+                showMarginalia: false,
+              ),
+              RetainedVisualFamily.standard => ValueListenableBuilder(
+                valueListenable: widget.app.active.state,
+                builder: (context, state, _) => appearanceSceneBackdrop(
+                  state.appearance,
+                  backgroundId: context.standardVisual.backgroundId,
+                  reducedMotion:
+                      !widget.active || MediaQuery.disableAnimationsOf(context),
                 ),
               ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (widget.active && section != _MarketSection.picks)
-                    section == _MarketSection.treasure
-                        ? Padding(
-                            padding: const EdgeInsets.fromLTRB(30, 46, 30, 24),
-                            child: _treasurePage(),
-                          )
-                        : craftOrSell
-                        ? ThemeSpecScope(
-                            spec: OpportunitiesVisualSpec.forAppearance(spec),
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                30,
-                                36,
-                                32,
-                                36,
-                              ),
-                              child: Align(
-                                alignment: Alignment.topLeft,
-                                child: SingleChildScrollView(
-                                  key: const ValueKey('open-scroll'),
-                                  child: pageContent(),
-                                ),
-                              ),
+            },
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 0, 18),
+                  child: SizedBox(
+                    width: studioTrial
+                        ? 226 +
+                              ((MediaQuery.textScalerOf(context).scale(16) /
+                                              16 -
+                                          1.25) *
+                                      112)
+                                  .clamp(0, 68)
+                        : 226,
+                    child: studioSidebar(
+                      spec,
+                      Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (spec.isWater)
+                            WaterScene.rail(
+                              spec,
+                              active: widget.active,
+                              transparentStill: true,
                             ),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.fromLTRB(24, 24, 26, 24),
-                            child: browseContent(),
-                          ),
-                  if ((_picksVisited || widget.preparePicks) && _ready)
-                    Offstage(
-                      key: const ValueKey('market-picks-view'),
-                      offstage: section != _MarketSection.picks,
-                      child: TickerMode(
-                        enabled:
-                            widget.active && section == _MarketSection.picks,
-                        child: Material(
-                          type: MaterialType.transparency,
-                          child: _MarketPicksView(
-                            owner: this,
-                            active:
-                                widget.active &&
-                                section == _MarketSection.picks,
-                          ),
+                          rail(),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(width: craftOrSell && !studioTrial ? 14 : 10),
+                Expanded(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: !studioTrial || spec.brightness == Brightness.light
+                          ? spec.palette.surface.withAlpha(233)
+                          : null,
+                      gradient:
+                          studioTrial && spec.brightness == Brightness.dark
+                          ? LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [
+                                spec.palette.canvasDeep.withAlpha(
+                                  spec.isWater ? 115 : 166,
+                                ),
+                                spec.palette.canvasDeep.withAlpha(
+                                  spec.isWater ? 164 : 190,
+                                ),
+                                spec.palette.canvasDeep.withAlpha(
+                                  spec.isWater ? 118 : 161,
+                                ),
+                              ],
+                              stops: const [0, .48, 1],
+                            )
+                          : null,
+                      border: Border(
+                        left: BorderSide(
+                          color: spec.palette.trim.withAlpha(45),
                         ),
                       ),
                     ),
-                ],
-              ),
+                    child: StudioEntrance(
+                      page: section,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (widget.rewards || previewMarketExchange) ...[
+                            Offstage(
+                              offstage: section != _MarketSection.currencies,
+                              child: TickerMode(
+                                enabled:
+                                    widget.active &&
+                                    section == _MarketSection.currencies,
+                                child: _walletView(),
+                              ),
+                            ),
+                            Offstage(
+                              offstage: section != _MarketSection.imperial,
+                              child: TickerMode(
+                                enabled:
+                                    widget.active &&
+                                    section == _MarketSection.imperial,
+                                child: _imperialView(),
+                              ),
+                            ),
+                          ],
+                          if (_trial &&
+                              _ready &&
+                              section == _MarketSection.assistant)
+                            TickerMode(
+                              enabled: widget.active,
+                              child: _ProfitAssistant(
+                                market: this,
+                                active: widget.active,
+                              ),
+                            ),
+                          if (widget.active &&
+                              section != _MarketSection.assistant &&
+                              section != _MarketSection.picks &&
+                              section != _MarketSection.currencies &&
+                              section != _MarketSection.imperial)
+                            section == _MarketSection.treasure
+                                ? Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      30,
+                                      _showImperial ? 28 : 46,
+                                      30,
+                                      24,
+                                    ),
+                                    child: _treasurePage(),
+                                  )
+                                : craftOrSell
+                                ? studioTrial
+                                      ? Padding(
+                                          padding: const EdgeInsets.fromLTRB(
+                                            30,
+                                            24,
+                                            30,
+                                            16,
+                                          ),
+                                          child: SingleChildScrollView(
+                                            key: const ValueKey('open-scroll'),
+                                            child: enlargedContent(),
+                                          ),
+                                        )
+                                      : ThemeSpecScope(
+                                          spec:
+                                              OpportunitiesVisualSpec.forAppearance(
+                                                spec,
+                                              ),
+                                          child: Padding(
+                                            padding: const EdgeInsets.fromLTRB(
+                                              30,
+                                              36,
+                                              32,
+                                              36,
+                                            ),
+                                            child: Align(
+                                              alignment: Alignment.topLeft,
+                                              child: SingleChildScrollView(
+                                                key: const ValueKey(
+                                                  'open-scroll',
+                                                ),
+                                                child: pageContent(),
+                                              ),
+                                            ),
+                                          ),
+                                        )
+                                : Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      24,
+                                      24,
+                                      26,
+                                      24,
+                                    ),
+                                    child: browseContent(),
+                                  ),
+                          if ((_picksVisited || widget.preparePicks) && _ready)
+                            Offstage(
+                              key: const ValueKey('market-picks-view'),
+                              offstage: section != _MarketSection.picks,
+                              child: TickerMode(
+                                enabled:
+                                    widget.active &&
+                                    section == _MarketSection.picks,
+                                child: Material(
+                                  type: MaterialType.transparency,
+                                  child: _MarketPicksView(
+                                    owner: this,
+                                    active:
+                                        widget.active &&
+                                        section == _MarketSection.picks,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
-    ],
-  );
+          ],
+        );
 }

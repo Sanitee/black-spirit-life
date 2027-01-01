@@ -10,6 +10,7 @@ import 'package:bdo_craft_planner_flutter/features/inventory/inventory.dart';
 import 'package:bdo_craft_planner_flutter/features/inventory/inventory_storage_item_row.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_view.dart';
 import 'package:bdo_craft_planner_flutter/features/shell/shell.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -81,9 +82,16 @@ void main() {
             await _frames(tester);
             await _capture(tester, spec.id, scale, 'planner');
             Future<void> navigate(ShellDestination destination) async {
-              await tester.tapAt(
-                tester.getCenter(find.byKey(destination.actionKey).first),
-              );
+              final key = switch (destination) {
+                ShellDestination.appearance when studioTrial => const ValueKey(
+                  'lantern-appearance',
+                ),
+                ShellDestination.data when studioTrial => const ValueKey(
+                  'lantern-profile',
+                ),
+                _ => destination.actionKey,
+              };
+              await tester.tapAt(tester.getCenter(find.byKey(key).first));
               await _frames(tester);
             }
 

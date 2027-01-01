@@ -9197,7 +9197,7 @@
       ],
       "priority": 180,
       "difficulty": "",
-      "summary": "Look for Basalt above Aresion Temple. The pin marks the temple.",
+      "summary": "Mine Basalt north of Aresion Temple. The pin marks the temple.",
       "icon": "assets/icons/items/4017.webp",
       "iconProvenance": {
         "itemName": "Magnetite Ore",
@@ -9207,9 +9207,10 @@
         "representation": "Magnetite product represents this combined mining guide; extracted unchanged"
       },
       "mapPrecision": "landmark",
-      "mapNote": "Look for Basalt above Aresion Temple. The pin marks the temple.",
+      "mapNote": "Mine Basalt north of Aresion Temple. The pin marks the temple.",
       "directions": [
-        "Look for Basalt above Aresion Temple. The pin marks the temple."
+        "Mine Basalt north of Aresion Temple. The pin marks the temple.",
+        "Bairog measured 784 gathers per hour across 12 sessions (15.3 hours). The video shows bunnygirl’s route in the same area."
       ],
       "requirements": [],
       "tips": [
@@ -9253,6 +9254,115 @@
             "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
             "https://bdocodex.com/us/item/767359/"
           ]
+        },
+        {
+          "itemId": 4006,
+          "name": "Rough Stone",
+          "icon": "assets/icons/items/4006.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4006/"
+          ]
+        },
+        {
+          "itemId": 4001,
+          "name": "Iron Ore",
+          "icon": "assets/icons/items/4001.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4001/"
+          ]
+        },
+        {
+          "itemId": 4003,
+          "name": "Copper Ore",
+          "icon": "assets/icons/items/4003.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4003/"
+          ]
+        },
+        {
+          "itemId": 4008,
+          "name": "Vanadium Ore",
+          "icon": "assets/icons/items/4008.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4008/"
+          ]
+        },
+        {
+          "itemId": 4009,
+          "name": "Titanium Ore",
+          "icon": "assets/icons/items/4009.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4009/"
+          ]
+        },
+        {
+          "itemId": 4078,
+          "name": "Melted Vanadium Shard",
+          "icon": "assets/icons/items/4078.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4078/"
+          ]
+        },
+        {
+          "itemId": 4081,
+          "name": "Melted Titanium Shard",
+          "icon": "assets/icons/items/4081.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4081/"
+          ]
+        },
+        {
+          "itemId": 4801,
+          "name": "Powder of Darkness",
+          "icon": "assets/icons/items/4801.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/4801/"
+          ]
+        },
+        {
+          "itemId": 721057,
+          "name": "Rift's Fragment",
+          "icon": "assets/icons/items/721057.webp",
+          "methodIds": [
+            "mining"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/721057/"
+          ],
+          "rarity": "rare"
         }
       ],
       "guideLinks": [
@@ -9271,6 +9381,11 @@
           "label": "Rotation · 00:47",
           "url": "https://www.youtube.com/watch?v=mHd91cpqw8o&t=47s",
           "type": "video"
+        },
+        {
+          "label": "Bairog Haan · North of Aresion",
+          "url": "https://bdoworkshop.com/gathering-calculator",
+          "type": "guide"
         }
       ],
       "media": [
@@ -9291,9 +9406,10 @@
       "sourceUrls": [
         "https://www.youtube.com/watch?v=mHd91cpqw8o",
         "https://www.naeu.playblackdesert.com/en-US/News/Detail?groupContentNo=10451",
-        "https://orbit-games.com/en/black-desert-en/life-skill-bdo/gathering-bdo-en/where-to-gather-magnetite-in-bdo/"
+        "https://orbit-games.com/en/black-desert-en/life-skill-bdo/gathering-bdo-en/where-to-gather-magnetite-in-bdo/",
+        "https://bdoworkshop.com/gathering-calculator"
       ],
-      "reviewedAt": "2026-09-12",
+      "reviewedAt": "2026-12-29",
       "nodeName": "Aresion Temple",
       "mapNodeId": "2110",
       "mapAnchorName": "Aresion Temple",
@@ -10470,14 +10586,14 @@
       "id": "dairy-cow-1623",
       "name": "Grána Dairy Farm · Dairy cows",
       "displayName": "Dairy cows",
-      "nodeName": "Grána Dairy Farm",
+      "nodeName": "Grána",
       "region": "Kamasylvia",
       "methodIds": [
         "milking"
       ],
       "priority": 204,
       "difficulty": "Beginner",
-      "summary": "Interact with a dairy cow and complete the milking minigame. Each attempt costs 10 Energy.",
+      "summary": "The dairy farm is west of Grána. Interact with a cow to start milking (10 Energy per attempt).",
       "materials": [
         {
           "itemId": 9065,
@@ -10493,11 +10609,11 @@
         }
       ],
       "mapNodeId": "1623",
-      "mapAnchorName": "Grána Dairy Farm",
+      "mapAnchorName": "Grána",
       "worldX": -512507.30999999994,
       "worldZ": -455101.9400000001,
       "mapPrecision": "landmark",
-      "mapNote": "Look for the dairy farm west of Grána. The marker shows the area.",
+      "mapNote": "The pin marks Grána. The dairy farm is west of the city.",
       "sourceUrls": [
         "https://www.tw.playblackdesert.com/News/Notice/Detail?boardNo=9671",
         "https://grumpygreen.cricket/milk/"
@@ -10541,6 +10657,120 @@
         "https://grumpygreen.cricket/milk/"
       ],
       "icon": "assets/icons/items/9065.webp"
+    },
+    {
+      "id": "navarn-steppe-ferrica",
+      "name": "Navarn Steppe · Ferrica tanning",
+      "displayName": "Ferrica",
+      "nodeName": "Navarn Steppe",
+      "region": "Kamasylvia",
+      "methodIds": [
+        "tanning"
+      ],
+      "priority": 206,
+      "difficulty": "",
+      "summary": "Use a Tanning Knife on Ferrica for Soft Ferri Feathers. The pin marks Navarn Steppe.",
+      "icon": "assets/icons/items/6025.webp",
+      "mapNodeId": "1606",
+      "mapAnchorName": "Navarn Steppe",
+      "worldX": -411400,
+      "worldZ": -432697.99999999994,
+      "mapPrecision": "landmark",
+      "mapNote": "The pin marks Navarn Steppe. Look for Ferrica in the grassland.",
+      "mapSourceUrl": "https://bdocodex.com/us/node/1606/",
+      "directions": [
+        "Defeat a Ferrica on Navarn Steppe and use a Tanning Knife on its body.",
+        "Bairog measured 858 gathers per hour over two Ferrica sessions (1.6 hours).",
+        "The video shows bunnygirl’s alternative Ferrina rotation during a minigame event."
+      ],
+      "tips": [
+        "Skinning Ferrica and Ferrina can also yield Valtarra’s Memory."
+      ],
+      "materials": [
+        {
+          "itemId": 6025,
+          "name": "Soft Ferri Feather",
+          "icon": "assets/icons/items/6025.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/6025/"
+          ]
+        },
+        {
+          "itemId": 6157,
+          "name": "Lightweight Plume",
+          "icon": "assets/icons/items/6157.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/6157/"
+          ]
+        },
+        {
+          "itemId": 40754,
+          "name": "Valtarra's Memory",
+          "icon": "assets/icons/items/40754.webp",
+          "methodIds": [
+            "tanning"
+          ],
+          "sourceUrls": [
+            "https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=357",
+            "https://bdoworkshop.com/gathering-calculator",
+            "https://bdocodex.com/us/item/40754/"
+          ],
+          "rarity": "rare"
+        }
+      ],
+      "guideLinks": [
+        {
+          "label": "Bairog Haan · Ferrica tanning",
+          "url": "https://bdoworkshop.com/gathering-calculator",
+          "type": "guide"
+        },
+        {
+          "label": "Navarn Steppe · Adventurer’s Guide",
+          "url": "https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=357",
+          "type": "guide"
+        },
+        {
+          "label": "bunnygirl · Ferrina location",
+          "url": "https://www.youtube.com/watch?v=MbaXRRuvan4",
+          "type": "video",
+          "publishedDate": "2026-09-14"
+        },
+        {
+          "label": "Ferrina rotation · 00:47",
+          "url": "https://www.youtube.com/watch?v=MbaXRRuvan4&t=47s",
+          "type": "video"
+        }
+      ],
+      "media": [
+        {
+          "type": "video",
+          "title": "Ferrina · Alternative rotation during the minigame event",
+          "url": "https://www.youtube.com/watch?v=MbaXRRuvan4",
+          "sourceUrl": "https://www.youtube.com/watch?v=MbaXRRuvan4",
+          "author": "bunnygirl",
+          "publishedDate": "2026-09-14",
+          "methodIds": [
+            "tanning"
+          ],
+          "review": "The creator identifies Ferrina and Navarn Steppe in the title and description. This is separate from the Workshop Ferrica benchmark."
+        }
+      ],
+      "sourceUrls": [
+        "https://bdoworkshop.com/gathering-calculator",
+        "https://www.naeu.playblackdesert.com/en-US/Wiki?wikiNo=357",
+        "https://bdocodex.com/us/quest/6003/20/",
+        "https://www.youtube.com/watch?v=MbaXRRuvan4",
+        "https://bdocodex.com/us/node/1606/"
+      ],
+      "reviewedAt": "2026-12-29"
     }
   ],
   "commonLoot": [

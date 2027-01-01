@@ -3,11 +3,13 @@ import 'dart:math' as math;
 
 import 'package:bdo_map_core/bdo_map_core.dart';
 
+import '../../data/catalog/resource_map_vendor_prices.dart';
 import '../../domain/catalog/temporarily_archived_items.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/planner/ingredient_quality.dart';
 import '../../domain/planner/planner_engine.dart';
 import '../../domain/planner/planner_models.dart';
+import '../../domain/planner/source_resolution.dart';
 
 /// Fractional steady-state requirements for one final item. Rounding every
 /// subrecipe to one craft would distort long-run node ratios. This projection
@@ -172,6 +174,37 @@ class RecipeWorkerCatalog {
   final Map<String, Recipe> recipes;
   final Map<String, Recipe> _byName;
   final PlannerRules rules;
+  final _sources = <String, ResolvedSourceInfo>{};
+  // The planner and map sometimes use different names for the same item
+  // (Fortune Mushroom / Fortune Teller Mushroom). Never infer a shop from
+  // the base name of a different grade, or from a non-silver exchange.
+  late final _vendorsById = <String, String>{
+    for (final entry in rules.vendorInfo.entries)
+      if (entry.value.price > 0 && entry.value.price.isFinite)
+        if (rules.marketIds[entry.key] case final id? when id.isNotEmpty)
+          id: entry.key,
+  };
+
+  ResolvedSourceInfo sourceFor(String name) => _sources.putIfAbsent(name, () {
+    final recipe = _byName[name.toLowerCase()];
+    final source = resolveSourceInfo(name: name, recipe: recipe, rules: rules);
+    final id = recipe?.marketId ?? rules.marketIds[name];
+    if (source.npcPrice > 0 || !_available(name)) return source;
+    final alias = _vendorsById[id];
+    if (alias != null && alias != name) {
+      return sourceFor(alias);
+    }
+    final price = resourceMapVendorPrices[id];
+    if (price == null) return source;
+    return ResolvedSourceInfo(
+      vendor: source.vendor,
+      role: source.role,
+      location: source.location,
+      sourceNote: source.sourceNote,
+      npcPrice: price,
+    );
+  });
+
   // The map and recipe catalog use different casing for some crop names.
   late final _materialGrades = <String, ({String base, String grade})>{
     for (final base in {
@@ -264,6 +297,35 @@ class RecipeWorkerCatalog {
     final cache = <String, List<List<RecipeWorkerLeaf>>>{};
     final path = <String>{};
 
+    // Compare *complete* alternatives before pooling their worker yields.
+    // Buying a valid substitute can cover this slot, but buying just one
+    // ingredient of a multi-input preparation cannot cover its other inputs.
+    void preferSupply(List<List<RecipeWorkerLeaf>> options) {
+      if (options.length < 2) return;
+      List<RecipeWorkerLeaf>? purchase;
+      var cost = double.infinity;
+      for (final route in options) {
+        if (route.isEmpty || !route.every((l) => l.vendor)) continue;
+        final price = route.fold<double>(
+          0,
+          (total, l) => total + l.quantity * sourceFor(l.name).npcPrice,
+        );
+        if (price < cost) {
+          purchase = route;
+          cost = price;
+        }
+      }
+      if (purchase != null) {
+        resources?.recordShopAlternatives(options);
+        options
+          ..clear()
+          ..add(purchase);
+      } else if (resources != null &&
+          options.any((r) => r.any(resources.hasSource))) {
+        options.removeWhere((r) => !r.any(resources.hasSource));
+      }
+    }
+
     List<List<RecipeWorkerLeaf>> distinct(List<List<RecipeWorkerLeaf>> routes) {
       if (routes.length <= 1) return routes;
       if (resources == null) return [routes.first];
@@ -296,9 +358,8 @@ class RecipeWorkerCatalog {
       final original = _byName[name.toLowerCase()];
       if (original == null ||
           !original.isCraftable ||
-          (name != target &&
-              name.toLowerCase() == 'purified water' &&
-              raw.vendor)) {
+          (name != target && raw.vendor)) {
+        if (raw.vendor) resources?.recordShopItem(raw);
         return cache[name] = [
           [raw],
         ];
@@ -348,12 +409,7 @@ class RecipeWorkerCatalog {
               combinations = [];
               break;
             }
-            // Compare sourcing for this slot before adding unrelated inputs:
-            // a rare finished dish itself may have no worker source.
-            if (resources != null &&
-                options.any((r) => r.any(resources.hasSource))) {
-              options.removeWhere((r) => !r.any(resources.hasSource));
-            }
+            preferSupply(options);
             final groups = distinct(
               _poolRoutes(
                 options,
@@ -369,10 +425,7 @@ class RecipeWorkerCatalog {
           candidates.addAll(combinations);
         }
         if (candidates.isEmpty) throw _RecipeWorkerCycle(name);
-        if (resources != null &&
-            candidates.any((r) => r.any(resources.hasSource))) {
-          candidates.removeWhere((r) => !r.any(resources.hasSource));
-        }
+        preferSupply(candidates);
         return cache[name] = distinct(
           _poolRoutes(candidates, resources: resources),
         );
@@ -408,10 +461,7 @@ class RecipeWorkerCatalog {
       // representative route's quantities, but let its worker input compete.
       final active = [
         for (var i = 0; i < route.length; i++)
-          if (resources == null ||
-              !route[i].vendor ||
-              resources.hasSource(route[i]))
-            i,
+          if (resources == null || !route[i].vendor) i,
       ];
       final slots = active.isEmpty
           ? List.generate(route.length, (i) => i)
@@ -496,11 +546,7 @@ class RecipeWorkerCatalog {
     final routes = acquisition?.status == 'reviewed'
         ? acquisition!.routes.where((r) => r.isDisplayable).toList()
         : const <ItemAcquisitionRoute>[];
-    final vendor =
-        (recipe?.npcPrice ?? 0) > 0 ||
-        (rules.npcPurchasePrices[name] ?? 0) > 0 ||
-        (rules.vendorInfo[name]?.price ?? 0) > 0 ||
-        routes.any((r) => r.kind == 'npc_vendor' || r.kind == 'npc_purchase');
+    final vendor = sourceFor(name).npcPrice > 0;
     final manual = routes.any(
       (r) => {
         'gathering',
@@ -548,6 +594,29 @@ class RecipeWorkerResources {
   final BdoResourceMapDataset data;
   final _resourceCache = <(String, int?), BdoResourceDefinition?>{};
   final _workerUnits = <String, Map<String, double>>{};
+  // A saved proposal can still contain previously recommended sites for
+  // these alternatives, including grades the vendor doesn't sell.
+  final Set<String> _shopReplacements = {};
+
+  void recordShopItem(RecipeWorkerLeaf leaf) {
+    final resource = _resource(leaf);
+    if (resource != null) _shopReplacements.add(resource.id);
+  }
+
+  void recordShopAlternatives(List<List<RecipeWorkerLeaf>> routes) {
+    for (final route in routes) {
+      for (final leaf in route) {
+        _shopReplacements.addAll(_units(leaf).keys);
+      }
+    }
+  }
+
+  bool replacedByShop(String nodeId) =>
+      data.workerNodesById[nodeId]?.outputs.any(
+        (output) => _shopReplacements.contains(output.resourceId),
+      ) ??
+      false;
+
   BdoResourceDefinition? _resource(RecipeWorkerLeaf leaf) =>
       _resourceCache.putIfAbsent((
         leaf.name,
@@ -581,11 +650,13 @@ class RecipeWorkerResources {
       return units;
     },
   );
-  bool hasSource(RecipeWorkerLeaf leaf) => _units(leaf).isNotEmpty;
+  bool hasSource(RecipeWorkerLeaf leaf) =>
+      !leaf.vendor && _units(leaf).isNotEmpty;
 
   List<BdoWorkerRecipeDemand> demands(List<RecipeWorkerLeaf> leaves) {
     final demands = <String, BdoWorkerRecipeDemand>{};
     for (final leaf in leaves) {
+      if (leaf.vendor) continue;
       final units = _units(leaf);
       if (units.isEmpty) continue;
       final ids = units.keys.toList()..sort();

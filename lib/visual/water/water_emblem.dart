@@ -179,7 +179,14 @@ extension _WaterEmblemArt on _WaterPainter {
 
   // A falling drop and its inverted reflection meet on the same frame.
   // Once it enters the pool the surface, not the incoming bead, rebounds.
-  void _impact(Canvas c, Impact drop, double dt, int index) {
+  void _impact(
+    Canvas c,
+    Impact drop,
+    double dt,
+    int index, {
+    double rippleOpacity = 1,
+    bool optical = false,
+  }) {
     final p = drop.center, r = drop.radius;
     final brush = Paint();
     if (dt < 0) {
@@ -216,13 +223,13 @@ extension _WaterEmblemArt on _WaterPainter {
           u,
           182 - j * 9,
           .355,
-          (1 - .187 * j) * r / (surface == null ? 12 : 26),
+          rippleOpacity * (1 - .187 * j) * r / (surface == null ? 12 : 26),
           angle + j,
         );
       }
     }
     if (dt > .98) return;
-    if (dt < .13) {
+    if (!optical && dt < .13) {
       final k = dt / .13;
       brush.color = _fade(0x031737, .86 * math.sin(math.pi * k));
       c.drawOval(
@@ -240,7 +247,7 @@ extension _WaterEmblemArt on _WaterPainter {
         c.restore();
       }
     }
-    if (dt < .245) {
+    if (!optical && dt < .245) {
       final u = dt / .245;
       final base = r * (.76 + 2.92 * math.sqrt(u)),
           height = r * 1.13 * 4 * u * (1 - u);
@@ -291,7 +298,7 @@ extension _WaterEmblemArt on _WaterPainter {
     const launch = .094;
     final lift = 289 + r * 5, a = dt - launch;
     final pinch = Impact.flight(lift) * .285;
-    if (a >= 0 && a < Impact.flight(lift)) {
+    if (!optical && a >= 0 && a < Impact.flight(lift)) {
       final z = Impact.height(lift, a);
       final drain = _ease((a - pinch) / .147);
       final h = z * (1 - drain),
@@ -459,5 +466,75 @@ extension _WaterEmblemArt on _WaterPainter {
         paint,
       );
     }
+  }
+}
+
+/// Samples the existing water animations at the caller's frame. A passage
+/// owns no ticker and never decodes a background for the foreground effect.
+class WaterPassageArt {
+  final _time = ValueNotifier<double>(0);
+  late final _artist = _WaterPainter(
+    'blue-below',
+    false,
+    1,
+    _time,
+    const {},
+    const WaterDynamics(381),
+    true,
+    null,
+  );
+
+  void dispose() => _time.dispose();
+
+  void impact(
+    Canvas canvas,
+    Offset center,
+    double scale,
+    double t, {
+    bool optical = false,
+  }) {
+    final dt = 2.05 * (t - .205);
+    if (optical && dt < 0) return;
+    _time.value = dt;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.scale(scale);
+    _artist._impact(
+      canvas,
+      const Impact(0, Offset.zero, 14, 14),
+      dt,
+      3,
+      optical: optical,
+      rippleOpacity: (optical ? .18 : 1) * smoothStep((1 - t) / .30),
+    );
+    canvas.restore();
+  }
+
+  /// Lift the bell on each power stroke. Earlier poses are sampled by the
+  /// filament renderer so they turn into the current behind the bell.
+  void jelly(
+    Canvas canvas,
+    Offset source,
+    double radius,
+    double t,
+    double alpha,
+  ) {
+    const id = 243;
+    final motion = _artist.motion;
+    final time = _time.value = 3.8 * t + 5.2;
+    final origin = motion.beat(id, 5.2).travel;
+    _Pose pose(double at) {
+      final beat = motion.beat(id, at);
+      final distance = beat.travel - origin;
+      final phase = (at - 5.2) * 1.27;
+      final lean = .16 * math.cos(phase) - .22;
+      final offset = Offset(
+        .19 * math.sin(phase) - .29 * distance,
+        -1.32 * distance,
+      );
+      return (p: source + offset * radius, tilt: lean, beat: beat);
+    }
+
+    _artist._jelly(canvas, id, pose, pose(time), radius, alpha, _moon);
   }
 }

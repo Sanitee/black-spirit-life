@@ -2,7 +2,13 @@ import '../../app/state/planner_application_controller.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/planner_models.dart';
 
-enum RecipeBookCallingContext { planner, bonus }
+enum RecipeBookCallingContext {
+  planner('Set planner target'),
+  bonus('Set bonus target');
+
+  const RecipeBookCallingContext(this.targetLabel);
+  final String targetLabel;
+}
 
 final class RecipeBookRequest {
   const RecipeBookRequest({
@@ -18,19 +24,34 @@ final class RecipeBookRequest {
 
 typedef OpenRecipeBook = void Function(RecipeBookRequest request);
 
-/// Opens a real, currently available recipe without changing its wanted amount.
+/// Opens a real, currently available recipe. A quoted shopping list is for
+/// comparison only. Explicit ingredient selections still change the recipe.
 final class PlannerTargetRequest {
   const PlannerTargetRequest({
     required this.exactName,
     required this.mode,
+    this.quantity,
     this.variantId,
     this.ingredientSelections = const [],
+    this.estimatedInputs = const {},
+    this.estimatedOwned = const {},
+    this.estimatedQuantities = const {},
+    this.marketBatches = const [],
+    this.estimateSource = 'Imperial',
   });
 
   final String exactName;
+  final int? quantity;
   final CraftMode mode;
   final String? variantId;
   final List<RecipeTargetIngredientSelection> ingredientSelections;
+
+  /// Keyed by the original recipe slot, before substitute or grade selection.
+  final Map<String, String> estimatedInputs;
+  final Map<String, int> estimatedOwned;
+  final Map<String, int> estimatedQuantities;
+  final List<PlannerMarketBatch> marketBatches;
+  final String estimateSource;
 }
 
 typedef OpenPlannerTarget = void Function(PlannerTargetRequest request);
@@ -178,10 +199,14 @@ final class PlannerMapLookupRequest {
     required this.source,
     this.resourceId,
     this.vendorId,
+    this.workerNodeId,
   });
 
   final String materialName;
   final String? resourceId;
+
+  /// Only focus this production site if it actually produces the material.
+  final String? workerNodeId;
 
   /// Optional exact seller to focus instead of fitting every seller.
   final String? vendorId;

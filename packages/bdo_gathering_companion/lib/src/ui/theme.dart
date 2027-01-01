@@ -2318,6 +2318,14 @@ class GameIcon extends StatelessWidget {
   final bool recessed;
   @override
   Widget build(BuildContext context) {
+    const hostItem = 'host-item:';
+    if (path.startsWith(hostItem)) {
+      final name = path.substring(hostItem.length);
+      return GatheringMapFrame.maybeOf(
+            context,
+          )?.guideArtwork?.call(name, size) ??
+          GameIcon('assets/icons/tools/hoe.webp', size: size);
+    }
     final resolvedPath = gatheringItemArtwork(path);
     final resolvedGrade = grade ?? gatheringItemGrade(path);
     final isItem = resolvedPath != path || grade != null;

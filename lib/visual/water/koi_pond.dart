@@ -113,31 +113,80 @@ extension _KoiPond on _WaterPainter {
     SwimTrail route,
     double size,
     double alpha,
-  ) {
-    final power = route.power, strokes = route.stroke;
-    final axis = route.heading(0);
-    final turn = _angle(route.heading(-11 * size) - route.heading(22 * size));
+  ) => PondKoi.paint(
+    c,
+    skin: texture(skin),
+    fin: texture('fin'),
+    size: size,
+    alpha: alpha,
+    head: route.head,
+    heading: route.heading,
+    power: route.power,
+    strokes: route.stroke,
+  );
+}
+
+/// One rig for the pond, loading emblem and the full-screen theme passage.
+/// The heading is in radians at a distance behind the head in canvas units.
+abstract final class PondKoi {
+  static void paint(
+    Canvas c, {
+    required ui.Image skin,
+    required ui.Image fin,
+    required double size,
+    double alpha = 1,
+    bool castShadow = true,
+    List<Offset>? centerline,
+    double bank = 0,
+    required Offset head,
+    required double Function(double) heading,
+    required double power,
+    required double strokes,
+  }) {
+    final axis = heading(0);
+    final turn = _angle(heading(-11 * size) - heading(22 * size));
     final bend = (turn.abs() * 1.6).clamp(0, 1);
-    var spine = route.head + Offset.fromDirection(axis, 20 * size);
+    var spine = head + Offset.fromDirection(axis, 20 * size);
 
     // One textured strip per fish. Preserve a rigid skull while sending
     // a traveling wave towards the tail, easing it back in tight turns.
     const spacing = 3;
     const sections = 60;
-    final positions = Float32List((sections + 1) * 4);
+    final columns = centerline == null ? 2 : _columns;
+    final positions = Float32List((sections + 1) * columns * 2);
     final uv = Float32List(positions.length);
+    late final (Offset, double) front;
+    late final (Offset, double) rear;
     for (var j = 0; j <= sections; j++) {
-      final u = j * spacing - 20;
-      final trace = route.heading(size * math.max(0, u + spacing / 2));
-      final along = axis + _angle(trace - axis) * _ease(u / 19);
-      final wave = strokes - .033 * u - .000033 * u * u;
-      final stroke =
-          (.081 + .234 * power) * (1 - .24 * bend) * math.sin(wave) +
-          .025 * math.sin(2 * wave + .8);
-      final angle = along + _ease((u - 12) / 121) * stroke;
+      final double angle;
+      if (centerline == null) {
+        final u = j * spacing - 20;
+        final trace = heading(size * math.max(0, u + spacing / 2));
+        final along = axis + _angle(trace - axis) * _ease(u / 19);
+        final wave = strokes - .033 * u - .000033 * u * u;
+        final stroke =
+            (.081 + .234 * power) * (1 - .24 * bend) * math.sin(wave) +
+            .025 * math.sin(2 * wave + .8);
+        angle = along + _ease((u - 12) / 121) * stroke;
+      } else {
+        // The close view provides the path used by its light and wake.
+        // Smooth the normals across each joint of the body.
+        assert(centerline.length == sections + 1);
+        spine = centerline[j];
+        angle =
+            (centerline[math.max(0, j - 1)] -
+                    centerline[math.min(sections, j + 1)])
+                .direction;
+      }
       final direction = Offset.fromDirection(angle, size);
-      final normal = Offset(-direction.dy, direction.dx);
-      if (j == 19) {
+      var normal = Offset(-direction.dy, direction.dx);
+      if (centerline != null) {
+        // The tail fan turns edge-on and flexes back with each stroke.
+        final fold = _ease((j - 42) / 14);
+        final edge = (.5 + .5 * math.cos(2 * strokes - 1.1)) * power;
+        normal *= 1 - .08 * bank.abs() - .22 * fold * edge;
+      }
+      if (castShadow && j == 19) {
         final center = spine + const Offset(3, 9);
         final radius = size * 56;
         final shadow = ui.Gradient.radial(center, radius, const [
@@ -147,37 +196,128 @@ extension _KoiPond on _WaterPainter {
         c.drawCircle(center, radius, Paint()..shader = shadow);
         shadow.dispose();
       }
-      if (j == 21 || j == 35) {
-        _fins(c, spine, angle, size, alpha, j == 35, power, strokes, turn);
-      }
-      for (var k = 0; k < 2; k++) {
-        final p = spine + normal * (k == 0 ? -23 : 23);
-        final index = j * 4 + k * 2;
-        positions[index] = p.dx;
-        positions[index + 1] = p.dy;
-        uv[index] = k == 0 ? 66 : 158;
+      if (j == 21) front = (spine, angle);
+      if (j == 35) rear = (spine, angle);
+      for (var k = 0; k < columns; k++) {
+        final x = k / (columns - 1);
+        final width = x * 46 - 23;
+        final index = (j * columns + k) * 2;
+        positions[index] = spine.dx + normal.dx * width;
+        positions[index + 1] = spine.dy + normal.dy * width;
+        uv[index] = 66 + x * 92;
         uv[index + 1] = j * spacing * 2.0;
       }
       spine -= direction * spacing.toDouble();
     }
-    _mesh(c, texture(skin), positions, uv, alpha: alpha);
+    // Let the skin cover the fin roots before water fades the whole fish.
+    // The shadow stays on the pond. Opaque loading art needs no extra layer.
+    if (alpha < 1) {
+      // Include both fin pairs at full extension, even on a tight turn.
+      final fins = Rect.fromCircle(
+        center: front.$1,
+        radius: 70 * size,
+      ).expandToInclude(Rect.fromCircle(center: rear.$1, radius: 40 * size));
+      var left = fins.left, top = fins.top;
+      var right = fins.right, bottom = fins.bottom;
+      for (var i = 0; i < positions.length; i += 2) {
+        left = math.min(left, positions[i]);
+        top = math.min(top, positions[i + 1]);
+        right = math.max(right, positions[i]);
+        bottom = math.max(bottom, positions[i + 1]);
+      }
+      c.saveLayer(
+        Rect.fromLTRB(left, top, right, bottom),
+        Paint()..color = _fade(0xffffff, alpha),
+      );
+    }
+    if (centerline == null) {
+      _fins(c, fin, front.$1, front.$2, size, false, power, strokes, turn);
+      _fins(c, fin, rear.$1, rear.$2, size, true, power, strokes, turn);
+    } else {
+      _steer(c, fin, front, size, false, power, strokes, bank);
+      _steer(c, fin, rear, size, true, power, strokes, bank);
+    }
+    _mesh(c, skin, positions, uv, indices: centerline == null ? null : _faces);
+    if (alpha < 1) c.restore();
   }
 
-  void _fins(
+  // Extra columns in the close view keep the two lobes of the caudal
+  // fin from kinking along the diagonal of a single wide triangle.
+  static const _columns = 7;
+  static final _faces = Uint16List.fromList([
+    for (int j = 0; j < 60; j++)
+      for (int i = j * _columns; i < (j + 1) * _columns - 1; i++) ...[
+        i,
+        i + 1,
+        i + _columns,
+        i + 1,
+        i + _columns + 1,
+        i + _columns,
+      ],
+  ]);
+
+  // Flexible fin rays. A turn opens the braking fin on the inside and
+  // draws the opposite one back, with a delayed, lighter pelvic pair.
+  static void _steer(
     Canvas c,
+    ui.Image fin,
+    (Offset, double) root,
+    double size,
+    bool rear,
+    double power,
+    double phase,
+    double bank,
+  ) {
+    const count = 10;
+    final points = Float32List((count + 1) * 4);
+    final uv = Float32List(points.length);
+    for (final flank in const [-1.0, 1.0]) {
+      final steer = bank * flank * (rear ? .4 : 1);
+      final beat = phase * .62 - (rear ? 1.4 : 0) + flank * .42;
+      final open = .11 - .40 * power + .35 * steer + .16 * math.sin(beat);
+      final span = rear ? .52 : 1.0;
+      final flare = (.81 + .16 * math.sin(beat + .35) + .17 * steer).clamp(
+        .53,
+        1.15,
+      );
+      final curl = 7.5 * math.sin(beat - 2.2) - 7 * power;
+      for (int j = 0; j <= count; j++) {
+        final a = j / count;
+        // Shear trailing rays after rotation rather than rotating each
+        // ray through the next one when the foil closes.
+        final sweep = curl * a * a;
+        for (int k = 0; k < 2; k++) {
+          final i = j * 4 + k * 2;
+          final x = (42 * a - 7) * flare, y = 45 * k - 13.0;
+          points[i] = span * x;
+          points[i + 1] = span * (y - sweep);
+          uv[i] = a * 84;
+          uv[i + 1] = k * 90.0;
+        }
+      }
+      c.save();
+      c.translate(root.$1.dx, root.$1.dy);
+      c.rotate(root.$2 + math.pi / 2);
+      c.scale(size * flank, size);
+      c.translate(rear ? 6 : 11, 0);
+      c.rotate(-open);
+      _mesh(c, fin, points, uv, alpha: .76 + .13 * steer);
+      c.restore();
+    }
+  }
+
+  static void _fins(
+    Canvas c,
+    ui.Image fin,
     Offset joint,
     double angle,
     double size,
-    double alpha,
     bool rear,
     double power,
     double strokes,
     double turn,
   ) {
-    final fin = texture('fin');
-    final paint = Paint()
-      ..filterQuality = FilterQuality.low
-      ..color = _fade(0xffffff, alpha);
+    final paint = Paint()..filterQuality = FilterQuality.low;
     for (final flank in const [1.0, -1.0]) {
       final beat = math.sin(strokes * .81 + .29 * flank - (rear ? 1.6 : 0));
       final open =
@@ -199,7 +339,9 @@ extension _KoiPond on _WaterPainter {
       c.restore();
     }
   }
+}
 
+extension _KoiRain on _WaterPainter {
   void _rain(Canvas c) {
     final from = rail ? 386.0 : 0.0;
     final h = _height - from;

@@ -1,8 +1,11 @@
 import 'dart:math' as math;
 
 import '../economics/worker_economics_data.dart';
+import '../lodging/lodging_data.dart';
+import '../lodging/lodging_optimizer.dart';
 import '../model/resource_map_data.dart';
 import 'node_network_models.dart';
+import 'node_network_preferences.dart';
 import 'production_node_path_cost.dart';
 
 /// One complete-chain leaf. Alternatives are real recipe substitutions: a
@@ -27,6 +30,8 @@ class BdoRecipeWorkerPlan {
     required Map<String, BdoProductionNodePath> paths,
     required Map<String, Map<String, double>> rates,
     required this.costs,
+    this.lodgingByTown = const {},
+    this.legacyRoutes = false,
   }) : paths = Map.unmodifiable(paths),
        rates = Map.unmodifiable(rates);
   final int budget;
@@ -34,10 +39,19 @@ class BdoRecipeWorkerPlan {
   final Map<String, BdoProductionNodePath> paths;
   final Map<String, Map<String, double>> rates;
   final Map<String, int> costs;
+  final Map<String, LodgingPlan> lodgingByTown;
+  final bool legacyRoutes;
+  int get lodgingCp => lodgingByTown.values.fold(
+    0,
+    (n, t) => n + t.incrementalContributionPoints,
+  );
+  int get missingBeds =>
+      lodgingByTown.values.fold(0, (n, t) => n + t.capacityShortfall);
   Set<String> get nodeIds => {
     for (final p in paths.values) ...p.orderedNodeIds,
   };
-  int get spent => nodeIds.fold(0, (sum, id) => sum + (costs[id] ?? 0));
+  int get nodeCp => nodeIds.fold(0, (sum, id) => sum + (costs[id] ?? 0));
+  int get spent => nodeCp + lodgingCp;
   int get remaining => budget - spent;
   List<String> nodesFor(String demandId) =>
       paths.keys.where((id) => (rates[id]?[demandId] ?? 0) > 0).toList()
@@ -45,38 +59,78 @@ class BdoRecipeWorkerPlan {
   double coverage(BdoWorkerRecipeDemand d) =>
       paths.keys.fold<double>(0, (sum, id) => sum + (rates[id]?[d.id] ?? 0)) /
       d.quantity;
-  BdoNodeNetworkPlan get network {
-    final ids = nodeIds.toList()..sort();
+  BdoNodeNetworkPlan get network => networkFor(paths.values);
+
+  /// Draw a subset of the existing allocation without repricing it or
+  /// finding different paths. A guided stop follows just its town connection.
+  BdoNodeNetworkPlan networkFor(
+    Iterable<BdoProductionNodePath> visiblePaths, {
+    String? stopAt,
+    Set<String>? investedNodeIds,
+  }) {
+    final visible = <String>{};
+    final roots = <String>{};
+    final sites = <String>[];
     final edges = <String, BdoNodeNetworkEdgeChange>{};
-    for (final path in paths.values) {
+    final predecessors = <String, String>{};
+    for (final path in visiblePaths) {
+      if (stopAt != null && !path.orderedNodeIds.contains(stopAt)) continue;
+      roots.add(path.rootNodeId);
+      for (final id in path.orderedNodeIds) {
+        visible.add(id);
+        if (id == stopAt) break;
+      }
+      if (stopAt == null || path.targetNodeId == stopAt) {
+        sites.add(path.targetNodeId);
+      }
       for (final edge in path.edges) {
+        if (stopAt != null) predecessors[edge.toNodeId] = edge.fromNodeId;
         final pair = [edge.fromNodeId, edge.toNodeId]..sort();
         edges[pair.join('\u0000')] = BdoNodeNetworkEdgeChange(
           firstNodeId: pair[0],
           secondNodeId: pair[1],
           kind: BdoNodeNetworkChangeKind.connect,
         );
+        if (edge.toNodeId == stopAt) break;
       }
+      if (stopAt != null) break;
     }
+    final ids = visible.toList()..sort();
+    sites.sort();
+    final byDemand = {
+      for (final d in demands)
+        d.id: [
+          for (final id in sites)
+            if ((rates[id]?[d.id] ?? 0) > 0) id,
+        ],
+    };
+    final cost = ids.fold<int>(0, (sum, id) => sum + (costs[id] ?? 0));
     return BdoNodeNetworkPlan(
       optimizationMode: BdoNodeNetworkOptimizationMode.scalable,
       contributionPointBudget: budget,
-      totalContributionPoints: spent,
+      totalContributionPoints: cost,
       currentContributionPoints: 0,
       requestedNodeCountByResource: {
-        for (final d in demands) d.id: nodesFor(d.id).length,
+        for (final e in byDemand.entries) e.key: e.value.length,
       },
-      workerNodeIdsByResource: {for (final d in demands) d.id: nodesFor(d.id)},
+      workerNodeIdsByResource: byDemand,
       selectedNodeIds: ids,
-      selectedRootNodeIds:
-          paths.values.map((p) => p.rootNodeId).toSet().toList()..sort(),
-      selectedProductionNodeIds: paths.keys.toList()..sort(),
+      selectedRootNodeIds: roots.toList()..sort(),
+      selectedProductionNodeIds: sites,
+      investmentGuide:
+          stopAt == null || investedNodeIds == null || !visible.contains(stopAt)
+          ? null
+          : BdoInvestmentGuide(
+              stopId: stopAt,
+              invested: visible.intersection(investedNodeIds),
+              predecessors: predecessors,
+            ),
       changeSet: BdoNodeNetworkChangeSet(
         retainedNodeIds: const [],
         connectNodeIds: ids,
         disconnectNodeIds: const [],
         edges: edges.values.toList(),
-        connectContributionPoints: spent,
+        connectContributionPoints: cost,
         disconnectContributionPoints: 0,
       ),
     );
@@ -86,19 +140,25 @@ class BdoRecipeWorkerPlan {
 /// Deterministic, budget-bounded bottleneck-first allocation, not a claim of a
 /// globally optimal worker simulation. Standard yield / base workload is used
 /// only to compare relative supply. No worker stats, market prices, inventory,
-/// lucky bonuses, paid slots or personalized output forecasts enter the score.
-/// The budget covers production and connection nodes, not worker lodging.
+/// lucky bonuses or personalized output forecasts enter the yield score.
+/// With housing data the CP budget includes newly required lodging chains.
 class BdoRecipeWorkerAllocator {
   BdoRecipeWorkerAllocator({
     required this.data,
     required this.economics,
     required Iterable<BdoWorkerRecipeDemand> demands,
+    this.lodging,
+    this.workerSettings,
     Set<String>? roots,
   }) : demands = List.unmodifiable(demands),
        roots = Set.unmodifiable(
-         (roots ?? economics.verifiedFreeNetworkRootNodeIds(data)).intersection(
-           economics.verifiedFreeNetworkRootNodeIds(data),
-         ),
+         (roots ?? economics.verifiedFreeNetworkRootNodeIds(data))
+             .intersection(economics.verifiedFreeNetworkRootNodeIds(data))
+             .where(
+               (id) =>
+                   lodging == null ||
+                   lodging.townsByNodeId[id]?.isWorkerTown == true,
+             ),
        ),
        costs = Map.unmodifiable({
          for (final n in data.workerNodes) n.id: n.contributionPoints,
@@ -150,13 +210,13 @@ class BdoRecipeWorkerAllocator {
         );
       }
     }
-    final initial = _paths(const {});
+    final initial = _paths(_plan(0, {}), nodesOnly: true);
     for (final node in data.workerNodes.where((n) => n.isProductionNode)) {
       final base = economics.productionNodesById[node.id];
       if (base == null ||
           base.baseWorkload <= 0 ||
           !base.baseWorkload.isFinite ||
-          initial[node.id]?.minimumIncrementalPath == null) {
+          !initial.containsKey(node.id)) {
         continue;
       }
       // Missing/partial economics never become a fabricated one-node estimate.
@@ -188,41 +248,94 @@ class BdoRecipeWorkerAllocator {
   final Map<String, Map<String, double>> rates = {};
   final Map<String, Set<String>> _sources = {};
   final Map<String, Set<String>> _eligibleRoots = {};
-  static const _pathService = BdoProductionNodePathCostService();
-  Map<String, BdoProductionNodePathResult> _paths(Set<String> current) {
-    final results = Map<String, BdoProductionNodePathResult>.of(
-      _pathService.calculateAll(
-        data: data,
-        currentNodeIds: current,
-        allowedRootNodeIds: roots,
-      ),
-    );
-    for (final entry in _eligibleRoots.entries) {
-      final path = results[entry.key]?.minimumIncrementalPath;
-      if (path != null && !entry.value.contains(path.rootNodeId)) {
-        results[entry.key] = _pathService.calculate(
-          data: data,
-          request: BdoProductionNodePathRequest(
-            targetNodeId: entry.key,
-            currentNodeIds: current,
-            allowedRootNodeIds: entry.value,
-          ),
+  final LodgingDataset? lodging;
+  final BdoNodeNetworkPreferences? workerSettings;
+  late final _graph = BdoWorkerPathIndex(data);
+  final _townCache = <(String, int), LodgingPlan>{};
+
+  // One worker per production site. Shared drops and transit nodes do not
+  // consume any additional beds. Solve each town/count only once per job.
+  LodgingPlan _beds(String id, int count) =>
+      _townCache.putIfAbsent((id, count), () {
+        final town = lodging!.townsByNodeId[id]!;
+        final owned = <String>{};
+        var active = 0;
+        for (final house in town.houses) {
+          if (workerSettings?.currentOwnedHouseIds.contains(house.id) != true) {
+            continue;
+          }
+          if (workerSettings?.currentHouseUsageTypeIds[house.id] == 1) {
+            active += house.lodgingSpaces;
+          }
+          String? parent = house.id;
+          while (parent != null && owned.add(parent)) {
+            parent = town.housesById[parent]?.prerequisiteHouseId;
+          }
+        }
+        final saved = workerSettings?.townWorkerCapacitiesByNodeId[id]
+            ?.resolveForKnownTownLodging(
+              baseWorkerSlotCount: town.baseWorkerSlots,
+              activeOwnedLodgingSlotCount: active,
+            );
+        return LodgingOptimizer.solve(
+          town: town,
+          requiredCapacity: count,
+          existingCapacity: saved == null
+              ? town.baseWorkerSlots + active
+              : saved.availableWorkerCount + saved.freeLodgingSlotCount,
+          currentOwnedHouseIds: owned,
         );
-      }
-    }
-    return results;
+      });
+
+  int? _nextBed(BdoRecipeWorkerPlan plan, String id) {
+    if (lodging == null) return 0;
+    final current = plan.lodgingByTown[id];
+    final next = _beds(id, (current?.requiredCapacity ?? 0) + 1);
+    return next.isFeasible
+        ? next.incrementalContributionPoints -
+              (current?.incrementalContributionPoints ?? 0)
+        : null;
   }
+
+  Map<String, BdoProductionNodePath> _paths(
+    BdoRecipeWorkerPlan plan, {
+    bool nodesOnly = false,
+  }) => _graph.cheapest(
+    current: plan.nodeIds,
+    bedCosts: {
+      for (final id in roots)
+        if (nodesOnly) id: 0 else id: ?_nextBed(plan, id),
+    },
+    eligibleTowns: _eligibleRoots,
+  );
+
+  int _cost(BdoRecipeWorkerPlan plan, BdoProductionNodePath path) =>
+      path.incrementalContributionPoints + _nextBed(plan, path.rootNodeId)!;
 
   BdoRecipeWorkerPlan _plan(
     int budget,
-    Map<String, BdoProductionNodePath> paths,
-  ) => BdoRecipeWorkerPlan(
-    budget: budget,
-    demands: demands,
-    paths: paths,
-    rates: rates,
-    costs: costs,
-  );
+    Map<String, BdoProductionNodePath> paths, {
+    bool legacyRoutes = false,
+  }) {
+    final counts = <String, int>{};
+    if (lodging != null) {
+      for (final path in paths.values) {
+        counts.update(path.rootNodeId, (n) => n + 1, ifAbsent: () => 1);
+      }
+    }
+    return BdoRecipeWorkerPlan(
+      budget: budget,
+      demands: demands,
+      paths: paths,
+      rates: rates,
+      costs: costs,
+      legacyRoutes: legacyRoutes,
+      lodgingByTown: Map.unmodifiable({
+        for (final e in counts.entries) e.key: _beds(e.key, e.value),
+      }),
+    );
+  }
+
   Iterable<String> _sitesFor(
     Iterable<String> sites,
     String id,
@@ -248,11 +361,13 @@ class BdoRecipeWorkerAllocator {
     BdoRecipeWorkerPlan plan,
   ) {
     final best = <(String, String?), BdoProductionNodePath>{};
-    final paths = _paths(plan.nodeIds);
+    if (plan.missingBeds > 0 || plan.remaining < 0) return {};
+    final paths = _paths(plan);
+    final remaining = plan.remaining;
     for (final node in rates.keys.toList()..sort()) {
       if (plan.paths.containsKey(node)) continue;
-      final path = paths[node]?.minimumIncrementalPath;
-      if (path == null || path.incrementalContributionPoints > plan.remaining) {
+      final path = paths[node];
+      if (path == null || _cost(plan, path) > remaining) {
         continue;
       }
       for (final demand in demands) {
@@ -267,10 +382,8 @@ class BdoRecipeWorkerAllocator {
           final key = (demand.id, resource);
           final old = best[key];
           if (old == null ||
-              path.incrementalContributionPoints <
-                  old.incrementalContributionPoints ||
-              (path.incrementalContributionPoints ==
-                      old.incrementalContributionPoints &&
+              _cost(plan, path) < _cost(plan, old) ||
+              (_cost(plan, path) == _cost(plan, old) &&
                   output > rates[old.targetNodeId]![demand.id]!)) {
             best[key] = path;
           }
@@ -309,14 +422,25 @@ class BdoRecipeWorkerAllocator {
 
   /// Reconnect only the saved proposal's sites. Never invest the current-game
   /// network or silently replenish a deliberately removed material on restart.
-  BdoRecipeWorkerPlan restore(int budget, Set<String> nodeIds) {
-    var plan = _plan(budget, {});
+  BdoRecipeWorkerPlan restore(
+    int budget,
+    Set<String> nodeIds, {
+    bool preserveSaved = false,
+    bool legacyRoutes = false,
+  }) {
+    // Expose old shortfalls until the user chooses Auto. Never discard an
+    // existing job merely because the newly included lodging exceeds budget.
+    final replay = preserveSaved && lodging != null;
+    final original = replay && legacyRoutes;
+    var plan = _plan(budget, {}, legacyRoutes: original);
     for (final id in nodeIds) {
       if (!rates.containsKey(id)) continue;
-      final path = _paths(plan.nodeIds)[id]?.minimumIncrementalPath;
-      if (path != null &&
-          path.incrementalContributionPoints <= plan.remaining) {
-        plan = _plan(budget, {...plan.paths, id: path});
+      var path = _paths(plan, nodesOnly: original)[id];
+      if (path == null && replay && !original) {
+        path = _paths(plan, nodesOnly: true)[id];
+      }
+      if (path != null && (replay || _cost(plan, path) <= plan.remaining)) {
+        plan = _plan(budget, {...plan.paths, id: path}, legacyRoutes: original);
       }
     }
     return plan;
@@ -331,7 +455,10 @@ class BdoRecipeWorkerAllocator {
     if (demandId != null && automaticDemandIds == null) {
       return cheapestAdditions(plan)[(demandId, resourceId)];
     }
-    final paths = _paths(plan.nodeIds);
+    if (plan.missingBeds > 0 || plan.remaining < 0) return null;
+    final paths = _paths(plan);
+    final remaining = plan.remaining;
+    final coverageById = {for (final d in demands) d.id: plan.coverage(d)};
     BdoProductionNodePath? best;
     var bestScore = -1.0;
     var bestBottleneck = double.infinity;
@@ -344,8 +471,8 @@ class BdoRecipeWorkerAllocator {
           (demandId != null && (rates[id]?[demandId] ?? 0) <= 0)) {
         continue;
       }
-      final path = paths[id]?.minimumIncrementalPath;
-      if (path == null || path.incrementalContributionPoints > plan.remaining) {
+      final path = paths[id];
+      if (path == null || _cost(plan, path) > remaining) {
         continue;
       }
       var gain = 0.0;
@@ -356,7 +483,7 @@ class BdoRecipeWorkerAllocator {
         }
         final delta = (rates[id]?[d.id] ?? 0) / d.quantity;
         if (delta > 0) {
-          final coverage = plan.coverage(d);
+          final coverage = coverageById[d.id]!;
           if (coverage < bottleneck - 1e-12) {
             bottleneck = coverage;
             gain = delta;
@@ -365,14 +492,13 @@ class BdoRecipeWorkerAllocator {
           }
         }
       }
-      final score = gain / math.max(1, path.incrementalContributionPoints);
+      final score = gain / math.max(1, _cost(plan, path));
       if (bottleneck < bestBottleneck - 1e-12 ||
           ((bottleneck - bestBottleneck).abs() < 1e-12 &&
               (score > bestScore + 1e-12 ||
                   ((score - bestScore).abs() < 1e-12 &&
                       best != null &&
-                      path.incrementalContributionPoints <
-                          best.incrementalContributionPoints)))) {
+                      _cost(plan, path) < _cost(plan, best))))) {
         best = path;
         bestScore = score;
         bestBottleneck = bottleneck;
@@ -392,7 +518,11 @@ class BdoRecipeWorkerAllocator {
     BdoRecipeWorkerPlan? best;
     List<double>? bestCoverage;
     for (final id in _sitesFor(plan.nodesFor(demandId), demandId, resourceId)) {
-      final next = _plan(plan.budget, {...plan.paths}..remove(id));
+      final next = _plan(
+        plan.budget,
+        {...plan.paths}..remove(id),
+        legacyRoutes: plan.legacyRoutes,
+      );
       final coverage =
           demands.where((d) => available(d.id) > 0).map(next.coverage).toList()
             ..sort();

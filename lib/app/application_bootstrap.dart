@@ -102,6 +102,18 @@ final class ApplicationBootstrapService {
     // start early. Attach an error observer immediately; the awaited future
     // below still surfaces the original failure through the startup screen.
     pendingCatalog.ignore();
+    if (AppIdentity.localBeta &&
+        pathPolicy == null &&
+        AppIdentity.hasPrivatePaths(Platform.environment)) {
+      throw StateError('Open the updated Beta to use your shared save folder.');
+    }
+    if (AppIdentity.isolatedProfile &&
+        pathPolicy == null &&
+        !AppIdentity.hasPrivatePaths(Platform.environment)) {
+      throw StateError(
+        '${AppIdentity.displayName} requires its private data folder.',
+      );
+    }
     final basePaths =
         pathPolicy ??
         PlannerStatePathPolicy.fromEnvironment(Platform.environment);
@@ -126,12 +138,23 @@ final class ApplicationBootstrapService {
     }
     final location =
         personalDataLocation ??
+        (AppIdentity.isolatedProfile && pathPolicy == null
+            ? PersonalDataLocationService.fixed(
+                Directory(
+                  '${Platform.environment['BSL_DOCUMENTS_DIR']}/Black Spirit Life',
+                ),
+              )
+            : null) ??
         (pathPolicy == null
             ? PersonalDataLocationService.fromEnvironment(
                 Platform.environment,
                 shared: true,
                 additionalProtectedDirectories: <Directory>[
                   ?formerApplicationDirectory,
+                  if (AppIdentity.localBeta)
+                    Directory(
+                      '${Platform.environment['LOCALAPPDATA']}/${AppIdentity.profileFolder}',
+                    ),
                 ],
               )
             : PersonalDataLocationService.fixed(

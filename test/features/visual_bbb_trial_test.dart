@@ -87,6 +87,16 @@ void main() {
             final need = find.byKey(
               const ValueKey('planner-need-quantity:Trace of Nature:Need'),
             );
+            final needList = find
+                .descendant(
+                  of: find.byKey(
+                    const PageStorageKey<String>('planner-need-first'),
+                  ),
+                  matching: find.byType(Scrollable),
+                )
+                .first;
+            await tester.scrollUntilVisible(missing, 140, scrollable: needList);
+            await tester.pumpAndSettle();
             expect(missing, findsOneWidget);
             expect(tester.widget<Text>(missing).style!.fontSize, 15);
             expect(
@@ -100,51 +110,33 @@ void main() {
             );
             if (scale == 1) await _capture(tester, '2b-need-first-${spec.id}');
 
-            final salt = find.byKey(PlannerActionKeys.row('P17', 'Salt'));
-            await tester.scrollUntilVisible(
-              salt,
-              140,
-              scrollable: find
-                  .descendant(
-                    of: find.byKey(
-                      const PageStorageKey<String>('planner-need-first'),
-                    ),
-                    matching: find.byType(Scrollable),
-                  )
-                  .first,
-            );
+            // Salt now shows the shared vendor marker. Its artwork opens
+            // the same acquisition card as every other item.
+            final salt = find.byKey(PlannerActionKeys.row('P22', 'need:Salt'));
+            await tester.scrollUntilVisible(salt, 140, scrollable: needList);
             await Scrollable.ensureVisible(tester.element(salt), alignment: .4);
             await tester.pumpAndSettle();
             await tester.tap(salt);
             await _settle(tester);
-            final body = find.byKey(const ValueKey('planner-source-info-body'));
-            final card = find.byKey(const ValueKey('planner-source-info-card'));
-            expect(body, findsOneWidget);
-            expect(
-              tester.widget<AppSurface>(card).padding,
-              const EdgeInsets.all(16),
+            final card = find.byKey(
+              const ValueKey('planner-acquisition-card:need:Salt'),
             );
+            final heading = find.descendant(
+              of: card,
+              matching: find.text('How to Obtain'),
+            );
+            expect(card, findsOneWidget);
+            expect(heading, findsOneWidget);
+            expect(tester.widget<Text>(heading).style!.fontSize, 16);
             expect(
-              tester.getTopLeft(body).dx,
-              closeTo(
-                tester
-                    .getTopLeft(
-                      find.descendant(
-                        of: card,
-                        matching: find.text('How to obtain'),
-                      ),
-                    )
-                    .dx,
-                .1,
-              ),
+              tester.getTopLeft(heading).dx - tester.getTopLeft(card).dx,
+              closeTo(17, .1), // 16 inset and the shared card's 1px border.
             );
             expect(tester.takeException(), isNull);
             if (scale == 1) await _capture(tester, '3b-source-help-${spec.id}');
-            await tester.tap(
-              find.byKey(const ValueKey('planner-source-info-close')),
-            );
+            await tester.tap(find.bySemanticsLabel('Close Salt information'));
             await tester.pumpAndSettle();
-            expect(body, findsNothing);
+            expect(card, findsNothing);
 
             await tester.tap(find.byKey(PlannerActionKeys.p03));
             await _settle(tester);

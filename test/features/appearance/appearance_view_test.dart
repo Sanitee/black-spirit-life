@@ -1,14 +1,19 @@
 import 'dart:ui' as ui;
 
+import 'package:bdo_craft_planner_flutter/app/appearance/appearance_actions.dart';
 import 'package:bdo_craft_planner_flutter/app/state/planner_application_controller.dart';
 import 'package:bdo_craft_planner_flutter/app/window/app_title_bar.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
 import 'package:bdo_craft_planner_flutter/features/appearance/appearance_view.dart';
+import 'package:bdo_craft_planner_flutter/features/appearance/planner_appearance_popover.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner_view.dart';
+import 'package:bdo_craft_planner_flutter/features/shell/shell_models.dart';
 import 'package:bdo_craft_planner_flutter/features/shell/workspace_shell.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart'
+    show studioTrial;
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -16,7 +21,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('reference layout exposes only themes and compact motion', (
+  testWidgets('reference layout groups themes and display settings', (
     tester,
   ) async {
     final controller = _controller();
@@ -41,9 +46,239 @@ void main() {
     expect(find.byKey(const ValueKey<String>('A23')), findsNothing);
     expect(find.byKey(const ValueKey<String>('A09')), findsOneWidget);
     expect(find.byKey(const ValueKey<String>('A09:speed')), findsOneWidget);
+    expect(
+      find.byKey(PlannerAppearancePopover.sliderKey),
+      studioTrial ? findsOneWidget : findsNothing,
+    );
+    expect(find.byKey(const ValueKey('water-Speed')), findsNothing);
+    expect(find.byKey(const ValueKey('sakura-Speed')), findsNothing);
 
     await controller.dispose();
   });
+
+  if (studioTrial) {
+    testWidgets(
+      'Reduced motion hides unavailable actions and preserves pauses across palette changes',
+      (tester) async {
+        final controller = _controller();
+        addTearDown(controller.dispose);
+        final theme = WaterThemes.koiRain;
+        controller.updateDocument(
+          (d) => AppearanceActions.selectSharedBackground(d, theme.id),
+          immediate: true,
+        );
+        controller.setWaterMotion(
+          theme.id,
+          controller.waterMotion.value
+              .forTheme(theme.id)
+              .copyWith(speed: 73, strength: 59, paused: true),
+        );
+        controller.setSakuraMotion(
+          controller.sakuraMotion.value.copyWith(animated: false),
+        );
+        final savedWater = controller.waterMotion.value;
+        final savedSakura = controller.sakuraMotion.value;
+        await _pump(
+          tester,
+          controller,
+          const Size(916, 714),
+          spec: theme,
+          textScaler: const TextScaler.linear(1.5),
+        );
+        addTearDown(
+          tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+        );
+        Future<void> reduce(bool value) async {
+          tester.platformDispatcher.accessibilityFeaturesTestValue =
+              FakeAccessibilityFeatures(disableAnimations: value);
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+
+        await reduce(true);
+        expect(find.text('Reduced motion is on'), findsOneWidget);
+        expect(find.text('Animate'), findsNothing);
+        expect(find.text('Stop'), findsNothing);
+        for (final name in [
+          'appearance-motion-toggle',
+          'appearance-motion-reset',
+          'water-Speed',
+          'water-Strength',
+          'A09',
+          'A09:speed',
+        ]) {
+          expect(find.byKey(ValueKey(name)), findsNothing);
+        }
+        expect(find.byKey(PlannerAppearancePopover.sliderKey), findsOneWidget);
+        for (final id in ['sakura-night-garden', 'koi-rain']) {
+          final card = find.byKey(ValueKey('A02:$id'));
+          await tester.ensureVisible(card);
+          await tester.pumpAndSettle();
+          await tester.tap(card);
+          await tester.pumpAndSettle();
+          expect(controller.active.state.value.appearance.background, id);
+          expect(controller.waterMotion.value, same(savedWater));
+          expect(controller.sakuraMotion.value, same(savedSakura));
+        }
+        Scrollable.of(
+          tester.element(find.byKey(const ValueKey('A02:koi-rain'))),
+        ).position.jumpTo(0);
+        await reduce(false);
+        final toggle = find.byKey(const ValueKey('appearance-motion-toggle'));
+        await tester.ensureVisible(toggle);
+        await tester.pumpAndSettle();
+        expect(find.text('Reduced motion is on'), findsNothing);
+        expect(find.byKey(const ValueKey('A09')), findsOneWidget);
+        expect(controller.waterMotion.value, same(savedWater));
+        expect(controller.sakuraMotion.value, same(savedSakura));
+        await tester.tap(toggle);
+        await tester.pumpAndSettle();
+        expect(controller.waterMotion.value.forTheme(theme.id).paused, isFalse);
+      },
+    );
+
+    testWidgets(
+      'Planner size follows window fit without losing saved zoom or changing the plan',
+      (tester) async {
+        final controller = _controller();
+        addTearDown(controller.dispose);
+        await _pump(tester, controller, const Size(1700, 900));
+        final plan = controller.active.plan.value;
+        final size = find.byKey(PlannerAppearancePopover.sliderKey);
+        AppSlider slider() => tester.widget<AppSlider>(size);
+        expect(slider().max, 125);
+        final drag = await tester.startGesture(tester.getCenter(size));
+        await drag.moveTo(
+          tester.getRect(size).centerRight - const Offset(10, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(controller.plannerContentScale.value, 1.25);
+        expect(controller.documentSnapshot.plannerContentScale, 1);
+        await drag.up();
+        await tester.pumpAndSettle();
+        expect(controller.documentSnapshot.plannerContentScale, 1.25);
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowLeft);
+        await tester.pumpAndSettle();
+        expect(controller.documentSnapshot.plannerContentScale, 1.24);
+        tester.view.physicalSize = const Size(750, 820);
+        await tester.pumpAndSettle();
+        expect(slider().onChanged, isNull);
+        expect(slider().value, 100);
+        expect(find.text('124% saved for larger windows'), findsOneWidget);
+        expect(controller.documentSnapshot.plannerContentScale, 1.24);
+        tester.view.physicalSize = const Size(1700, 900);
+        await tester.pumpAndSettle();
+        expect(slider().value, 124);
+        final node = tester.getSemantics(size);
+        node.owner!.performAction(node.id, ui.SemanticsAction.decrease);
+        await tester.pumpAndSettle();
+        expect(controller.documentSnapshot.plannerContentScale, 1.23);
+        final motion = controller.waterMotion.value;
+        await tester.tap(find.byKey(PlannerAppearancePopover.resetKey));
+        await tester.pumpAndSettle();
+        expect(controller.documentSnapshot.plannerContentScale, 1);
+        expect(controller.waterMotion.value, same(motion));
+        expect(controller.active.plan.value, same(plan));
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      'Koi reset keeps pause, loader, other scenes and Planner size',
+      (tester) async {
+        final controller = _controller();
+        addTearDown(controller.dispose);
+        final theme = WaterThemes.koiRain;
+        final id = theme.id;
+        controller.updateDocument(
+          (document) => AppearanceActions.selectSharedBackground(document, id),
+          immediate: true,
+        );
+        controller.commitPlannerContentScale(1.12);
+        final other = controller.waterMotion.value
+            .forTheme('blue-below')
+            .copyWith(speed: 73);
+        controller.setWaterMotion('blue-below', other);
+        final sakura = controller.sakuraMotion.value;
+        motion() => controller.waterMotion.value.forTheme(id);
+        controller.setWaterMotion(
+          id,
+          motion().copyWith(animated: true, loader: 'smoke'),
+        );
+        await _pump(
+          tester,
+          controller,
+          const Size(1190, 816),
+          spec: theme,
+          textScaler: const TextScaler.linear(1.25),
+        );
+        Future<void> tap(String key) async {
+          await tester.tap(find.byKey(ValueKey(key)));
+          await tester.pumpAndSettle();
+        }
+
+        await tap('water-Speed');
+        await tap('water-Strength');
+        expect([motion().speed, motion().strength], [75, 75]);
+        await tap('appearance-motion-toggle');
+        expect(motion().paused, isTrue);
+        await tap('appearance-motion-reset');
+        expect([motion().speed, motion().strength], [50, 40]);
+        expect(
+          [motion().animated, motion().paused, motion().loader],
+          [true, true, 'smoke'],
+        );
+        expect(controller.plannerContentScale.value, 1.12);
+        expect(controller.sakuraMotion.value, same(sakura));
+        expect(
+          controller.waterMotion.value.forTheme('blue-below'),
+          same(other),
+        );
+        await tap('appearance-motion-toggle');
+        expect(motion().paused, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets('Sakura speed, size and amount stay reachable at 200% text', (
+      tester,
+    ) async {
+      final controller = _controller();
+      addTearDown(controller.dispose);
+      const theme = RetainedThemeRegistry.sakuraNightGarden;
+      controller.updateDocument(
+        (d) => AppearanceActions.selectSharedBackground(d, theme.id),
+        immediate: true,
+      );
+      controller.setSakuraMotion(
+        controller.sakuraMotion.value.copyWith(animated: false),
+      );
+      await _pump(
+        tester,
+        controller,
+        const Size(916, 714),
+        spec: theme,
+        textScaler: const TextScaler.linear(2),
+      );
+      for (final name in ['Speed', 'Size', 'Amount']) {
+        final slider = find.byKey(ValueKey('sakura-$name'));
+        await tester.ensureVisible(slider);
+        await tester.pumpAndSettle();
+        await tester.tap(slider);
+        await tester.pumpAndSettle();
+      }
+      final settings = controller.sakuraMotion.value;
+      expect([settings.speed, settings.size, settings.amount], [48, 155, 50]);
+      expect(settings.animated, isFalse);
+      final toggle = find.byKey(const ValueKey('appearance-motion-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(controller.sakuraMotion.value.animated, isTrue);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('theme cards form a proportional responsive grid', (
     tester,
@@ -237,17 +472,25 @@ void main() {
         const Size(1200, 712),
       );
 
-      for (final label in const <String>[
+      for (final label in <String>[
         'Planner',
         'Bonus Recipes',
+        if (!ShellDestination.treasure.isTemporarilyHidden) 'Treasure',
         'Inventory',
-        'Appearance',
-        'Craft Profile',
+        if (!studioTrial) ...['Appearance', 'Craft Profile'],
       ]) {
         expect(
           find.descendant(of: preview, matching: find.text(label)),
           findsOneWidget,
         );
+      }
+      if (studioTrial) {
+        for (final label in ['Appearance', 'Craft Profile']) {
+          expect(
+            find.descendant(of: preview, matching: find.text(label)),
+            findsNothing,
+          );
+        }
       }
       expect(
         find.descendant(of: preview, matching: find.text('Recipe Editor')),
@@ -414,7 +657,10 @@ void main() {
     await tap('A02:sakura-night-garden');
     expect(controller.sakuraMotion.value.animated, isTrue);
     await tap('A02:blue-below');
-    expect(controller.waterMotion.value.forTheme(id).toJson(), resumed.toJson());
+    expect(
+      controller.waterMotion.value.forTheme(id).toJson(),
+      resumed.toJson(),
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

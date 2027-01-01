@@ -3,14 +3,19 @@ import 'package:bdo_number_input/bdo_number_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../domain/market/market_calculations.dart';
+import '../domain/models/craft_mode.dart';
 import '../domain/state/planner_state.dart';
 import '../features/data/market_bonus_icon.dart';
 import '../features/data/profile_presentation.dart';
 import '../features/shared/profile_game_icon.dart';
+import '../features/shared/utensil_seconds_field.dart';
 import '../visual/components/app_button.dart';
 import '../visual/components/app_form_controls.dart';
 import '../visual/components/app_surface.dart';
+import '../visual/components/section_header.dart';
 import '../visual/foundations/theme_spec.dart';
+import '../visual/sakura_night_garden/sakura_botanical_assets.dart';
+import '../visual/sakura_night_garden/sakura_motion.dart';
 import 'first_run_setup.dart';
 import 'window/app_startup_frame.dart';
 
@@ -22,6 +27,8 @@ class FirstRunSetupView extends StatefulWidget {
     required this.error,
     required this.onSkip,
     required this.onFinish,
+    this.onThemes,
+    this.preview = false,
     super.key,
   });
   final PlannerState document;
@@ -29,6 +36,8 @@ class FirstRunSetupView extends StatefulWidget {
   final bool busy;
   final Object? error;
   final VoidCallback onSkip;
+  final VoidCallback? onThemes;
+  final bool preview;
   final ValueChanged<FirstRunSetupAnswers> onFinish;
   @override
   State<FirstRunSetupView> createState() => _FirstRunSetupViewState();
@@ -43,7 +52,7 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
       _free;
   late bool _mass, _pack, _ring;
   late int _feathery;
-  late double _fame;
+  late double _fame, _alchemySeconds, _cookingSeconds;
   FirstRunSetupGroup? _open;
   bool _editing = false;
   List<FirstRunSetupGroup> get _groups =>
@@ -61,6 +70,8 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
     _maximum = TextEditingController(text: _quantity(a.maximumWeightLt));
     _current = TextEditingController(text: _quantity(a.currentCarriedWeightLt));
     _free = TextEditingController(text: _quantity(a.safetyBufferLt));
+    _alchemySeconds = a.alchemySeconds;
+    _cookingSeconds = a.cookingSeconds;
     _mass = a.useMassProcessing;
     _pack = a.valuePack;
     _ring = a.merchantRing;
@@ -100,6 +111,8 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
       return null;
     }
     return FirstRunSetupAnswers(
+      alchemySeconds: _alchemySeconds,
+      cookingSeconds: _cookingSeconds,
       alchemyMastery: a,
       cookingMastery: c,
       processingMastery: p,
@@ -121,7 +134,9 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
     return _groups.any(
       (g) => switch (g) {
         FirstRunSetupGroup.masteryAndOutput =>
-          a.alchemyMastery > 0 ||
+          a.alchemySeconds > 0 ||
+              a.cookingSeconds > 0 ||
+              a.alchemyMastery > 0 ||
               a.cookingMastery > 0 ||
               a.processingMastery > 0 ||
               a.useMassProcessing,
@@ -148,96 +163,184 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
   @override
   Widget build(BuildContext context) {
     final p = context.visualTheme.palette;
-    return AppStartupFrame(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: Semantics(
-              container: true,
-              explicitChildNodes: true,
-              label: 'Black Spirit Life first run setup',
-              child: AppSurface(
-                key: const ValueKey('first-run-setup-panel'),
-                role: AppSurfaceRole.modal,
-                padding: EdgeInsets.zero,
-                semanticLabel: 'First run setup',
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.all(18),
-                      child: Semantics(
-                        header: true,
-                        child: Text(
-                          'Set up your planner',
-                          key: const ValueKey('first-run-setup-title'),
-                          style: ProfileTypography.section(context),
-                        ),
-                      ),
-                    ),
-                    Divider(height: 1, color: p.trim.withValues(alpha: .45)),
-                    Flexible(
-                      child: SingleChildScrollView(
+    final body = Stack(
+      fit: StackFit.expand,
+      children: [
+        if (widget.onThemes == null &&
+            context.visualTheme.isSakuraNightGarden) ...[
+          const Positioned(
+            left: 18,
+            bottom: 8,
+            width: 232,
+            height: 340,
+            child: IgnorePointer(
+              child: SakuraDecoration(
+                SakuraLayer.branch,
+                child: FittedBox(child: SakuraSidebarBotanicalAsset()),
+              ),
+            ),
+          ),
+          const SakuraDecoration(SakuraLayer.petals),
+        ],
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 636),
+              child: Semantics(
+                container: true,
+                explicitChildNodes: true,
+                label: 'Black Spirit Life first run setup',
+                child: AppSurface(
+                  key: const ValueKey('first-run-setup-panel'),
+                  role: AppSurfaceRole.modal,
+                  padding: EdgeInsets.zero,
+                  semanticLabel: 'First run setup',
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
                         padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (var i = 0; i < _groups.length; i++) ...[
-                              if (i > 0) const SizedBox(height: 10),
-                              _section(context, _groups[i]),
-                            ],
-                            if ((_editing && _answers == null) ||
-                                widget.error != null) ...[
-                              const SizedBox(height: 12),
-                              Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  _answers == null
-                                      ? 'Use zero or a positive number.'
-                                      : 'The setup was not saved. Your previous planner values are still active. ${widget.error}',
-                                  key: const ValueKey('first-run-setup-error'),
-                                  style: ProfileTypography.label(
-                                    context,
-                                  ).copyWith(color: p.danger),
+                        child: Semantics(
+                          header: true,
+                          child: widget.onThemes == null
+                              ? const SectionHeader(
+                                  title: 'Set up your planner',
+                                  key: ValueKey('first-run-setup-title'),
+                                  prioritizeTitle: true,
+                                  animatedRule: SakuraLayer.queue,
+                                )
+                              : Row(
+                                  children: [
+                                    IconButton(
+                                      key: const ValueKey('back-to-themes'),
+                                      onPressed: widget.busy
+                                          ? null
+                                          : widget.onThemes,
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Expanded(
+                                      child: SectionHeader(
+                                        title: 'Set up your planner',
+                                        key: ValueKey('first-run-setup-title'),
+                                        prioritizeTitle: true,
+                                        animatedRule: SakuraLayer.queue,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ],
                         ),
                       ),
-                    ),
-                    Divider(height: 1, color: p.trim.withValues(alpha: .45)),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 18,
-                        vertical: 14,
+                      Divider(height: 1, color: p.trim.withValues(alpha: .45)),
+                      Flexible(
+                        child: SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _sectionRow(context),
+                              _sectionBody(context),
+                              if ((_editing && _answers == null) ||
+                                  widget.error != null) ...[
+                                const SizedBox(height: 12),
+                                Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    _answers == null
+                                        ? 'Use zero or a positive number.'
+                                        : 'The setup was not saved. Your previous planner values are still active. ${widget.error}',
+                                    key: const ValueKey(
+                                      'first-run-setup-error',
+                                    ),
+                                    style: ProfileTypography.label(
+                                      context,
+                                    ).copyWith(color: p.danger),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
-                      child: _actions(context),
-                    ),
-                  ],
+                      Divider(height: 1, color: p.trim.withValues(alpha: .45)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 14,
+                        ),
+                        child: _actions(context),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+      ],
+    );
+    return widget.onThemes == null ? AppStartupFrame(child: body) : body;
+  }
+
+  Widget _sectionBody(BuildContext context) {
+    final group = _open;
+    final page = group == null
+        ? const SizedBox(width: double.infinity)
+        : Padding(
+            key: ValueKey(group),
+            padding: const EdgeInsets.only(top: 12),
+            // Keep the selectors stationary on desktop. Allow a larger text
+            // scale or a narrow window to grow the content inside the scroll.
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 164),
+              child: Center(
+                heightFactor: 1,
+                child: switch (group) {
+                  FirstRunSetupGroup.masteryAndOutput => _masteryPage(context),
+                  FirstRunSetupGroup.afkLoad => _reveal(
+                    child: _weightPage(context),
+                  ),
+                  FirstRunSetupGroup.marketSales => _reveal(
+                    child: _marketPage(context),
+                  ),
+                },
+              ),
+            ),
+          );
+    if (MediaQuery.disableAnimationsOf(context)) return page;
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      alignment: Alignment.topCenter,
+      curve: Curves.easeInOutCubic,
+      child: page,
+    );
+  }
+
+  Widget _sectionRow(BuildContext context) {
+    final scale = _scale(context, 14);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        for (final g in _groups)
+          SizedBox(width: 68 + 123 * scale, child: _section(context, g)),
+      ],
     );
   }
 
   Widget _section(BuildContext context, FirstRunSetupGroup g) {
     final p = context.visualTheme.palette, open = _open == g;
     final summary = switch (g) {
-      FirstRunSetupGroup.masteryAndOutput =>
-        [
-              _alchemy,
-              _cooking,
-              _processing,
-            ].any((c) => (_mastery(c.text) ?? 0) > 0)
-            ? '3 skills'
-            : '0 mastery',
+      FirstRunSetupGroup.masteryAndOutput => [
+        _alchemy,
+        _cooking,
+        _processing,
+      ].map((c) => _mastery(c.text) ?? 0).join('  ·  '),
       FirstRunSetupGroup.afkLoad =>
         '${_maximum.text.isEmpty ? '0' : _maximum.text} LT',
       FirstRunSetupGroup.marketSales => _percent(_net),
@@ -256,308 +359,337 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
         size: 25,
       ),
     };
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: p.surfaceInset,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: open ? p.primaryBright : p.trim),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Semantics(
-            expanded: open,
-            child: AppButton(
-              key: ValueKey('setup-section-${g.name}'),
-              role: AppButtonRole.optionPill,
-              selected: open,
-              minimumSize: const Size(0, 54),
-              padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
-              semanticLabel: g.title,
-              onPressed: widget.busy
-                  ? null
-                  : () => setState(() {
-                      _open = open ? null : g;
-                    }),
-              child: Row(
+    return Semantics(
+      expanded: open,
+      child: AppButton(
+        key: ValueKey('setup-section-${g.name}'),
+        role: AppButtonRole.optionPill,
+        selected: open,
+        minimumSize: const Size(0, 58),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        semanticLabel: open ? g.title : '${g.title}, $summary',
+        onPressed: widget.busy
+            ? null
+            : () => setState(() {
+                _open = open ? null : g;
+              }),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ExcludeSemantics(child: icon),
+            const SizedBox(width: 9),
+            Flexible(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 34,
-                    height: 34,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [p.trimBright, p.trim, p.surfaceInset],
-                      ),
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: p.trimBright.withValues(alpha: .6),
-                      ),
-                    ),
-                    child: ExcludeSemantics(child: icon),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      g.title,
-                      style: ProfileTypography.group(context),
-                    ),
+                  Text(
+                    g.title,
+                    style: ProfileTypography.group(
+                      context,
+                    ).copyWith(color: open ? p.primaryBright : p.text),
                   ),
                   if (!open) ...[
-                    const SizedBox(width: 8),
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 140),
-                      child: Text(
-                        summary,
-                        textAlign: TextAlign.end,
-                        style: ProfileTypography.label(context),
-                      ),
-                    ),
+                    const SizedBox(height: 1),
+                    Text(summary, style: ProfileTypography.label(context)),
                   ],
-                  const SizedBox(width: 8),
-                  Icon(
-                    open ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
-                    size: 18,
-                    color: p.textMuted,
-                  ),
                 ],
               ),
             ),
-          ),
-          if (open)
-            Padding(
-              padding: const EdgeInsets.all(14),
-              child: switch (g) {
-                FirstRunSetupGroup.masteryAndOutput => _masteryPage(context),
-                FirstRunSetupGroup.afkLoad => _weightPage(context),
-                FirstRunSetupGroup.marketSales => _marketPage(context),
-              },
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
-  Widget _masteryPage(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      LayoutBuilder(
-        builder: (context, c) {
-          final stacked = c.maxWidth < 420 * _scale(context, 14);
-          final fields = [
-            _masteryCard(
-              context,
-              'Alchemy',
-              ProfileArtwork.alchemy,
-              'setup-alchemy-mastery',
-              _alchemy,
-              stacked,
-            ),
-            _masteryCard(
-              context,
-              'Cooking',
-              ProfileArtwork.cooking,
-              'setup-cooking-mastery',
-              _cooking,
-              stacked,
-            ),
-            _masteryCard(
-              context,
-              'Processing',
-              ProfileArtwork.processing,
-              'setup-processing-mastery',
-              _processing,
-              stacked,
-            ),
-          ];
-          return stacked
-              ? Column(children: _vertical(fields, 10))
-              : Row(children: _horizontal(fields, 10));
-        },
-      ),
-      const SizedBox(height: 12),
-      _toggle(
-        context,
-        key: 'setup-mass-processing',
-        label: 'Mass processing stone',
-        leading: const ProfileIcon(
-          artwork: ProfileArtwork.processing,
-          size: 22,
+  // Stagger the artwork and controls when opening a section. Only the
+  // transforms animate, so typing does not restart the entry or move focus.
+  Widget _reveal({required Widget child, int index = 0}) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      duration: Duration(milliseconds: 380 + index * 75),
+      tween: Tween(begin: 0.0, end: 1.0),
+      curve: Interval(index * .12, 1, curve: Curves.easeOutCubic),
+      child: child,
+      builder: (context, amount, child) => Opacity(
+        opacity: amount,
+        child: Transform.translate(
+          offset: Offset(0, 12 * (1 - amount)),
+          child: child,
         ),
-        value: _mass,
-        onChanged: (v) => setState(() => _mass = v),
       ),
-    ],
+    );
+  }
+
+  Widget _masteryPage(BuildContext context) => LayoutBuilder(
+    builder: (context, c) {
+      final stacked = c.maxWidth < 552 * _scale(context, 14);
+      final fields = <Widget>[
+        for (final (index, skill) in CraftMode.values.indexed)
+          _reveal(index: index, child: _masteryCard(context, skill, stacked)),
+      ];
+      return stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: _vertical(fields, 10),
+            )
+          : Row(children: _horizontal(fields, 12));
+    },
   );
-  Widget _masteryCard(
-    BuildContext context,
-    String label,
-    ProfileArtwork art,
-    String key,
-    TextEditingController controller,
-    bool horizontal,
-  ) {
+
+  Widget _masteryCard(BuildContext context, CraftMode skill, bool stacked) {
+    final (art, controller) = switch (skill) {
+      CraftMode.alchemy => (ProfileArtwork.alchemy, _alchemy),
+      CraftMode.cooking => (ProfileArtwork.cooking, _cooking),
+      CraftMode.processing => (ProfileArtwork.processing, _processing),
+    };
+    final palette = context.visualTheme.palette;
     final title = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        ProfileIcon(artwork: art, size: 27),
+        ProfileIcon(artwork: art, size: 34),
         const SizedBox(width: 8),
         Flexible(
-          child: Text(label, style: ProfileTypography.supporting(context)),
+          child: Text(skill.label, style: ProfileTypography.group(context)),
         ),
       ],
     );
     final field = SizedBox(
-      width: 112,
+      width: 98 * _scale(context, 16),
       child: _numberField(
         context,
-        key: key,
+        key: 'setup-${skill.key}-mastery',
         controller: controller,
-        label: '$label mastery',
+        label: '${skill.label} mastery',
         mastery: true,
       ),
     );
+    final control = skill == CraftMode.processing
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  'Mass processing stone',
+                  style: ProfileTypography.label(
+                    context,
+                  ).copyWith(fontSize: 13),
+                ),
+              ),
+              const SizedBox(width: 5),
+              SizedBox(
+                width: 58,
+                child: AppToggle(
+                  key: const ValueKey('setup-mass-processing'),
+                  label: 'Mass processing stone',
+                  switchAtEnd: true,
+                  value: _mass,
+                  onChanged: widget.busy
+                      ? null
+                      : (value) => setState(() => _mass = value),
+                ),
+              ),
+            ],
+          )
+        : UtensilSecondsField(
+            skill: skill,
+            seconds: skill == CraftMode.alchemy
+                ? _alchemySeconds
+                : _cookingSeconds,
+            enabled: !widget.busy,
+            onChanged: (seconds) => setState(() {
+              if (skill == CraftMode.alchemy) {
+                _alchemySeconds = seconds;
+              } else {
+                _cookingSeconds = seconds;
+              }
+            }),
+          );
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        gradient: context.visualTheme.materials.surface,
-        borderRadius: BorderRadius.circular(7),
-        border: Border.all(
-          color: context.visualTheme.palette.trim.withValues(alpha: .65),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            Color.alphaBlend(
+              palette.primary.withValues(alpha: .13),
+              palette.surfaceInset,
+            ),
+            palette.surfaceInset,
+          ],
         ),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.trim.withValues(alpha: .65)),
       ),
-      child: horizontal
-          ? LayoutBuilder(
-              builder: (context, c) {
-                if (c.maxWidth < 225 * _scale(context, 14)) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [title, const SizedBox(height: 8), field],
-                  );
-                }
-                return Row(
-                  children: [
-                    Expanded(child: title),
-                    const SizedBox(width: 10),
-                    field,
-                  ],
-                );
-              },
+      child: stacked
+          ? Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 12,
+              runSpacing: 10,
+              children: [title, field, control],
             )
-          : Column(children: [title, const SizedBox(height: 10), field]),
+          : Column(
+              children: [
+                title,
+                const SizedBox(height: 10),
+                field,
+                const SizedBox(height: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 40),
+                  child: Center(child: control),
+                ),
+              ],
+            ),
     );
   }
 
-  Widget _weightPage(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      LayoutBuilder(
-        builder: (context, c) {
-          final fields = [
-            _weightField(
-              context,
-              'setup-maximum-weight-lt',
-              _maximum,
-              'Maximum weight',
-            ),
-            _weightField(
-              context,
-              'setup-current-carried-weight-lt',
-              _current,
-              'Current weight',
-            ),
-            _weightField(context, 'setup-safety-buffer-lt', _free, 'Keep free'),
-          ];
-          return c.maxWidth < 420 * _scale(context, 12)
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: _vertical(fields, 12),
-                )
-              : Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: _horizontal(fields, 12),
-                );
-        },
-      ),
-      const SizedBox(height: 16),
-      Divider(
-        height: 1,
-        color: context.visualTheme.palette.trim.withValues(alpha: .45),
-      ),
-      const SizedBox(height: 12),
-      Wrap(
-        spacing: 12,
-        runSpacing: 10,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ProfileIcon(
-                artwork: ProfileArtwork.featherySteps,
-                size: 27,
+  Widget _weightPage(BuildContext context) {
+    final a = _answers;
+    final limit = a == null
+        ? 0.0
+        : AfkWeightProfile(
+            maximumWeightLt: a.maximumWeightLt,
+            currentCarriedWeightLt: a.currentCarriedWeightLt,
+            safetyBufferLt: a.safetyBufferLt,
+            featheryStepsLevel: a.featheryStepsLevel,
+          ).safeLimitLt;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        LayoutBuilder(
+          builder: (context, c) {
+            final fields = [
+              _weightField(
+                context,
+                'setup-maximum-weight-lt',
+                _maximum,
+                'Maximum weight',
               ),
-              const SizedBox(width: 8),
-              Text(
-                'Feathery Steps',
-                style: ProfileTypography.supporting(context),
+              _weightField(
+                context,
+                'setup-current-carried-weight-lt',
+                _current,
+                'Current weight',
               ),
-            ],
-          ),
-          Wrap(
-            spacing: 4,
-            runSpacing: 6,
-            children: [
-              for (var level = 0; level <= 5; level++)
-                AppButton(
-                  key: ValueKey('setup-feathery-steps-$level'),
-                  role: AppButtonRole.optionPill,
-                  selected: _feathery == level,
-                  minimumSize: const Size(30, 34),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 6,
-                  ),
-                  semanticLabel: 'Feathery Steps ${_featheryLabel(level)}',
-                  tooltip: _featheryLabel(level),
-                  onPressed: widget.busy
-                      ? null
-                      : () => setState(() => _feathery = level),
-                  child: Text(
-                    _featheryShort(level),
-                    style: ProfileTypography.label(
-                      context,
-                    ).copyWith(color: context.visualTheme.palette.text),
-                  ),
+              _weightField(
+                context,
+                'setup-safety-buffer-lt',
+                _free,
+                'Keep free',
+              ),
+            ];
+            return Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 20,
+              runSpacing: 12,
+              children: fields,
+            );
+          },
+        ),
+        const SizedBox(height: 16),
+        Divider(
+          height: 1,
+          color: context.visualTheme.palette.trim.withValues(alpha: .45),
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const ProfileIcon(
+                  artwork: ProfileArtwork.featherySteps,
+                  size: 27,
                 ),
-            ],
-          ),
-        ],
-      ),
-    ],
-  );
+                const SizedBox(width: 8),
+                Text(
+                  'Feathery Steps',
+                  style: ProfileTypography.supporting(context),
+                ),
+              ],
+            ),
+            Wrap(
+              spacing: 4,
+              runSpacing: 6,
+              children: [
+                for (var level = 0; level <= 5; level++)
+                  AppButton(
+                    key: ValueKey('setup-feathery-steps-$level'),
+                    role: AppButtonRole.optionPill,
+                    selected: _feathery == level,
+                    minimumSize: const Size(30, 34),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 6,
+                    ),
+                    semanticLabel: 'Feathery Steps ${_featheryLabel(level)}',
+                    tooltip: _featheryLabel(level),
+                    onPressed: widget.busy
+                        ? null
+                        : () => setState(() => _feathery = level),
+                    child: Text(
+                      _featheryShort(level),
+                      style: ProfileTypography.label(
+                        context,
+                      ).copyWith(color: context.visualTheme.palette.text),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          children: [
+            Text(
+              'Room for ingredients',
+              style: ProfileTypography.supporting(context),
+            ),
+            Text(
+              a == null || a.maximumWeightLt == 0
+                  ? '—'
+                  : '${formatQuantity(limit)} LT',
+              style: ProfileTypography.group(
+                context,
+              ).copyWith(color: context.visualTheme.palette.primaryBright),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _weightField(
     BuildContext context,
     String key,
     TextEditingController controller,
     String label,
-  ) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Text(label, style: ProfileTypography.label(context)),
-      const SizedBox(height: 6),
-      SizedBox(
-        width: 140,
-        child: _numberField(
-          context,
-          key: key,
-          controller: controller,
-          label: '$label in LT',
+  ) => SizedBox(
+    width: 134 * _scale(context, 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Text(label, style: ProfileTypography.label(context)),
+        const SizedBox(height: 6),
+        SizedBox(
+          width: double.infinity,
+          child: _numberField(
+            context,
+            key: key,
+            controller: controller,
+            label: '$label in LT',
+          ),
         ),
-      ),
-    ],
+      ],
+    ),
   );
   Widget _numberField(
     BuildContext context, {
@@ -667,19 +799,29 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
           onChanged: (v) => setState(() => _ring = v),
         ),
         const SizedBox(height: 14),
-        Text('Family Fame bonus', style: ProfileTypography.label(context)),
-        const SizedBox(height: 6),
-        AppSelect<double>(
-          key: const ValueKey('setup-family-fame'),
-          value: _fame,
-          items: options,
-          labelFor: _fameLabel,
-          semanticLabel: 'Family Fame market bonus tier',
-          onChanged: widget.busy
-              ? null
-              : (v) {
-                  if (v != null) setState(() => _fame = v);
-                },
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            Text('Family Fame bonus', style: ProfileTypography.label(context)),
+            SizedBox(
+              width: 166 * _scale(context, 14),
+              child: AppSelect<double>(
+                key: const ValueKey('setup-family-fame'),
+                value: _fame,
+                items: options,
+                labelFor: _fameLabel,
+                semanticLabel: 'Family Fame market bonus tier',
+                onChanged: widget.busy
+                    ? null
+                    : (v) {
+                        if (v != null) setState(() => _fame = v);
+                      },
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -719,23 +861,16 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
         ],
       ),
     );
-    return LayoutBuilder(
-      builder: (context, c) {
-        if (c.maxWidth < 470 * _scale(context, 14)) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [controls, const SizedBox(height: 14), result],
-          );
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: controls),
-            const SizedBox(width: 14),
-            SizedBox(width: 162, child: result),
-          ],
-        );
-      },
+    final scale = _scale(context, 14);
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 28,
+      runSpacing: 14,
+      children: [
+        SizedBox(width: 296 * scale, child: controls),
+        SizedBox(width: 170 * scale, child: result),
+      ],
     );
   }
 
@@ -769,8 +904,9 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
     );
     return Wrap(
       alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
       spacing: 10,
-      runSpacing: 10,
+      runSpacing: 8,
       children: [
         action(
           'Skip',
@@ -778,7 +914,11 @@ class _FirstRunSetupViewState extends State<FirstRunSetupView> {
           widget.busy ? null : widget.onSkip,
         ),
         action(
-          widget.busy ? 'Saving...' : 'Save & continue',
+          widget.preview
+              ? 'Finish test'
+              : widget.busy
+              ? 'Saving...'
+              : 'Save & continue',
           'first-run-setup-finish',
           widget.busy || !_canSave ? null : _finish,
         ),
@@ -802,13 +942,17 @@ int? _mastery(String text) {
 
 String _quantity(double v) {
   if (v == v.roundToDouble()) return v.toInt().toString();
-  return v.toString();
+  return v.toString().replaceAll('.', ',');
 }
 
 double? _parseQuantity(String text) {
   final t = text.trim();
   if (t.isEmpty) return 0;
-  if (!_NonNegativeNumberInputFormatter.allowed.hasMatch(t)) return null;
+  if (t.endsWith('.') ||
+      t.endsWith(',') ||
+      !_NonNegativeNumberInputFormatter.allowed.hasMatch(t)) {
+    return null;
+  }
   final v = parsePlannerNumber(t);
   return v != null && v.isFinite && v >= 0 ? v : null;
 }

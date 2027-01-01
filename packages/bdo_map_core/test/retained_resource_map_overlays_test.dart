@@ -243,6 +243,7 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 752));
       addTearDown(() => tester.binding.setSurfaceSize(null));
       var outputArtworkBuilds = 0;
+      final built = <String>[];
 
       await tester.pumpWidget(
         MaterialApp(
@@ -260,7 +261,9 @@ void main() {
               ),
               workerOutputIconBuilder: (context, resource, size) {
                 outputArtworkBuilds += 1;
+                built.add(resource.id);
                 return SizedBox.square(
+                  key: ValueKey('product-${resource.id}'),
                   dimension: size,
                   child: ColoredBox(color: Colors.teal.shade300),
                 );
@@ -272,6 +275,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       final canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
       final viewport = tester.getSize(find.byType(BdoMapCanvas));
+      built.clear();
       canvas.cameraController.setCamera(
         BdoMapCamera(center: tileSource.worldBounds.center, zoom: 3.15),
         viewport,
@@ -298,6 +302,9 @@ void main() {
       final retainedOrientationMarker = tester.widget(firstOrientationMarker);
       final initialArtworkBuilds = outputArtworkBuilds;
       expect(initialArtworkBuilds, greaterThan(0));
+      final originalProducts = built.toSet();
+      expect(originalProducts, isNotEmpty);
+      built.clear();
 
       for (var frame = 0; frame < 20; frame += 1) {
         canvas.cameraController.panBy(const Offset(3, 1.5), viewport);
@@ -311,13 +318,13 @@ void main() {
         same(retainedOrientationMarker),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      expect(
-        outputArtworkBuilds,
-        inInclusiveRange(initialArtworkBuilds, initialArtworkBuilds + 3),
-        reason:
-            'Settling may build artwork for a newly entered edge marker, but '
-            'must not rebuild the full dense output layer.',
-      );
+      // Grouped sites can now show their outputs too. Check which products
+      // were built instead of assuming at most three can enter the margin.
+      expect(built.toSet().intersection(originalProducts), isEmpty);
+      expect(built.toSet(), hasLength(built.length));
+      for (final id in built) {
+        expect(find.byKey(ValueKey('product-$id')), findsWidgets);
+      }
       expect(tester.takeException(), isNull);
     },
   );

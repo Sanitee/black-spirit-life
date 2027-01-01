@@ -259,36 +259,38 @@ extension _MarketLayout on _MarketWorkspaceState {
     ),
   );
 
-  Widget viewSwitch() => FocusTraversalGroup(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        viewButton(
-          target: _MarketSection.browse,
-          label: 'Browse',
-          underlineWidth: 63,
-        ),
-        const SizedBox(height: 6),
-        viewButton(
-          target: _MarketSection.craft,
-          label: 'Craft or sell',
-          underlineWidth: 114,
-        ),
-        const SizedBox(height: 6),
-        viewButton(
-          target: _MarketSection.picks,
-          label: 'Market picks',
-          underlineWidth: 108,
-        ),
-        const SizedBox(height: 6),
-        viewButton(
-          target: _MarketSection.treasure,
-          label: 'Treasure crafts',
-          underlineWidth: 126,
-        ),
-      ],
-    ),
-  );
+  Widget viewSwitch() => _showImperial
+      ? rewardNavigation()
+      : FocusTraversalGroup(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              viewButton(
+                target: _MarketSection.browse,
+                label: 'Browse',
+                underlineWidth: 63,
+              ),
+              const SizedBox(height: 6),
+              viewButton(
+                target: _MarketSection.craft,
+                label: 'Craft or sell',
+                underlineWidth: 114,
+              ),
+              const SizedBox(height: 6),
+              viewButton(
+                target: _MarketSection.picks,
+                label: 'Market picks',
+                underlineWidth: 108,
+              ),
+              const SizedBox(height: 6),
+              viewButton(
+                target: _MarketSection.treasure,
+                label: 'Treasure crafts',
+                underlineWidth: 126,
+              ),
+            ],
+          ),
+        );
 
   Widget viewButton({
     required _MarketSection target,
@@ -423,7 +425,7 @@ extension _MarketLayout on _MarketWorkspaceState {
                     Text('Expected', style: small.copyWith(fontSize: 11.5)),
                     const SizedBox(height: 4),
                     Text(
-                      '≈ ${compact(outputFor(name))}',
+                      '≈ ${studioTrial ? _num(outputFor(name).floor()) : compact(outputFor(name))}',
                       style: body.copyWith(
                         fontSize: 22,
                         fontWeight: FontWeight.w600,
@@ -483,6 +485,8 @@ extension _MarketLayout on _MarketWorkspaceState {
     String name,
     String surface,
     Widget child, {
+    int? quantity,
+    VoidCallback? onSetPlannerTarget,
     CraftMode? recipeMode,
     VoidCallback? openRecipeCalculator,
   }) {
@@ -498,7 +502,12 @@ extension _MarketLayout on _MarketWorkspaceState {
             recipe != null &&
             recipe.isCraftable &&
             !isTemporarilyArchivedItem(recipe.name, itemId: recipe.marketId)
-        ? PlannerTargetRequest(exactName: recipe.name, mode: owner.mode)
+        ? PlannerTargetRequest(
+            exactName: recipe.name,
+            mode: owner.mode,
+            variantId: owner.selectedRecipeVariantId(name),
+            quantity: quantity,
+          )
         : null;
     final id = 'market-$surface-$name';
     return PlannerMapQuickLookupRegion(
@@ -506,6 +515,7 @@ extension _MarketLayout on _MarketWorkspaceState {
       stableId: id,
       materialName: name,
       plannerTarget: plannerTarget,
+      onSetPlannerTarget: onSetPlannerTarget,
       openRecipeCalculator: openRecipeCalculator,
       externalActions: actions,
       child: child,
@@ -763,6 +773,23 @@ extension _MarketLayout on _MarketWorkspaceState {
           ),
           if (ingredients != null && ingredients.isNotEmpty)
             craftingStops(name),
+          if (studioTrial)
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                if (consumers[name]?.isNotEmpty == true)
+                  _Desk(spec, _itemArtwork).action(
+                    Icons.balance_rounded,
+                    'Compare uses',
+                    () => _openMarketPage(_MarketSection.craft, item: name),
+                  ),
+                if (previewMarketExchange) _tradeLink(name),
+              ],
+            )
+          else if (previewMarketExchange)
+            Align(alignment: Alignment.centerLeft, child: _tradeLink(name)),
           const SizedBox(height: 22),
           Row(
             children: [
@@ -856,8 +883,10 @@ extension _MarketLayout on _MarketWorkspaceState {
               const SizedBox(height: 10),
               marketCharts(row),
               const SizedBox(height: 10),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                spacing: 10,
+                runSpacing: 8,
                 children: [
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -936,10 +965,22 @@ extension _MarketLayout on _MarketWorkspaceState {
   TextStyle get sectionTitle =>
       body.smallCapsHeading.copyWith(fontSize: 20, height: 1.25);
 
-  ({double item, double stock, double sale, double total}) comparisonColumns() {
+  ({double item, double stock, double sale, double total}) comparisonColumns({
+    double? availableWidth,
+  }) {
     final measured = measureComparison();
-    final item = measured.item;
     final stock = math.max(measured.market, textWidth('Market', columnLabel));
+    // Let long item names wrap before resorting to horizontal scrolling.
+    // Keep room for expanding a compact sale amount to full silver.
+    final item = availableWidth == null
+        ? measured.item
+        : math.min(
+            measured.item,
+            math.max(
+              55 + MediaQuery.textScalerOf(context).scale(105),
+              availableWidth - stock - measured.sale - 56,
+            ),
+          );
     return (
       item: item,
       stock: stock,
@@ -948,8 +989,8 @@ extension _MarketLayout on _MarketWorkspaceState {
     );
   }
 
-  Widget comparison() {
-    final columns = comparisonColumns();
+  Widget comparison({double? availableWidth}) {
+    final columns = comparisonColumns(availableWidth: availableWidth);
     Widget label(String text, double width, Alignment alignment) => SizedBox(
       width: width,
       child: Align(
@@ -967,7 +1008,7 @@ extension _MarketLayout on _MarketWorkspaceState {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text('Compare', style: sectionTitle),
-          const SizedBox(height: 24),
+          SizedBox(height: studioTrial ? 12 : 24),
           Padding(
             padding: const EdgeInsets.only(bottom: 15),
             child: Row(
@@ -987,13 +1028,17 @@ extension _MarketLayout on _MarketWorkspaceState {
               'compare',
               Material(
                 color: route == name
-                    ? spec.palette.primary.withAlpha(9)
+                    ? spec.palette.primary.withAlpha(studioTrial ? 33 : 9)
                     : Colors.transparent,
+                borderRadius: studioTrial ? BorderRadius.circular(9) : null,
+                clipBehavior: studioTrial ? Clip.antiAlias : Clip.none,
                 child: InkWell(
                   key: ValueKey('grouped-route-$name'),
                   onTap: () => change(() => route = name),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 23),
+                    padding: const EdgeInsets.symmetric(
+                      vertical: studioTrial ? 13 : 23,
+                    ),
                     child: Row(
                       children: [
                         SizedBox(
@@ -1011,7 +1056,10 @@ extension _MarketLayout on _MarketWorkspaceState {
                                       Text(name, style: itemStyle(name)),
                                     ),
                                     const SizedBox(height: 7),
-                                    Row(
+                                    Wrap(
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      runSpacing: 4,
                                       children: [
                                         Text(
                                           name == inputName
@@ -1019,6 +1067,14 @@ extension _MarketLayout on _MarketWorkspaceState {
                                               : methodFor(name),
                                           style: small.copyWith(fontSize: 12),
                                         ),
+                                        for (final e
+                                            in (routeRemainders[name] ??
+                                                    const <String, double>{})
+                                                .entries)
+                                          Text(
+                                            '  + ${formatQuantity(e.value)} ${e.key}',
+                                            style: small,
+                                          ),
                                         if (name == bestRoute) ...[
                                           const SizedBox(width: 12),
                                           Icon(
@@ -1092,8 +1148,33 @@ extension _MarketLayout on _MarketWorkspaceState {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Text('Recipe', style: sectionTitle),
-      const SizedBox(height: 24),
+      SizedBox(height: studioTrial ? 14 : 24),
       recipePanel(route),
+      if (studioTrial &&
+          outputFor(route) >= 1 &&
+          widget.itemActions?.openPlannerTarget != null &&
+          !isTemporarilyArchivedItem(
+            route,
+            itemId: recipes[route]!.recipe.marketId,
+          ))
+        Align(
+          alignment: Alignment.centerRight,
+          child: _Desk(spec, _itemArtwork).action(
+            Icons.playlist_add_check,
+            'Set planner target',
+            () {
+              final owner = recipes[route]!.owner;
+              widget.itemActions!.openPlannerTarget!(
+                PlannerTargetRequest(
+                  exactName: route,
+                  mode: owner.mode,
+                  variantId: owner.selectedRecipeVariantId(route),
+                  quantity: outputFor(route).floor(),
+                ),
+              );
+            },
+          ),
+        ),
     ],
   );
 
@@ -1253,7 +1334,7 @@ extension _MarketLayout on _MarketWorkspaceState {
           : null,
     ),
     child: Padding(
-      padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, studioTrial ? 20 : 12, 14, 12),
       child: CustomScrollView(
         primary: false,
         slivers: [
@@ -1262,14 +1343,15 @@ extension _MarketLayout on _MarketWorkspaceState {
               const AppBrandLockup(),
               const SizedBox(height: 38),
               viewSwitch(),
-              if (section == _MarketSection.treasure &&
+              if (!_showImperial &&
+                  section == _MarketSection.treasure &&
                   treasure.catalog != null)
                 _bowlButton(),
               const SizedBox(height: 22),
               if (section == _MarketSection.browse) ...[
                 for (var i = 0; i < categories.length; i++) ...[
-                  SizedBox(
-                    height: 46,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 46),
                     child: quietChoice(
                       active: category == categories[i],
                       padding: const EdgeInsets.symmetric(
@@ -1289,6 +1371,8 @@ extension _MarketLayout on _MarketWorkspaceState {
                           Expanded(
                             child: Text(
                               categories[i],
+                              overflow: TextOverflow.visible,
+                              maxLines: 3,
                               style: body.copyWith(
                                 fontSize: 15,
                                 fontWeight: category == categories[i]
@@ -1335,33 +1419,6 @@ extension _MarketLayout on _MarketWorkspaceState {
                     ),
                   const SizedBox(height: 3),
                 ],
-                const SizedBox(height: 14),
-                Divider(height: 1, color: spec.palette.trim.withAlpha(100)),
-                const SizedBox(height: 16),
-                Text(
-                  'Stock',
-                  style: small.copyWith(fontSize: 14, color: stockInk),
-                ),
-                const SizedBox(height: 8),
-                inset(
-                  AppSelect<String>(
-                    inline: true,
-                    value: supply,
-                    items: const ['any', 'sold', 'stock', 'returned'],
-                    labelFor: (v) => {
-                      'any': 'Any stock',
-                      'sold': 'Out of stock',
-                      'stock': 'In stock',
-                      'returned': 'Back in stock',
-                    }[v]!,
-                    onChanged: (v) => change(() {
-                      supply = v!;
-                      selected = null;
-                      _top();
-                    }),
-                  ),
-                  padding: const EdgeInsets.fromLTRB(10, 4, 6, 4),
-                ),
               ],
               const SizedBox(height: 14),
             ],
@@ -1424,28 +1481,67 @@ extension _MarketLayout on _MarketWorkspaceState {
                   ),
                 ),
               const SizedBox(height: 20),
-              SizedBox(
-                height: 40,
-                child: Row(
-                  children: [
-                    Text(
-                      method == 'All' ? category : method,
-                      style: body.copyWith(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 16,
+                runSpacing: 10,
+                children: [
+                  Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        method == 'All' ? category : method,
+                        style: body.copyWith(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      entries.length == 1
-                          ? '1 item'
-                          : '${entries.length} items',
-                      style: small,
-                    ),
-                    const Spacer(),
-                    if (!suggested) manualSort(),
-                  ],
-                ),
+                      Text(
+                        entries.length == 1
+                            ? '1 item'
+                            : '${entries.length} items',
+                        style: small,
+                      ),
+                    ],
+                  ),
+                  Wrap(
+                    spacing: 16,
+                    runSpacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      SizedBox(
+                        width:
+                            174 *
+                            math.max(
+                              1.0,
+                              MediaQuery.textScalerOf(context).scale(14) / 14,
+                            ),
+                        child: inset(
+                          AppSelect<String>(
+                            inline: true,
+                            value: supply,
+                            items: const ['any', 'sold', 'stock', 'returned'],
+                            labelFor: (v) => const {
+                              'any': 'Any stock',
+                              'sold': 'Out of stock',
+                              'stock': 'In stock',
+                              'returned': 'Back in stock',
+                            }[v]!,
+                            onChanged: (v) => change(() {
+                              supply = v!;
+                              selected = null;
+                              _top();
+                            }),
+                          ),
+                          padding: const EdgeInsets.fromLTRB(10, 2, 6, 2),
+                        ),
+                      ),
+                      if (!suggested) manualSort(),
+                    ],
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
             ],
@@ -1551,11 +1647,18 @@ extension _MarketLayout on _MarketWorkspaceState {
       );
 
       Widget choices(List<Widget> buttons) => inset(
-        Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: buttons,
-        ),
+        studioTrial
+            ? Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 4,
+                runSpacing: 4,
+                children: buttons,
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: buttons,
+              ),
       );
 
       final graphs = choices([
@@ -1568,7 +1671,10 @@ extension _MarketLayout on _MarketWorkspaceState {
               onTap: () => _toggleGraph(value),
               minHeight: choiceHeight,
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Center(child: graphLabel(value)),
+              child: Center(
+                widthFactor: studioTrial ? 1 : null,
+                child: graphLabel(value),
+              ),
             ),
           ),
       ]);
@@ -1590,8 +1696,10 @@ extension _MarketLayout on _MarketWorkspaceState {
           ),
       ]);
       final modes = Row(
+        mainAxisSize: studioTrial ? MainAxisSize.min : MainAxisSize.max,
         children: [
-          Expanded(
+          Flexible(
+            fit: studioTrial ? FlexFit.loose : FlexFit.tight,
             child: choices([
               for (final entry in [(false, 'Manual'), (true, 'Suggested')])
                 quietChoice(
@@ -1610,6 +1718,7 @@ extension _MarketLayout on _MarketWorkspaceState {
                     vertical: 2,
                   ),
                   child: Center(
+                    widthFactor: studioTrial ? 1 : null,
                     child: Text(
                       entry.$2,
                       style: body.copyWith(
@@ -1642,6 +1751,33 @@ extension _MarketLayout on _MarketWorkspaceState {
         ],
       );
 
+      if (studioTrial) {
+        Widget group(String label, Widget controls) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: captionStyle),
+            const SizedBox(height: 5),
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: PlannerLightControls.buttonSize(context),
+              ),
+              child: Center(widthFactor: 1, heightFactor: 1, child: controls),
+            ),
+          ],
+        );
+        return Wrap(
+          spacing: 24,
+          runSpacing: 12,
+          crossAxisAlignment: WrapCrossAlignment.end,
+          children: [
+            searchField(math.min(width, 265 * scale), browse: true),
+            group('Graphs', graphs),
+            group('Period', periods),
+            group('Mode', modes),
+          ],
+        );
+      }
       final search = LayoutBuilder(
         builder: (_, available) => Align(
           alignment: Alignment.centerLeft,
@@ -1723,7 +1859,11 @@ extension _MarketLayout on _MarketWorkspaceState {
               inline: true,
               value: sort,
               items: ['profit', ...sortNames.keys],
-              labelFor: (v) => v == 'profit' ? 'Most profit' : sortNames[v]!,
+              labelFor: (v) => v == 'profit'
+                  ? studioTrial && useInventory
+                        ? 'After purchases'
+                        : 'Most profit'
+                  : sortNames[v]!,
               onChanged: (v) => change(() => sort = v!),
             ),
             padding: const EdgeInsets.fromLTRB(10, 2, 6, 2),
@@ -1736,29 +1876,37 @@ extension _MarketLayout on _MarketWorkspaceState {
   Widget openHeader(double width) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Stack(
-        alignment: Alignment.center,
-        children: [
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Craft or sell',
-                key: const ValueKey('centered-market-title'),
-                textAlign: TextAlign.left,
-                style: body.smallCapsHeading.copyWith(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w700,
-                  height: 1.15,
+      if (studioTrial)
+        SectionHeader(
+          key: const ValueKey('centered-market-title'),
+          title: 'Craft or sell',
+          prioritizeTitle: true,
+          trailing: priceStatus(),
+        )
+      else
+        Stack(
+          alignment: Alignment.center,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Craft or sell',
+                  key: const ValueKey('centered-market-title'),
+                  textAlign: TextAlign.left,
+                  style: body.smallCapsHeading.copyWith(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w700,
+                    height: 1.15,
+                  ),
                 ),
               ),
             ),
-          ),
-          Align(alignment: Alignment.centerRight, child: priceStatus()),
-        ],
-      ),
-      const SizedBox(height: 30),
+            Align(alignment: Alignment.centerRight, child: priceStatus()),
+          ],
+        ),
+      const SizedBox(height: studioTrial ? 16 : 30),
       Wrap(
         spacing: 20,
         runSpacing: 14,
@@ -1766,6 +1914,20 @@ extension _MarketLayout on _MarketWorkspaceState {
         children: [
           searchField(math.min(_searchWidth, width)),
           if (inputName.isNotEmpty) ownedEditor(),
+          if (_trial)
+            _Desk(spec, _itemArtwork).action(
+              Icons.auto_awesome,
+              'Assistant',
+              () => _openMarketPage(_MarketSection.assistant, item: inputName),
+            ),
+          if (studioTrial && inputName.isNotEmpty)
+            _Desk(spec, _itemArtwork).action(
+              Icons.show_chart_rounded,
+              'Price history',
+              () => _openMarketPage(_MarketSection.browse, item: inputName),
+            ),
+          if (previewMarketExchange && inputName.isNotEmpty)
+            _tradeLink(inputName),
           if (inputName.isNotEmpty && usesExample)
             Text(
               'Example · ${_MarketWorkspaceState._exampleQuantity} $inputName',
@@ -1776,14 +1938,93 @@ extension _MarketLayout on _MarketWorkspaceState {
     ],
   );
 
+  Widget _craftStarters(double width) {
+    final ui = _Desk(spec, _itemArtwork);
+    bool useful(String name) =>
+        ids.containsKey(name) && consumers[name]?.any(ids.containsKey) == true;
+    final held =
+        widget.app.active.state.value.inventory.keys
+            .where((name) => ownedFor(name) > 0 && useful(name))
+            .toList()
+          ..sort((a, b) {
+            final order = ownedFor(b).compareTo(ownedFor(a));
+            return order != 0 ? order : a.compareTo(b);
+          });
+    final samples = [
+      'Wheat',
+      'Iron Ore',
+      'Ash Timber',
+      'Milk',
+      'Wool',
+      'Potato',
+    ];
+    final materials = held.isEmpty ? samples.where(useful) : held.take(6);
+    if (materials.isEmpty) return const SizedBox.shrink();
+    final scale = math.max(
+      1.0,
+      MediaQuery.textScalerOf(context).scale(16) / 16,
+    );
+    final columns = (width / (310 * scale)).floor().clamp(1, 3);
+    final itemWidth = math.min(
+      (width - 12 * (columns - 1)) / columns,
+      364 * scale,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(held.isEmpty ? 'Examples' : 'From inventory', style: sectionTitle),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 12,
+          runSpacing: 10,
+          children: [
+            for (final (i, name) in materials.indexed)
+              SizedBox(
+                width: itemWidth,
+                child: ui.clickable(
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    child: Row(
+                      children: [
+                        _itemArtwork(name, 42),
+                        const SizedBox(width: 11),
+                        Expanded(child: Text(name, style: ui.txt(16))),
+                        const SizedBox(width: 8),
+                        if (held.isNotEmpty)
+                          InventoryCountBadge(owned: ownedFor(name)),
+                        Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                          color: ui.p.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                  () => _openMarketPage(_MarketSection.craft, item: name),
+                  index: i,
+                  key: ValueKey('market-starter-$name'),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget enlargedContent() => LayoutBuilder(
     builder: (context, constraints) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         openHeader(constraints.maxWidth),
         if (inputName.isNotEmpty) ...[
-          const SizedBox(height: 73 * .85),
+          const SizedBox(height: studioTrial ? 26 : 73 * .85),
           comparisonSections(constraints.maxWidth),
+        ] else if (studioTrial) ...[
+          const SizedBox(height: 26),
+          _craftStarters(constraints.maxWidth),
         ],
       ],
     ),
@@ -1791,6 +2032,44 @@ extension _MarketLayout on _MarketWorkspaceState {
 
   Widget comparisonSections(double width) {
     final columns = comparisonColumns();
+    if (studioTrial) {
+      final ui = _Desk(spec, _itemArtwork);
+      final scale = math.max(
+        1.0,
+        MediaQuery.textScalerOf(context).scale(16) / 16,
+      );
+      final hasRecipe = recipeFor(route) != null && route != inputName;
+      final tableWidth = math.min(columns.total + 42, width);
+      final beside = width - tableWidth >= (385 * scale) + 22;
+      return Wrap(
+        key: beside ? const ValueKey('centered-market-sections-beside') : null,
+        spacing: 22,
+        runSpacing: 18,
+        children: [
+          SizedBox(
+            width: tableWidth,
+            child: ui.surface(
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: comparison(availableWidth: tableWidth - 42),
+              ),
+            ),
+          ),
+          if (hasRecipe)
+            SizedBox(
+              width: math.min(
+                beside ? width - tableWidth - 22 : width,
+                560 * scale,
+              ),
+              child: StudioEntrance(
+                page: route,
+                distance: 6,
+                child: ui.surface(recipeSection(), tinted: true),
+              ),
+            ),
+        ],
+      );
+    }
     final recipeWidth = measureRecipe();
     final naturalGap = width >= columns.total + 80 + recipeWidth;
     final sectionGap = naturalGap ? 80.0 : 32.0;

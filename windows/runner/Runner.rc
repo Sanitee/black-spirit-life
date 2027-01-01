@@ -90,7 +90,11 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "Black Spirit Life" "\0"
+#ifdef BSL_LOCAL_BETA
+            VALUE "FileDescription", "Black Spirit Life - Beta" "\0"
+#else
             VALUE "FileDescription", "Black Spirit Life" "\0"
+#endif
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "BlackSpiritLife" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 Black Spirit Life. All rights reserved." "\0"

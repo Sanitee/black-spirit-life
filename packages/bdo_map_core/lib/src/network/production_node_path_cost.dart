@@ -156,6 +156,86 @@ class BdoProductionNodePathCostService {
   );
 }
 
+/// Reuse the static graph between successive worker assignments. Start each
+/// eligible town at the cost of its next worker bed. The route itself keeps
+/// node-only CP so a house can be shared and repriced after a removal.
+final class BdoWorkerPathIndex {
+  BdoWorkerPathIndex(BdoResourceMapDataset data)
+    : _graph = _PreparedProductionNodePathService(data.workerNodes);
+  final _PreparedProductionNodePathService _graph;
+
+  Map<String, BdoProductionNodePath> cheapest({
+    required Set<String> current,
+    required Map<String, int> bedCosts,
+    required Map<String, Set<String>> eligibleTowns,
+  }) {
+    final result = <String, BdoProductionNodePath>{};
+    final currentIndexes = {for (final id in current) ?_graph.indexById[id]};
+    final candidates = {
+      for (final e in bedCosts.entries) ?_graph.indexById[e.key]: e.value,
+    };
+    if (candidates.isEmpty) return result;
+    const objective = _PathObjective.incrementalContributionPoints;
+    void solve(
+      Set<int> roots,
+      Iterable<String> targets, {
+      bool restrict = false,
+    }) {
+      final base = _graph._findBasePaths(
+        roots: roots,
+        currentIndexes: currentIndexes,
+        objective: objective,
+        startCosts: candidates,
+      );
+      final deferred = <String, (Set<int>, List<String>)>{};
+      for (final id in targets) {
+        final index = _graph.indexById[id]!;
+        final path = _graph._findEndpointPath(
+          targetIndex: index,
+          basePaths: base,
+          roots: roots,
+          currentIndexes: currentIndexes,
+          objective: objective,
+        );
+        if (path == null) continue;
+        final origin = path.path.first;
+        if (!restrict &&
+            !eligibleTowns[id]!.contains(_graph.nodes[origin].id)) {
+          // A worker type or travel restriction can exclude the nearest
+          // town. Share one extra traversal for each distinct eligible set.
+          final allowed =
+              roots
+                  .where((i) => eligibleTowns[id]!.contains(_graph.nodes[i].id))
+                  .toList()
+                ..sort();
+          if (allowed.isNotEmpty) {
+            deferred
+                .putIfAbsent(
+                  allowed.join(','),
+                  () => (allowed.toSet(), <String>[]),
+                )
+                .$2
+                .add(id);
+          }
+          continue;
+        }
+        result[id] = _graph._buildPath(
+          path,
+          currentIndexes: currentIndexes,
+          roots: roots,
+          startCost: candidates[origin]!,
+        );
+      }
+      for (final group in deferred.values) {
+        solve(group.$1, group.$2, restrict: true);
+      }
+    }
+
+    solve(candidates.keys.toSet(), eligibleTowns.keys);
+    return result;
+  }
+}
+
 class _PreparedProductionNodePathService {
   _PreparedProductionNodePathService(List<BdoWorkerNode> unsortedNodes)
     : nodes = List<BdoWorkerNode>.of(unsortedNodes)
@@ -490,6 +570,7 @@ class _PreparedProductionNodePathService {
     required Set<int> roots,
     required Set<int> currentIndexes,
     required _PathObjective objective,
+    Map<int, int> startCosts = const {},
   }) {
     final bestByNode = List<_PathCandidate?>.filled(nodes.length, null);
     final heap = _PathCandidateHeap(objective);
@@ -497,7 +578,7 @@ class _PreparedProductionNodePathService {
       final candidate = _PathCandidate(
         path: <int>[root],
         totalContributionPoints: 0,
-        incrementalContributionPoints: 0,
+        incrementalContributionPoints: startCosts[root] ?? 0,
         newlyActivatedNodeCount: 0,
       );
       final currentBest = bestByNode[root];
@@ -596,6 +677,7 @@ class _PreparedProductionNodePathService {
     _PathCandidate candidate, {
     required Set<int> currentIndexes,
     required Set<int> roots,
+    int startCost = 0,
   }) {
     final orderedIds = candidate.path
         .map((index) => nodes[index].id)
@@ -625,7 +707,8 @@ class _PreparedProductionNodePathService {
       orderedNodeIds: List<String>.unmodifiable(orderedIds),
       edges: List<BdoProductionNodePathEdge>.unmodifiable(edges),
       totalContributionPoints: candidate.totalContributionPoints,
-      incrementalContributionPoints: candidate.incrementalContributionPoints,
+      incrementalContributionPoints:
+          candidate.incrementalContributionPoints - startCost,
       retainedNodeIds: _sortIds(retainedIds),
       connectNodeIds: _sortIds(connectIds),
     );

@@ -6,9 +6,28 @@
 abstract final class AppIdentity {
   static const baseProductName = 'Black Spirit Life';
   static const productName = 'Black Spirit Life';
-  static const displayName = productName;
+  static const localBeta = bool.fromEnvironment('BSL_LOCAL_BETA');
+  static const displayName = localBeta ? '$productName - Beta' : productName;
+  // Only standalone previews use a sandbox. The installed local Beta shares
+  // the normal profile and its single-writer lease, never the public updater.
+  static const isolatedProfile =
+      !localBeta && bool.fromEnvironment('BSL_MARKET_TRIAL');
+  static const profileFolder = localBeta
+      ? 'BSL Local Beta'
+      : 'BSL Lantern 9 Trial 20261222';
+
+  // Recognize a private runner, including the previous local Beta, so mixing
+  // an old executable with a new payload cannot split the saves again.
+  static bool hasPrivatePaths(Map<String, String> environment) {
+    final documents = environment['BSL_DOCUMENTS_DIR'] ?? '';
+    if (!documents.endsWith('\\$profileFolder\\Data')) return false;
+    final root = documents.substring(0, documents.length - r'\Data'.length);
+    return environment['LOCALAPPDATA'] == '$root\\Local' &&
+        environment['APPDATA'] == '$root\\Roaming';
+  }
+
   static const releaseChannel = 'win-x64-stable';
-  static const applicationVersion = '0.1.25';
+  static const applicationVersion = '0.1.26';
 
   /// About remains implemented and verified, but its navigation entry stays
   /// hidden until a later product update explicitly enables it.
@@ -30,7 +49,7 @@ abstract final class AppIdentity {
 
   /// Manager/check/download/apply work runs in a disposable helper process,
   /// so a native updater fault cannot terminate the planner.
-  static const outOfProcessBetaUpdatesEnabled = true;
+  static const outOfProcessBetaUpdatesEnabled = !localBeta && !isolatedProfile;
 
   /// Session-unlocked Editor Settings preview of the sidebar update spirit.
   /// It never contacts the feed, downloads, installs or restarts.

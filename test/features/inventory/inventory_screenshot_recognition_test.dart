@@ -505,7 +505,6 @@ void main() {
       recipeBookIconIndexJson: iconIndexSource,
     );
     final expected = <String, String>{};
-    final iconNames = <String>{};
 
     void include(String name) {
       final trimmed = name.trim();
@@ -516,7 +515,6 @@ void main() {
 
     for (final mode in CraftMode.values) {
       final modeCatalog = source.forMode(mode);
-      iconNames.addAll(modeCatalog.iconDataUris.keys.map(_foldTest));
       for (final recipe in modeCatalog.items.values) {
         if (recipe.isReferenceOnly) continue;
         include(recipe.name);
@@ -545,7 +543,7 @@ void main() {
           'silently disappear from storage recognition.',
     );
     final missingArtwork = expected.keys.where(
-      (name) => !iconNames.contains(name),
+      (name) => !catalog.hasAppArtwork(name),
     );
     expect(
       missingArtwork,

@@ -4,6 +4,7 @@ class BdoRecipeWorkerPreferences {
     List<String>? targets,
     this.budget = 400,
     this.hasSelection = false,
+    this.includesLodging = false,
     Set<String> nodeIds = const {},
     Set<String> checkedItems = const {},
     Set<String> extraResourceIds = const {},
@@ -27,6 +28,7 @@ class BdoRecipeWorkerPreferences {
   String get target => targets.isEmpty ? '' : targets.first;
   final int budget;
   final bool hasSelection;
+  final bool includesLodging;
   final Set<String> nodeIds;
   final Set<String> checkedItems;
   final Set<String> extraResourceIds, manualNodeIds, investedNodeIds;
@@ -36,6 +38,7 @@ class BdoRecipeWorkerPreferences {
     if (recipeChoices.isNotEmpty) 'recipeChoices': recipeChoices,
     'budget': budget,
     'hasSelection': hasSelection,
+    if (includesLodging) 'includesLodging': true,
     // Preserve the investment order so shared routes replay deterministically.
     'nodeIds': nodeIds.toList(),
     'checkedItems': checkedItems.toList()..sort(),
@@ -56,6 +59,7 @@ class BdoRecipeWorkerPreferences {
           : null,
       budget: budget is int && budget >= 0 ? budget : 400,
       hasSelection: value['hasSelection'] == true,
+      includesLodging: value['includesLodging'] == true,
       recipeChoices: {
         if (choices is Map)
           for (final entry in choices.entries)
@@ -81,6 +85,7 @@ class BdoRecipeWorkerPreferences {
       ) &&
       budget == other.budget &&
       hasSelection == other.hasSelection &&
+      includesLodging == other.includesLodging &&
       nodeIds.length == other.nodeIds.length &&
       nodeIds.containsAll(other.nodeIds) &&
       extraResourceIds.length == other.extraResourceIds.length &&

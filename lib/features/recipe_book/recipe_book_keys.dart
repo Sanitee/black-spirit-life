@@ -42,6 +42,7 @@ abstract final class RecipeBookKeys {
   static const Key r25MarketControls = ValueKey<String>('R25');
   static const Key r26ShowHidden = ValueKey<String>('R26');
   static const Key r28ProfitableOnly = ValueKey<String>('R28');
+  static const Key r29IngredientsAvailable = ValueKey<String>('R29');
   static const Key o01PreviewEscape = ValueKey<String>('O01');
   static const Key o02BookEscape = ValueKey<String>('O02');
   static const Key o04FocusTrap = ValueKey<String>('O04');

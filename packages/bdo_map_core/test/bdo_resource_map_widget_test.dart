@@ -9697,7 +9697,11 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.enterText(find.byType(TextField), resource.name);
     await tester.pumpAndSettle();
-    await tester.tap(_searchResultNamed(resource.name));
+    await tester.tap(
+      find.byKey(
+        ValueKey<String>('resource-map-search-result-resource-${resource.id}'),
+      ),
+    );
     await tester.pump();
 
     var canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));
@@ -9809,7 +9813,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       await tester.enterText(find.byType(TextField), resource.name);
       await tester.pumpAndSettle();
-      await tester.tap(_searchResultNamed(resource.name));
+      await tester.tap(
+        find.byKey(
+          ValueKey<String>('resource-map-search-result-resource-${resource.id}'),
+        ),
+      );
       await tester.pump();
 
       final canvas = tester.widget<BdoMapCanvas>(find.byType(BdoMapCanvas));

@@ -4407,3 +4407,71 @@ button:focus-visible, a:focus-visible, summary:focus-visible {
     & .calendar-day[aria-current="date"] .calendar-day-top small { color: var(--gold-soft); }
   }
 }
+
+/* Desktop theme finish. The host enables this separately from map opacity. */
+:root[data-bsl-appearance][data-atelier] #app {
+  --halo: color-mix(in srgb, var(--gold-soft) 26%, transparent);
+  --gleam: linear-gradient(90deg, transparent, var(--gold-soft), transparent);
+  --soft-edge: inset 0 1px color-mix(in srgb, var(--text) 9%, transparent),
+    inset 0 -1px color-mix(in srgb, var(--bg-soft) 54%, transparent);
+
+  & .app-header {
+    background: radial-gradient(ellipse at 32% -95%, var(--halo), transparent 70%),
+      var(--glass-surface);
+  }
+  & .app-header .nav-button { position: relative; border-radius: 10px; }
+  & .app-header .nav-button::after {
+    display: block;
+    pointer-events: none;
+    left: 7%;
+    right: 7%;
+    background: var(--gleam);
+    box-shadow: 0 0 10px var(--halo);
+  }
+  & .app-header .nav-button.is-active {
+    background: radial-gradient(ellipse at 50% 140%, var(--halo), transparent 69%),
+      var(--glass-selected);
+    box-shadow: var(--soft-edge);
+    border-color: var(--line-strong);
+  }
+  & #page-map #mapTools #mapResults :is(.map-fish-card, .map-result) {
+    border-radius: 12px;
+  }
+  & :is(.calendar-month, .session-card, .stats-detail, .journal-filter-bar,
+        .profile-modal, .time-block, .breakdown, .scan-card) {
+    border-radius: 15px;
+    background: var(--gleam) 12% top / 144px 1px no-repeat, var(--glass-surface);
+    box-shadow: var(--soft-edge), 0 6px 21px color-mix(in srgb, var(--bg) 26%, transparent);
+  }
+  & #page-journal .journal-row,
+  & #page-calendar :is(.calendar-day, .calendar-step, .calendar-today) {
+    border-radius: 10px;
+  }
+  & #page-calendar .calendar-day.is-selected {
+    box-shadow: var(--soft-edge), inset 0 0 0 1px var(--gold-soft);
+  }
+  & #page-calendar .calendar-day:focus-visible { outline-offset: -3px; }
+  @media (prefers-reduced-motion: no-preference) {
+    & .app-header .nav-button::after {
+      transition: transform 320ms cubic-bezier(.16,.88,.26,1);
+    }
+    & .content-page.is-active > :is(header, h1, .summary-strip, .journal-filter-bar, .surface),
+    & #page-calendar.is-active .calendar-month {
+      animation: atelier-arrival 340ms cubic-bezier(.16,.88,.26,1) backwards;
+    }
+    & #page-calendar .calendar-day {
+      transition: border-color .2s, box-shadow .22s, scale .2s;
+    }
+    & #page-calendar .calendar-day:active { scale: .975; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    & .app-header .nav-button::after { transition: none; }
+  }
+}
+@keyframes atelier-arrival {
+  from { opacity: .68; translate: 0 9px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+#app #page-journal .journal-row.just-saved {outline: 1px solid var(--gold); outline-offset: -1px;}
+.journal-heading-actions {flex-wrap:wrap;}

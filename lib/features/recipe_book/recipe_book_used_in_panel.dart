@@ -141,7 +141,7 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
                                 padding: EdgeInsets.zero,
                                 itemCount: visibleEntries.length,
                                 separatorBuilder: (_, _) => Divider(
-                                  height: 25,
+                                  height: 19,
                                   thickness: 1,
                                   color: spec.palette.trim.withAlpha(90),
                                 ),
@@ -157,6 +157,9 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
                                     controller: widget.controller,
                                     sourceName: widget.sourceName,
                                     entry: entry,
+                                    alternates:
+                                        widget.snapshot.alternates[entry] ??
+                                        const [],
                                     showWorkstation:
                                         widget.snapshot.entries
                                             .where(
@@ -173,8 +176,11 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
                                         _selectedVariants[entryKey] = variantId;
                                       },
                                     ),
-                                    onActivate: (variantId) {
-                                      if (widget.onActivate(entry, variantId)) {
+                                    onActivate: (target, variantId) {
+                                      if (widget.onActivate(
+                                        target,
+                                        variantId,
+                                      )) {
                                         widget.onClose();
                                       }
                                     },
@@ -225,7 +231,9 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
     for (final entry in entries) {
       final actionWidth =
           textWidth(
-            entry.hidden ? 'Restore' : 'Target',
+            entry.hidden
+                ? 'Restore'
+                : widget.controller.callingContext.targetLabel,
             ItemDetailStyle.body(spec),
           ) +
           40;
@@ -272,7 +280,9 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
       for (final entry in entries) {
         final actions =
             textWidth(
-              entry.hidden ? 'Restore' : 'Target',
+              entry.hidden
+                  ? 'Restore'
+                  : widget.controller.callingContext.targetLabel,
               ItemDetailStyle.body(spec),
             ) +
             40;
@@ -371,6 +381,10 @@ class _RecipeBookUsedInPanelState extends State<RecipeBookUsedInPanel> {
         .where((entry) {
           if (entry.name.toLowerCase().contains(query) ||
               entry.mode.label.toLowerCase().contains(query) ||
+              (widget.snapshot.alternates[entry]?.any(
+                    (other) => other.mode.label.toLowerCase().contains(query),
+                  ) ??
+                  false) ||
               entry.kinds.any(
                 (kind) => kind.label.toLowerCase().contains(query),
               )) {
@@ -410,6 +424,7 @@ class _UsedInResultCard extends StatelessWidget {
     required this.controller,
     required this.sourceName,
     required this.entry,
+    required this.alternates,
     required this.showWorkstation,
     required this.selectedVariantId,
     required this.onSelectVariant,
@@ -420,10 +435,11 @@ class _UsedInResultCard extends StatelessWidget {
   final RecipeBookController controller;
   final String sourceName;
   final RecipeBookUseEntry entry;
+  final List<RecipeBookUseEntry> alternates;
   final bool showWorkstation;
   final String? selectedVariantId;
   final ValueChanged<String> onSelectVariant;
-  final ValueChanged<String?> onActivate;
+  final void Function(RecipeBookUseEntry, String?) onActivate;
 
   RecipeBookUseRoute? get _selectedRoute {
     final selected = _fold(selectedVariantId ?? '');
@@ -438,7 +454,6 @@ class _UsedInResultCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final spec = context.visualTheme;
-    final canActivate = controller.canActivateUsedIn(entry);
     final method = _entryMethod(entry);
     final selectedRoute = _selectedRoute;
     final identity = Row(
@@ -494,47 +509,92 @@ class _UsedInResultCard extends StatelessWidget {
         ),
       ],
     );
-    final actions = Wrap(
+    final buttons = Wrap(
       spacing: 12,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        AppButton(
-          key: RecipeBookKeys.targetUsedInResult(
-            sourceName,
-            entry.mode.key,
-            entry.name,
+        for (final target in [entry, ...alternates])
+          AppButton(
+            key: RecipeBookKeys.targetUsedInResult(
+              sourceName,
+              target.mode.key,
+              target.name,
+            ),
+            role: AppButtonRole.optionPill,
+            minimumSize: const Size(0, 34),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltip: _targetTooltip(controller, target, alternates.isNotEmpty),
+            semanticLabel: _targetTooltip(
+              controller,
+              target,
+              alternates.isNotEmpty,
+            ),
+            onPressed: target.hidden
+                ? controller.restoringHiddenName == null
+                      ? () => unawaited(
+                          controller.restoreHiddenItem(
+                            target.name,
+                            mode: target.mode,
+                          ),
+                        )
+                      : null
+                : controller.canActivateUsedIn(target)
+                ? () => onActivate(
+                    target,
+                    target == entry
+                        ? selectedVariantId
+                        : target.preferredVariantId(selectedRoute?.variantId),
+                  )
+                : null,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (target.hidden || alternates.isEmpty) ...[
+                  if (target.hidden)
+                    const AppVectorGlyph('reset', size: 14)
+                  else
+                    const Icon(Icons.playlist_add_check, size: 18),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    target.hidden
+                        ? 'Restore'
+                        : alternates.isEmpty
+                        ? controller.callingContext.targetLabel
+                        : target.mode.label,
+                    style: ItemDetailStyle.body(spec),
+                  ),
+                ),
+              ],
+            ),
           ),
-          role: AppButtonRole.optionPill,
-          minimumSize: const Size(0, 34),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          tooltip: _targetTooltip(controller, entry),
-          onPressed: entry.hidden
-              ? controller.restoringHiddenName == null
-                    ? () => unawaited(
-                        controller.restoreHiddenItem(
-                          entry.name,
-                          mode: entry.mode,
-                        ),
-                      )
-                    : null
-              : canActivate
-              ? () => onActivate(selectedVariantId)
-              : null,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AppVectorGlyph(entry.hidden ? 'reset' : 'target', size: 14),
-              const SizedBox(width: 6),
-              Text(
-                entry.hidden ? 'Restore' : 'Target',
-                style: ItemDetailStyle.body(spec),
-              ),
-            ],
-          ),
-        ),
       ],
     );
+    final actions = alternates.isEmpty
+        ? buttons
+        : Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.playlist_add_check, size: 18),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      controller.callingContext.targetLabel,
+                      style: ItemDetailStyle.meta(spec),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 4),
+              buttons,
+            ],
+          );
     return Semantics(
       container: true,
       explicitChildNodes: true,
@@ -550,13 +610,19 @@ class _UsedInResultCard extends StatelessWidget {
               LayoutBuilder(
                 builder: (context, constraints) {
                   final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
-                  if (constraints.maxWidth >= 580 * scale) {
+                  if (constraints.maxWidth >=
+                      (alternates.length > 1 ? 825 : 580) * scale) {
                     return Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: identity),
                         const SizedBox(width: 16),
-                        actions,
+                        ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: constraints.maxWidth * .5,
+                          ),
+                          child: actions,
+                        ),
                       ],
                     );
                   }
@@ -578,7 +644,7 @@ class _UsedInResultCard extends StatelessWidget {
                 },
               ),
               ...[
-                const SizedBox(height: 16),
+                const SizedBox(height: 10),
                 ItemDetailGroup(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -779,12 +845,13 @@ String _routeOutput(RecipeBookUseRoute route) {
 String _targetTooltip(
   RecipeBookController controller,
   RecipeBookUseEntry entry,
+  bool showMode,
 ) {
   if (entry.hidden) return 'Restore this hidden recipe';
   if (controller.canActivateUsedIn(entry)) {
-    return entry.mode == controller.modeController.mode
-        ? 'Use this recipe as the target'
-        : 'Switch to ${entry.mode.label} and target this recipe';
+    return !showMode && entry.mode == controller.modeController.mode
+        ? controller.callingContext.targetLabel
+        : '${controller.callingContext.targetLabel} · ${entry.mode.label}';
   }
   return 'Open this result from the Planner Recipe Book to switch workstations';
 }

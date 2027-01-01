@@ -12,6 +12,7 @@ namespace bsl::windows {
 class SingleInstance {
  public:
   enum class Result { primary, forwarded, unavailable };
+  static constexpr wchar_t kLocalBetaIdentity[] = L"BlackSpiritLife.LocalBeta.v1";
   explicit SingleInstance(
       std::wstring identity = L"BlackSpiritLife.SharedProfile.Window.v1");
   ~SingleInstance();

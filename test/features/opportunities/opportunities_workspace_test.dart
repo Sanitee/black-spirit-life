@@ -2225,7 +2225,7 @@ void main() {
             );
             final use = find.descendant(
               of: body,
-              matching: find.text('Use recipe'),
+              matching: find.text('Set planner target'),
             );
             expect(use, findsWidgets);
             await tester.ensureVisible(use.last);
@@ -2651,9 +2651,14 @@ void main() {
           findsNothing,
         );
       }
+      // The details and context menu use the same action label.
+      final menuTarget = find.descendant(
+        of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        matching: find.text('Set planner target'),
+      );
       await rightClickItem(750490);
       expect(find.text('View recipe'), findsNothing);
-      expect(find.text('Set planner target'), findsNothing);
+      expect(menuTarget, findsNothing);
       await tester.tap(find.text('Item info'));
       await _settleImages(tester);
       final reference = tester.widget<ItemReferenceCard>(
@@ -2700,7 +2705,7 @@ void main() {
         'exchange-right-click',
         region: detailSurface,
       );
-      await tester.tap(find.text('Set planner target'));
+      await tester.tap(menuTarget);
       await _settleImages(tester);
       expect(planned.single.exactName, 'Perfume of Courage');
       expect(planned.single.mode, CraftMode.alchemy);
@@ -2724,7 +2729,7 @@ void main() {
       );
       await closeDialog();
       await rightClickItem(9213);
-      await tester.tap(find.text('Set planner target'));
+      await tester.tap(menuTarget);
       await _settleImages(tester);
       expect(planned.last.exactName, 'Beer');
       expect(planned.last.mode, CraftMode.cooking);
@@ -5235,7 +5240,7 @@ void main() {
         );
         Finder textIn(String text) =>
             find.descendant(of: modal, matching: find.text(text));
-        expect(textIn('How to obtain'), findsOneWidget);
+        expect(textIn('How to Obtain'), findsOneWidget);
         if (currencyId == 'sangpyeong-chest' ||
             currencyId == 'mysterious-catalyst') {
           final ids = currencyId == 'sangpyeong-chest'

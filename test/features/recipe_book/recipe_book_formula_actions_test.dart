@@ -136,12 +136,12 @@ void main() {
     final recipe = mode.recipeDefinition('Clear Liquid Reagent')!;
     final unbound = recipeBookFormulas(recipe).single;
     await _pumpCard(tester, book, unbound);
-    expect(find.text('Use recipe'), findsNothing);
+    expect(find.text('Set planner target'), findsNothing);
 
     final formula = recipeBookFormulas(recipe, mode: CraftMode.alchemy).single;
     mode.updateState((state) => state.copyWith(hiddenItems: [recipe.name]));
     await _pumpCard(tester, book, formula);
-    expect(find.text('Use recipe'), findsNothing);
+    expect(find.text('Set planner target'), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });

@@ -28,6 +28,14 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
     );
     final routes = {true: compare(true), false: compare(false)};
     final comparison = routes[fromScratch];
+    final gaps = {
+      for (final entry in routes.entries)
+        if (studioTrial && entry.value != null)
+          entry.key: entry.value!.supplyGaps(stockFor: stockFor, isNpc: isNpc),
+    };
+    final showSupply = gaps.values.any((items) => items.isNotEmpty);
+    final selectedGaps = gaps[fromScratch] ?? const <MarketSupplyGap>[];
+    final best = selectedGaps.isEmpty ? comparison?.best : null;
     String finishProfit(bool scratch) {
       final gain = routes[scratch]?.stops.last.gain?.round();
       return gain == null ? '—' : '${gain > 0 ? '+' : ''}${compact(gain)}';
@@ -41,6 +49,9 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
         const SizedBox(height: 8),
         inset(
           Row(
+            crossAxisAlignment: showSupply
+                ? CrossAxisAlignment.start
+                : CrossAxisAlignment.center,
             children: [
               for (final scratch in [true, false])
                 Expanded(
@@ -57,6 +68,20 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
                             key: ValueKey('route-finish-$scratch'),
                             style: body.copyWith(fontWeight: FontWeight.w600),
                           ),
+                          if (gaps[scratch]?.isNotEmpty == true)
+                            Text(
+                              gaps[scratch]!.first.stock == null
+                                  ? 'Stock unknown'
+                                  : 'Not enough stock',
+                              key: ValueKey('route-stock-$scratch'),
+                              textAlign: TextAlign.center,
+                              style: small.copyWith(
+                                color: gaps[scratch]!.first.stock == null
+                                    ? spec.palette.textMuted
+                                    : stockInk,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
                         ],
                       ),
                       active: fromScratch == scratch,
@@ -67,6 +92,23 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
             ],
           ),
         ),
+        if (selectedGaps.isNotEmpty) ...[
+          for (final gap in selectedGaps.take(2)) _supplyRow(gap),
+          if (selectedGaps.length > 2)
+            ExpansionTile(
+              key: ValueKey('route-more-stock-$name-$fromScratch'),
+              title: Text(
+                'Other ingredients to check (${selectedGaps.length - 2})',
+                style: small,
+              ),
+              dense: true,
+              tilePadding: EdgeInsets.zero,
+              shape: const Border(),
+              children: [
+                for (final gap in selectedGaps.skip(2)) _supplyRow(gap),
+              ],
+            ),
+        ],
         const SizedBox(height: 18),
         if (comparison == null)
           Padding(
@@ -88,7 +130,7 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
                             : 'Sell ingredients',
                         style: body,
                       ),
-                      if (comparison.best == '') stopBestTag(),
+                      if (best == '') stopBestTag(),
                     ],
                   ),
                 ),
@@ -165,7 +207,7 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
                   for (final stop in comparison.stops)
                     Container(
                       decoration: BoxDecoration(
-                        color: comparison.best == stop.name
+                        color: best == stop.name
                             ? salesInk.withAlpha(25)
                             : null,
                         border: Border(top: BorderSide(color: rule)),
@@ -203,7 +245,7 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
                                                 ),
                                               ),
                                             ),
-                                            if (comparison.best == stop.name)
+                                            if (best == stop.name)
                                               stopBestTag(),
                                           ],
                                         ),
@@ -281,6 +323,42 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
       ],
     );
   }
+
+  Widget _supplyRow(MarketSupplyGap gap) => Padding(
+    key: ValueKey('route-supply-${gap.name}'),
+    padding: const EdgeInsets.only(top: 9),
+    child: itemSources(
+      gap.name,
+      'route-supply',
+      Row(
+        children: [
+          art(gap.name, 34),
+          const SizedBox(width: 9),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(gap.name, style: body),
+                const SizedBox(height: 3),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    BuyCountBadge(quantity: gap.quantity),
+                    MarketCountBadges(stock: gap.stock, preorders: null),
+                    if (gap.missing case final missing?)
+                      MissingCountBadge(missing: missing, emphasized: true),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      quantity: gap.quantity.ceil(),
+    ),
+  );
 
   Widget stopBestTag() => Container(
     decoration: BoxDecoration(
@@ -365,10 +443,7 @@ extension _MarketRecipeDetail on _MarketWorkspaceState {
                       if (useInventory &&
                           parents.length == 1 &&
                           (!fromScratch || !plan.materials.containsKey(name)))
-                        Text(
-                          'Buy ${formatQuantity(quantityToBuy(name, required))}',
-                          style: small,
-                        ),
+                        BuyCountBadge(quantity: quantityToBuy(name, required)),
                     ],
                   ),
                   if (limit != null)

@@ -22,12 +22,12 @@ void main() {
     test(
       'pins the reviewed gathering additions and preserves November worker data',
       () {
-        // Gathering coverage expands. Worker graph, vendors and existing points
-        // retain the accepted dataset; see gathering-location review records.
-        expect(bundledBytes, hasLength(11611046));
+        // The Grána dairy correction changes only nearestNode and summary.
+        // The reviewed locations, worker graph and vendors are unchanged.
+        expect(bundledBytes, hasLength(11610922));
         expect(
           sha256.convert(bundledBytes).toString(),
-          '270ff62334a39b5913c9c3f1df2aa776df5e65e93f386788b303ec24e7a9d429',
+          '59e50c8a93ab57b1fbf82700199cb5d231a8da6746ebab1024d2c7de1daee56d',
           reason:
               'A data refresh must update the source review, accepted counts, '
               'and this checksum deliberately.',
@@ -79,6 +79,24 @@ void main() {
       },
     );
 
+    test('dairy farms name the node at their recorded landmark', () {
+      final farms = dataset.gatheringSpotsForFieldSource(
+        'field-source:dairy-cow',
+      );
+      expect(farms, hasLength(6));
+      for (final farm in farms) {
+        final node = dataset.workerNodesById[farm.id.split(':').last]!;
+        expect(farm.nearestNode, node.name, reason: farm.id);
+        expect(farm.location, node.location, reason: farm.id);
+      }
+      final grana = farms.singleWhere(
+        (s) => s.id == 'gathering:dairy-cow:1623',
+      );
+      expect(grana.name, 'Grána Dairy Farm');
+      expect(grana.nearestNode, 'Grána');
+      expect(grana.summary, contains('west of the city'));
+    });
+
     test('retains the complete graph, including every fishing record', () {
       final productionNodes = dataset.workerNodes
           .where((node) => node.isProductionNode)
@@ -124,16 +142,21 @@ void main() {
       expect(dataset.resources, hasLength(452));
       expect(outputResourceIds, hasLength(285));
 
+      // The loader attaches the four reviewed Byeot sites before indexing.
+      for (final id in ['1826', '1827', '1828', '1829']) {
+        expect(dataset.workerNodesById[id]!.parentId, '1795', reason: id);
+        expect(dataset.workerNodesById['1795']!.linkIds, contains(id));
+      }
       expect(
         productionNodes.where((node) => node.parentId != null),
-        hasLength(437),
+        hasLength(441),
       );
       expect(
         productionNodes
             .where((node) => node.parentId == null)
             .map((node) => node.id)
             .toSet(),
-        <String>{'1826', '1827', '1828', '1829', '2056'},
+        <String>{'2056'},
       );
 
       expect(fishingRecords, hasLength(42));

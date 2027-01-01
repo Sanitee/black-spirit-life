@@ -1,8 +1,8 @@
 {
   "schemaVersion": 2,
   "manifest": {
-    "datasetVersion": "2026.07.30-workerman-cb4965a5-stable",
-    "generatedAt": "2026-07-30T00:00:00.000Z",
+    "datasetVersion": "2026.12.31-workerman-cb4965a5-naeu",
+    "generatedAt": "2026-12-31T00:00:00.000Z",
     "sourceRepository": "https://github.com/shrddr/workermanjs",
     "sourceCommit": "cb4965a5be4e68f231c4bbad7b7a87003e27038b",
     "sourceLicenseExpression": "NOASSERTION",
@@ -21,7 +21,8 @@
     "assumptions": [
       "The source lists one free base worker slot per worker town.",
       "Only houses listed by lodging_per_town.json add lodging capacity.",
-      "All source houses retain exact CP, coordinates, prerequisites, and available usage types; non-lodging houses add no capacity.",
+      "All houses retain source CP and usage types. Non-lodging houses add no capacity.",
+      "NA/EU PC corrections include Falres Dairy Farm (Dec 3, 2026) and the Alejandro Farm prerequisite for house 2205 (Dec 31, 2026).",
       "House coordinates are unmodified game-world coordinates."
     ]
   },
@@ -2984,7 +2985,7 @@
               "level": 2
             }
           ],
-          "prerequisiteHouseId": "house:2204",
+          "prerequisiteHouseId": "house:2203",
           "position": {
             "x": 9638.4326171875,
             "y": 1904.2303466796875,

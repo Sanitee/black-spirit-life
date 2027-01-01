@@ -10,6 +10,7 @@ import '../../app/state/planner_application_controller.dart';
 import '../../app/window/window_host_service.dart';
 import '../../domain/formatting/planner_formatters.dart';
 import '../../shared/overlays/draggable_overlay_surface.dart';
+import '../../visual/components/studio_finish.dart';
 import '../../visual/visual.dart';
 import 'inventory_amount_input_formatter.dart';
 import 'inventory_screenshot_recognition.dart';
@@ -201,7 +202,15 @@ class _InventoryScreenshotImportDialogState
         });
         return;
       }
-      setState(() => _appendAnalysis(analysis));
+      setState(() {
+        final count = _fingerprints.length;
+        _appendAnalysis(
+          analysis,
+        ); // A destructive choice only applies to the screenshots already reviewed.
+        if (_fingerprints.length > count) {
+          _saveMode = InventoryScreenshotSaveMode.add;
+        }
+      });
     } on Object catch (error) {
       if (mounted) {
         setState(() => _error = 'That screenshot could not be added. $error');
@@ -1084,6 +1093,54 @@ class _InventoryScreenshotImportDialogState
     return result;
   }
 
+  Widget _replacementImpact(BuildContext context) => ValueListenableBuilder(
+    valueListenable: widget.controller.state,
+    builder: (context, state, _) {
+      // A shared item may appear once per screenshot. Count distinct
+      // positive inventory keys, never OCR rows or individual units.
+      if (_rows.isEmpty || _rows.any((row) => row.isIncomplete)) {
+        return const SizedBox.shrink();
+      }
+      final keep = <String>{
+        for (final row in _rows)
+          _fold(row.selectedName!.trim().replaceAll(RegExp(r'\s+'), ' ')),
+      };
+      final removed =
+          state.inventory.entries
+              .where((e) => e.value > 0 && !keep.contains(_fold(e.key)))
+              .map((e) => e.key)
+              .toList()
+            ..sort();
+      if (removed.isEmpty) return const SizedBox.shrink();
+      final warning = context.visualTheme.palette.warning;
+      return Semantics(
+        liveRegion: true,
+        child: AppTooltip(
+          message:
+              removed.take(10).join('\n') +
+              (removed.length > 10 ? '\n+${removed.length - 10}' : ''),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.warning_amber_rounded, color: warning, size: 20),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  '${removed.length} saved ${removed.length == 1 ? 'item' : 'items'} will be removed',
+                  style: context.visualTheme.typography.body.copyWith(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    color: warning,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+
   void _submit() {
     if (_submitting) return;
     if (_rows.isEmpty) {
@@ -1302,14 +1359,140 @@ class _InventoryScreenshotImportDialogState
     },
   );
 
+  Widget _reviewActions(BuildContext context) {
+    final replacing = _saveMode == InventoryScreenshotSaveMode.update;
+    final canAddMore = _fingerprints.length < _maximumScreenshots;
+    final addScreenshot = widget.pasteAnother ?? widget.chooseAnother;
+    final tools = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: <Widget>[
+        if (canAddMore && addScreenshot != null)
+          AppButton(
+            key: const ValueKey<String>('inventory-import-add-screenshot'),
+            role: AppButtonRole.secondary,
+            minimumSize: const Size(0, 38),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            semanticLabel: _busy
+                ? 'Adding screenshot'
+                : 'Add another screenshot',
+            onPressed: _busy ? null : () => _addScreenshot(addScreenshot),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                if (_busy)
+                  const SizedBox.square(
+                    dimension: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                else
+                  const Icon(Icons.add_photo_alternate_outlined, size: 18),
+                const SizedBox(width: 7),
+                const Text('Add screenshot'),
+              ],
+            ),
+          ),
+        if (_nativeHidden.isNotEmpty)
+          AppButton.label(
+            'Review ${_nativeHidden.length} items',
+            role: AppButtonRole.secondary,
+            onPressed: _busy ? null : _showHiddenRows,
+          ),
+        if (_removed.isNotEmpty)
+          AppButton.label(
+            'Undo removal',
+            role: AppButtonRole.secondary,
+            onPressed: _busy ? null : _restoreLastRemoved,
+          ),
+      ],
+    );
+    final glow = context.visualTheme.palette.primaryBright;
+    final actions = TweenAnimationBuilder<double>(
+      key: ValueKey<int>(_fingerprints.length),
+      duration: motionAllowed(context)
+          ? const Duration(milliseconds: 1250)
+          : Duration.zero,
+      tween: Tween<double>(begin: 0, end: 1),
+      builder: (context, v, child) {
+        final strength = 4 * v * (1 - v);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(9),
+            boxShadow: [
+              if (strength > 0)
+                BoxShadow(
+                  color: glow.withValues(alpha: .28 * strength),
+                  blurRadius: 15 * strength,
+                  spreadRadius: 2 * strength,
+                ),
+            ],
+          ),
+          child: child,
+        );
+      },
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: <Widget>[
+          AppButton.label(
+            replacing ? 'Cancel' : 'Replace…',
+            key: const ValueKey<String>('inventory-import-update-mode'),
+            role: AppButtonRole.secondary,
+            onPressed: _busy || _submitting
+                ? null
+                : () => setState(() {
+                    _saveMode = replacing
+                        ? InventoryScreenshotSaveMode.add
+                        : InventoryScreenshotSaveMode.update;
+                    _error = null;
+                  }),
+          ),
+          AppButton(
+            key: const ValueKey<String>('inventory-import-save'),
+            role: replacing ? AppButtonRole.danger : AppButtonRole.primary,
+            semanticLabel: replacing
+                ? 'Replace current inventory'
+                : 'Add to inventory',
+            onPressed: _busy || _submitting ? null : _submit,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                const Icon(Icons.check_rounded, size: 19),
+                const SizedBox(width: 7),
+                Text(replacing ? 'Replace' : 'Add to inventory'),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+    return Column(
+      key: const ValueKey<String>('inventory-import-actions'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 12,
+          runSpacing: 6,
+          children: [tools, actions],
+        ),
+        if (replacing)
+          Align(
+            alignment: Alignment.centerRight,
+            child: _replacementImpact(context),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final incomplete = _rows.where((row) => row.isIncomplete).length;
     final reviewCount =
         '${_rows.length} ${_rows.length == 1 ? 'item' : 'items'}'
         '${incomplete > 0 ? ' · $incomplete missing' : ''}';
-    final canAddMore = _fingerprints.length < _maximumScreenshots;
-    final addScreenshot = widget.pasteAnother ?? widget.chooseAnother;
     final screenshots = <List<_ReviewRow>>[
       for (final fingerprint in _screenshotOrderByFingerprint.keys)
         _rows
@@ -1365,88 +1548,7 @@ class _InventoryScreenshotImportDialogState
                 ),
               ),
               const SizedBox(height: 10),
-              Wrap(
-                key: const ValueKey<String>('inventory-import-actions'),
-                spacing: 8,
-                runSpacing: 8,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: <Widget>[
-                  AppButton.label(
-                    'Replace current inventory',
-                    key: const ValueKey<String>('inventory-import-update-mode'),
-                    role: AppButtonRole.optionPill,
-                    selected: _saveMode == InventoryScreenshotSaveMode.update,
-                    tooltip:
-                        'Clear the current Inventory and replace it with the reviewed totals',
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _saveMode = InventoryScreenshotSaveMode.update;
-                            _error = null;
-                          }),
-                  ),
-                  AppButton.label(
-                    'Add to inventory',
-                    key: const ValueKey<String>('inventory-import-add-mode'),
-                    role: AppButtonRole.optionPill,
-                    selected: _saveMode == InventoryScreenshotSaveMode.add,
-                    tooltip: 'Add these amounts to what is already saved',
-                    onPressed: _busy
-                        ? null
-                        : () => setState(() {
-                            _saveMode = InventoryScreenshotSaveMode.add;
-                            _error = null;
-                          }),
-                  ),
-                  if (canAddMore && addScreenshot != null)
-                    AppButton(
-                      key: const ValueKey<String>(
-                        'inventory-import-add-screenshot',
-                      ),
-                      role: AppButtonRole.secondary,
-                      minimumSize: const Size(0, 38),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
-                      ),
-                      semanticLabel: _busy
-                          ? 'Adding screenshot'
-                          : 'Add another screenshot',
-                      onPressed: _busy
-                          ? null
-                          : () => _addScreenshot(addScreenshot),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: <Widget>[
-                          if (_busy)
-                            const SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          else
-                            const Icon(
-                              Icons.add_photo_alternate_outlined,
-                              size: 18,
-                            ),
-                          const SizedBox(width: 7),
-                          const Text('Add screenshot'),
-                        ],
-                      ),
-                    ),
-                  if (_nativeHidden.isNotEmpty)
-                    AppButton.label(
-                      'Review ${_nativeHidden.length} items',
-                      role: AppButtonRole.secondary,
-                      onPressed: _busy ? null : _showHiddenRows,
-                    ),
-                  if (_removed.isNotEmpty)
-                    AppButton.label(
-                      'Undo removal',
-                      role: AppButtonRole.secondary,
-                      onPressed: _busy ? null : _restoreLastRemoved,
-                    ),
-                ],
-              ),
+              _reviewActions(context),
               const SizedBox(height: 12),
               Expanded(
                 child: _rows.isEmpty
@@ -1475,16 +1577,17 @@ class _InventoryScreenshotImportDialogState
                                 screenshotIndex < screenshots.length;
                                 screenshotIndex += 1
                               ) ...<Widget>[
-                                SliverToBoxAdapter(
-                                  child: _ScreenshotReviewHeading(
-                                    key: ValueKey<String>(
-                                      'inventory-import-screenshot-section-$screenshotIndex',
+                                if (screenshots.length > 1)
+                                  SliverToBoxAdapter(
+                                    child: _ScreenshotReviewHeading(
+                                      key: ValueKey<String>(
+                                        'inventory-import-screenshot-section-$screenshotIndex',
+                                      ),
+                                      number: screenshotIndex + 1,
+                                      itemCount:
+                                          screenshots[screenshotIndex].length,
                                     ),
-                                    number: screenshotIndex + 1,
-                                    itemCount:
-                                        screenshots[screenshotIndex].length,
                                   ),
-                                ),
                                 SliverPadding(
                                   padding: const EdgeInsets.only(bottom: 14),
                                   sliver: SliverGrid(
@@ -1527,10 +1630,10 @@ class _InventoryScreenshotImportDialogState
                   child: Text(error),
                 ),
               ],
-              const SizedBox(height: 10),
-              Row(
-                children: <Widget>[
-                  if (screenshots.length > 1)
+              if (screenshots.length > 1) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
                     Expanded(
                       child: SingleChildScrollView(
                         key: const ValueKey<String>(
@@ -1559,26 +1662,10 @@ class _InventoryScreenshotImportDialogState
                           ],
                         ),
                       ),
-                    )
-                  else
-                    const Spacer(),
-                  const SizedBox(width: 12),
-                  AppButton(
-                    key: const ValueKey<String>('inventory-import-save'),
-                    role: AppButtonRole.primary,
-                    semanticLabel: 'Done and save reviewed inventory',
-                    onPressed: _busy || _submitting ? null : _submit,
-                    child: const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: <Widget>[
-                        Icon(Icons.check_rounded, size: 19),
-                        SizedBox(width: 7),
-                        Text('Done'),
-                      ],
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ],
           ),
         ),

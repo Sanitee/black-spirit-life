@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('the original, sea and bound Khan identities remain excluded', () {
-    expect(reviewedNonMarketableOpportunityIds, hasLength(306));
+    expect(reviewedNonMarketableOpportunityIds, hasLength(308));
     expect(isOpportunityMarketRequestEligible('45517'), isFalse);
     for (final id in ['9001', '9002', '9005', '9059', '16080', '8901']) {
       expect(isOpportunityMarketRequestEligible(id), isFalse, reason: id);

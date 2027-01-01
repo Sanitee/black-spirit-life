@@ -5,7 +5,9 @@ import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:crypto/crypto.dart';
+import 'package:crypto/crypto.dart' show Digest;
+
+import '../../asset_sha256.dart';
 
 // Stable's existing service range must also be allowed by the native WebView.
 // fish_companion_port_contract_test checks the two sides together.
@@ -13,7 +15,7 @@ const int fishCompanionFirstPort = 8765;
 const int fishCompanionLastPort = 8795;
 
 const String fishCompanionAcceptedPayloadVersion =
-    'cc715f1c40b0e8532867db0e77b8f5485056b41a0de0ff51be6982c33226d7de:'
+    'af033522b9e2aee9d884d63a692d47c992f06d2eb4f3ec3cd64f2401898ceacf:'
     '2cf373d4c296a8104dc544e55659f09b9a32583b8c98a0a2f426255872582a2c';
 
 /// The credited, noncommercial public release includes the reviewed reference
@@ -1152,16 +1154,9 @@ class FishCompanionRuntime {
   static Future<Digest> _hashFile(
     File file,
     FishCompanionStartupCancellation cancellation,
-  ) async {
-    final digestSink = _SingleDigestSink();
-    final input = sha256.startChunkedConversion(digestSink);
-    try {
-      await _readStream(file.openRead(), cancellation, input.add);
-    } finally {
-      input.close();
-    }
-    return digestSink.value;
-  }
+  ) => streamedAssetSha256(
+    (add) => _readStream(file.openRead(), cancellation, add),
+  );
 
   static Future<void> _readStream<T>(
     Stream<T> stream,
@@ -1434,22 +1429,6 @@ class _IntegrityRecord {
   final String path;
   final int byteCount;
   final String sha256;
-}
-
-final class _SingleDigestSink implements Sink<Digest> {
-  Digest? _value;
-
-  Digest get value {
-    final result = _value;
-    if (result == null) throw StateError('The file digest was not produced.');
-    return result;
-  }
-
-  @override
-  void add(Digest data) => _value = data;
-
-  @override
-  void close() {}
 }
 
 final class _HealthWaitResult {

@@ -227,7 +227,7 @@ void main() {
           await _settle(tester);
         } else {
           expect(
-            find.descendant(of: reference, matching: find.text('Used For')),
+            find.descendant(of: reference, matching: find.text('Used for')),
             findsOneWidget,
           );
         }

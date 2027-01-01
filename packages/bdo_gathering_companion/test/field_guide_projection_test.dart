@@ -1379,8 +1379,8 @@ void main() {
         await tester.tap(find.text('Tanning'));
         await tester.pumpAndSettle();
 
-        const preorderOrder = <String>['36', '38', '37', '47'];
-        const valueWithinDemandOrder = <String>['38', '36', '47', '37'];
+        const preorderOrder = <String>['36', '38', '37', '47', '55'];
+        const valueWithinDemandOrder = <String>['38', '36', '47', '55', '37'];
 
         expect(
           find.byKey(const ValueKey('spot-demand-sort-preorders')),

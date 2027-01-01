@@ -63,13 +63,14 @@ class _InventoryViewState extends State<InventoryView> {
   late ModeState _renderedState;
   bool _screenshotBusy = false;
 
-  InventoryModeSession get _session =>
-      _sessions.forMode(widget.controller.mode);
+  late InventoryModeSession _session;
 
   @override
   void initState() {
     super.initState();
     _installSessions(widget.sessionController);
+    _session = _sessions.forMode(widget.controller.mode);
+    _session.addListener(_itemRequested);
     _syncModeFields();
     _renderedState = widget.controller.state.value;
     widget.controller.state.addListener(_modeStateChanged);
@@ -97,11 +98,19 @@ class _InventoryViewState extends State<InventoryView> {
         _deleteToolsChanged,
       );
     }
-    if (!identical(oldWidget.sessionController, widget.sessionController)) {
-      if (_ownsSessions) _sessions.dispose();
-      _installSessions(widget.sessionController);
-    }
-    if (oldWidget.controller.mode != widget.controller.mode) {
+    final replaceSessions = !identical(
+      oldWidget.sessionController,
+      widget.sessionController,
+    );
+    if (replaceSessions ||
+        oldWidget.controller.mode != widget.controller.mode) {
+      _session.removeListener(_itemRequested);
+      if (replaceSessions) {
+        if (_ownsSessions) _sessions.dispose();
+        _installSessions(widget.sessionController);
+      }
+      _session = _sessions.forMode(widget.controller.mode);
+      _session.addListener(_itemRequested);
       _searchTimer?.cancel();
       _syncModeFields();
       _rowFocusNodes.clear();
@@ -138,12 +147,17 @@ class _InventoryViewState extends State<InventoryView> {
     _sessions = supplied ?? InventorySessionController();
   }
 
+  void _itemRequested() {
+    _searchTimer?.cancel();
+    _syncSearchText();
+    final scroll = _session.itemScrollController;
+    if (scroll.hasClients) scroll.jumpTo(0);
+    setState(() {});
+  }
+
   void _syncModeFields() {
     final modeSession = _session;
-    _searchText.value = TextEditingValue(
-      text: modeSession.search,
-      selection: TextSelection.collapsed(offset: modeSession.search.length),
-    );
+    _syncSearchText();
     _renameGroupText.text = modeSession.selectedCategory;
     _newGroupText.clear();
     final groupItemText =
@@ -151,6 +165,13 @@ class _InventoryViewState extends State<InventoryView> {
     _groupItemText.value = TextEditingValue(
       text: groupItemText,
       selection: TextSelection.collapsed(offset: groupItemText.length),
+    );
+  }
+
+  void _syncSearchText() {
+    _searchText.value = TextEditingValue(
+      text: _session.search,
+      selection: TextSelection.collapsed(offset: _session.search.length),
     );
   }
 
@@ -186,6 +207,7 @@ class _InventoryViewState extends State<InventoryView> {
   @override
   void dispose() {
     _searchTimer?.cancel();
+    _session.removeListener(_itemRequested);
     widget.controller.state.removeListener(_modeStateChanged);
     _listenToPlans(widget.controller.owner, add: false);
     widget.controller.owner.deleteToolsEnabled.removeListener(
@@ -233,7 +255,7 @@ class _InventoryViewState extends State<InventoryView> {
     _searchTimer = null;
     final value = _searchText.text.trim();
     if (_session.search == value) return;
-    setState(() => _session.search = value);
+    setState(() => _session.editSearch(value));
   }
 
   void _clearSearch() {
@@ -616,7 +638,9 @@ class _InventoryViewState extends State<InventoryView> {
           Scrollable.ensureVisible(
             rowContext,
             alignment: 0.5,
-            duration: const Duration(milliseconds: 140),
+            duration: MediaQuery.disableAnimationsOf(rowContext)
+                ? Duration.zero
+                : const Duration(milliseconds: 140),
             curve: Curves.easeOutCubic,
           ),
         );
@@ -633,25 +657,37 @@ class _InventoryViewState extends State<InventoryView> {
       _session.selectedCategory = repaired;
       if (!_renameFocus.hasFocus) _renameGroupText.text = repaired;
     }
-    final alchemyPlanNames = _planItemNames(CraftMode.alchemy);
-    final cookingPlanNames = _planItemNames(CraftMode.cooking);
-    final processingPlanNames = _planItemNames(CraftMode.processing);
     final filters = _session.displayFilters;
+    final names = <String>{};
+    final shortages = <String, Map<CraftMode, double>>{};
+    for (final mode in [
+      if (filters.contains(InventoryDisplayFilter.alchemyPlan))
+        CraftMode.alchemy,
+      if (filters.contains(InventoryDisplayFilter.cookingPlan))
+        CraftMode.cooking,
+      if (filters.contains(InventoryDisplayFilter.processingPlan))
+        CraftMode.processing,
+    ]) {
+      names.addAll(_planItemNames(mode));
+      for (final row
+          in widget.controller.owner.modes[mode]!.plan.value.missing) {
+        // Plans share inventory. Keep each shortage independent.
+        (shortages[_fold(row.name)] ??= {})[mode] = row.missing;
+      }
+    }
+    final matches = InventoryItemRecord.predicateFor(_session.search);
+    final exact = _session.requestedItem;
     final filtered = projection.items
         .where((item) {
-          if (!item.matches(_session.search)) return false;
+          if (exact != null ? !_same(item.name, exact) : !matches(item)) {
+            return false;
+          }
           if (item.equipmentLike) return false;
           if (filters.contains(InventoryDisplayFilter.all)) return true;
           if (filters.contains(InventoryDisplayFilter.owned)) {
             return item.owned > 0;
           }
-          final foldedName = _fold(item.name);
-          return (filters.contains(InventoryDisplayFilter.alchemyPlan) &&
-                  alchemyPlanNames.contains(foldedName)) ||
-              (filters.contains(InventoryDisplayFilter.cookingPlan) &&
-                  cookingPlanNames.contains(foldedName)) ||
-              (filters.contains(InventoryDisplayFilter.processingPlan) &&
-                  processingPlanNames.contains(foldedName));
+          return names.contains(_fold(item.name));
         })
         .toList(growable: false);
     return Semantics(
@@ -662,6 +698,7 @@ class _InventoryViewState extends State<InventoryView> {
         context,
         projection: projection,
         rows: filtered,
+        shortages: shortages,
       ),
     );
   }
@@ -710,6 +747,7 @@ class _InventoryViewState extends State<InventoryView> {
     BuildContext context, {
     required InventoryProjection projection,
     required List<InventoryItemRecord> rows,
+    required Map<String, Map<CraftMode, double>> shortages,
   }) {
     final actionButtons = <Widget>[
       if (widget.externalActions.pasteScreenshot != null)
@@ -766,6 +804,9 @@ class _InventoryViewState extends State<InventoryView> {
         children: <Widget>[
           SectionHeader(
             title: 'Inventory',
+            meta: _session.search.isEmpty
+                ? null
+                : '${rows.length} ${rows.length == 1 ? 'match' : 'matches'}',
             prioritizeTitle: true,
             trailing: actionButtons.isEmpty
                 ? null
@@ -776,11 +817,13 @@ class _InventoryViewState extends State<InventoryView> {
                     children: [
                       ...actionButtons,
                       if (_screenshotBusy)
-                        const SizedBox.square(
-                          dimension: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            semanticsLabel: 'Reading screenshot',
+                        Semantics(
+                          label: 'Reading screenshot',
+                          liveRegion: true,
+                          excludeSemantics: true,
+                          child: const SizedBox.square(
+                            dimension: 20,
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           ),
                         ),
                     ],
@@ -858,7 +901,11 @@ class _InventoryViewState extends State<InventoryView> {
                     search: _session.search,
                     onClearSearch: _clearSearch,
                   )
-                : _buildGroupedInventoryItems(context, rows: rows),
+                : _buildGroupedInventoryItems(
+                    context,
+                    rows: rows,
+                    shortages: shortages,
+                  ),
           ),
         ],
       ),
@@ -898,16 +945,18 @@ class _InventoryViewState extends State<InventoryView> {
   Widget _buildGroupedInventoryItems(
     BuildContext context, {
     required List<InventoryItemRecord> rows,
+    required Map<String, Map<CraftMode, double>> shortages,
   }) {
     final sections = _inventorySections(rows);
     return LayoutBuilder(
       builder: (context, constraints) {
-        final largeText = MediaQuery.textScalerOf(context).scale(14) > 18;
-        final columnCount = largeText
-            ? 1
-            : constraints.maxWidth >= 1160
+        final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+        // Item names, NPC source markers and the amount field grow together.
+        // Give them more room before switching to a stacked layout.
+        final width = constraints.maxWidth / scale.clamp(1.0, 2.0);
+        final columnCount = width >= 1160
             ? 3
-            : constraints.maxWidth >= 720
+            : width >= 720
             ? 2
             : 1;
         const columnSpacing = 8.0;
@@ -917,6 +966,7 @@ class _InventoryViewState extends State<InventoryView> {
               key: ValueKey<String>('inventory-row:${item.name}'),
               controller: widget.controller,
               item: item,
+              shortages: shortages[_fold(item.name)] ?? const {},
               amount: item.owned,
               index: index,
               selected: _same(_session.selectedItem ?? '', item.name),

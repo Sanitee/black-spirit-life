@@ -20,8 +20,9 @@ int? _amount(String value, {bool positive = false}) {
   final trimmed = value.trim();
   // Match the app's displayed whole counts while retaining legacy comma/space
   // input. Require complete groups: never turn a fraction into extra items.
+  // A leading zero before a decimal separator denotes a fraction (0.125).
   if (!RegExp(
-    r'^(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)$',
+    r'^(?!0[.,])(?:[0-9]+|[0-9]{1,3}(?:\.[0-9]{3})+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,3}(?: [0-9]{3})+)$',
   ).hasMatch(trimmed)) {
     return null;
   }
@@ -32,6 +33,30 @@ int? _amount(String value, {bool positive = false}) {
     return null;
   }
   return result;
+}
+
+/// Keep automatic grouping during digit edits, including backspace. The
+/// general formatter also accepts fractions and strips embedded whitespace.
+/// Leave those inputs to the whole-count validator before interpreting them.
+class _LootCountFormatter extends TextInputFormatter {
+  const _LootCountFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    if (newValue.text.contains(RegExp(r'\s')) &&
+        _amount(newValue.text) == null) {
+      return newValue;
+    }
+    final grouped = const GroupedNumberInputFormatter().formatEditUpdate(
+      oldValue,
+      newValue,
+    );
+    // Keep the original text if the shared formatter inferred a decimal.
+    return grouped.text.contains(',') ? newValue : grouped;
+  }
 }
 
 /// Local image review and explicit inventory accounting for one session.
@@ -547,7 +572,7 @@ class _LootPanelState extends State<LootPanel> {
                   enabled: !_busy,
                   style: const TextStyle(fontSize: 15),
                   keyboardType: TextInputType.number,
-                  inputFormatters: const [GroupedNumberInputFormatter()],
+                  inputFormatters: const [_LootCountFormatter()],
                   onChanged: (_) {
                     setState(() {});
                     _reportValidity();
@@ -764,7 +789,7 @@ class _LootPanelState extends State<LootPanel> {
                       controller: _totals[item.id],
                       enabled: !_busy,
                       keyboardType: TextInputType.number,
-                      inputFormatters: const [GroupedNumberInputFormatter()],
+                      inputFormatters: const [_LootCountFormatter()],
                       textInputAction: TextInputAction.next,
                       textAlign: TextAlign.end,
                       style: TextStyle(
@@ -1039,7 +1064,7 @@ class _MaidDepositDialogState extends State<_MaidDepositDialog> {
             controller: _quantity,
             autofocus: true,
             keyboardType: TextInputType.number,
-            inputFormatters: const [GroupedNumberInputFormatter()],
+            inputFormatters: const [_LootCountFormatter()],
             onChanged: (_) => setState(() {}),
             onSubmitted: (_) => _apply(),
             decoration: InputDecoration(
@@ -1422,7 +1447,7 @@ class _ReviewDialogState extends State<_ReviewDialog> {
                   key: ValueKey('scan-quantity-$index'),
                   controller: row.quantity,
                   keyboardType: TextInputType.number,
-                  inputFormatters: const [GroupedNumberInputFormatter()],
+                  inputFormatters: const [_LootCountFormatter()],
                   onChanged: (_) => setState(() => row.isApproximate = false),
                   decoration: const InputDecoration(labelText: 'Amount'),
                 );
@@ -1683,7 +1708,7 @@ class _EditDialogState extends State<_EditDialog> {
     controller: controller,
     enabled: enabled,
     keyboardType: TextInputType.number,
-    inputFormatters: const [GroupedNumberInputFormatter()],
+    inputFormatters: const [_LootCountFormatter()],
     onChanged: (_) => setState(() {}),
     decoration: InputDecoration(labelText: label),
   );

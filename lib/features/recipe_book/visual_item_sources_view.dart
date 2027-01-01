@@ -121,10 +121,14 @@ class _MysticBeastExchangeListState extends State<_MysticBeastExchangeList> {
       color: p.surfaceInset.withValues(alpha: .38),
       child: Row(
         children: [
-          Expanded(child: Text('Give', style: meta)),
+          Expanded(child: Text('Give', style: ItemDetailStyle.column(spec))),
           SizedBox(
             width: receiveWidth,
-            child: Text('Receive', textAlign: TextAlign.center, style: meta),
+            child: Text(
+              'Receive',
+              textAlign: TextAlign.center,
+              style: ItemDetailStyle.column(spec),
+            ),
           ),
         ],
       ),
@@ -141,7 +145,7 @@ class _MysticBeastExchangeListState extends State<_MysticBeastExchangeList> {
               width - 40 - 10 - 12 - 16 - 10 - receiveWidth - 20,
             ),
           );
-      final result = math.max(40, painter.height).ceilToDouble() + 26;
+      final result = math.max(40, painter.height).ceilToDouble() + 20;
       painter.dispose();
       return result;
     }
@@ -156,7 +160,7 @@ class _MysticBeastExchangeListState extends State<_MysticBeastExchangeList> {
       child: Container(
         key: ValueKey('source-exchange:${row.id}'),
         height: rowHeight,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
           color: stripe ? p.primary.withValues(alpha: .09) : Colors.transparent,
           border: Border(
@@ -480,11 +484,6 @@ class _VendorLocationRow extends StatelessWidget {
   void _navigate(BuildContext context) {
     final navigate = openMap;
     if (navigate == null) return;
-    final coordinator = AppOverlayCoordinatorScope.maybeOf(context);
-    final navigator = Navigator.of(context);
-    coordinator?.dismissTop();
-    // Close transient item/recipe dialogs before revealing the retained map.
-    navigator.popUntil((route) => route is! PopupRoute);
     navigate(
       PlannerMapLookupRequest(
         materialName: 'Mystical Parchment',
@@ -497,11 +496,12 @@ class _VendorLocationRow extends StatelessWidget {
   Future<void> _menu(BuildContext context, Offset position) async {
     if (openMap == null) return;
     final overlay =
-        Overlay.of(context).context.findRenderObject()! as RenderBox;
+        Navigator.of(context).overlay!.context.findRenderObject()! as RenderBox;
+    final local = overlay.globalToLocal(position);
     final chosen = await showMenu<bool>(
       context: context,
       position: RelativeRect.fromRect(
-        Rect.fromLTWH(position.dx, position.dy, 1, 1),
+        Rect.fromLTWH(local.dx, local.dy, 1, 1),
         Offset.zero & overlay.size,
       ),
       items: [

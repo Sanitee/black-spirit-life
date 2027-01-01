@@ -12,6 +12,7 @@ import '../sakura_night_garden/sakura_spec.dart';
 import '../standard/standard_spec.dart';
 import 'app_interaction_frame.dart';
 import 'button_effect_scope.dart';
+import 'studio_finish.dart';
 
 const Color _ledgerAccentBorder = Color(0xFFB9903E);
 const Color _ledgerInactiveBorder = Color(0x8A7A5B2A);
@@ -305,7 +306,19 @@ class _AppButtonState extends State<AppButton> {
       // A bottom-only divider cannot interpolate into a rounded full border:
       // intermediate side colours differ and Flutter cannot paint that shape.
       // Keep the exact outline outside the animated fill, which still fades.
-      final framedMaterial = ledgerSidebar
+      final framedMaterial =
+          studioTrial &&
+              tokens.isIllustrated &&
+              widget.role == AppButtonRole.sidebarNavigation
+          ? StudioNavTile(
+              key: AppButton.materialKey,
+              spec: tokens,
+              active: widget.selected,
+              hover: _hovered || _focused,
+              down: _pressed,
+              child: widget.child,
+            )
+          : ledgerSidebar
           ? DecoratedBox(
               key: AppButton.navigationBorderKey,
               position: DecorationPosition.foreground,
@@ -398,7 +411,18 @@ class _AppButtonState extends State<AppButton> {
             minWidth: minSize.width,
             minHeight: minSize.height,
           ),
-          child: materialInset == EdgeInsets.zero
+          child: studioTrial
+              ? AnimatedScale(
+                  duration: motionAllowed(context)
+                      ? Duration(milliseconds: _pressed ? 85 : 245)
+                      : Duration.zero,
+                  curve: Curves.easeOutCubic,
+                  scale: _pressed ? .974 : 1,
+                  child: materialInset == EdgeInsets.zero
+                      ? buildMaterial()
+                      : Padding(padding: materialInset, child: buildMaterial()),
+                )
+              : materialInset == EdgeInsets.zero
               ? buildMaterial()
               : Padding(padding: materialInset, child: buildMaterial()),
         ),
@@ -406,7 +430,9 @@ class _AppButtonState extends State<AppButton> {
     );
     result = AppInteractionFrame(
       enabled: _enabled,
-      radius: visual.radius,
+      radius: studioTrial && widget.role == AppButtonRole.sidebarNavigation
+          ? 13
+          : visual.radius,
       accent: widget.role == AppButtonRole.danger
           ? tokens.palette.danger
           : tokens.palette.primaryBright,
@@ -1013,7 +1039,11 @@ final class _AppButtonVisual {
         role == AppButtonRole.navigation ||
         role == AppButtonRole.sidebarNavigation ||
         role == AppButtonRole.modeSelector;
-    final radius = manuscript && role == AppButtonRole.completion
+    final radius = studioTrial && role == AppButtonRole.optionPill
+        ? 18.0
+        : studioTrial && spec.isWater && role != AppButtonRole.infoChip
+        ? (role == AppButtonRole.completion ? 13.0 : 10.0)
+        : manuscript && role == AppButtonRole.completion
         ? 999.0
         : role == AppButtonRole.infoChip
         ? 999.0

@@ -26,6 +26,7 @@ import '../shared/missing_count_badge.dart';
 import '../shared/npc_source_marker.dart';
 import 'planner_choice_market.dart';
 import 'planner_shared.dart' show PlannerItemIcon;
+import 'queue_flight.dart';
 
 typedef PanelAnchor = Widget Function(BuildContext, VoidCallback, bool);
 
@@ -37,6 +38,7 @@ class PlannerOwnedChoices extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.anchorBuilder,
+    this.bonus = false,
     this.beforeSelection,
     this.overlayScope = 'need',
     super.key,
@@ -47,6 +49,7 @@ class PlannerOwnedChoices extends StatelessWidget {
   final List<String> options;
   final String selected;
   final PanelAnchor anchorBuilder;
+  final bool bonus;
   final ValueChanged<String>? beforeSelection;
   final String overlayScope;
   @override
@@ -61,6 +64,7 @@ class PlannerOwnedChoices extends StatelessWidget {
     anchorBuilder: anchorBuilder,
     popoverBuilder: (context, close) => _OwnedChoicePanel(
       controller: controller,
+      bonus: bonus,
       parentName: parentName,
       ingredient: ingredient,
       options: options,
@@ -74,6 +78,7 @@ class PlannerOwnedChoices extends StatelessWidget {
 class _OwnedChoicePanel extends StatelessWidget {
   const _OwnedChoicePanel({
     required this.controller,
+    required this.bonus,
     required this.parentName,
     required this.ingredient,
     required this.options,
@@ -82,6 +87,7 @@ class _OwnedChoicePanel extends StatelessWidget {
     required this.close,
   });
   final ModeFeatureController controller;
+  final bool bonus;
   final String parentName;
   final Ingredient ingredient;
   final List<String> options;
@@ -106,6 +112,7 @@ class _OwnedChoicePanel extends StatelessWidget {
             parentName: parentName,
             ingredient: ingredient,
             selection: option,
+            bonus: bonus,
           ),
       ];
       final group = ingredientGroupLabel(ingredient);
@@ -666,7 +673,8 @@ class PlannerUndoReview extends StatelessWidget {
     maximumHeight: 680,
     consumeOutsideTap: true,
     anchorBuilder: anchorBuilder,
-    popoverBuilder: (context, close) => _UndoPanel(
+    popoverBuilder: (_, close) => _UndoPanel(
+      onUndone: (name) => QueueFlight.undo(context, name),
       controller: controller,
       recipeName: recipeName,
       review: recipeName == null
@@ -680,6 +688,7 @@ class PlannerUndoReview extends StatelessWidget {
 
 class _UndoPanel extends StatefulWidget {
   const _UndoPanel({
+    required this.onUndone,
     required this.controller,
     required this.review,
     required this.close,
@@ -687,6 +696,7 @@ class _UndoPanel extends StatefulWidget {
     this.recipeName,
   });
   final ModeFeatureController controller;
+  final ValueChanged<String> onUndone;
   final CraftCompletionReview? review;
   final VoidCallback close;
   final VoidCallback onConflict;
@@ -749,7 +759,11 @@ class _UndoPanelState extends State<_UndoPanel> {
                         expectedReceipt: review!.token,
                       );
                 widget.close();
-                if (!undone) widget.onConflict();
+                if (undone) {
+                  widget.onUndone(review!.recipe);
+                } else {
+                  widget.onConflict();
+                }
               },
       ),
     ),

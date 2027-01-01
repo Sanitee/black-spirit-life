@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import '../assets.dart';
+import '../recipe_checklist.dart' show GatheringRecipePoint;
 import '../domain/bairog_benchmarks.dart';
 import '../domain/bairog_calculator.dart';
 import '../domain/models.dart';
@@ -300,34 +301,41 @@ final class _MarketSummary {
 }
 
 /// Presents Bairog's immutable route evidence with yields recalculated for the
-/// user's current calculator setup. Route speed, sessions, hours, videos, and
-/// map coordinates always remain the audited Bairog source facts.
+/// user's current calculator setup. New routes use Workshop's current session
+/// evidence without creating a fictitious historical EU benchmark.
 final class _BairogRouteView {
   const _BairogRouteView({
-    required this.source,
+    this.source,
     this.projection,
     this.settings = const BairogCalculatorSettings(),
-  });
+  }) : assert(source != null || projection != null);
 
-  final BairogRouteBenchmark source;
+  final BairogRouteBenchmark? source;
   final BairogRouteProjection? projection;
   final BairogCalculatorSettings settings;
 
-  int get sourceRouteId => source.sourceRouteId;
-  String get sourceRouteName => source.sourceRouteName;
-  String? get spotId => source.spotId;
-  String get methodId => source.methodId;
-  String get videoUrl => source.videoUrl;
+  int get sourceRouteId => projection?.route.id ?? source!.sourceRouteId;
+  String get sourceRouteName =>
+      source?.sourceRouteName ?? projection!.route.name;
+  String? get spotId =>
+      source?.spotId ?? bairogAdditionalGuides[sourceRouteId]?.spotId;
+  String get methodId =>
+      source?.methodId ?? bairogAdditionalGuides[sourceRouteId]!.methodId;
+  int get primaryItemId =>
+      source?.yieldProfile.primaryItemId ??
+      bairogAdditionalGuides[sourceRouteId]!.primaryItemId;
+  String? get videoUrl =>
+      projection?.route.videoUrl?.toString() ?? source?.videoUrl;
   int get gathersPerHour =>
-      projection?.effectiveGathersPerHour ?? source.gathersPerHour;
-  int get sourceSessionCount => source.sourceSessionCount;
-  double get sourceHours => source.sourceHours;
-  String get sourceUpdatedOn => source.sourceUpdatedOn;
-  bool get isMapped => source.isMapped;
+      projection?.effectiveGathersPerHour ?? source!.gathersPerHour;
+  int get sourceSessionCount =>
+      projection?.route.sessionCount ?? source!.sourceSessionCount;
+  double get sourceHours => projection?.route.totalHours ?? source!.sourceHours;
+  bool get isMapped => spotId != null;
 
   Iterable<BairogItemYield> get itemYields {
     final calculated = projection;
-    if (calculated == null) return source.itemYields;
+    if (calculated == null) return source!.itemYields;
     final metadata = <int, BairogGatheringItemType>{};
     final amounts = <int, double>{};
     for (final item in calculated.items) {
@@ -345,7 +353,7 @@ final class _BairogRouteView {
     }
     return amounts.entries.map((entry) {
       final itemType = metadata[entry.key];
-      final sourceItem = source.itemYield(entry.key);
+      final sourceItem = source?.itemYield(entry.key);
       return BairogItemYield(
         itemId: entry.key,
         name: itemType?.item.name ?? sourceItem?.name ?? '${entry.key}',
@@ -391,14 +399,15 @@ final class _BairogRouteView {
   }
 
   BairogItemYield get nostosYield {
-    final projected = itemYield(source.yieldProfile.nostosItemId);
-    if (projected != null) return projected;
-    if (projection == null) return source.nostosYield;
-    return BairogItemYield(
-      itemId: source.yieldProfile.nostosItemId,
-      name: source.yieldProfile.nostosItemName,
-      perHour: 0,
+    final material = bairogNostosMaterials.firstWhere(
+      (m) => m.methodId == methodId,
     );
+    return itemYield(material.itemId) ??
+        BairogItemYield(
+          itemId: material.itemId,
+          name: material.name,
+          perHour: 0,
+        );
   }
 
   double score(BairogBenchmarkGoal goal) => switch (goal) {
@@ -407,7 +416,7 @@ final class _BairogRouteView {
     BairogBenchmarkGoal.caphras => itemYield(721003)?.perHour ?? 0,
     BairogBenchmarkGoal.sourceValue =>
       projection?.netSilverPerHour ??
-          source.sourceSilverAfterTaxPerHour.toDouble(),
+          source!.sourceSilverAfterTaxPerHour.toDouble(),
   };
 }
 
@@ -417,8 +426,14 @@ final class _SpotListEntry {
     this.performance,
     this.benchmark,
     this.match,
+    this.searchRate,
+    this.searchRoute,
+    this.exact = false,
   });
 
+  final double? searchRate;
+  final _BairogRouteView? searchRoute;
+  final bool exact;
   final SpotLootMatch? match;
 
   final Spot? spot;
@@ -456,6 +471,10 @@ class FieldGuide extends StatefulWidget {
     this.initialFiltersExpanded = false,
     this.useLabel = 'Use spot',
     this.onReturnToChecklist,
+    this.materialName,
+    this.onLeaveMaterial,
+    this.returnToResourceMap = false,
+    this.returnLabel,
   });
   final Catalog catalog;
   final List<GatheringSession> sessions;
@@ -492,6 +511,16 @@ class FieldGuide extends StatefulWidget {
   final bool initialFiltersExpanded;
   final String useLabel;
   final VoidCallback? onReturnToChecklist;
+  final String? materialName;
+  final VoidCallback? onLeaveMaterial;
+  final bool returnToResourceMap;
+  final String? returnLabel;
+
+  static double finderWidth(BuildContext context) =>
+      (376 * MediaQuery.textScalerOf(context).scale(15) / 15).clamp(
+        376.0,
+        448.0,
+      );
 
   @override
   State<FieldGuide> createState() => _FieldGuideState();
@@ -506,8 +535,97 @@ class _FieldGuideState extends State<FieldGuide> {
   double _stripReturnOffset = 0;
   Spot? _selected;
   _BairogRouteView? _selectedBenchmark;
+  (Spot?, String?, _BairogRouteView?)? _previousBrowseSelection;
+  List<GatheringLootGuide> _guides = const [];
+
+  // Temporarily scope both the pins and the activity to the requested loot.
+  // Keep the user's search, ranking, filters and earlier selection intact.
+  void _updateMaterialScope() {
+    final name = widget.materialName;
+    _guides = name == null ? const [] : widget.catalog.guidesForLoot(name);
+    if (_guides.isNotEmpty) {
+      _previousBrowseSelection ??= (
+        _selected,
+        _detailMethodId,
+        _selectedBenchmark,
+      );
+      _selected = _guides.first.spot;
+      _detailMethodId = _guides.first.methodId;
+      _selectedBenchmark = null;
+    } else if (_previousBrowseSelection case final previous?) {
+      _selected = previous.$1;
+      _detailMethodId = previous.$2;
+      _selectedBenchmark = previous.$3;
+      _previousBrowseSelection = null;
+    }
+  }
+
   String _method = 'all';
   String? _detailMethodId;
+
+  Map<String, List<GatheringRecipePoint>> _fieldPoints = const {};
+  String? _pointsFor;
+  int _revision = 0;
+  void _syncField(GatheringMapFrame frame) {
+    final load = frame.guideLocations;
+    final spot = _selected;
+    final method = _detailMethodId ?? _method;
+    final enabled =
+        load != null &&
+        spot != null &&
+        spot.mapped &&
+        method != 'hunting' &&
+        method != 'sniper';
+    final id = enabled ? spot.id : null;
+    if (id == _pointsFor) return;
+    _pointsFor = id;
+    _fieldPoints = const {};
+    final revision = ++_revision;
+    if (!enabled) return;
+    load(spot).then(
+      (points) {
+        if (!mounted || revision != _revision || points.isEmpty) return;
+        final groups = <String, List<GatheringRecipePoint>>{};
+        for (final point in points) {
+          (groups[point.label] ??= []).add(point);
+        }
+        setState(() => _fieldPoints = groups);
+      },
+      onError: (Object error) {
+        // An offline or unavailable map must leave the original guide usable.
+        if (mounted && revision == _revision) {
+          debugPrint('Gathering locations unavailable: $error');
+        }
+      },
+    );
+  }
+
+  Widget _fieldLegend() => Wrap(
+    spacing: 12,
+    runSpacing: 5,
+    children: [
+      for (final (index, group) in _fieldPoints.entries.indexed)
+        Tooltip(
+          message: group.key,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.circle, size: 10, color: SpotMap.fieldColor(index)),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  '${group.value.first.caption} · ${group.value.length} ${group.value.length == 1 ? 'pin' : 'pins'}',
+                  style: TextStyle(
+                    color: context.gatheringColors.ink,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+    ],
+  );
   _SpotRanking _ranking = _SpotRanking.browse;
   _RankingSource _rankingSource = _RankingSource.bairog;
   _DemandSort _demandSort = _DemandSort.preorders;
@@ -554,6 +672,7 @@ class _FieldGuideState extends State<FieldGuide> {
     super.initState();
     _selected = widget.initialSpot;
     _method = _validMethod(widget.initialMethodId);
+    _updateMaterialScope();
     _filterRailExpanded = widget.initialFiltersExpanded;
     _bairogRoutes = _buildBairogRoutes();
     _subscribeSharedMarket();
@@ -590,6 +709,16 @@ class _FieldGuideState extends State<FieldGuide> {
           )
         else
           _BairogRouteView(source: route, settings: widget.bairogSettings),
+      for (final id in bairogAdditionalGuides.keys)
+        if (data.rotationsById.containsKey(id))
+          _BairogRouteView(
+            settings: widget.bairogSettings,
+            projection: calculator.projectRoute(
+              routeId: id,
+              settings: widget.bairogSettings,
+              marketPricesByBdoItemId: prices,
+            ),
+          ),
     ];
   }
 
@@ -656,14 +785,19 @@ class _FieldGuideState extends State<FieldGuide> {
             (widget.bairogSettings.includeChest ||
                 widget.bairogSettings.includeChestX10);
     if (projectionInputsChanged) _bairogRoutes = _buildBairogRoutes();
-    if (old.initialSpot?.id != widget.initialSpot?.id ||
+    if (old.materialName != widget.materialName ||
+        (widget.materialName != null &&
+            (old.navigationRequest != widget.navigationRequest ||
+                old.catalog != widget.catalog))) {
+      _updateMaterialScope();
+    } else if (old.initialSpot?.id != widget.initialSpot?.id ||
         old.navigationRequest != widget.navigationRequest) {
       _selected = widget.initialSpot;
       _selectedBenchmark = null;
       _detailMethodId = null;
       if (old.navigationRequest == widget.navigationRequest) _search.clear();
     }
-    if (old.initialMethodId != widget.initialMethodId) {
+    if (old.initialMethodId != widget.initialMethodId && _guides.isEmpty) {
       _method = _validMethod(widget.initialMethodId);
       _detailMethodId = null;
       if (_selected != null &&
@@ -673,7 +807,8 @@ class _FieldGuideState extends State<FieldGuide> {
       }
     }
     final selected = _selected;
-    if (selected != null &&
+    if (_guides.isEmpty &&
+        selected != null &&
         _isGoalRanking &&
         _rankingSource == _RankingSource.bairog) {
       _selectedBenchmark = _bestBairogBenchmark(selected);
@@ -771,18 +906,50 @@ class _FieldGuideState extends State<FieldGuide> {
   List<_SpotListEntry> _browseEntries(
     SpotSearch query, {
     bool lootOnly = false,
+    String? tool,
   }) {
+    final method = tool ?? _method;
     final results = <_SpotListEntry>[];
     for (final spot in widget.catalog.spots) {
-      if (_method != 'all' && !spot.methodIds.contains(_method)) continue;
-      final match = query.lootMatch(widget.catalog, spot, _method);
+      if (method != 'all' && !spot.methodIds.contains(method)) continue;
+      final match = query.lootMatch(widget.catalog, spot, method);
       if (match != null ||
           (!lootOnly &&
               (query.isEmpty || query.matches(query.location(spot))))) {
-        results.add(_SpotListEntry(spot: spot, match: match));
+        _BairogRouteView? best;
+        double? rate;
+        final exact =
+            !lootOnly && match != null && query.matchesExactly(match.item.name);
+        final itemId = exact ? int.tryParse(match.item.id) : null;
+        if (exact && itemId != null) {
+          for (final route in _bairogRoutes) {
+            if (route.spotId != spot.id ||
+                route.methodId != match.methodId ||
+                route.projection == null) {
+              continue;
+            }
+            final value = route.itemYield(itemId)?.perHour;
+            if (value != null && value.isFinite && value > (rate ?? 0)) {
+              best = route;
+              rate = value;
+            }
+          }
+        }
+        results.add(
+          _SpotListEntry(
+            spot: spot,
+            match: match,
+            exact: exact,
+            searchRate: rate,
+            searchRoute: best,
+          ),
+        );
       }
     }
-    return results;
+    if (!results.any((e) => e.searchRate != null)) return results;
+    final measured = results.where((e) => e.searchRate != null).toList()
+      ..sort((a, b) => b.searchRate!.compareTo(a.searchRate!));
+    return [...measured, ...results.where((e) => e.searchRate == null)];
   }
 
   bool _routeMatches(SpotSearch query, _BairogRouteView route, Spot? spot) =>
@@ -795,6 +962,15 @@ class _FieldGuideState extends State<FieldGuide> {
       );
 
   List<_SpotListEntry> get _visibleEntries {
+    if (_guides.isNotEmpty) {
+      return [
+        for (final guide in _guides)
+          _SpotListEntry(
+            spot: guide.spot,
+            match: (item: guide.item, methodId: guide.methodId),
+          ),
+      ];
+    }
     final query = SpotSearch(_search.text);
     if (!_isGoalRanking) return _browseEntries(query);
     if (_rankingSource == _RankingSource.bairog) {
@@ -1933,7 +2109,7 @@ class _FieldGuideState extends State<FieldGuide> {
       }
     }
     if (ordered.isEmpty) {
-      ordered.add(benchmark.source.yieldProfile.primaryItemId.toString());
+      ordered.add(benchmark.primaryItemId.toString());
     }
     return List.unmodifiable(ordered);
   }
@@ -2530,6 +2706,10 @@ class _FieldGuideState extends State<FieldGuide> {
   }
 
   void _chooseAnotherSpot() {
+    if (_guides.isNotEmpty && widget.onLeaveMaterial != null) {
+      widget.onLeaveMaterial!();
+      return;
+    }
     if (widget.onReturnToChecklist != null) {
       widget.onReturnToChecklist!();
       return;
@@ -2561,7 +2741,7 @@ class _FieldGuideState extends State<FieldGuide> {
             entry.benchmark?.methodId ??
             entry.performance?.methodId ??
             entry.match?.methodId,
-        benchmark: entry.benchmark,
+        benchmark: entry.benchmark ?? entry.searchRoute,
       );
       return;
     }
@@ -2627,20 +2807,20 @@ class _FieldGuideState extends State<FieldGuide> {
       ),
       _SpotCardMode.browse => const SizedBox.shrink(),
     };
-    final media = SpotMedia(<String, dynamic>{
-      'type': 'video',
-      'title': '${route.sourceRouteName} gathering guide',
-      'url': route.videoUrl,
-      'sourceUrl': route.videoUrl,
-      'author': bairogBenchmarkSet.creator,
-      'publishedDate': route.sourceUpdatedOn,
-      'methodIds': <String>[route.methodId],
-    });
     final matchedSpot = widget.catalog.spots
         .where((spot) => spot.id == route.spotId)
         .firstOrNull;
     final references = <SpotMedia>[
-      media,
+      if (route.videoUrl case final videoUrl?)
+        SpotMedia(<String, dynamic>{
+          'type': 'video',
+          'title': '${route.sourceRouteName} gathering guide',
+          'url': videoUrl,
+          'sourceUrl': videoUrl,
+          'author': bairogBenchmarkSet.creator,
+          'publishedDate': route.source?.sourceUpdatedOn,
+          'methodIds': <String>[route.methodId],
+        }),
       if (matchedSpot != null)
         ...matchedSpot.media.where(
           (entry) => entry.matchesMethod(route.methodId),
@@ -2706,12 +2886,14 @@ class _FieldGuideState extends State<FieldGuide> {
               ],
               const SizedBox(height: 10),
               routeMetric,
-              const SizedBox(height: 12),
-              SpotMediaGallery(
-                key: ValueKey('bairog-route-media-${route.sourceRouteId}'),
-                media: references,
-                height: 390,
-              ),
+              if (references.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                SpotMediaGallery(
+                  key: ValueKey('bairog-route-media-${route.sourceRouteId}'),
+                  media: references,
+                  height: 390,
+                ),
+              ],
             ],
           ),
         ),
@@ -2832,9 +3014,77 @@ class _FieldGuideState extends State<FieldGuide> {
         : _spotCard(entry),
   );
 
+  String get _returnLabel =>
+      widget.returnLabel ??
+      (widget.returnToResourceMap
+          ? 'Resource Map'
+          : widget.onReturnToChecklist != null
+          ? 'Checklist'
+          : 'Spots');
+
+  Widget _materialNavigation(Spot spot) {
+    final index = _guides.indexWhere((guide) => guide.spot.id == spot.id);
+    final total = _guides.length;
+    final colors = context.gatheringColors;
+    Widget step(int delta) {
+      final next = _guides[(index + delta) % total];
+      final direction = delta > 0 ? 'Next' : 'Previous';
+      return GatheringQuietIconButton(
+        key: ValueKey('guide-material-${direction.toLowerCase()}'),
+        tooltip:
+            '$direction spot for ${next.item.name}, ${next.spot.displayName}',
+        color: colors.accent,
+        onPressed: () => _select(next.spot, methodId: next.methodId),
+        icon: Icon(delta > 0 ? Icons.chevron_right : Icons.chevron_left),
+      );
+    }
+
+    return Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        TextButton.icon(
+          key: const ValueKey('guide-change-spot'),
+          style: TextButton.styleFrom(
+            foregroundColor: colors.ink,
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(
+              fontWeight: FontWeight.w600,
+              fontSize: 16,
+            ),
+          ),
+          onPressed: _chooseAnotherSpot,
+          icon: const Icon(Icons.arrow_back_rounded, size: 20),
+          label: Text(_returnLabel, semanticsLabel: 'Back to $_returnLabel'),
+        ),
+        if (total > 1)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              step(-1),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  '${index + 1} / $total',
+                  semanticsLabel:
+                      '${spot.displayName}, spot ${index + 1} of $total',
+                  style: TextStyle(
+                    color: colors.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              step(1),
+            ],
+          ),
+      ],
+    );
+  }
+
   Widget _hostedMap(GatheringMapFrame frame, BoxConstraints bounds) {
-    final scale = MediaQuery.textScalerOf(context).scale(15) / 15;
-    final width = (376 * scale).clamp(376.0, 448.0);
+    final width = FieldGuide.finderWidth(context);
     final left = widget.mapLeftInset + 16;
     final spot = _selected;
     return Stack(
@@ -2859,7 +3109,9 @@ class _FieldGuideState extends State<FieldGuide> {
               child: frame.finder(
                 context.glass.opacityPercent / 100,
                 TweenAnimationBuilder<double>(
-                  key: ValueKey(spot?.id ?? 'finder'),
+                  key: ValueKey(
+                    _guides.isEmpty ? spot?.id ?? 'finder' : 'material',
+                  ),
                   tween: Tween(begin: 0.0, end: 1.0),
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
@@ -2878,59 +3130,63 @@ class _FieldGuideState extends State<FieldGuide> {
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Row(
-                            children: [
-                              if (spot == null && widget.onCloseFinder != null)
-                                Semantics(
-                                  label: 'Close spots',
-                                  child: GatheringQuietIconButton(
-                                    key: const ValueKey(
-                                      'close-gathering-spots',
+                          if (spot != null && _guides.isNotEmpty)
+                            _materialNavigation(spot)
+                          else
+                            Row(
+                              children: [
+                                if (spot == null &&
+                                    widget.onCloseFinder != null)
+                                  Semantics(
+                                    label: 'Close spots',
+                                    child: GatheringQuietIconButton(
+                                      key: const ValueKey(
+                                        'close-gathering-spots',
+                                      ),
+                                      onPressed: widget.onCloseFinder,
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                        size: 20,
+                                      ),
                                     ),
-                                    onPressed: widget.onCloseFinder,
-                                    icon: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      size: 20,
+                                  ),
+                                if (spot != null)
+                                  Semantics(
+                                    label: widget.onReturnToChecklist == null
+                                        ? 'Back to spots'
+                                        : 'Back to checklist',
+                                    child: GatheringQuietIconButton(
+                                      key: const ValueKey('guide-change-spot'),
+                                      onPressed: _chooseAnotherSpot,
+                                      icon: const Icon(
+                                        Icons.arrow_back_rounded,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 7,
+                                    ),
+                                    child: Text(
+                                      spot == null
+                                          ? 'Gathering spots'
+                                          : 'Details',
+                                      style: TextStyle(
+                                        color: context.gatheringColors.ink,
+                                        fontFamily: 'Georgia',
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        fontFeatures: const [
+                                          FontFeature.enable('smcp'),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ),
-                              if (spot != null)
-                                Semantics(
-                                  label: widget.onReturnToChecklist == null
-                                      ? 'Back to spots'
-                                      : 'Back to checklist',
-                                  child: GatheringQuietIconButton(
-                                    key: const ValueKey('guide-change-spot'),
-                                    onPressed: _chooseAnotherSpot,
-                                    icon: const Icon(
-                                      Icons.arrow_back_rounded,
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 7,
-                                  ),
-                                  child: Text(
-                                    spot == null
-                                        ? 'Gathering spots'
-                                        : 'Details',
-                                    style: TextStyle(
-                                      color: context.gatheringColors.ink,
-                                      fontFamily: 'Georgia',
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.w700,
-                                      fontFeatures: const [
-                                        FontFeature.enable('smcp'),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
+                              ],
+                            ),
                           Divider(height: 12, color: context.glass.line),
                           Flexible(
                             child: spot == null
@@ -2961,6 +3217,7 @@ class _FieldGuideState extends State<FieldGuide> {
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, constraints) {
       final frame = GatheringMapFrame.maybeOf(context);
+      if (frame != null) _syncField(frame);
       if (frame != null && widget.mapLeftInset > 0) {
         return _hostedMap(frame, constraints);
       }
@@ -3721,6 +3978,7 @@ class _FieldGuideState extends State<FieldGuide> {
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Bairog calculator & source'),
+      scrollable: true,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Column(
@@ -3740,7 +3998,8 @@ class _FieldGuideState extends State<FieldGuide> {
             Text(
               '$_setupAccessibleLabel · '
               '${_minigameLabel(widget.bairogSettings.minigameMode)} · '
-              '${_hedgehogLabel(widget.bairogSettings.hedgehogTier)}',
+              '${_hedgehogLabel(widget.bairogSettings.hedgehogTier)}'
+              '${widget.bairogSettings.agrisEnabled ? ' · Agris +${widget.bairogSettings.agrisBonusPercent}%' : ''}',
               style: TextStyle(
                 fontSize: 14,
                 color: context.gatheringColors.muted,
@@ -3749,17 +4008,16 @@ class _FieldGuideState extends State<FieldGuide> {
             const SizedBox(height: 8),
             Text(
               'Gathering Item Drop Rate (GDR) is your final total chance bonus. '
-              'Yields use the same public BDO Workshop mastery, drop, minigame, '
-              'pet, proc, Agris, tax, and route-speed model. Energy rates use '
-              'reviewed item effects; Miraculous is limited to one dose. Route speed, '
-              'sessions, hours, videos, and locations remain Bairog Haan source '
-              'evidence.',
+              'Yields use Bairog Haan’s routes and the BDO Workshop model. '
+              'Energy estimates limit Miraculous to one dose. '
+              'Videos from other creators may '
+              'show a different rotation in the same area.',
               style: const TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 8),
             Text(
               '${_bairogRoutes.where((route) => route.isMapped).length} routes '
-              'have verified map coordinates; '
+              'link to mapped areas or landmarks. '
               '${_bairogRoutes.where((route) => !route.isMapped).length} '
               'source-only routes open their Bairog guide after selection. '
               'Calculator data captured ${_calculatorCaptureDate()}.',
@@ -3784,7 +4042,67 @@ class _FieldGuideState extends State<FieldGuide> {
     ),
   );
 
+  String? _lootPerHour(double? rate) =>
+      rate == null || !rate.isFinite || rate <= 0
+      ? null
+      : rate < .01
+      ? "<0,01/h"
+      : '≈ ${_fullSilverNumber(rate >= 100 ? rate.roundToDouble() : rate)}/h';
+
   Widget _emptyResults() {
+    if (_ranking == _SpotRanking.browse &&
+        _method != 'all' &&
+        _search.text.trim().isNotEmpty) {
+      final alternatives = _browseEntries(
+        SpotSearch(_search.text),
+        tool: 'all',
+      );
+      if (alternatives.isNotEmpty) {
+        final method =
+            widget.catalog.methods
+                .where((m) => m.id == _method)
+                .firstOrNull
+                ?.label ??
+            _method;
+        final count = alternatives.length;
+        return Align(
+          alignment: Alignment.topCenter,
+          child: SizedBox(
+            width: double.infinity,
+            child: _mapContentBox(
+              GlassControl(
+                radius: 10,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'No matches · $method',
+                        style: TextStyle(
+                          fontSize: 15,
+                          color: context.gatheringColors.muted,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        key: const ValueKey('search-all-tools'),
+                        onPressed: () => _selectMethod('all'),
+                        icon: _allToolsIcon(size: 26),
+                        label: Text(
+                          'All tools · $count ${count == 1 ? 'spot' : 'spots'}',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+    }
     final message = switch (_ranking) {
       _SpotRanking.browse => 'No matching spots',
       _SpotRanking.profit when _marketLoading => 'Checking market prices…',
@@ -3881,10 +4199,14 @@ class _FieldGuideState extends State<FieldGuide> {
               child: benchmark == null && performance == null
                   ? _browseCardContent(
                       icon: entry.match?.item.icon ?? spot!.icon,
-                      title: entry.match?.item.name ?? title,
-                      location: entry.match == null
+                      title: entry.exact
+                          ? title
+                          : entry.match?.item.name ?? title,
+                      location: entry.match == null || entry.exact
                           ? evidence
                           : '$title · $evidence',
+                      rate: _lootPerHour(entry.searchRate),
+                      spotId: spot!.id,
                     )
                   : _cardMode == _SpotCardMode.value
                   ? _valueGoalCardContent(
@@ -3927,7 +4249,7 @@ class _FieldGuideState extends State<FieldGuide> {
 
     final benchmark = entry.benchmark;
     if (benchmark != null) {
-      final primaryItemId = benchmark.source.yieldProfile.primaryItemId;
+      final primaryItemId = benchmark.primaryItemId;
       return _itemIcon(primaryItemId.toString());
     }
 
@@ -3938,6 +4260,8 @@ class _FieldGuideState extends State<FieldGuide> {
     required String icon,
     required String title,
     required String location,
+    required String? rate,
+    required String spotId,
   }) => Row(
     children: [
       GameIcon(icon, size: 44, recessed: true),
@@ -3959,14 +4283,35 @@ class _FieldGuideState extends State<FieldGuide> {
             ),
             if (location.isNotEmpty) ...[
               const SizedBox(height: 4),
-              Text(
-                location,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  color: context.gatheringColors.muted,
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      location,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.gatheringColors.muted,
+                      ),
+                    ),
+                  ),
+                  if (rate != null) ...[
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'Bairog · $_setupCompactLabel',
+                      child: Text(
+                        rate,
+                        key: ValueKey('gather-match-$spotId'),
+                        style: TextStyle(
+                          color: context.gatheringColors.accent,
+                          fontWeight: FontWeight.w700,
+                          fontSize: 14,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ],
           ],
@@ -5541,6 +5886,8 @@ class _FieldGuideState extends State<FieldGuide> {
               key: const ValueKey('spot-guide-map'),
               spots: _visibleSpots,
               selected: _selected,
+              fieldPoints: _fieldPoints,
+              materialGuide: _guides.isNotEmpty,
               methods: widget.catalog.methods,
               nodes: widget.catalog.mapNodes,
               overview: _selected == null,
@@ -5561,7 +5908,7 @@ class _FieldGuideState extends State<FieldGuide> {
                 }
               },
             ),
-            if (_isGoalRanking)
+            if (_isGoalRanking && _guides.isEmpty)
               Positioned(right: 12, bottom: 12, child: _bairogMapLink()),
           ],
         ),
@@ -5592,8 +5939,19 @@ class _FieldGuideState extends State<FieldGuide> {
   );
 
   Widget _detail(Spot spot, {bool besideMap = false}) {
+    final material = _guides
+        .where((g) => g.spot.id == spot.id)
+        .firstOrNull
+        ?.item;
     final methods = widget.catalog.methods
         .where((method) => spot.methodIds.contains(method.id))
+        .where(
+          (method) =>
+              material == null ||
+              widget.catalog
+                  .lootForSpot(spot, method.id)
+                  .any((item) => item.id == material.id),
+        )
         .toList();
     final selectedMethod =
         methods
@@ -5601,11 +5959,27 @@ class _FieldGuideState extends State<FieldGuide> {
             .firstOrNull ??
         methods.first;
     final selectedBenchmark =
-        _isGoalRanking && _rankingSource == _RankingSource.bairog
+        material == null &&
+            _isGoalRanking &&
+            _rankingSource == _RankingSource.bairog
         ? (_selectedBenchmark?.spotId == spot.id &&
                   _selectedBenchmark?.methodId == selectedMethod.id
               ? _selectedBenchmark
               : _bestBairogBenchmark(spot))
+        : _ranking == _SpotRanking.browse &&
+              material == null &&
+              _selectedBenchmark?.spotId == spot.id &&
+              _selectedBenchmark?.methodId == selectedMethod.id
+        // Settings, including Agris, can change while this spot is open.
+        ? _bairogRoutes
+              .where(
+                (route) =>
+                    route.sourceRouteId == _selectedBenchmark!.sourceRouteId &&
+                    route.spotId == spot.id &&
+                    route.methodId == selectedMethod.id &&
+                    route.projection != null,
+              )
+              .firstOrNull
         : null;
     final media = spot.media
         .where((entry) => entry.matchesMethod(selectedMethod.id))
@@ -5619,15 +5993,19 @@ class _FieldGuideState extends State<FieldGuide> {
         )
         .map((item) => textOf(item, 'itemId'))
         .toSet();
-    final match = SpotSearch(
-      _search.text,
-    ).lootMatch(widget.catalog, spot, selectedMethod.id);
+    final match =
+        material ??
+        SpotSearch(
+          _search.text,
+        ).lootMatch(widget.catalog, spot, selectedMethod.id)?.item;
     final primary = [
-      if (match != null) match.item,
+      ?match,
       for (final item in loot)
-        if (primaryIds.contains(item.id) && item.id != match?.item.id) item,
+        if (primaryIds.contains(item.id) && item.id != match?.id) item,
     ].take(2).toList();
-    final other = loot.where((item) => !primary.contains(item)).toList();
+    final other = loot
+        .where((item) => !primary.any((p) => p.id == item.id))
+        .toList();
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -5658,6 +6036,14 @@ class _FieldGuideState extends State<FieldGuide> {
           primary,
           other,
           benchmark: selectedBenchmark,
+          rates: {
+            if (selectedBenchmark != null &&
+                selectedBenchmark.spotId == spot.id &&
+                selectedBenchmark.methodId == selectedMethod.id &&
+                selectedBenchmark.projection != null)
+              for (final item in selectedBenchmark.itemYields)
+                item.itemId.toString(): item.perHour,
+          },
         );
         final references = SpotMediaGallery(
           key: ValueKey('guide-media-${spot.id}'),
@@ -5671,29 +6057,33 @@ class _FieldGuideState extends State<FieldGuide> {
               height: 40,
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      spot.mapPrecision == 'landmark' ? 'Area map' : 'Map',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: context.gatheringColors.muted,
+                child: spot.id == _pointsFor && _fieldPoints.isNotEmpty
+                    ? _fieldLegend()
+                    : Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            spot.mapPrecision == 'landmark'
+                                ? 'Area map'
+                                : 'Map',
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: context.gatheringColors.muted,
+                            ),
+                          ),
+                          if (spot.mapNote.isNotEmpty) ...[
+                            const SizedBox(width: 6),
+                            Tooltip(
+                              message: spot.mapNote,
+                              child: Icon(
+                                Icons.info_outline,
+                                size: 16,
+                                color: context.gatheringColors.muted,
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
-                    if (spot.mapNote.isNotEmpty) ...[
-                      const SizedBox(width: 6),
-                      Tooltip(
-                        message: spot.mapNote,
-                        child: Icon(
-                          Icons.info_outline,
-                          size: 16,
-                          color: context.gatheringColors.muted,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
               ),
             ),
             _map(mapHeight),
@@ -5723,7 +6113,10 @@ class _FieldGuideState extends State<FieldGuide> {
               const SizedBox(height: 12),
             ],
             if (besideMap) ...[
-              if (spot.mapped && spot.mapNote.isNotEmpty) ...[
+              if (spot.id == _pointsFor && _fieldPoints.isNotEmpty) ...[
+                _fieldLegend(),
+                const SizedBox(height: 12),
+              ] else if (spot.mapped && spot.mapNote.isNotEmpty) ...[
                 Text(
                   spot.mapNote,
                   style: TextStyle(color: context.gatheringColors.muted),
@@ -5734,6 +6127,13 @@ class _FieldGuideState extends State<FieldGuide> {
               if (media.isNotEmpty)
                 ExpansionTile(
                   key: ValueKey('spot-guides-${spot.id}'),
+                  leading: media.any((entry) => entry.type == 'video')
+                      ? Icon(
+                          Icons.play_circle_outline,
+                          size: 21,
+                          color: context.gatheringColors.accent,
+                        )
+                      : null,
                   tilePadding: EdgeInsets.zero,
                   title: const Text(
                     'Guides',
@@ -5822,10 +6222,11 @@ class _FieldGuideState extends State<FieldGuide> {
     expandedCrossAxisAlignment: CrossAxisAlignment.start,
     title: const Text('Route tips', style: TextStyle(fontSize: 15)),
     children: [
-      Text(
-        spot.mapNote,
-        style: TextStyle(fontSize: 14, color: context.gatheringColors.muted),
-      ),
+      if (spot.id != _pointsFor || _fieldPoints.isEmpty)
+        Text(
+          spot.mapNote,
+          style: TextStyle(fontSize: 14, color: context.gatheringColors.muted),
+        ),
       if (spot.tips.isNotEmpty) ...[
         const SizedBox(height: 8),
         for (final tip in spot.tips)
@@ -5848,16 +6249,19 @@ class _FieldGuideState extends State<FieldGuide> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (!besideMap) ...[
-          TextButton.icon(
-            key: const ValueKey('guide-change-spot'),
-            onPressed: _chooseAnotherSpot,
-            icon: const Icon(Icons.arrow_back, size: 18),
-            label: Text(
-              widget.onReturnToChecklist == null
-                  ? 'Choose another spot'
-                  : 'Back to checklist',
+          if (_guides.isNotEmpty)
+            _materialNavigation(spot)
+          else
+            TextButton.icon(
+              key: const ValueKey('guide-change-spot'),
+              onPressed: _chooseAnotherSpot,
+              icon: const Icon(Icons.arrow_back, size: 18),
+              label: Text(
+                widget.onReturnToChecklist == null
+                    ? 'Choose another spot'
+                    : 'Back to checklist',
+              ),
             ),
-          ),
           const SizedBox(height: 6),
         ],
         Padding(
@@ -5899,38 +6303,64 @@ class _FieldGuideState extends State<FieldGuide> {
         ),
       ],
     );
-    final tools = Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        for (final method in methods)
-          GatheringQuietTooltip(
-            message: method.label,
-            child: Semantics(
-              button: true,
-              selected: method.id == selectedMethod.id,
-              label: method.label,
-              child: GlassControl(
-                selected: method.id == selectedMethod.id,
+    final tools = _guides.isNotEmpty && methods.length == 1
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GlassControl(
+                key: ValueKey('guide-tool-${selectedMethod.id}'),
                 mapRow: besideMap,
                 radius: 8,
-                child: InkWell(
-                  key: ValueKey('guide-tool-${method.id}'),
-                  borderRadius: BorderRadius.circular(8),
-                  onTap: () {
-                    setState(() => _detailMethodId = method.id);
-                    _notifyBrowseContext();
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.all(4),
-                    child: _methodArtwork(method.icon, size: 44),
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: _methodArtwork(selectedMethod.icon, size: 44),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  selectedMethod.label,
+                  style: TextStyle(
+                    color: context.gatheringColors.ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
-            ),
-          ),
-      ],
-    );
+            ],
+          )
+        : Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final method in methods)
+                GatheringQuietTooltip(
+                  message: method.label,
+                  child: Semantics(
+                    button: true,
+                    selected: method.id == selectedMethod.id,
+                    label: method.label,
+                    child: GlassControl(
+                      selected: method.id == selectedMethod.id,
+                      mapRow: besideMap,
+                      radius: 8,
+                      child: InkWell(
+                        key: ValueKey('guide-tool-${method.id}'),
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          setState(() => _detailMethodId = method.id);
+                          _notifyBrowseContext();
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: _methodArtwork(method.icon, size: 44),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
     final use = FilledButton(
       key: const ValueKey('use-spot'),
       style: FilledButton.styleFrom(
@@ -6003,6 +6433,7 @@ class _FieldGuideState extends State<FieldGuide> {
     String methodId,
     List<GameItem> primary,
     List<GameItem> other, {
+    required Map<String, double> rates,
     _BairogRouteView? benchmark,
   }) => Column(
     key: const ValueKey('guide-loot-grid'),
@@ -6041,13 +6472,16 @@ class _FieldGuideState extends State<FieldGuide> {
         ),
       ),
       for (final item in primary) ...[
-        _material(spot, methodId, item, named: true),
+        _material(spot, methodId, item, named: true, rate: rates[item.id]),
         const SizedBox(height: 8),
       ],
       Wrap(
         spacing: 6,
         runSpacing: 6,
-        children: [for (final item in other) _material(spot, methodId, item)],
+        children: [
+          for (final item in other)
+            _material(spot, methodId, item, rate: rates[item.id]),
+        ],
       ),
     ],
   );
@@ -6057,7 +6491,9 @@ class _FieldGuideState extends State<FieldGuide> {
     String methodId,
     GameItem item, {
     bool named = false,
+    double? rate,
   }) {
+    final projected = _lootPerHour(rate);
     final metadata = [...spot.materials, ...widget.catalog.commonLoot]
         .where(
           (row) =>
@@ -6072,7 +6508,11 @@ class _FieldGuideState extends State<FieldGuide> {
         .map((line) => line.trim())
         .where((line) => line.isNotEmpty)
         .toList(growable: false);
-    final description = [item.name, if (note.isNotEmpty) note].join('\n');
+    final description = [
+      item.name,
+      ?projected,
+      if (note.isNotEmpty) note,
+    ].join('\n');
     final icon = GameIcon(item.icon, size: 44);
     return Tooltip(
       richMessage: TextSpan(
@@ -6081,6 +6521,7 @@ class _FieldGuideState extends State<FieldGuide> {
             text: item.name,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
+          if (projected != null) TextSpan(text: '\n$projected'),
           if (noteLines.isNotEmpty)
             TextSpan(text: '\n\n${noteLines.join('\n')}'),
         ],
@@ -6112,12 +6553,13 @@ class _FieldGuideState extends State<FieldGuide> {
                   ),
                 ],
               ),
-              content: noteLines.isEmpty
+              content: noteLines.isEmpty && projected == null
                   ? null
                   : Column(
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (projected != null) Text(projected),
                         for (var index = 0; index < noteLines.length; index++)
                           Padding(
                             padding: EdgeInsets.only(
@@ -6148,6 +6590,18 @@ class _FieldGuideState extends State<FieldGuide> {
                           style: const TextStyle(fontSize: 14),
                         ),
                       ),
+                      if (projected != null) ...[
+                        const SizedBox(width: 6),
+                        Text(
+                          projected,
+                          key: ValueKey('loot-rate-${item.id}'),
+                          style: TextStyle(
+                            color: context.gatheringColors.accent,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 )

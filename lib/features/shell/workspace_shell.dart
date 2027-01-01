@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart';
 
 import 'package:flutter/material.dart';
 
@@ -64,15 +65,18 @@ class WorkspaceShell extends StatelessWidget {
     final spec = context.visualTheme;
     Widget sidebar(bool compact) => RepaintBoundary(
       key: WorkspaceShellKeys.sidebar,
-      child: _WorkspaceSidebar(
-        mode: mode,
-        destination: destination,
-        instrument: instrument,
-        compact: compact,
-        reduceMotion: reduceMotion,
-        showAdvancedDestinations: showAdvancedDestinations,
-        onModeChanged: onModeChanged,
-        onDestinationChanged: onDestinationChanged,
+      child: studioSidebar(
+        spec,
+        _WorkspaceSidebar(
+          mode: mode,
+          destination: destination,
+          instrument: instrument,
+          compact: compact,
+          reduceMotion: reduceMotion,
+          showAdvancedDestinations: showAdvancedDestinations,
+          onModeChanged: onModeChanged,
+          onDestinationChanged: onDestinationChanged,
+        ),
       ),
     );
     final compactSidebar = sidebar(true);
@@ -156,7 +160,7 @@ class _WorkspaceSidebar extends StatelessWidget {
     // Avalonia's 48 px rows plus 11 px StackPanel spacing advance by 59 px.
     // Flutter retains the measured 50 px row silhouette, so a 9 px gap keeps
     // every successive baseline and divider on that same vertical cadence.
-    final navigationGap = denseLayout ? (compact ? 7.0 : 9.0) : 11.0;
+    final preferredGap = denseLayout ? (compact ? 7.0 : 9.0) : 11.0;
     final navigationFontSize = denseLayout
         ? 16.0
         : (spec.typography.button.fontSize ?? 14.0);
@@ -169,12 +173,14 @@ class _WorkspaceSidebar extends StatelessWidget {
         : (compact ? 58.0 : 80.0) / textScale.clamp(1.0, 3.0);
     final visibleDestinations = <ShellDestination>[
       for (final entry in ShellDestination.values)
-        if (entry.isVisibleFor(mode, showAdvanced: showAdvancedDestinations))
+        if ((!studioTrial ||
+                (entry != ShellDestination.appearance &&
+                    entry != ShellDestination.data)) &&
+            entry.isVisibleFor(mode, showAdvanced: showAdvancedDestinations))
           entry,
     ];
-    final navigationExtent =
-        visibleDestinations.length * navigationHeight +
-        math.max(0, visibleDestinations.length - 1) * navigationGap;
+    final buttonExtent = visibleDestinations.length * navigationHeight;
+    final gaps = math.max(0, visibleDestinations.length - 1);
     // Balance every theme against the same lower instrument bay. Ledger and
     // Sakura fill that space with authored botanicals; Atelier leaves it
     // visually open. Using one target keeps the navigation at the same height
@@ -287,7 +293,9 @@ class _WorkspaceSidebar extends StatelessWidget {
         child: sidebarPanel(
           padding: EdgeInsets.fromLTRB(
             horizontalInset,
-            denseLayout
+            studioTrial && spec.isIllustrated
+                ? 20
+                : denseLayout
                 ? 12
                 : compact
                 ? 12
@@ -309,12 +317,21 @@ class _WorkspaceSidebar extends StatelessWidget {
                     final reserve = instrument == null
                         ? 0.0
                         : math.min(48.0, middleHeight);
+                    // Tighten the gaps before resorting to scrolling on short
+                    // windows. Always keep the full button hit areas.
+                    final free = middleHeight - reserve - buttonExtent;
+                    final navigationGap = gaps == 0
+                        ? preferredGap
+                        : (free / gaps).clamp(4.0, preferredGap).toDouble();
+                    final navigationExtent = buttonExtent + gaps * navigationGap;
                     final maximumGap = math.max(
                       0.0,
                       middleHeight - navigationExtent - reserve,
                     );
+                    // Allow enough space below the shorter Standard wordmark
+                    // for six navigation actions to share the same centre.
                     final targetCenter = math.max(
-                      170.0,
+                      spec.isStandard ? 182.0 : 170.0,
                       (middleHeight - lowerInstrumentBayExtent) / 2,
                     );
                     final authoredThemeGap =
@@ -322,10 +339,19 @@ class _WorkspaceSidebar extends StatelessWidget {
                             lowerInstrumentBayExtent -
                             navigationExtent) /
                         2;
+                    // Centre the Sakura group around five rows, leaving room
+                    // for the original branch below the last action.
+                    final sakuraCenter =
+                        2.5 * (navigationHeight + navigationGap) + 10;
                     final leadingGap = math.min(
                       maximumGap,
-                      sakura
-                          ? 18.0
+                      studioTrial && !ledger && visibleDestinations.length <= 4
+                          ? (compact ? 14.0 : 24.0)
+                          : sakura
+                          ? math.max(
+                              studioTrial ? 12.0 : 18.0,
+                              sakuraCenter - navigationExtent / 2,
+                            )
                           : ledger
                           ? math.max(brandNavigationGap, authoredThemeGap)
                           : math.max(12.0, targetCenter - navigationExtent / 2),
@@ -359,8 +385,7 @@ class _WorkspaceSidebar extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: <Widget>[
                         SizedBox(height: leadingGap),
-                        if (roomForNavigation < navigationExtent &&
-                            instrument != null)
+                        if (roomForNavigation < navigationExtent)
                           SizedBox(
                             height: roomForNavigation,
                             child: SingleChildScrollView(
@@ -517,6 +542,15 @@ class _NavigationButton extends StatelessWidget {
     final textScale =
         MediaQuery.textScalerOf(context).scale(navigationFontSize) /
         navigationFontSize;
+    final label = Text(
+      destination.label,
+      maxLines: studioTrial && textScale > 1.05 ? 2 : 1,
+      style: const TextStyle().smallCapsHeading.copyWith(
+        height: studioTrial && textScale > 1.05 ? 1.04 : null,
+        fontSize: ledger ? 16 : standardNavigationLabelFontSize,
+        color: sakura ? spec.palette.text : null,
+      ),
+    );
     final button = AppButton(
       key: destination.actionKey,
       role: AppButtonRole.sidebarNavigation,
@@ -538,25 +572,38 @@ class _NavigationButton extends StatelessWidget {
                   ? 24
                   : 18,
               child: Center(
-                child: AppVectorGlyph(
-                  _iconFor(destination),
-                  size: ledger
-                      ? 21
-                      : sakura
-                      ? 20
-                      : 18,
-                ),
+                child: destination == ShellDestination.treasure
+                    ? Icon(
+                        Icons.diamond_outlined,
+                        size: 20,
+                        color: selected
+                            ? spec.palette.text
+                            : spec.palette.textMuted,
+                      )
+                    : AppVectorGlyph(
+                        _iconFor(destination),
+                        size: ledger
+                            ? 21
+                            : sakura
+                            ? 20
+                            : 18,
+                      ),
               ),
             ),
-            const SizedBox(width: 9),
+            SizedBox(width: studioTrial && spec.isIllustrated ? 12 : 9),
             Expanded(
-              child: Text(
-                destination.label,
-                style: const TextStyle().smallCapsHeading.copyWith(
-                  fontSize: ledger ? 16 : standardNavigationLabelFontSize,
-                  color: sakura ? spec.palette.text : null,
-                ),
-              ),
+              child: studioTrial && textScale > 1.05
+                  ? LayoutBuilder(
+                      builder: (_, box) => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: SizedBox(
+                          width: box.maxWidth * math.max(1, textScale / 1.45),
+                          child: label,
+                        ),
+                      ),
+                    )
+                  : label,
             ),
           ],
         ),
@@ -568,7 +615,7 @@ class _NavigationButton extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: <Widget>[
-          if (sakura && selected)
+          if (!studioTrial && sakura && selected)
             const Positioned(
               top: 0,
               bottom: 0,
@@ -587,6 +634,7 @@ class _NavigationButton extends StatelessWidget {
   String _iconFor(ShellDestination destination) => switch (destination) {
     ShellDestination.planner => 'compass',
     ShellDestination.bonusRecipes => 'spark',
+    ShellDestination.treasure => 'star',
     ShellDestination.inventory => 'vault',
     ShellDestination.recipeEditor => 'quill',
     ShellDestination.appearance => 'rosette',
@@ -687,6 +735,11 @@ class _ContentTransitionHostState extends State<_ContentTransitionHost>
     value: 1,
   );
 
+  late final _curve = CurvedAnimation(
+    parent: _clock,
+    curve: Curves.easeOutCubic,
+  );
+
   @override
   void didUpdateWidget(_ContentTransitionHost oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -699,6 +752,7 @@ class _ContentTransitionHostState extends State<_ContentTransitionHost>
 
   @override
   void dispose() {
+    _curve.dispose();
     _clock.dispose();
     super.dispose();
   }
@@ -715,34 +769,22 @@ class _ContentTransitionHostState extends State<_ContentTransitionHost>
 
     final duration = widget.transitionSpeed.duration;
     if (_clock.duration != duration) _clock.duration = duration;
-    if (immediate && _clock.isAnimating) _clock.stop();
+    if (immediate && !_clock.isCompleted) _clock.value = 1;
     final begin = switch (widget.transition) {
       ShellContentTransition.slide => const Offset(0.025, 0),
       ShellContentTransition.lift => const Offset(0, 0.035),
       _ => Offset.zero,
     };
-    final curve = CurvedAnimation(parent: _clock, curve: Curves.easeOutCubic);
     return Stack(
       fit: StackFit.expand,
       children: <Widget>[
-        AnimatedBuilder(
-          animation: _clock,
-          // Cache the content layer beneath the moving/fading transition.
-          child: RepaintBoundary(child: SizedBox.expand(child: widget.child)),
-          builder: (context, content) => FadeTransition(
-            opacity:
-                immediate || widget.transition == ShellContentTransition.off
-                ? const AlwaysStoppedAnimation<double>(1)
-                : curve,
-            child: SlideTransition(
-              position: immediate
-                  ? const AlwaysStoppedAnimation<Offset>(Offset.zero)
-                  : Tween<Offset>(
-                      begin: begin,
-                      end: Offset.zero,
-                    ).animate(curve),
-              child: content,
-            ),
+        FadeTransition(
+          opacity: immediate ? const AlwaysStoppedAnimation<double>(1) : _curve,
+          child: SlideTransition(
+            position: immediate
+                ? const AlwaysStoppedAnimation<Offset>(Offset.zero)
+                : Tween<Offset>(begin: begin, end: Offset.zero).animate(_curve),
+            child: RepaintBoundary(child: SizedBox.expand(child: widget.child)),
           ),
         ),
         IgnorePointer(
@@ -754,14 +796,9 @@ class _ContentTransitionHostState extends State<_ContentTransitionHost>
             label: immediate
                 ? 'Immediate workspace content'
                 : '${widget.transition.label} workspace content transition',
-            child: immediate
-                ? const SizedBox.expand()
-                : AnimatedSwitcher(
-                    duration: duration,
-                    child: SizedBox.expand(
-                      key: ValueKey<ShellDestination>(widget.destination),
-                    ),
-                  ),
+            // The real content transitions above. Animating an empty marker as
+            // well duplicated page keys when users reversed direction quickly.
+            child: const SizedBox.expand(),
           ),
         ),
       ],

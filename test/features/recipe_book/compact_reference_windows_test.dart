@@ -230,7 +230,7 @@ void main() {
             await tester.pumpAndSettle();
             if ((position.pixels - position.maxScrollExtent).abs() < .1) break;
           }
-          final actions = find.text('Use recipe');
+          final actions = find.text('Set planner target');
           expect(
             tester.getRect(actions.last).bottom,
             lessThanOrEqualTo(card.bottom),

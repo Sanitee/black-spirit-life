@@ -6,6 +6,7 @@ import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/planner/afk_weight_calculator.dart';
 import 'package:bdo_craft_planner_flutter/domain/state/planner_state.dart';
+import 'package:bdo_craft_planner_flutter/domain/state/state_copy.dart';
 import 'package:bdo_craft_planner_flutter/features/planner/planner.dart';
 import 'package:bdo_craft_planner_flutter/shared/overlays/anchored_popover.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
@@ -95,6 +96,235 @@ void main() {
       expect(mode.state.value.want, want);
     },
   );
+
+  test('a bonus stack snaps down, leaving the main plan and stock alone', () {
+    const target = 'Grilled Bird Meat';
+    final mode = setup(owned: const {'Chicken Meat': 3003});
+    mode.updateState(
+      (s) => s.copyWith(
+        bonusTarget: target,
+        bonusWant: 5000,
+        cookingMastery: 1894,
+        completedSteps: const {'Fruit Juice'},
+        substituteChoices: {
+          ...s.substituteChoices,
+          'recipe:Grilled Bird Meat:Bird Meat': 'Chicken Meat',
+          'recipe:Grilled Bird Meat:Cooking Oil': 'Deep Frying Oil',
+        },
+      ),
+    );
+    final before = mode.state.value;
+    final regular = mode.plan.value;
+    final chicken = mode.bonusPlan.steps.single.ingredients.singleWhere(
+      (i) => i.name == 'Chicken Meat',
+    );
+    String? change(int units) => mode.resizeFromIngredient(
+      target: target,
+      ingredient: chicken,
+      units: units,
+      bonus: true,
+    );
+    expect(change(1), contains('2 Chicken Meat'));
+    expect(mode.state.value, same(before));
+    expect(change(3003), isNull);
+    final step = mode.bonusPlan.steps.single;
+    expect(step.count, 1501);
+    expect(mode.state.value.bonusWant, step.produced.floor());
+    expect(
+      {for (final i in step.ingredients) i.name: i.need},
+      {
+        'Chicken Meat': 3002,
+        'Deep Frying Oil': 9006,
+        'Cooking Wine': 3002,
+        'Salt': 1501,
+      },
+    );
+    expect(mode.plan.value, same(regular));
+    expect(mode.state.value.market.amount, before.market.amount);
+    expect(mode.state.value.completedSteps, before.completedSteps);
+    expect(mode.state.value.inventory, before.inventory);
+    expect(change(200), contains('changed'));
+  });
+
+  test('resizing keeps the clicked grain when Auto would switch to Wheat', () {
+    const target = 'Beer';
+    final mode = setup(
+      target: target,
+      owned: const {'Corn': 250, 'Wheat': 50},
+      profile: AfkWeightProfile(maximumWeightLt: 4574),
+    );
+    mode.updateState(
+      (s) => s.copyWith(
+        bonusTarget: target,
+        want: 5000,
+        market: MarketState(
+          stock: const {'Corn': 0, 'Wheat': 100000},
+          prices: const {'Corn': 1000, 'Wheat': 500},
+        ),
+      ),
+    );
+    final before = mode.state.value;
+    final regular = mode.plan.value;
+    expect(regular.steps.single.ingredients.first.name, 'Wheat');
+    final corn = mode.bonusPlan.steps.single.ingredients.first;
+    expect(corn.name, 'Corn');
+    expect(
+      mode.resizeFromIngredient(
+        target: target,
+        ingredient: corn,
+        units: 1002,
+        bonus: true,
+      ),
+      isNull,
+    );
+    final batch = mode.bonusPlan.steps.single;
+    expect(batch.ingredients.first.name, 'Corn');
+    expect(batch.ingredients.first.need, 1000);
+    expect(batch.count, 200);
+    expect(mode.plan.value, same(regular));
+    expect(mode.state.value.substituteChoices, before.substituteChoices);
+    expect(mode.state.value.ingredientGrades, before.ingredientGrades);
+
+    // Saving must consume the grain that AFK Weight displayed even when
+    // rebuilding the original preferences would have chosen a different one.
+    final progress = mode.inventoryBatchProgress(
+      step: batch,
+      target: target,
+      want: mode.state.value.bonusWant,
+      progressKey: AfkCraftProgress.sessionKeyFor(
+        targetName: target,
+        recipeName: batch.name,
+        bonus: true,
+      ),
+      attemptsPerRound: batch.count.toInt(),
+    );
+    bool save() => mode.completeInventoryBatch(
+      step: batch,
+      progress: progress,
+      completedBefore: 0,
+      completedAfter: batch.count.toInt(),
+      bonus: true,
+    );
+    expect(save(), isTrue);
+    expect(save(), isFalse);
+    expect(mode.state.value.inventory['Corn'] ?? 0, 0);
+    expect(mode.state.value.inventory['Wheat'], 50);
+    expect(mode.state.value.inventory[target], batch.produced);
+    expect(mode.state.value.completedSteps, before.completedSteps);
+    expect(
+      mode.state.value.afkCraftProgress[progress.stepKey]?.completedAttempts,
+      200,
+    );
+    expect(mode.undoCompletion(progressKey: progress.stepKey), isTrue);
+    expect(mode.state.value.inventory['Corn'], 250);
+    expect(mode.state.value.inventory['Wheat'], 50);
+    expect(mode.state.value.inventory[target] ?? 0, 0);
+    expect(mode.state.value.afkCraftProgress[progress.stepKey], isNull);
+    expect(mode.bonusPlan.steps.single.ingredients.first.name, 'Corn');
+
+    mode.commitAmount('5000', bonus: true);
+    expect(mode.bonusPlan.steps.single.ingredients.first.name, 'Wheat');
+  });
+
+  test(
+    'a stale bonus AFK load cannot spend stock after an amount or target change',
+    () {
+      const target = 'Beer';
+      final mode = setup(owned: const {'Corn': 1000});
+      mode.updateState((s) => s.copyWith(bonusTarget: target, bonusWant: 100));
+      final step = mode.bonusPlan.steps.single;
+      final progress = mode.inventoryBatchProgress(
+        step: step,
+        target: target,
+        want: 100,
+        progressKey: AfkCraftProgress.sessionKeyFor(
+          targetName: target,
+          recipeName: step.name,
+          bonus: true,
+        ),
+        attemptsPerRound: step.count.toInt(),
+      );
+      void expectRejected() {
+        final before = mode.state.value;
+        expect(
+          mode.completeInventoryBatch(
+            step: step,
+            progress: progress,
+            completedBefore: 0,
+            completedAfter: step.count.toInt(),
+            bonus: true,
+          ),
+          isFalse,
+        );
+        expect(mode.state.value, same(before));
+        expect(mode.canUndoCompletion(), isFalse);
+      }
+
+      mode.commitAmount('200', bonus: true);
+      expectRejected();
+      mode.updateState(
+        (s) => s.copyWith(bonusTarget: 'Grilled Bird Meat', bonusWant: 100),
+      );
+      expectRejected();
+    },
+  );
+
+  test('a bonus stack observes the AFK limit even on the default target', () {
+    final profile = AfkWeightProfile(
+      maximumWeightLt: 100,
+      currentCarriedWeightLt: 45,
+      safetyBufferLt: 10,
+      featheryStepsLevel: 5,
+    );
+    final mode = setup(profile: profile);
+    const target = 'Beer';
+    final step = mode.bonusPlan.steps.single;
+    final max = const AfkWeightCalculator()
+        .calculate(
+          mode: mode.mode,
+          step: step,
+          recipe: mode.selectedRecipe(target)!,
+          rules: mode.owner.plannerRules,
+          profile: profile,
+          expectedOutputPerAttempt: step.produced / step.count,
+        )
+        .safeAttempts;
+    expect(max, inInclusiveRange(1, 2999));
+    expect(
+      mode.resizeFromIngredient(
+        target: target,
+        ingredient: step.ingredients.singleWhere((i) => i.name == 'Sugar'),
+        units: 3000,
+        bonus: true,
+      ),
+      isNull,
+    );
+    expect(mode.bonusPlan.steps.single.count, max);
+  });
+
+  test('editing bonus Vinegar counts sugar used in Pickled Vegetables too', () {
+    final mode = setup(owned: const {'Vinegar': 50});
+    const target = 'Pickled Vegetables';
+    mode.updateState((s) => s.copyWith(bonusTarget: target, bonusWant: 5000));
+    double used() => mode.bonusPlan.steps
+        .expand((step) => step.ingredients)
+        .where((i) => i.name == 'Sugar')
+        .fold(0.0, (n, i) => n + i.need);
+    final vinegar = mode.bonusPlan.steps.first;
+    expect(vinegar.name, 'Vinegar');
+    expect(
+      mode.resizeFromIngredient(
+        target: target,
+        ingredient: vinegar.ingredients.singleWhere((i) => i.name == 'Sugar'),
+        units: 1234,
+        bonus: true,
+      ),
+      isNull,
+    );
+    expect(used(), lessThanOrEqualTo(1234));
+    mode.commitAmount('${mode.state.value.bonusWant + 1}', bonus: true);
+    expect(used(), greaterThan(1234));
+  });
 
   test('a batch obeys the same AFK weight cap as the popup', () {
     final profile = AfkWeightProfile(

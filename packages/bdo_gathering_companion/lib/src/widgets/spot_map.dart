@@ -18,10 +18,12 @@ class SpotMap extends StatefulWidget {
     super.key,
     required this.spots,
     required this.selected,
+    this.fieldPoints = const {},
     required this.methods,
     this.onSelect,
     this.nodes = const [],
     this.overview = false,
+    this.materialGuide = false,
     this.mainlandOverview = false,
     this.onExpand,
     this.preview = false,
@@ -30,10 +32,17 @@ class SpotMap extends StatefulWidget {
   });
   final List<Spot> spots;
   final Spot? selected;
+
+  /// Distinct from checklist points. Preserve the active camera and Back.
+  final Map<String, List<GatheringRecipePoint>> fieldPoints;
+
+  static Color fieldColor(int index) =>
+      index.isEven ? const Color(0xFFF1D295) : const Color(0xff75e4ef);
   final List<Method> methods;
   final ValueChanged<Spot>? onSelect;
   final List<WorldNode> nodes;
   final bool overview;
+  final bool materialGuide;
   final bool mainlandOverview;
   final VoidCallback? onExpand;
 
@@ -58,6 +67,15 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
   late Offset _fromCenter, _toCenter;
   late double _fromZoom, _toZoom;
   (Offset, double, bool)? _returnView;
+  (Offset, double, bool)? _beforeGuide;
+
+  bool get _showField =>
+      widget.fieldPoints.isNotEmpty &&
+      _zoom >= 5.4 &&
+      !widget.preview &&
+      widget.locationPoints.isEmpty;
+  double get _spotZoom =>
+      widget.selected?.mapPrecision == 'community area' ? 8.0 : 6.1;
 
   bool get _inDesk =>
       widget.viewInsets.left > 0 &&
@@ -141,6 +159,24 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
   @override
   void didUpdateWidget(SpotMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A material can be opened from an overview or another spot. A separate
+    // bookmark keeps the ordinary spot's own Back destination intact.
+    if (_inDesk && oldWidget.materialGuide != widget.materialGuide) {
+      if (widget.materialGuide) {
+        _beforeGuide = _flight.isAnimating
+            ? (_toCenter, _toZoom, _autoFit)
+            : (_center, _zoom, _autoFit);
+        final target = widget.selected;
+        if (target != null && target.mapped) {
+          _moveTo(Offset(target.x!, -target.z!), _spotZoom);
+          return;
+        }
+      } else if (_beforeGuide case final previous?) {
+        _beforeGuide = null;
+        _moveTo(previous.$1, previous.$2, fit: previous.$3);
+        return;
+      }
+    }
     if (oldWidget.locationPoints != widget.locationPoints) {
       _needsFit = _autoFit = true;
     }
@@ -155,7 +191,7 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
       if (_inDesk && target != null) {
         if (oldWidget.overview) _returnView = (_center, _zoom, _autoFit);
         if (target.mapped) {
-          _moveTo(Offset(target.x!, -target.z!), 6.1);
+          _moveTo(Offset(target.x!, -target.z!), _spotZoom);
         }
       } else if (_inDesk && previous != null && !filterChanged) {
         _returnView = null;
@@ -167,7 +203,7 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
     } else if (widget.viewInsets.left > oldWidget.viewInsets.left &&
         widget.selected?.mapped == true &&
         _inDesk) {
-      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), 6.1);
+      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), _spotZoom);
     } else if (filterChanged) {
       _needsFit = _autoFit = true;
     }
@@ -180,7 +216,7 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
     final s = widget.selected;
     if (s?.mapped == true) {
       _center = Offset(s!.x!, -s.z!);
-      _zoom = 6.1;
+      _zoom = _spotZoom;
       _needsFit = _autoFit = false;
     } else {
       _needsFit = _autoFit = true;
@@ -251,7 +287,7 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
       _autoFit = true;
       _fit(showAll: true);
     } else if (widget.selected!.mapped) {
-      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), 6.1);
+      _moveTo(Offset(widget.selected!.x!, -widget.selected!.z!), _spotZoom);
     } else {
       _focus();
     }
@@ -376,17 +412,25 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
               52,
               widget.onExpand == null ? 124 : 160,
             ),
+            if (_showField)
+              for (final points in widget.fieldPoints.values)
+                for (final p in points)
+                  Rect.fromCircle(center: _screen(p.x, p.z), radius: 7),
             for (final group in groups)
-              Rect.fromCircle(
-                center: _screen(group.first.x!, group.first.z!),
-                radius: group.any((s) => s.id == widget.selected?.id) ? 26 : 23,
-              ),
-            for (final group in groups)
-              if (group.any((s) => s.id == widget.selected?.id))
-                _selectedLabelRect(
-                  widget.selected!,
-                  _screen(group.first.x!, group.first.z!),
+              if (!_showField || !group.any((s) => s.id == widget.selected?.id))
+                Rect.fromCircle(
+                  center: _screen(group.first.x!, group.first.z!),
+                  radius: group.any((s) => s.id == widget.selected?.id)
+                      ? 26
+                      : 23,
                 ),
+            if (!_showField)
+              for (final group in groups)
+                if (group.any((s) => s.id == widget.selected?.id))
+                  _selectedLabelRect(
+                    widget.selected!,
+                    _screen(group.first.x!, group.first.z!),
+                  ),
           ];
           final annotations = <Widget>[
             if (!widget.preview && _zoom >= 5.4)
@@ -404,7 +448,30 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
               ),
             if (!widget.preview) ..._nodeWidgets(occupied),
             if (!widget.preview)
-              for (final group in groups) ..._markers(group),
+              for (final group in groups)
+                // The selected area card otherwise covers the field itself.
+                if (!_showField ||
+                    !group.any((s) => s.id == widget.selected?.id))
+                  ..._markers(group),
+            if (_showField)
+              for (final (index, group) in widget.fieldPoints.entries.indexed)
+                Positioned.fill(
+                  child: Tooltip(
+                    message: group.key,
+                    child: CustomPaint(
+                      key: ValueKey(
+                        'guide-field-${widget.selected?.id}-$index',
+                      ),
+                      painter: _FieldPoints(
+                        group.value,
+                        _center,
+                        _middle,
+                        _scale,
+                        SpotMap.fieldColor(index),
+                      ),
+                    ),
+                  ),
+                ),
             if (!widget.preview)
               for (final point in widget.locationPoints)
                 if (_visible(_screen(point.x, point.z), 8))
@@ -1048,6 +1115,53 @@ class _SpotMapState extends State<SpotMap> with SingleTickerProviderStateMixin {
           ),
         ),
       );
+}
+
+/// One layer per target rather than hundreds of Widgets while zooming.
+/// Only hit-test dots, leaving all other pointer events to the underlying map.
+class _FieldPoints extends CustomPainter {
+  const _FieldPoints(
+    this.points,
+    this.center,
+    this.middle,
+    this.scale,
+    this.color,
+  );
+  final List<GatheringRecipePoint> points;
+  final Offset center, middle;
+  final double scale;
+  final Color color;
+
+  Offset _screen(GatheringRecipePoint p) =>
+      middle + (Offset(p.x, -p.z) - center) * scale;
+
+  @override
+  bool hitTest(Offset position) =>
+      points.any((p) => (_screen(p) - position).distanceSquared <= 49);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final bounds = (Offset.zero & size).inflate(6);
+    final radius = points.length > 30 && scale > .015
+        ? 3.5
+        : (scale * 350).clamp(4.0, 5.0);
+    final rim = Paint()..color = const Color(0xff332622);
+    final fill = Paint()..color = color;
+    for (final point in points) {
+      final pos = _screen(point);
+      if (!bounds.contains(pos)) continue;
+      canvas.drawCircle(pos, radius, rim);
+      canvas.drawCircle(pos, radius - 1.4, fill);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_FieldPoints old) =>
+      points != old.points ||
+      center != old.center ||
+      middle != old.middle ||
+      scale != old.scale ||
+      color != old.color;
 }
 
 class _MapAnnotationClipper extends CustomClipper<Rect> {

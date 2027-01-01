@@ -433,14 +433,18 @@ void main() {
     final unlinkedProductionRows = dataset.workerNodes
         .where((node) => node.isProductionNode && node.parentId == null)
         .toList(growable: false);
-    expect(unlinkedProductionRows, hasLength(5));
+    expect(unlinkedProductionRows.map((node) => node.id), ['2056']);
+    for (final id in ['1826', '1827', '1828', '1829']) {
+      expect(dataset.workerNodesById[id]!.parentId, '1795');
+      expect(dataset.workerNodesById['1795']!.linkIds, contains(id));
+    }
     expect(
       unlinkedProductionRows.every((node) => node.sourceLayerFlag == 0),
       isTrue,
     );
     expect(
       unlinkedProductionRows.where((node) => node.isResourceNode),
-      hasLength(4),
+      isEmpty,
     );
     expect(
       unlinkedProductionRows.where((node) => node.nodeType == 'Workshop'),
@@ -454,7 +458,7 @@ void main() {
       dataset.workerNodes.where(
         (node) => node.isProductionNode && node.parentId != null,
       ),
-      hasLength(437),
+      hasLength(441),
     );
     expect(
       dataset.resources.every(

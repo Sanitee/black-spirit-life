@@ -413,6 +413,15 @@ class BdoNodeNetworkPreferences {
     );
   }
 
+  bool sameWorkerHousingAs(BdoNodeNetworkPreferences other) =>
+      _setsEqual(currentOwnedHouseIds, other.currentOwnedHouseIds) &&
+      _mapsEqual(currentHouseUsageTypeIds, other.currentHouseUsageTypeIds) &&
+      _nullableSetsEqual(rootNodeIds, other.rootNodeIds) &&
+      _townCapacityMapsEqual(
+        townWorkerCapacitiesByNodeId,
+        other.townWorkerCapacitiesByNodeId,
+      );
+
   bool sameValuesAs(BdoNodeNetworkPreferences other) {
     return recipeWorkers.sameValuesAs(other.recipeWorkers) &&
         contributionPointBudget == other.contributionPointBudget &&
@@ -421,9 +430,7 @@ class BdoNodeNetworkPreferences {
           other.desiredResourceNodeCounts,
         ) &&
         _setsEqual(currentNodeIds, other.currentNodeIds) &&
-        _setsEqual(currentOwnedHouseIds, other.currentOwnedHouseIds) &&
-        _mapsEqual(currentHouseUsageTypeIds, other.currentHouseUsageTypeIds) &&
-        _nullableSetsEqual(rootNodeIds, other.rootNodeIds) &&
+        sameWorkerHousingAs(other) &&
         onlineHoursPerDay == other.onlineHoursPerDay &&
         resourceAvailabilityPercent == other.resourceAvailabilityPercent &&
         useObservedTradeVolume == other.useObservedTradeVolume &&
@@ -433,10 +440,6 @@ class BdoNodeNetworkPreferences {
         showAllNodeConnections == other.showAllNodeConnections &&
         showWorkerOutputIcons == other.showWorkerOutputIcons &&
         mapVisualStyle == other.mapVisualStyle &&
-        _townCapacityMapsEqual(
-          townWorkerCapacitiesByNodeId,
-          other.townWorkerCapacitiesByNodeId,
-        ) &&
         royalWorkshopPlan.sameValuesAs(other.royalWorkshopPlan);
   }
 }

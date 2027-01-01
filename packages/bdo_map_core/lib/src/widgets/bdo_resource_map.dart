@@ -2,12 +2,15 @@ import 'package:bdo_number_input/bdo_number_input.dart';
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:bdo_number_format/bdo_number_format.dart';
 
 import 'package:flutter/foundation.dart'
     show ValueListenable, compute, mapEquals, setEquals, visibleForTesting;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart'
+    show BoxHitTestResult, RenderBox, RenderStack, StackParentData;
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
@@ -269,27 +272,54 @@ class BdoResourceMap extends StatefulWidget {
     this.activeNodeRecordingScanner,
     this.controller,
     this.debugOnSelectedHouseSnapshotBuilt,
+    this.recipeTeachers = const {},
     this.recipeWorkerBuilder,
+    this.recipeWorkerSidebar,
     this.recipeWorkerPlan,
+    this.recipeWorkerAdjustmentOverlay,
     this.recipeWorkerTitle,
     this.recipeWorkerPreviewNodeId,
+    this.isolateRecipeRoutes = false,
     this.recipePlanArtwork,
     this.sidebarHeaderOrnament,
     this.onRecipeWorkerBack,
+    this.gatheringGuideBuilder,
   });
 
   final BdoResourceMapDataset dataset;
 
+  /// Identity of a recipe's teacher on the map. This is separate from sales
+  /// data so knowledge cannot change shopping or CP calculations.
+  final Map<String, ({String id, String name, String village, int energy})>
+  recipeTeachers;
+
   /// Compact sheets receive the settings action directly. The desktop
-  /// workspace already exposes it in the Plan header.
+  /// workspace opens settings from its sidebar or the Plan header.
   final Widget Function(BuildContext, VoidCallback?, ValueChanged<String>)?
   recipeWorkerBuilder;
+  final Widget Function(VoidCallback setup, ValueChanged<String> showNode)?
+  recipeWorkerSidebar;
   final BdoNodeNetworkPlan? recipeWorkerPlan;
+
+  /// A transient, non-interactive preview. Never treated as an investment
+  /// for marker filtering, camera fitting or saved network changes.
+  final Widget Function(
+    BdoMapCameraController camera,
+    Size viewport,
+    Rect safe,
+  )?
+  recipeWorkerAdjustmentOverlay;
   final String? recipeWorkerTitle;
   final String? recipeWorkerPreviewNodeId;
+
+  /// Temporarily suppress unrelated markers without changing layer settings.
+  final bool isolateRecipeRoutes;
   final Widget? recipePlanArtwork;
   final Widget? sidebarHeaderOrnament;
   final bool Function()? onRecipeWorkerBack;
+
+  /// Link to a hosted field guide for the highlighted drop, when available.
+  final Widget Function(String name)? gatheringGuideBuilder;
   final BdoWorkerEconomicsDataset? workerEconomics;
   final LodgingDataset? lodgingDataset;
   final Directory cacheDirectory;
@@ -375,8 +405,11 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       _compactDetailsBottom + (widget.onUiOpacityChanged == null ? 0 : 48);
 
   late BdoMapCameraController _cameraController;
+  // Keep only the most recent presentation per node, never its position.
+  final _nodeMarkers = <BdoWorkerNode, ({_MarkerStyle style, Widget child})>{};
   late final AnimationController _travel;
   MapCameraFlight? _flight;
+  ({double start, double end, Offset anchor})? _wheel;
   bool _applyingFlight = false;
   bool _reduceMotion = false;
   late BdoTileManager _tileManager;
@@ -553,19 +586,11 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   bool get _editingCurrentNodeNetwork =>
       _nodeNetworkPlannerOpen &&
       _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.editCurrent;
-  bool get _showNodeHubs =>
-      _showAllNodes ||
-      _investNodeMode ||
-      _editingCurrentNodeNetwork ||
-      _visibleWorkerNodes.isNotEmpty;
   bool get _showAllNodes => _nodeNetworkPreferences.showAllMapNodes;
   bool get _showAllNetworkConnections =>
       _investNodeMode ||
       _editingCurrentNodeNetwork ||
       (_showAllNodes && _nodeNetworkPreferences.showAllNodeConnections);
-  bool get _showWorkerOutputArtwork =>
-      (_showAllNodes && _nodeNetworkPreferences.showWorkerOutputIcons) ||
-      _visibleWorkerNodes.any((node) => node.isResourceNode);
 
   BdoNodeNetworkPreferences _withPermanentMapDisplay(
     BdoNodeNetworkPreferences preferences,
@@ -661,6 +686,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       widget.recipeWorkerPlan != null &&
       _nodeNetworkPlannerOpen &&
       _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.home;
+
+  bool get _onlyRecipeRoutes =>
+      widget.isolateRecipeRoutes && _recipeWorkerPlanVisible;
 
   bool get _desktopPlannedNetworkTargetsVisible =>
       !_compactLayout &&
@@ -776,6 +804,18 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   @override
   void didUpdateWidget(BdoResourceMap oldWidget) {
     super.didUpdateWidget(oldWidget);
+    final plan = widget.recipeWorkerPlan;
+    if (_onlyRecipeRoutes &&
+        plan != null &&
+        plan != oldWidget.recipeWorkerPlan &&
+        widget.recipeWorkerPreviewNodeId == null &&
+        oldWidget.recipeWorkerPreviewNodeId == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _onlyRecipeRoutes && widget.recipeWorkerPlan == plan) {
+          _showOffscreenRecipeSites(plan);
+        }
+      });
+    }
     if (oldWidget.controller != widget.controller) {
       oldWidget.controller?.removeListener(_handleExternalFocusRequest);
       widget.controller?.addListener(_handleExternalFocusRequest);
@@ -809,6 +849,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       }
     }
     if (oldWidget.dataset != widget.dataset) {
+      _nodeMarkers.clear();
       _invalidateNodeNetworkCalculation(clearResult: true);
       _discardNodeNetworkWorker();
       _favoriteResourceIds = widget.favoriteResourceIds
@@ -895,6 +936,19 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _reduceMotion = MediaQuery.disableAnimationsOf(context);
+    if (_reduceMotion && _wheel != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final wheel = _wheel;
+        if (mounted && _reduceMotion && wheel != null) {
+          _cancelFlight();
+          _cameraController.zoomAround(
+            zoom: wheel.end,
+            anchor: wheel.anchor,
+            viewport: _viewport,
+          );
+        }
+      });
+    }
     if (_reduceMotion && _flight != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && _reduceMotion && _flight != null) {
@@ -905,8 +959,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   }
 
   void _cancelFlight() {
-    if (_flight == null) return;
+    if (_flight == null && _wheel == null) return;
     _flight = null;
+    _wheel = null;
     _travel.stop();
   }
 
@@ -916,6 +971,22 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   }
 
   void _advanceFlight() {
+    final wheel = _wheel;
+    if (wheel != null) {
+      final t = Curves.easeOutQuad.transform(_travel.value);
+      _applyingFlight = true;
+      try {
+        _cameraController.zoomAround(
+          zoom: wheel.start + t * (wheel.end - wheel.start),
+          anchor: wheel.anchor,
+          viewport: _viewport,
+        );
+      } finally {
+        _applyingFlight = false;
+      }
+      if (_travel.isCompleted) _wheel = null;
+      return;
+    }
     final flight = _flight;
     if (flight == null) return;
     final t = Curves.easeInOutSine.transform(_travel.value);
@@ -1059,6 +1130,16 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     if (!applicable) {
       return;
     }
+    if (!manual && request.workerNodeId != null) {
+      final node = widget.dataset.workerNodesById[request.workerNodeId];
+      if (node != null &&
+          node.isResourceNode &&
+          node.resourceIds.contains(resource.id) &&
+          widget.dataset.workerNodesById.containsKey(node.parentId)) {
+        _focusResourceOnMap(resource, manual: false, site: node);
+        return;
+      }
+    }
     if (request.source == BdoResourceMapFocusSource.workerNodePlanner) {
       _openWorkerNodePlannerForResource(resource);
       return;
@@ -1066,11 +1147,16 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     _focusResourceOnMap(resource, manual: manual);
   }
 
+  List<BdoVendorNpc> _mapNpcs(String item) {
+    final teacher = widget.recipeTeachers[item];
+    if (teacher == null) return widget.dataset.vendorNpcsForItem(item);
+    final npc = widget.dataset.vendorNpcsById[teacher.id];
+    return npc != null && npc.name == teacher.name ? [npc] : const [];
+  }
+
   List<BdoVendorNpc> get _activeVendorNpcs {
     final itemName = _vendorLookupItemName;
-    return itemName == null
-        ? const <BdoVendorNpc>[]
-        : widget.dataset.vendorNpcsForItem(itemName);
+    return itemName == null ? const <BdoVendorNpc>[] : _mapNpcs(itemName);
   }
 
   BdoVendorNpc? get _selectedVendor {
@@ -1185,10 +1271,10 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   void _focusNpcVendors(String requestedItemName, {String? vendorId}) {
     final itemName = requestedItemName.trim();
     if (itemName.isEmpty) return;
-    final vendors = widget.dataset.vendorNpcsForItem(itemName);
+    final vendors = _mapNpcs(itemName);
     if (vendors.isEmpty) return;
 
-    // A requested pin must be a recorded seller of this exact item.
+    // A requested pin must be a recorded seller or the registered teacher.
     final selected = vendors
         .where((vendor) => vendor.id == vendorId)
         .firstOrNull;
@@ -1360,6 +1446,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     BdoResourceDefinition resource, {
     required bool manual,
     bool showPreferredFieldSourceDetails = true,
+    BdoWorkerNode? site,
   }) {
     _pushNavigationEntry();
     _searchFocus.unfocus();
@@ -1377,11 +1464,11 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       );
       _searchResults = const <BdoSearchResult>[];
       _searchResultsVisible = false;
-      _selectedResourceId = resource.id;
+      _selectedResourceId = site == null ? resource.id : null;
       _selectedFieldSourceId = manual && showPreferredFieldSourceDetails
           ? _preferredFieldSourceId(resource.id)
           : null;
-      _selectedNodeId = null;
+      _selectedNodeId = site?.id;
       _selectedHouseId = null;
       _selectedSpotId = null;
       _selectedPointId = null;
@@ -1403,10 +1490,23 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       _showWorkerNodes = !manual;
       _showGathering = manual;
       _showRoutes = manual;
-      _showConnections = false;
+      _showConnections = site != null;
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) {
+        return;
+      }
+      if (site != null) {
+        if (_selectedNodeId != site.id) return;
+        final parent = widget.dataset.workerNodesById[site.parentId];
+        if (parent == null) return;
+        final bounds = _boundsForPoints([
+          parent.location.mapPoint,
+          site.location.mapPoint,
+        ], minimumSpan: 8000);
+        if (bounds != null) {
+          _fitBoundsAvoidingDetails(bounds, padding: 82, maximumZoom: 8.3);
+        }
         return;
       }
       if (manual) {
@@ -1764,8 +1864,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   }
 
   Set<String> get _emphasizedWorkerNodeIds => <String>{
-    ..._workerSearchMatchNodeIds,
-    ..._explicitWorkerEmphasisNodeIds,
+    if (!_onlyRecipeRoutes) ..._workerSearchMatchNodeIds,
+    if (!_onlyRecipeRoutes) ..._explicitWorkerEmphasisNodeIds,
     if (_recipeWorkerPlanVisible) ?widget.recipeWorkerPreviewNodeId,
   };
 
@@ -2551,6 +2651,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       return 'Search results';
     }
     if (_vendorLookupItemName case final itemName?) {
+      if (widget.recipeTeachers.containsKey(itemName)) {
+        return '$itemName knowledge';
+      }
       return '$itemName vendors';
     }
     if (_selectedPointId case final id?) {
@@ -3694,8 +3797,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       node.isResourceNode ||
       _isNaturalWorkerRoot(node);
 
-  bool _nodeIconIsActive(BdoWorkerNode node) {
-    final plannedKind = _visibleNodeNetworkChangeKinds[node.id];
+  bool _nodeIconIsActive(BdoWorkerNode node, _MapNodeLayers layers) {
+    final plannedKind = layers.changes[node.id];
     return _isNaturalWorkerRoot(node) ||
         _nodeNetworkPreferences.currentNodeIds.contains(node.id) ||
         plannedKind == BdoNodeNetworkChangeKind.retained ||
@@ -7173,6 +7276,32 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     );
   }
 
+  // An eye can leave the entire selection on the far side of the world.
+  // Respect the current view if even one selected work site is in view.
+  void _showOffscreenRecipeSites(BdoNodeNetworkPlan plan) {
+    if (_viewport.isEmpty || plan.selectedProductionNodeIds.isEmpty) return;
+    final insets = _detailFitInsets;
+    final usable = Rect.fromLTRB(
+      insets.left,
+      insets.top,
+      _viewport.width - insets.right,
+      _viewport.height - insets.bottom,
+    ).deflate(20);
+    final sites = <BdoMapPoint>[];
+    for (final id in plan.selectedProductionNodeIds) {
+      final point = widget.dataset.workerNodesById[id]?.location.mapPoint;
+      if (point == null) continue;
+      if (usable.contains(_cameraController.worldToScreen(point, _viewport))) {
+        return;
+      }
+      sites.add(point);
+    }
+    final bounds = _boundsForPoints(sites, minimumSpan: 2);
+    if (bounds != null) {
+      _fitBoundsAvoidingDetails(bounds, maximumZoom: 8.3, padding: 70);
+    }
+  }
+
   void _showPointAvoidingDetails(BdoWorldPoint point, {double zoom = 5.4}) {
     final center = point.mapPoint;
     _fitBoundsAvoidingDetails(
@@ -7558,13 +7687,33 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       open();
     }
 
+    final planSidebar =
+        _showingRecipeWorkerPanel &&
+            !inspectorOpen &&
+            !resultsOpen &&
+            !minimized &&
+            !setupOpen
+        ? widget.recipeWorkerSidebar
+        : null;
     Widget navigation() => ResourceMapDiscoveryHome(
+      compactActions: planSidebar != null,
       deskBuilder: (menu, tools) => ResourceMapFieldDesk(
         key: const ValueKey('resource-map-field-desk'),
+        compactHeader: planSidebar != null,
         headerOrnament: widget.sidebarHeaderOrnament,
         onHome: _openMapHome,
         controls: _buildPanelOpacityControl(context, inSidebar: true),
-        navigation: menu,
+        navigation: planSidebar == null
+            ? menu
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  menu,
+                  const SizedBox(height: 10),
+                  planSidebar(_openWorkerCapacitySettings, _showPlannedNode),
+                ],
+              ),
         tools: tools,
       ),
       search: ResourceMapAtlasSearch(
@@ -7711,7 +7860,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
             headerAction: _desktopPlannedNetworkTargetsVisible && !inspectorOpen
                 ? _buildNodeTargetSettingsButton(context)
                 : null,
-            onWorkerSettings: _showingRecipeWorkerPanel && !resultsOpen
+            onWorkerSettings:
+                planSidebar == null && _showingRecipeWorkerPanel && !resultsOpen
                 ? _openWorkerCapacitySettings
                 : null,
             title: title,
@@ -9181,8 +9331,29 @@ class _BdoResourceMapState extends State<BdoResourceMap>
   Widget _buildMapSurface(BuildContext context, {required bool compact}) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        // Selection and planning are independent of the camera. Resolve them
+        // once for the canvas and its overlays, including during zoom.
+        final visibleWorkers = _visibleWorkerNodes;
+        final layers = _MapNodeLayers(
+          workers: visibleWorkers,
+          changes: _visibleNodeNetworkChangeKinds,
+          showHubs:
+              _showAllNodes ||
+              _investNodeMode ||
+              _editingCurrentNodeNetwork ||
+              visibleWorkers.isNotEmpty,
+          showAllOutputs:
+              _showAllNodes && _nodeNetworkPreferences.showWorkerOutputIcons,
+          hasVisibleOutputs: visibleWorkers.any((node) => node.isResourceNode),
+        );
+        final emphasizedIds = _emphasizedWorkerNodeIds;
+        final viewport = constraints.biggest;
         final shortCompactPlanner =
             compact && _nodeNetworkPlannerOpen && constraints.maxHeight < 420;
+        final adjustment = _recipeWorkerPlanVisible
+            ? widget.recipeWorkerAdjustmentOverlay
+            : null;
+        final insets = _detailFitInsets;
         const desktopRightPanelInset = 16.0;
         final zoomControlTop = shortCompactPlanner
             ? 12.0
@@ -9206,29 +9377,35 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                   cameraController: _cameraController,
                   tileManager: _tileManager,
                   chromeTheme: context.mapChrome,
-                  workerNodes: _visibleWorkerNodes,
+                  workerNodes: layers.workers,
                   workerNodesById: widget.dataset.workerNodesById,
                   gatheringSpots: _visibleGatheringSpots,
                   gatheringPoints: _visibleGatheringPoints,
                   gatheringRoutes: _visibleGatheringRoutes,
-                  showConnections: _previewingNodeTargets
-                      ? false
-                      : _showConnections,
-                  showAllNetworkConnections: _showAllNetworkConnections,
+                  showConnections:
+                      !_onlyRecipeRoutes &&
+                      !_previewingNodeTargets &&
+                      _showConnections,
+                  showAllNetworkConnections:
+                      !_onlyRecipeRoutes && _showAllNetworkConnections,
                   nodeNetworkEdgeChanges: _visibleNodeNetworkEdgeChanges,
-                  nodeNetworkChangeKinds: _visibleNodeNetworkChangeKinds,
+                  nodeNetworkChangeKinds: layers.changes,
+                  investmentGuide:
+                      _recipeWorkerPlanVisible && !_previewingNodeTargets
+                      ? widget.recipeWorkerPlan?.investmentGuide
+                      : null,
                   activeNodeIds: _nodeNetworkPreferences.currentNodeIds,
-                  emphasizedNodeIds: _emphasizedWorkerNodeIds,
+                  emphasizedNodeIds: emphasizedIds,
                   emphasisRevision: _workerEmphasisRevision,
                   prioritizePlannedNetwork:
-                      !_previewingNodeTargets &&
-                      _emphasizedWorkerNodeIds.isEmpty,
-                  declutterWorkerLabelsForOutputArtwork:
-                      _showWorkerOutputArtwork,
+                      !_previewingNodeTargets && emphasizedIds.isEmpty,
+                  declutterWorkerLabelsForOutputArtwork: layers.showOutputs,
                   workerOutputArtworkMinimumZoom:
                       _workerOutputArtworkMinimumZoom,
                   visualStyle: BdoMapVisualStyle.vivid,
-                  selectedNodeId: _previewingNodeTargets
+                  selectedNodeId: _onlyRecipeRoutes
+                      ? widget.recipeWorkerPreviewNodeId
+                      : _previewingNodeTargets
                       ? _selectedNodeId ?? _focusedTargetNode
                       : _selectedNodeId,
                   selectedSpotId: _selectedSpotId,
@@ -9240,45 +9417,48 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                   onViewportChanged: _handleViewportChanged,
                   markerOverlays: <Widget>[
                     Positioned.fill(
-                      child: _buildLandmarkOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
+                      child: _buildAllNodeOverlay(viewport, layers),
                     ),
                     Positioned.fill(
-                      child: _buildLodgingTownBadgeOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
+                      child: _buildLandmarkOverlay(viewport, layers),
                     ),
                     Positioned.fill(
-                      child: _buildHousingOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
+                      child: _buildWorkerOutputArtworkOverlay(viewport, layers),
                     ),
+                    // Town labels must never intercept housing or lodging taps.
                     Positioned.fill(
-                      child: _buildAllNodeOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
+                      child: _buildLodgingTownBadgeOverlay(viewport),
                     ),
-                    Positioned.fill(
-                      child: _buildWorkerOutputArtworkOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
-                    ),
-                    Positioned.fill(
-                      child: _buildVendorMarkerOverlay(
-                        Size(constraints.maxWidth, constraints.maxHeight),
-                      ),
-                    ),
+                    Positioned.fill(child: _buildHousingOverlay(viewport)),
+                    Positioned.fill(child: _buildVendorMarkerOverlay(viewport)),
                   ],
                 ),
               ),
               Positioned.fill(
                 child: ResourceMapAnnotationClip(
-                  child: _buildManagerMarkerOverlay(
-                    Size(constraints.maxWidth, constraints.maxHeight),
-                  ),
+                  child: _buildManagerMarkerOverlay(viewport),
                 ),
               ),
+              if (adjustment != null)
+                Positioned.fill(
+                  child: IgnorePointer(
+                    child: adjustment(
+                      _cameraController,
+                      viewport,
+                      Rect.fromLTRB(
+                        insets.left + 10,
+                        insets.top + 10,
+                        viewport.width -
+                            math.max(
+                              insets.right,
+                              shortCompactPlanner ? 128.0 : 72.0,
+                            ) -
+                            10,
+                        viewport.height - insets.bottom - 10,
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 right: shortCompactPlanner ? 72 : desktopRightPanelInset,
                 top: zoomControlTop,
@@ -9347,16 +9527,10 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                 ),
               if (compact)
                 Positioned.fill(
-                  child: _buildVendorClusterPickerOverlay(
-                    Size(constraints.maxWidth, constraints.maxHeight),
-                  ),
+                  child: _buildVendorClusterPickerOverlay(viewport),
                 ),
               if (_compactLayout)
-                Positioned.fill(
-                  child: _buildSelectedVendorOverlay(
-                    Size(constraints.maxWidth, constraints.maxHeight),
-                  ),
-                ),
+                Positioned.fill(child: _buildSelectedVendorOverlay(viewport)),
             ],
           ),
         );
@@ -9404,8 +9578,57 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     );
   }
 
-  Widget _buildLandmarkOverlay(Size viewport) {
-    if (viewport.isEmpty || (!_showKnownTowns && !_showNodeHubs)) {
+  Widget _nodeMarker(
+    BdoWorkerNode node,
+    _MapNodeLayers layers, {
+    _MapLandmarkKind? landmark,
+    bool showLabel = false,
+  }) {
+    final style = (
+      landmark: landmark,
+      showLabel: showLabel,
+      active: _nodeIconIsActive(node, layers),
+      invested: _investNodeMode
+          ? _nodeNetworkPreferences.currentNodeIds.contains(node.id)
+          : null,
+      marked: _editingCurrentNodeNetwork
+          ? _currentNodeDraftIds.contains(node.id)
+          : null,
+    );
+    final cached = _nodeMarkers[node];
+    if (cached != null && cached.style == style) return cached.child;
+
+    final label = node.siteName;
+    final invested = style.invested;
+    final marked = style.marked;
+    final action = invested != null
+        ? '${invested ? 'Remove' : 'Save'} $label as an invested node'
+        : marked != null
+        ? '${marked ? 'Unmark' : 'Mark'} $label as an in-game node'
+        : null;
+    void onTap() => _handleWorkerNodeTap(node);
+    // The overlay already owns a retained layer. A layer per pin multiplies
+    // compositing work across the entire map during zoom.
+    final child = _MapOrientationNodeMarker(
+      node: node,
+      label: label,
+      showLabel: showLabel,
+      largeHitTarget: landmark != null || marked != null || invested != null,
+      active: style.active,
+      semanticLabel: marked == null || invested != null
+          ? action
+          : node.isProductionNode
+          ? 'Add $label and its complete route, '
+                '${node.contributionPoints} CP at the production node'
+          : '$action, ${node.contributionPoints} CP',
+      onTap: onTap,
+    );
+    _nodeMarkers[node] = (style: style, child: child);
+    return child;
+  }
+
+  Widget _buildLandmarkOverlay(Size viewport, _MapNodeLayers layers) {
+    if (viewport.isEmpty || (!_showKnownTowns && !layers.showHubs)) {
       return const SizedBox.shrink();
     }
     return _SettledCameraSnapshotOverlay(
@@ -9417,8 +9640,27 @@ class _BdoResourceMapState extends State<BdoResourceMap>
         final zoom = _cameraController.camera.zoom;
         final candidates =
             <({BdoWorkerNode node, Offset position, _MapLandmarkKind kind})>[];
-        for (final node in widget.dataset.workerNodes) {
-          final kind = _visibleLandmarkKind(node, zoom);
+        final landmarks = _onlyRecipeRoutes
+            ? layers.workers
+            : widget.dataset.workerNodes;
+        // A selected work site can sit almost on top of its home town.
+        // Give the selected pin and its details priority until they separate.
+        final focus = _selectedNodeId == null
+            ? null
+            : layers.workers
+                  .where(
+                    (node) =>
+                        node.id == _selectedNodeId && node.isProductionNode,
+                  )
+                  .firstOrNull;
+        final focusPoint = focus == null
+            ? null
+            : _cameraController.worldToScreen(
+                focus.location.mapPoint,
+                snapshotViewport,
+              );
+        for (final node in landmarks) {
+          final kind = _visibleLandmarkKind(node, zoom, layers);
           if (kind == null) {
             continue;
           }
@@ -9426,10 +9668,14 @@ class _BdoResourceMapState extends State<BdoResourceMap>
             node.location.mapPoint,
             snapshotViewport,
           );
-          if (position.dx < -120 ||
+          if (focusPoint != null &&
+              (position - focusPoint).distanceSquared < 40 * 40) {
+            continue;
+          }
+          if (position.dx < -_nodeLabelWidth / 2 ||
               position.dy < -24 ||
-              position.dx > snapshotViewport.width + 24 ||
-              position.dy > snapshotViewport.height + 24) {
+              position.dx > snapshotViewport.width + _nodeLabelWidth / 2 ||
+              position.dy > snapshotViewport.height + _nodeLabelOffset) {
             continue;
           }
           candidates.add((node: node, position: position, kind: kind));
@@ -9453,47 +9699,34 @@ class _BdoResourceMapState extends State<BdoResourceMap>
             visibleViewport.top,
             math.min(210, visibleViewport.width),
             math.min(278, visibleViewport.height),
-          ),
+          ).inflate(4),
         ];
         final markers = <Widget>[];
         for (final candidate in candidates) {
-          final labelWidth = math
-              .min(154.0, 39 + candidate.node.siteName.length * 6.2)
-              .toDouble();
-          final bounds = Rect.fromLTWH(
-            candidate.position.dx - 13,
-            candidate.position.dy - 17,
-            labelWidth,
-            34,
+          final bounds = _landmarkBounds(
+            candidate.position,
+            candidate.node.siteName,
           );
-          if (occupied.any((other) => other.inflate(4).overlaps(bounds))) {
-            continue;
+          final showLabel = !occupied.any(bounds.overlaps);
+          if (showLabel) {
+            occupied.add(bounds.inflate(4));
           }
-          occupied.add(bounds);
           markers.add(
             Positioned(
               key: ValueKey<String>(
                 'resource-map-landmark-${candidate.node.id}',
               ),
-              left: bounds.left,
-              top: bounds.top,
-              child: RepaintBoundary(
-                child: _MapLandmarkMarker(
-                  node: candidate.node,
-                  label: candidate.node.siteName,
-                  kind: candidate.kind,
-                  active: _nodeIconIsActive(candidate.node),
-                  semanticLabel: _investNodeMode
-                      ? '${_nodeNetworkPreferences.currentNodeIds.contains(candidate.node.id) ? 'Remove' : 'Save'} '
-                            '${candidate.node.siteName} as an invested node'
-                      : _nodeNetworkPlannerOpen &&
-                            _nodeNetworkPlannerPage ==
-                                _NodeNetworkPlannerPage.editCurrent
-                      ? '${_currentNodeDraftIds.contains(candidate.node.id) ? 'Unmark' : 'Mark'} '
-                            '${candidate.node.siteName} as an in-game node'
-                      : null,
-                  onTap: () => _handleWorkerNodeTap(candidate.node),
-                ),
+              left: showLabel
+                  ? candidate.position.dx - _nodeLabelWidth / 2
+                  : candidate.position.dx - 22,
+              top: showLabel
+                  ? candidate.position.dy - _nodeLabelOffset
+                  : candidate.position.dy - 22,
+              child: _nodeMarker(
+                candidate.node,
+                layers,
+                landmark: candidate.kind,
+                showLabel: showLabel,
               ),
             ),
           );
@@ -9519,11 +9752,37 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     if (delta == 0) {
       return;
     }
+    final current = _cameraController.camera.zoom;
+    final pending = _wheel?.end ?? current;
+    // Keep rapid notches, but let a reversal take effect immediately.
+    final base = (pending - current) * delta > 0 ? pending : current;
+    final target = (base + delta).clamp(
+      _cameraController.minimumZoom,
+      _cameraController.maximumZoom,
+    );
+    _cancelFlight();
+    if (current == target) return;
+    final anchor = event.localPosition;
+    // Fine-grained trackpad scrolling is already continuous.
+    if (_reduceMotion || delta.abs() < .12) {
+      _cameraController.zoomAround(
+        zoom: target,
+        anchor: anchor,
+        viewport: _viewport,
+      );
+      return;
+    }
+    // Provide feedback on this event, then ease the rest under the cursor.
+    final start = current + .14 * (target - current);
     _cameraController.zoomAround(
-      zoom: _cameraController.camera.zoom + delta,
-      anchor: event.localPosition,
+      zoom: start,
+      anchor: anchor,
       viewport: _viewport,
     );
+    _wheel = (start: start, end: target, anchor: anchor);
+    _travel
+      ..duration = const Duration(milliseconds: 145)
+      ..forward(from: 0);
   }
 
   Widget _buildHousingOverlay(Size viewport) {
@@ -10189,6 +10448,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                     vendor,
                     44,
                   ),
+                  teaches: widget.recipeTeachers.containsKey(
+                    _vendorLookupItemName,
+                  ),
                   selected: vendor.id == _selectedVendorId,
                   onPressed: () => _showVendorDetails(vendor.id),
                 ),
@@ -10361,6 +10623,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
         );
       },
       child: _VendorNpcMapCard(
+        teacherEnergy: widget.recipeTeachers[itemName]?.energy,
         vendor: vendor,
         itemName: itemName,
         itemIcon: _buildVendorItemIcon(
@@ -10737,74 +11000,64 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     );
   }
 
-  Widget _buildAllNodeOverlay(Size viewport) {
-    if ((!_showAllNodes && !_investNodeMode && !_editingCurrentNodeNetwork) ||
+  Widget _buildAllNodeOverlay(Size viewport, _MapNodeLayers layers) {
+    if (_onlyRecipeRoutes ||
+        (!_showAllNodes && !_investNodeMode && !_editingCurrentNodeNetwork) ||
         viewport.isEmpty) {
       return const SizedBox.shrink();
     }
-    final interactiveNodeIds = _visibleWorkerNodes
-        .map((node) => node.id)
-        .toSet();
-    final editCurrentNetwork =
-        _nodeNetworkPlannerOpen &&
-        _nodeNetworkPlannerPage == _NodeNetworkPlannerPage.editCurrent;
+    final interactiveNodeIds = layers.workers.map((node) => node.id).toSet();
+    final nodes = widget.dataset.workerNodes
+        .where(
+          (node) =>
+              _showsAsNeutralOrientationNode(node) &&
+              !interactiveNodeIds.contains(node.id),
+        )
+        .toList(growable: false);
     return _SettledCameraSnapshotOverlay(
       cameraController: _cameraController,
       viewport: viewport,
+      deferDistantMarkers: true,
       builder: (context, geometry) {
         final snapshotViewport = geometry.snapshotSize;
         final zoom = _cameraController.camera.zoom;
-        final nodes = widget.dataset.workerNodes
-            .where(
-              (node) =>
-                  _showsAsNeutralOrientationNode(node) &&
-                  !interactiveNodeIds.contains(node.id) &&
-                  _visibleLandmarkKind(node, zoom) == null,
-            )
-            .toList(growable: false);
         final initialPlacements = _resolveAllNodePlacements(
           cameraController: _cameraController,
           viewport: snapshotViewport,
-          nodes: nodes,
+          nodes: nodes.where(
+            (node) => _visibleLandmarkKind(node, zoom, layers) == null,
+          ),
           zoom: zoom,
           visibleViewport: geometry.visibleViewport,
           labelBudgetScale: geometry.areaScale,
           retainAllNodes: _investNodeMode,
         );
+        final half = _investNodeMode || _editingCurrentNodeNetwork
+            ? 22.0
+            : 20.0;
         return IgnorePointer(
           ignoring: _gatheringLayerOwnsMapTaps,
-          child: Stack(
+          child: _MapMarkerStack(
             children: <Widget>[
               for (final placement in initialPlacements)
-                Positioned(
-                  key: ValueKey<String>(
-                    'resource-map-orientation-node-${placement.node.id}',
-                  ),
-                  left: placement.position.dx - 12,
-                  top: placement.position.dy - 20,
-                  child: RepaintBoundary(
-                    child: _MapOrientationNodeMarker(
-                      node: placement.node,
-                      label: placement.node.siteName,
+                if (placement.showLabel ||
+                    geometry.mountedArea.contains(placement.position))
+                  Positioned(
+                    key: ValueKey<String>(
+                      'resource-map-orientation-node-${placement.node.id}',
+                    ),
+                    left:
+                        placement.position.dx -
+                        (placement.showLabel ? _nodeLabelWidth / 2 : half),
+                    top:
+                        placement.position.dy -
+                        (placement.showLabel ? _nodeLabelOffset : half),
+                    child: _nodeMarker(
+                      placement.node,
+                      layers,
                       showLabel: placement.showLabel,
-                      active: _nodeIconIsActive(placement.node),
-                      largeHitTarget: editCurrentNetwork || _investNodeMode,
-                      semanticLabel: _investNodeMode
-                          ? '${_nodeNetworkPreferences.currentNodeIds.contains(placement.node.id) ? 'Remove' : 'Save'} '
-                                '${placement.node.siteName} as an invested node'
-                          : editCurrentNetwork
-                          ? placement.node.isProductionNode
-                                ? 'Add ${placement.node.siteName} and its complete '
-                                      'route, ${placement.node.contributionPoints} CP '
-                                      'at the production node'
-                                : '${_currentNodeDraftIds.contains(placement.node.id) ? 'Unmark' : 'Mark'} '
-                                      '${placement.node.siteName} as an in-game node, '
-                                      '${placement.node.contributionPoints} CP'
-                          : null,
-                      onTap: () => _handleWorkerNodeTap(placement.node),
                     ),
                   ),
-                ),
             ],
           ),
         );
@@ -10812,7 +11065,11 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     );
   }
 
-  _MapLandmarkKind? _visibleLandmarkKind(BdoWorkerNode node, double zoom) {
+  _MapLandmarkKind? _visibleLandmarkKind(
+    BdoWorkerNode node,
+    double zoom,
+    _MapNodeLayers layers,
+  ) {
     return switch (node.nodeType) {
       'City' when _showKnownTowns => _MapLandmarkKind.city,
       'Town'
@@ -10820,30 +11077,29 @@ class _BdoResourceMapState extends State<BdoResourceMap>
               zoom >= _townMarkerMinimumZoom &&
               node.siteName != 'Port Ratt' =>
         _MapLandmarkKind.town,
-      'Gateway' when _showNodeHubs && zoom >= _nodeHubMarkerMinimumZoom =>
+      'Gateway' when layers.showHubs && zoom >= _nodeHubMarkerMinimumZoom =>
         _MapLandmarkKind.gateway,
       _ => null,
     };
   }
 
-  Widget _buildWorkerOutputArtworkOverlay(Size viewport) {
-    if (!_showWorkerOutputArtwork || viewport.isEmpty) {
+  Widget _buildWorkerOutputArtworkOverlay(
+    Size viewport,
+    _MapNodeLayers layers,
+  ) {
+    if (!layers.showOutputs || viewport.isEmpty) {
       return const SizedBox.shrink();
     }
     final plannedOutputNodeIds = _plannedWorkerOutputNodeIds;
     final focusPlannedOutputs = plannedOutputNodeIds.isNotEmpty;
-    final visibleWorkerNodes = _visibleWorkerNodes;
-    final focusVisibleOutputs = visibleWorkerNodes.any(
-      (node) => node.isResourceNode,
-    );
     final workerNodesById = <String, BdoWorkerNode>{
-      for (final node in visibleWorkerNodes)
+      for (final node in layers.workers)
         if (node.isResourceNode &&
             (!focusPlannedOutputs || plannedOutputNodeIds.contains(node.id)))
           node.id: node,
-      if (_showAllNodes &&
-          _nodeNetworkPreferences.showWorkerOutputIcons &&
-          !focusVisibleOutputs)
+      if (!_onlyRecipeRoutes &&
+          layers.showAllOutputs &&
+          !layers.hasVisibleOutputs)
         for (final node in widget.dataset.workerNodes)
           if (node.isResourceNode &&
               (!focusPlannedOutputs || plannedOutputNodeIds.contains(node.id)))
@@ -10853,10 +11109,22 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     if (workerNodes.isEmpty) {
       return const SizedBox.shrink();
     }
-    final markerCache = <String, Widget>{};
+    final orderedOutputs = <BdoWorkerNode, List<BdoNodeOutput>>{};
+    final hubs =
+        (_onlyRecipeRoutes ? layers.workers : widget.dataset.workerNodes)
+            .where(
+              (node) =>
+                  _visibleLandmarkKind(node, double.infinity, layers) != null,
+            )
+            .toList(growable: false);
+    final markerCache = <(String, String, String?), Widget>{};
+    final itemCache = <String?, Widget>{};
+    double? cachedSize;
+    final counts = <int, Widget>{};
     return _SettledCameraSnapshotOverlay(
       cameraController: _cameraController,
       viewport: viewport,
+      deferDistantMarkers: true,
       builder: (context, geometry) {
         final snapshotViewport = geometry.snapshotSize;
         final visibleViewport = geometry.visibleViewport;
@@ -10869,9 +11137,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           viewport: snapshotViewport,
           workerNodes: workerNodes,
           workerNodesById: widget.dataset.workerNodesById,
-          gatheringSpots: _visibleGatheringSpots,
-          gatheringPoints: _visibleGatheringPoints,
-          gatheringRoutes: _visibleGatheringRoutes,
+          // Only node clusters are used to place the output artwork.
+          gatheringSpots: const [],
+          gatheringRoutes: const [],
           selectedNodeId: _selectedNodeId,
         );
         final center = snapshotViewport.center(Offset.zero);
@@ -10880,7 +11148,10 @@ class _BdoResourceMapState extends State<BdoResourceMap>
               .clamp(0.0, 1.0)
               .toDouble(),
         );
-        final artworkSize = 12 + 14 * revealProgress;
+        // Align small item frames to device pixels. Reuse identical artwork
+        // until its physical size actually changes.
+        final dpr = MediaQuery.devicePixelRatioOf(context);
+        final artworkSize = ((12 + 14 * revealProgress) * dpr).round() / dpr;
         final artworkOpacity = 0.52 + 0.48 * revealProgress;
         final visibleCandidateBudget = focusPlannedOutputs
             ? switch (zoom) {
@@ -10901,8 +11172,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
               ({
                 String key,
                 List<BdoWorkerNode> nodes,
-                List<_WorkerOutputArtwork> outputs,
-                int additionalOutputs,
+                bool selected,
+                double distanceSquared,
                 Offset position,
               })
             >[];
@@ -10912,75 +11183,73 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           clusterIndex += 1
         ) {
           final cluster = layout.nodeClusters[clusterIndex];
-          final nodes = cluster.nodes
-              .where((node) => node.isResourceNode && node.outputs.isNotEmpty)
-              .toList(growable: false);
-          if (nodes.isEmpty) {
-            continue;
-          }
-          final outputsById = <String, BdoNodeOutput>{};
-          for (final node in nodes) {
-            final orderedOutputs = <BdoNodeOutput>[
-              ...node.outputs.where((output) => output.isPrimary),
-              ...node.outputs.where((output) => !output.isPrimary),
-            ];
-            for (final output in orderedOutputs) {
-              outputsById.putIfAbsent(output.resourceId, () => output);
-            }
-          }
-          final outputs = outputsById.values
-              .map(
-                (output) => _WorkerOutputArtwork(
-                  name: output.name,
-                  resource: widget.dataset.resourcesById[output.resourceId],
-                ),
-              )
-              .take(visibleOutputLimit)
-              .toList(growable: false);
-          if (outputs.isEmpty ||
-              cluster.position.dx < -48 ||
+          if (cluster.position.dx < -48 ||
               cluster.position.dy < -40 ||
               cluster.position.dx > snapshotViewport.width + 16 ||
               cluster.position.dy > snapshotViewport.height + 40) {
             continue;
           }
+          // All members come from workerNodesById, already resource-only.
+          final nodes = cluster.nodes.every((node) => node.outputs.isNotEmpty)
+              ? cluster.nodes
+              : cluster.nodes
+                    .where((node) => node.outputs.isNotEmpty)
+                    .toList(growable: false);
+          if (nodes.isEmpty) continue;
           candidates.add((
             key: nodes.length == 1
                 ? nodes.single.id
                 : 'cluster-$clusterIndex-${nodes.first.id}',
             nodes: nodes,
-            outputs: outputs,
-            additionalOutputs: math.max(0, outputsById.length - outputs.length),
+            selected:
+                _selectedNodeId != null &&
+                nodes.any((node) => node.id == _selectedNodeId),
+            distanceSquared: (cluster.position - center).distanceSquared,
             position: cluster.position,
           ));
         }
         candidates.sort((left, right) {
-          final selectedOrder =
-              (right.nodes.any((node) => node.id == _selectedNodeId) ? 1 : 0) -
-              (left.nodes.any((node) => node.id == _selectedNodeId) ? 1 : 0);
-          if (selectedOrder != 0) {
-            return selectedOrder;
-          }
-          final byDistance = (left.position - center).distanceSquared.compareTo(
-            (right.position - center).distanceSquared,
+          if (left.selected != right.selected) return left.selected ? -1 : 1;
+          final byDistance = left.distanceSquared.compareTo(
+            right.distanceSquared,
           );
           return byDistance != 0 ? byDistance : left.key.compareTo(right.key);
         });
+        final growth = mapNodeApproach(zoom) * 5;
+        double clearance(bool grouped, bool selected) =>
+            (selected
+                ? 22.0
+                : grouped
+                ? 19.0
+                : 16.0) +
+            growth;
         final markerObstacles = layout.nodeClusters
             .map(
               (cluster) => Rect.fromCircle(
                 center: cluster.position,
-                radius: cluster.nodes.length == 1 ? 16 : 19,
-              ),
+                radius: clearance(
+                  cluster.nodes.length > 1,
+                  cluster.nodes.first.id == _selectedNodeId,
+                ),
+              ).inflate(2),
             )
             .toList(growable: false);
         final occupiedArtwork = <Rect>[
+          for (final hub in hubs)
+            if (_visibleLandmarkKind(hub, zoom, layers) != null)
+              _landmarkBounds(
+                _cameraController.worldToScreen(
+                  hub.location.mapPoint,
+                  snapshotViewport,
+                ),
+                hub.siteName,
+              ).inflate(3),
           Rect.fromLTWH(
             math.max(visibleViewport.left, visibleViewport.right - 210),
             visibleViewport.top,
             math.min(210, visibleViewport.width),
             math.min(278, visibleViewport.height),
-          ),
+          ).inflate(4),
         ];
         final selectedNode = _selectedNodeId == null
             ? null
@@ -11005,36 +11274,65 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                 center: selectedCluster.position + const Offset(0, 31),
                 width: math.min(220, 24 + label.length * 6).toDouble(),
                 height: 24,
-              ),
+              ).inflate(4),
             );
           }
         }
-        final placements =
-            <
-              ({
-                ({
-                  String key,
-                  List<BdoWorkerNode> nodes,
-                  List<_WorkerOutputArtwork> outputs,
-                  int additionalOutputs,
-                  Offset position,
-                })
-                candidate,
-                Rect rect,
-              })
-            >[];
+        // A dense single view may contain more than 128 groups. Keep the
+        // current size while panning and discard obsolete zoom sizes at once.
+        if (cachedSize != artworkSize) {
+          cachedSize = artworkSize;
+          itemCache.clear();
+          markerCache.clear();
+        } else if (markerCache.length > 3 * candidateBudget) {
+          markerCache.clear();
+        }
+        // Placed rectangles don't overlap. Fade the artwork together and
+        // leave its count labels at full opacity in the same coordinates.
+        final artwork = <Widget>[];
+        final badges = <Widget>[];
+        final extent = artworkSize + 3;
+        final mountedArea = geometry.mountedArea;
+        final visibleCandidateBounds = Rect.fromLTRB(
+          visibleViewport.left - 48,
+          visibleViewport.top - 40,
+          visibleViewport.right + 16,
+          visibleViewport.bottom + 40,
+        );
         for (final candidate in candidates.take(candidateBudget)) {
+          // Only the candidates within the budget need artwork. Preserve
+          // first occurrence across nodes, with primary outputs first per node.
+          final ids = <String>{};
+          final outputs = <_WorkerOutputArtwork>[];
+          for (final node in candidate.nodes) {
+            final ordered = orderedOutputs.putIfAbsent(
+              node,
+              () => [
+                for (final output in node.outputs)
+                  if (output.isPrimary) output,
+                for (final output in node.outputs)
+                  if (!output.isPrimary) output,
+              ],
+            );
+            for (final output in ordered) {
+              if (!ids.add(output.resourceId) ||
+                  outputs.length == visibleOutputLimit) {
+                continue;
+              }
+              outputs.add(
+                _WorkerOutputArtwork(
+                  name: output.name,
+                  resource: widget.dataset.resourcesById[output.resourceId],
+                ),
+              );
+            }
+          }
+          final extra = ids.length - outputs.length;
           final markerSize = _workerOutputMarkerSize(
-            visibleOutputCount: candidate.outputs.length,
-            additionalOutputs: candidate.additionalOutputs,
+            visibleOutputCount: outputs.length,
+            additionalOutputs: extra,
             artworkSize: artworkSize,
             showBadge: showBadge,
-          );
-          final visibleCandidateBounds = Rect.fromLTRB(
-            visibleViewport.left - 48,
-            visibleViewport.top - 40,
-            visibleViewport.right + 16,
-            visibleViewport.bottom + 40,
           );
           final placementBounds =
               visibleCandidateBounds.contains(candidate.position)
@@ -11043,16 +11341,13 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           Rect? chosen;
           for (final option in _workerOutputPlacementOptions(
             anchor: candidate.position,
+            markerGap:
+                clearance(candidate.nodes.length > 1, candidate.selected) + 4,
             markerSize: markerSize,
             placementBounds: placementBounds,
           )) {
-            final touchesNode = markerObstacles.any(
-              (obstacle) => obstacle.inflate(2).overlaps(option),
-            );
-            final touchesArtwork = occupiedArtwork.any(
-              (occupied) => occupied.inflate(4).overlaps(option),
-            );
-            if (!touchesNode && !touchesArtwork) {
+            if (!markerObstacles.any(option.overlaps) &&
+                !occupiedArtwork.any(option.overlaps)) {
               chosen = option;
               break;
             }
@@ -11060,46 +11355,76 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           if (chosen == null) {
             continue;
           }
-          occupiedArtwork.add(chosen);
-          placements.add((candidate: candidate, rect: chosen));
-        }
-        if (markerCache.length > 128) {
-          markerCache.clear();
+          occupiedArtwork.add(chosen.inflate(4));
+          // Resolve collisions for the entire snapshot so edge placement and
+          // priority don't change between zoom and rest.
+          if (!mountedArea.overlaps(chosen)) continue;
+          final rect = chosen;
+          // Each node occurs in just one cluster. Its first producer stays
+          // stable even when an unrelated cluster changes the sort index.
+          // Keep the old index-based key for placement tie-breaks only.
+          final producer = candidate.nodes.first.id;
+          final cacheKey = (
+            producer,
+            outputs.first.resource?.id ?? outputs.first.name,
+            outputs.length == 1
+                ? null
+                : outputs.last.resource?.id ?? outputs.last.name,
+          );
+          artwork.add(
+            Positioned(
+              key: ValueKey<String>('resource-map-worker-output-$producer'),
+              left: rect.left,
+              top: rect.top,
+              width: rect.width,
+              height: rect.height,
+              child: markerCache.putIfAbsent(
+                cacheKey,
+                () => Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (var i = 0; i < outputs.length; i++)
+                      Positioned(
+                        left: i * (extent + 2) + 1.5,
+                        top: 1.5,
+                        child: itemCache.putIfAbsent(
+                          outputs[i].resource?.id,
+                          () => _buildWorkerOutputArtwork(
+                            context,
+                            outputs[i].resource,
+                            size: artworkSize,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          );
+          if (showBadge && extra > 0) {
+            badges.add(
+              Positioned(
+                left: rect.left + outputs.length * (extent + 2) + 2,
+                top: rect.top + math.max(0, (rect.height - 15) / 2),
+                child: counts.putIfAbsent(
+                  extra,
+                  () => _buildWorkerOutputCount(context, extra),
+                ),
+              ),
+            );
+          }
         }
         return IgnorePointer(
           child: ExcludeSemantics(
             child: Stack(
               children: <Widget>[
-                for (final placement in placements)
-                  Positioned(
-                    key: ValueKey<String>(
-                      'resource-map-worker-output-${placement.candidate.key}',
-                    ),
-                    left: placement.rect.left,
-                    top: placement.rect.top,
-                    child: markerCache.putIfAbsent(
-                      <String>[
-                        placement.candidate.key,
-                        artworkSize.toStringAsFixed(2),
-                        artworkOpacity.toStringAsFixed(2),
-                        '${placement.candidate.additionalOutputs}',
-                        if (showBadge) 'badge',
-                        for (final output in placement.candidate.outputs)
-                          output.name,
-                      ].join('|'),
-                      () => RepaintBoundary(
-                        child: _buildWorkerOutputMarker(
-                          context,
-                          outputs: placement.candidate.outputs,
-                          additionalOutputs:
-                              placement.candidate.additionalOutputs,
-                          artworkSize: artworkSize,
-                          opacity: artworkOpacity,
-                          showBadge: showBadge,
-                        ),
-                      ),
-                    ),
+                Positioned.fill(
+                  child: Opacity(
+                    opacity: artworkOpacity,
+                    child: Stack(children: artwork),
                   ),
+                ),
+                ...badges,
               ],
             ),
           ),
@@ -11129,10 +11454,10 @@ class _BdoResourceMapState extends State<BdoResourceMap>
 
   List<Rect> _workerOutputPlacementOptions({
     required Offset anchor,
+    required double markerGap,
     required Size markerSize,
     required Rect placementBounds,
   }) {
-    const markerGap = 20.0;
     const viewportMargin = 6.0;
     final viewportBounds = placementBounds.deflate(viewportMargin);
     final inwardIsRight = anchor.dx < placementBounds.center.dx;
@@ -11196,77 +11521,23 @@ class _BdoResourceMapState extends State<BdoResourceMap>
         .toList(growable: false);
   }
 
-  Widget _buildWorkerOutputMarker(
-    BuildContext context, {
-    required List<_WorkerOutputArtwork> outputs,
-    required int additionalOutputs,
-    required double artworkSize,
-    required double opacity,
-    required bool showBadge,
-  }) {
-    final markerSize = _workerOutputMarkerSize(
-      visibleOutputCount: outputs.length,
-      additionalOutputs: additionalOutputs,
-      artworkSize: artworkSize,
-      showBadge: showBadge,
-    );
-    final tileExtent = artworkSize + 3;
-    final artworkWidth =
-        outputs.length * tileExtent + math.max(0, outputs.length - 1) * 2;
-    return SizedBox(
-      width: markerSize.width,
-      height: markerSize.height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: <Widget>[
-          for (var index = 0; index < outputs.length; index += 1)
-            Positioned(
-              left: index * (tileExtent + 2),
-              top: 0,
-              child: Opacity(
-                opacity: opacity,
-                child: SizedBox.square(
-                  dimension: tileExtent,
-                  child: Center(
-                    child: Tooltip(
-                      message: outputs[index].resource == null
-                          ? '${outputs[index].name} artwork unavailable'
-                          : outputs[index].name,
-                      child: _buildWorkerOutputArtwork(
-                        context,
-                        outputs[index].resource,
-                        size: artworkSize,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          if (showBadge && additionalOutputs > 0)
-            Positioned(
-              left: artworkWidth + 4,
-              top: math.max(0, (markerSize.height - 15) / 2),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-                decoration: BoxDecoration(
-                  color: context.mapChrome.graphiteRaised,
-                  borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: context.mapChrome.brassLine),
-                ),
-                child: Text(
-                  '+$additionalOutputs',
-                  style: TextStyle(
-                    color: context.mapChrome.accent,
-                    fontSize: 8,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget _buildWorkerOutputCount(BuildContext context, int additionalOutputs) =>
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        decoration: BoxDecoration(
+          color: context.mapChrome.graphiteRaised,
+          borderRadius: BorderRadius.circular(4),
+          border: Border.all(color: context.mapChrome.brassLine),
+        ),
+        child: Text(
+          '+$additionalOutputs',
+          style: TextStyle(
+            color: context.mapChrome.accent,
+            fontSize: 8,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
 
   Widget? _buildPanelOpacityControl(
     BuildContext context, {
@@ -11540,6 +11811,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
       _selectedRouteId != null;
 
   void _openWorkerIncomePlanner() {
+    // When entering Plan from the main menu leave any previous subpage.
+    if (widget.recipeWorkerSidebar != null) widget.onRecipeWorkerBack?.call();
     _openNodeNetworkPlanner();
     if (widget.recipeWorkerBuilder != null) return;
     _openMarketValueRecommendations();
@@ -13529,21 +13802,33 @@ class _BdoResourceMapState extends State<BdoResourceMap>
     );
   }
 
+  void _showPlannedNode(String id) {
+    final node = widget.dataset.workerNodesById[id];
+    if (node != null && !_viewport.isEmpty) {
+      // Keep the same close scale between an investment and its work site.
+      final zoom = math.max(8.3, _cameraController.camera.zoom);
+      final parent = widget.dataset.workerNodesById[node.parentId];
+      if (node.nodeType == 'Fish Drying Yard' && parent != null) {
+        // Offshore yards can be far from their islands. Keep both ends
+        // of the link visible beside the panel at the closest fit.
+        _fitBoundsAvoidingDetails(
+          _boundsForPoints([
+            parent.location.mapPoint,
+            node.location.mapPoint,
+          ], minimumSpan: 2)!,
+          maximumZoom: zoom,
+          padding: 132,
+        );
+      } else {
+        _showPointAvoidingDetails(node.location, zoom: zoom);
+      }
+    }
+  }
+
   Widget _buildNodePlannerHomePage(BuildContext context) {
     if (widget.recipeWorkerBuilder case final builder?) {
       final setup = _compactLayout ? _openWorkerCapacitySettings : null;
-      return builder(context, setup, (id) {
-        final node = widget.dataset.workerNodesById[id];
-        if (node != null && !_viewport.isEmpty) {
-          if (node.isProductionNode) {
-            // At this scale Loggia's potato field and its farm marker are distinct.
-            final zoom = math.max(8.3, _cameraController.camera.zoom);
-            _showPointAvoidingDetails(node.location, zoom: zoom);
-          } else {
-            _showPointAvoidingDetails(node.location);
-          }
-        }
-      });
+      return builder(context, setup, _showPlannedNode);
     }
     final hasGroupedRecipeNeeds = widget.plannerNeedGroups.any(
       (group) => group.materials.any(
@@ -16372,6 +16657,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
 
   Widget _buildAtlasVendorDetails(BdoVendorNpc vendor) {
     final itemName = _vendorLookupItemName ?? 'Vendor item';
+    final teacher = widget.recipeTeachers[itemName];
     final listing = _activeListingForVendor(vendor.id);
     final otherVendors = _activeVendorNpcs
         .where((candidate) => candidate.id != vendor.id)
@@ -16390,11 +16676,11 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           eyebrow: vendor.role,
           artworkSize: 40,
           title: vendor.name,
-          meta: 'NPC seller',
+          meta: teacher?.village ?? 'NPC seller',
         ),
         columns: <Widget>[
           _buildAtlasInspectorColumn(
-            title: 'Sells',
+            title: teacher == null ? 'Sells' : 'Recipe knowledge',
             children: <Widget>[
               _buildAtlasInspectorLink(
                 key: ValueKey<String>('resource-map-vendor-item-${vendor.id}'),
@@ -16404,7 +16690,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                   ResourceMapPanelMetrics.artwork,
                 ),
                 title: itemName,
-                value: listing == null
+                value: teacher != null
+                    ? '${teacher.energy} Energy'
+                    : listing == null
                     ? null
                     : '${_formatVendorSilver(listing.priceSilver)} silver',
               ),
@@ -16611,6 +16899,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
         .where((entry) => entry.resourceId == resource.id)
         .firstOrNull;
     final manualLinks = <Widget>[
+      if (widget.gatheringGuideBuilder case final guide?) guide(resource.name),
       for (final source in fieldSources)
         _buildAtlasInspectorLink(
           key: ValueKey<String>('resource-map-atlas-source-${source.id}'),
@@ -16855,7 +17144,7 @@ class _BdoResourceMapState extends State<BdoResourceMap>
         _buildAtlasInspectorColumn(
           title: 'Loot',
           children: <Widget>[
-            for (final entry in products)
+            for (final entry in products) ...[
               _buildAtlasInspectorLink(
                 key: ValueKey<String>(
                   'resource-map-atlas-product-${entry.resource!.id}',
@@ -16885,6 +17174,10 @@ class _BdoResourceMapState extends State<BdoResourceMap>
                 ),
                 onTap: () => _selectResourceFromDetails(entry.resource!),
               ),
+              if (entry.resource!.id == selectedResource?.id)
+                if (widget.gatheringGuideBuilder case final guide?)
+                  guide(entry.resource!.name),
+            ],
           ],
         ),
       ],
@@ -17420,6 +17713,9 @@ class _BdoResourceMapState extends State<BdoResourceMap>
           const SizedBox(height: 8),
           const _SectionHeading(title: 'What you get'),
           const SizedBox(height: 5),
+          if (selectedResource != null)
+            if (widget.gatheringGuideBuilder case final guide?)
+              guide(selectedResource.name),
           for (final product in source.products)
             if (widget.dataset.resourcesById[product.resourceId]
                 case final resource?)
@@ -17531,6 +17827,8 @@ class _BdoResourceMapState extends State<BdoResourceMap>
             ),
           ],
         ),
+        if (widget.gatheringGuideBuilder case final guide?)
+          guide(resource.name),
         if (hasWorkerSources || hasManualSources) ...<Widget>[
           const SizedBox(height: 12),
           Wrap(
@@ -22076,7 +22374,9 @@ class _VendorClusterMarker extends StatelessWidget {
 }
 
 class _VendorMapMarker extends StatefulWidget {
+  final bool teaches;
   const _VendorMapMarker({
+    required this.teaches,
     required this.vendor,
     required this.selected,
     required this.onPressed,
@@ -22102,7 +22402,7 @@ class _VendorMapMarkerState extends State<_VendorMapMarker> {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
     final semanticLabel =
         '${widget.vendor.name}, ${widget.vendor.role}. '
-        'NPC seller map location.';
+        '${widget.teaches ? 'Recipe teacher' : 'NPC seller'} map location.';
     return Tooltip(
       message: '${widget.vendor.name} · ${widget.vendor.role}',
       waitDuration: const Duration(milliseconds: 350),
@@ -22171,7 +22471,9 @@ class _VendorMapMarkerState extends State<_VendorMapMarker> {
 }
 
 class _VendorNpcMapCard extends StatelessWidget {
+  final int? teacherEnergy;
   const _VendorNpcMapCard({
+    required this.teacherEnergy,
     required this.vendor,
     required this.itemName,
     required this.itemIcon,
@@ -22242,7 +22544,9 @@ class _VendorNpcMapCard extends StatelessWidget {
                       key: ValueKey<String>(
                         'resource-map-close-vendor-details-${vendor.id}',
                       ),
-                      tooltip: 'Close seller details',
+                      tooltip: teacherEnergy == null
+                          ? 'Close seller details'
+                          : 'Close teacher details',
                       visualDensity: VisualDensity.compact,
                       onPressed: onClose,
                       icon: const Icon(Icons.close_rounded, size: 18),
@@ -22278,7 +22582,9 @@ class _VendorNpcMapCard extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
-                            if (price != null)
+                            if (teacherEnergy != null)
+                              Text('Recipe knowledge · $teacherEnergy Energy')
+                            else if (price != null)
                               Text(
                                 '${_formatVendorSilver(price)} silver',
                                 style: TextStyle(
@@ -23316,6 +23622,84 @@ Rect _houseMarkerCollisionBounds(Offset anchor) {
 
 enum _MapLandmarkKind { city, town, gateway }
 
+class _MapNodeLayers {
+  const _MapNodeLayers({
+    required this.workers,
+    required this.changes,
+    required this.showHubs,
+    required this.showAllOutputs,
+    required this.hasVisibleOutputs,
+  });
+
+  final List<BdoWorkerNode> workers;
+  final Map<String, BdoNodeNetworkChangeKind> changes;
+  final bool showHubs;
+  final bool showAllOutputs;
+  final bool hasVisibleOutputs;
+
+  bool get showOutputs => showAllOutputs || hasVisibleOutputs;
+}
+
+typedef _MarkerStyle = ({
+  _MapLandmarkKind? landmark,
+  bool showLabel,
+  bool active,
+  bool? invested,
+  bool? marked,
+});
+
+/// Keep Stack's layout, painting and semantics. Index the laid-out marker
+/// boxes in local space so a camera translation needs no new hit index.
+class _MapMarkerStack extends Stack {
+  const _MapMarkerStack({required super.children});
+
+  @override
+  RenderStack createRenderObject(BuildContext context) =>
+      _RenderMapMarkerStack(textDirection: Directionality.maybeOf(context));
+}
+
+class _RenderMapMarkerStack extends RenderStack {
+  _RenderMapMarkerStack({super.textDirection});
+
+  static const _rowHeight = 48.0;
+  final _rows = <int, List<RenderBox>>{};
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    _rows.clear();
+    // Walk front to back, matching RenderStack's overlapping hit priority.
+    for (var child = lastChild; child != null; child = childBefore(child)) {
+      final top = (child.parentData! as StackParentData).offset.dy;
+      final end = ((top + child.size.height) / _rowHeight).ceil();
+      for (var row = (top / _rowHeight).floor(); row < end; row++) {
+        (_rows[row] ??= <RenderBox>[]).add(child);
+      }
+    }
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) {
+    final markers = _rows[(position.dy / _rowHeight).floor()];
+    if (markers == null) return false;
+    for (final child in markers) {
+      final offset = (child.parentData! as StackParentData).offset;
+      if (position.dx < offset.dx ||
+          position.dx >= offset.dx + child.size.width) {
+        continue;
+      }
+      if (result.addWithPaintOffset(
+        offset: offset,
+        position: position,
+        hitTest: (result, local) => child.hitTest(result, position: local),
+      )) {
+        return true;
+      }
+    }
+    return false;
+  }
+}
+
 typedef _CameraSnapshotWidgetBuilder =
     Widget Function(
       BuildContext context,
@@ -23326,7 +23710,13 @@ class _SettledCameraSnapshotGeometry {
   const _SettledCameraSnapshotGeometry({
     required this.viewport,
     required this.overscan,
+    required this.deferDistantMarkers,
   });
+
+  final bool deferDistantMarkers;
+  static const zoomMargin = 112.0;
+  Rect get mountedArea =>
+      deferDistantMarkers ? visibleViewport.inflate(zoomMargin) : Rect.largest;
 
   /// The actual, clipped map viewport.
   final Size viewport;
@@ -23369,8 +23759,10 @@ class _SettledCameraSnapshotOverlay extends StatefulWidget {
     required this.cameraController,
     required this.viewport,
     required this.builder,
+    this.deferDistantMarkers = false,
   });
 
+  final bool deferDistantMarkers;
   final BdoMapCameraController cameraController;
   final Size viewport;
   final _CameraSnapshotWidgetBuilder builder;
@@ -23388,8 +23780,8 @@ class _SettledCameraSnapshotOverlayState
   Timer? _settleTimer;
   Widget? _snapshot;
   BdoMapCamera? _snapshotCamera;
-  late double _observedZoom;
   bool _snapshotDirty = true;
+  bool _zooming = false;
 
   _SettledCameraSnapshotGeometry get _geometry {
     final viewport = widget.viewport;
@@ -23404,6 +23796,7 @@ class _SettledCameraSnapshotOverlayState
         .roundToDouble();
     return _SettledCameraSnapshotGeometry(
       viewport: viewport,
+      deferDistantMarkers: _zooming,
       overscan: EdgeInsets.symmetric(
         horizontal: horizontal,
         vertical: vertical,
@@ -23414,7 +23807,6 @@ class _SettledCameraSnapshotOverlayState
   @override
   void initState() {
     super.initState();
-    _observedZoom = widget.cameraController.camera.zoom;
     widget.cameraController.addListener(_handleCameraChanged);
   }
 
@@ -23424,9 +23816,9 @@ class _SettledCameraSnapshotOverlayState
     if (oldWidget.cameraController != widget.cameraController) {
       oldWidget.cameraController.removeListener(_handleCameraChanged);
       widget.cameraController.addListener(_handleCameraChanged);
-      _observedZoom = widget.cameraController.camera.zoom;
     }
     _settleTimer?.cancel();
+    _zooming = false;
     _snapshotDirty = true;
   }
 
@@ -23443,38 +23835,53 @@ class _SettledCameraSnapshotOverlayState
     super.dispose();
   }
 
+  void _scheduleFullSnapshot() {
+    _settleTimer = Timer(_settleDelay, () {
+      if (mounted && !_snapshotDirty) {
+        setState(() {
+          _zooming = false;
+          _snapshotDirty = true;
+        });
+      }
+    });
+  }
+
   void _handleCameraChanged() {
-    if (!mounted) {
-      return;
-    }
-    final zoom = widget.cameraController.camera.zoom;
+    // A scheduled snapshot already reads the latest camera on the next frame.
+    if (!mounted || _snapshotDirty) return;
     _settleTimer?.cancel();
-    if (zoom != _observedZoom) {
-      _observedZoom = zoom;
+    final snapshot = _snapshotCamera!;
+    final camera = widget.cameraController.camera;
+    if (snapshot.zoom != camera.zoom) {
+      // Repeated zoom changes invalidate the overscan before a pan can
+      // use it. Refill it only once when zooming stops.
+      _zooming = widget.deferDistantMarkers;
+      if (_zooming) _scheduleFullSnapshot();
       setState(() => _snapshotDirty = true);
       return;
     }
-    final snapshotCamera = _snapshotCamera;
-    if (snapshotCamera != null && !_snapshotDirty) {
-      final geometry = _geometry;
-      final snapshotCenterNow = widget.cameraController.worldToScreen(
-        snapshotCamera.center,
-        widget.viewport,
-      );
-      final delta = snapshotCenterNow - widget.viewport.center(Offset.zero);
-      final shouldRebase =
-          delta.dx.abs() >=
-              geometry.overscan.horizontal / 2 * _rebaseThreshold ||
-          delta.dy.abs() >= geometry.overscan.vertical / 2 * _rebaseThreshold;
-      if (shouldRebase) {
-        setState(() => _snapshotDirty = true);
-      }
+    if (snapshot.center == camera.center) {
+      if (_zooming) _scheduleFullSnapshot();
+      return;
     }
-    _settleTimer = Timer(_settleDelay, () {
-      if (mounted && !_snapshotDirty) {
-        setState(() => _snapshotDirty = true);
-      }
-    });
+    final geometry = _geometry;
+    final snapshotCenterNow = widget.cameraController.worldToScreen(
+      snapshot.center,
+      widget.viewport,
+    );
+    final delta = snapshotCenterNow - widget.viewport.center(Offset.zero);
+    if ((_zooming &&
+            delta.distanceSquared >=
+                _SettledCameraSnapshotGeometry.zoomMargin *
+                    _SettledCameraSnapshotGeometry.zoomMargin *
+                    .36) ||
+        delta.dx.abs() >= geometry.overscan.horizontal / 2 * _rebaseThreshold ||
+        delta.dy.abs() >= geometry.overscan.vertical / 2 * _rebaseThreshold) {
+      _zooming = false;
+      setState(() => _snapshotDirty = true);
+      return;
+    }
+    _scheduleFullSnapshot();
   }
 
   @override
@@ -23490,7 +23897,7 @@ class _SettledCameraSnapshotOverlayState
       );
       _snapshotDirty = false;
     }
-    return Flow(
+    return Flow.unwrapped(
       key: const ValueKey<String>('resource-map-worker-output-retained-flow'),
       clipBehavior: Clip.hardEdge,
       delegate: _SettledCameraSnapshotFlowDelegate(
@@ -23579,7 +23986,7 @@ class _LodgingBadgeFlowDelegate extends BdoMapCameraFlowDelegate {
       paintChildAt(
         context,
         spec.childIndex,
-        topLeft: position + const Offset(13, -25),
+        topLeft: position + const Offset(16, -18),
       );
     }
   }
@@ -23601,10 +24008,24 @@ class _AllNodePlacement {
   final bool showLabel;
 }
 
+const _nodeLabelWidth = 156.0;
+const _nodeLabelOffset = 48.0;
+
+Rect _landmarkBounds(Offset point, String name) => _nodeLabelBounds(
+  point,
+  name,
+).expandToInclude(Rect.fromCircle(center: point, radius: 22));
+
+Rect _nodeLabelBounds(Offset point, String name) => Rect.fromCenter(
+  center: point - const Offset(0, _nodeLabelOffset - 13),
+  width: math.min(_nodeLabelWidth, 20 + name.length * 6.5),
+  height: 26,
+);
+
 List<_AllNodePlacement> _resolveAllNodePlacements({
   required BdoMapCameraController cameraController,
   required Size viewport,
-  required List<BdoWorkerNode> nodes,
+  required Iterable<BdoWorkerNode> nodes,
   required double zoom,
   Rect? visibleViewport,
   double labelBudgetScale = 1,
@@ -23615,11 +24036,13 @@ List<_AllNodePlacement> _resolveAllNodePlacements({
       : zoom < 4.5
       ? 21.0
       : 14.0;
+  // A grid tied to the screen used to swap pins on every cell boundary
+  // during a zoom. Compare actual separation instead. The hash is only a
+  // spatial index, so moving a pair over a boundary keeps the same result.
+  final minimumDistance = cellSize * .55;
   final center = viewport.center(Offset.zero);
   final controlViewport = visibleViewport ?? (Offset.zero & viewport);
-  final candidatesByCell =
-      <(int, int), ({BdoWorkerNode node, Offset position})>{};
-  final allCandidates = <({BdoWorkerNode node, Offset position})>[];
+  final candidates = <({BdoWorkerNode node, Offset position})>[];
   for (final node in nodes) {
     final position = cameraController.worldToScreen(
       node.location.mapPoint,
@@ -23627,35 +24050,12 @@ List<_AllNodePlacement> _resolveAllNodePlacements({
     );
     if (position.dx < -90 ||
         position.dy < -24 ||
-        position.dx > viewport.width + 24 ||
-        position.dy > viewport.height + 24) {
+        position.dx > viewport.width + 90 ||
+        position.dy > viewport.height + _nodeLabelOffset) {
       continue;
     }
-    if (retainAllNodes) {
-      allCandidates.add((node: node, position: position));
-      continue;
-    }
-    final cell = (
-      ((position.dx - controlViewport.left) / cellSize).floor(),
-      ((position.dy - controlViewport.top) / cellSize).floor(),
-    );
-    final existing = candidatesByCell[cell];
-    if (existing == null) {
-      candidatesByCell[cell] = (node: node, position: position);
-      continue;
-    }
-    final candidatePriority = _mapOrientationNodePriority(node);
-    final existingPriority = _mapOrientationNodePriority(existing.node);
-    if (candidatePriority < existingPriority ||
-        (candidatePriority == existingPriority &&
-            (position - center).distanceSquared <
-                (existing.position - center).distanceSquared)) {
-      candidatesByCell[cell] = (node: node, position: position);
-    }
+    candidates.add((node: node, position: position));
   }
-  final candidates = retainAllNodes
-      ? allCandidates
-      : candidatesByCell.values.toList(growable: false);
   candidates.sort((left, right) {
     final byImportance = _mapOrientationNodePriority(
       left.node,
@@ -23673,14 +24073,35 @@ List<_AllNodePlacement> _resolveAllNodePlacements({
       controlViewport.top,
       math.min(210, controlViewport.width),
       math.min(278, controlViewport.height),
-    ),
+    ).inflate(3),
   ];
   final placements = <_AllNodePlacement>[];
   final collisionCounts = <(int, int), int>{};
+  final nearby = <(int, int), List<Offset>>{};
+  bool overlapsPin(Offset center) {
+    final x = (center.dx / minimumDistance).floor();
+    final y = (center.dy / minimumDistance).floor();
+    for (var i = x - 1; i <= x + 1; i++) {
+      for (var j = y - 1; j <= y + 1; j++) {
+        final points = nearby[(i, j)];
+        if (points == null) continue;
+        for (final other in points) {
+          if ((other - center).distanceSquared <
+              minimumDistance * minimumDistance) {
+            return true;
+          }
+        }
+      }
+    }
+    (nearby[(x, y)] ??= []).add(center);
+    return false;
+  }
+
   var labelCount = 0;
   final labelBudget = math.max(54, (54 * labelBudgetScale).ceil());
   for (final candidate in candidates) {
     var markerPosition = candidate.position;
+    if (!retainAllNodes && overlapsPin(markerPosition)) continue;
     if (retainAllNodes) {
       final collisionCell = (
         candidate.position.dx.round(),
@@ -23703,24 +24124,17 @@ List<_AllNodePlacement> _resolveAllNodePlacements({
         };
       }
     }
-    var showLabel =
-        zoom >= _allNodeLabelMinimumZoom && labelCount < labelBudget;
-    final labelWidth = math
-        .min(146.0, 34 + candidate.node.siteName.length * 6.1)
-        .toDouble();
-    final labelBounds = Rect.fromLTWH(
-      markerPosition.dx - 12,
-      markerPosition.dy - 16,
-      showLabel ? labelWidth : 24,
-      32,
-    );
-    if (showLabel &&
-        occupiedLabels.any((other) => other.inflate(3).overlaps(labelBounds))) {
-      showLabel = false;
-    }
-    if (showLabel) {
-      occupiedLabels.add(labelBounds);
-      labelCount += 1;
+    var showLabel = false;
+    if (zoom >= _allNodeLabelMinimumZoom && labelCount < labelBudget) {
+      final labelBounds = _nodeLabelBounds(
+        markerPosition,
+        candidate.node.siteName,
+      );
+      if (!occupiedLabels.any(labelBounds.overlaps)) {
+        occupiedLabels.add(labelBounds.inflate(3));
+        labelCount += 1;
+        showLabel = true;
+      }
     }
     placements.add(
       _AllNodePlacement(
@@ -23744,107 +24158,6 @@ int _mapOrientationNodePriority(BdoWorkerNode node) {
   };
 }
 
-class _MapLandmarkMarker extends StatelessWidget {
-  const _MapLandmarkMarker({
-    required this.node,
-    required this.label,
-    required this.kind,
-    required this.active,
-    required this.onTap,
-    this.semanticLabel,
-  });
-
-  final BdoWorkerNode node;
-  final String label;
-  final _MapLandmarkKind kind;
-  final bool active;
-  final VoidCallback onTap;
-  final String? semanticLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final presentation = switch (kind) {
-      _MapLandmarkKind.city => (
-        Icons.location_city_rounded,
-        const Color(0xFFE7D18A),
-        context.mapChrome.graphiteRaised,
-      ),
-      _MapLandmarkKind.town => (
-        Icons.home_work_outlined,
-        const Color(0xFFC7D6C8),
-        context.mapChrome.graphiteRaised,
-      ),
-      _MapLandmarkKind.gateway => (
-        Icons.hub_outlined,
-        const Color(0xFF8FC9AE),
-        context.mapChrome.graphiteRaised,
-      ),
-    };
-    return Semantics(
-      button: true,
-      label: semanticLabel ?? 'Open $label node details',
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: onTap,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: presentation.$3,
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: <Color>[
-                  context.mapChrome.graphiteHighlight,
-                  context.mapChrome.graphiteRaised,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(7),
-              border: Border.all(color: presentation.$2.withAlpha(105)),
-              boxShadow: const <BoxShadow>[
-                BoxShadow(
-                  color: Color(0x80000000),
-                  blurRadius: 6,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(6, 4, 9, 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  _BdoNodeIconImage(
-                    node: node,
-                    active: active,
-                    size: 26,
-                    fallbackIcon: presentation.$1,
-                    fallbackColor: presentation.$2,
-                  ),
-                  const SizedBox(width: 5),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 126),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: context.mapChrome.ink,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _BdoNodeIconImage extends StatelessWidget {
   const _BdoNodeIconImage({
     required this.node,
@@ -23863,6 +24176,18 @@ class _BdoNodeIconImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final assetPath = node.nodeIconAssetPath(active: active);
+    final type = node.supportedSourceIconType;
+    final atlas = BdoMapNodeImages.maybeOf(context);
+    if (type != null && atlas != null) {
+      final image = atlas
+          .images[(sourceIconType: type, active: active, highlighted: false)];
+      if (image != null) {
+        return CustomPaint(
+          size: Size.square(size),
+          painter: _MapGlyphPainter(image, type, atlas.zoom),
+        );
+      }
+    }
     final fallback = Icon(fallbackIcon, size: size * .72, color: fallbackColor);
     if (assetPath == null) {
       return SizedBox.square(
@@ -23883,24 +24208,67 @@ class _BdoNodeIconImage extends StatelessWidget {
   }
 }
 
+class _MapGlyphPainter extends CustomPainter {
+  _MapGlyphPainter(this.image, this.type, this.zoom)
+    : source = mapNodeIconSource(type, image),
+      super(repaint: zoom);
+
+  final ui.Image image;
+  final int type;
+  final Rect source;
+  final ValueListenable<double> zoom;
+  static final _imagePaint = Paint()..filterQuality = FilterQuality.medium;
+  static final _rim = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = .85
+    ..color = const Color(0xB4C7E4E6);
+  static final _ground = Paint()..color = const Color(0xAB14272B);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final extent = math.min(
+      size.shortestSide,
+      mapNodeIconExtent(type, zoom.value),
+    );
+    final center = size.center(Offset.zero);
+    if (type == 0) {
+      final radius = extent * .44;
+      canvas.drawCircle(center, radius + .8, _ground);
+      canvas.drawCircle(center, radius, _rim);
+    }
+    canvas.drawImageRect(
+      image,
+      source,
+      Rect.fromCenter(center: center, width: extent, height: extent),
+      _imagePaint,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_MapGlyphPainter oldDelegate) =>
+      image != oldDelegate.image ||
+      type != oldDelegate.type ||
+      zoom != oldDelegate.zoom;
+}
+
 class _MapOrientationNodeMarker extends StatelessWidget {
   const _MapOrientationNodeMarker({
+    required this.largeHitTarget,
     required this.node,
     required this.label,
     required this.showLabel,
     required this.active,
     required this.onTap,
     this.semanticLabel,
-    this.largeHitTarget = false,
   });
 
   final BdoWorkerNode node;
   final String label;
   final bool showLabel;
+  final bool largeHitTarget;
   final bool active;
   final VoidCallback onTap;
   final String? semanticLabel;
-  final bool largeHitTarget;
 
   @override
   Widget build(BuildContext context) {
@@ -23911,6 +24279,13 @@ class _MapOrientationNodeMarker extends StatelessWidget {
       'Connection' => const Color(0xFF82908B),
       _ => const Color(0xFFAAB6B0),
     };
+    final icon = _BdoNodeIconImage(
+      node: node,
+      active: active,
+      size: largeHitTarget || showLabel ? 44 : 40,
+      fallbackIcon: _iconForWorkerNode(node),
+      fallbackColor: color,
+    );
     return Semantics(
       button: true,
       toggled: semanticLabel?.startsWith('Unmark'),
@@ -23919,68 +24294,60 @@ class _MapOrientationNodeMarker extends StatelessWidget {
         message: label,
         child: MouseRegion(
           cursor: SystemMouseCursors.click,
+          hitTestBehavior: HitTestBehavior.deferToChild,
           child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
+            behavior: showLabel
+                ? HitTestBehavior.deferToChild
+                : HitTestBehavior.opaque,
             onTap: onTap,
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minWidth: showLabel
-                    ? 0
-                    : largeHitTarget
-                    ? 44
-                    : 40,
-                minHeight: largeHitTarget ? 44 : 40,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    _BdoNodeIconImage(
-                      node: node,
-                      active: active,
-                      size: 24,
-                      fallbackIcon: _iconForWorkerNode(node),
-                      fallbackColor: color,
-                    ),
-                    if (showLabel) ...<Widget>[
-                      const SizedBox(width: 4),
-                      DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: context.mapChrome.graphiteRaised,
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: <Color>[
-                              context.mapChrome.graphiteHighlight,
-                              context.mapChrome.graphiteRaised,
-                            ],
-                          ),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: color.withAlpha(72)),
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(7, 3, 8, 3),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 126),
-                            child: Text(
-                              label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: context.mapChrome.text,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w600,
+            child: !showLabel
+                ? icon
+                : SizedBox(
+                    width: _nodeLabelWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        SizedBox(
+                          height: _nodeLabelOffset - 22,
+                          child: Center(
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: context.mapChrome.graphiteRaised,
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    context.mapChrome.graphiteHighlight,
+                                    context.mapChrome.graphiteRaised,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(color: color.withAlpha(100)),
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 3,
+                                ),
+                                child: Text(
+                                  label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: context.mapChrome.text,
+                                    fontSize: 11,
+                                    height: 1.12,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
+                        icon,
+                      ],
+                    ),
+                  ),
           ),
         ),
       ),

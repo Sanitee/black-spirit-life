@@ -16,13 +16,14 @@ void main() {
   };
   final stock = <String, double>{'Grain': 2, 'Water': 1, 'Dough': 3};
   CraftStopComparison? calculate({
+    String root = 'Loaf',
     Map<String, Map<String, double>>? chain,
     Map<String, double>? inventory,
     Map<String, double>? market,
     Set<String> unsellable = const {},
     bool scratch = true,
     Map<String, double> yields = const {'Flour': 3},
-  }) => MarketCraftRoute('Loaf', (n) => (chain ?? recipes)[n]).compare(
+  }) => MarketCraftRoute(root, (n) => (chain ?? recipes)[n]).compare(
     fromScratch: scratch,
     yieldFor: (n) => yields[n] ?? 1,
     owned: (n) => (inventory ?? stock)[n] ?? 0,
@@ -143,7 +144,80 @@ void main() {
     )!;
     expect(result.stops.map((s) => s.name), ['Flour', 'A', 'B', 'Loaf']);
     expect(result.stops.last.gain, 50); // 80 for the loaf less 30 for grain.
+    expect(result.purchases, {'Grain': 3});
+    expect(
+      result.supplyGaps(stockFor: (_) => 2, isNpc: (_) => false).single.missing,
+      1,
+    );
   });
+  test(
+    'stock checks pool demand after ownership, skip NPCs and distinguish unknown from empty',
+    () {
+      final scratch = calculate(inventory: {'Water': 1, 'Grain': 2})!;
+      expect(scratch.purchases, {'Grain': 1, 'Water': 1});
+      final gaps = scratch.supplyGaps(
+        stockFor: (n) => n == 'Grain' ? null : 0,
+        isNpc: (_) => false,
+      );
+      expect(gaps.map((g) => g.name), ['Water', 'Grain']);
+      expect(gaps.map((g) => g.missing), [1, null]);
+      expect(
+        scratch.supplyGaps(
+          stockFor: (n) => n == 'Grain' ? 1 : null,
+          isNpc: (n) => n == 'Water',
+        ),
+        isEmpty,
+      );
+      final direct = calculate(
+        scratch: false,
+        inventory: {'Dough': 1, 'Water': 1},
+      )!;
+      expect(direct.purchases, isEmpty);
+      expect(
+        direct.supplyGaps(
+          stockFor: (_) => fail('Owned units need no quote'),
+          isNpc: (_) => false,
+        ),
+        isEmpty,
+      );
+    },
+  );
+  test(
+    'JIN routes keep margins and buy limits while both are short 222 Essence',
+    () {
+      const chain = {
+        'JIN': {'Essence': 350.0, 'Shard': 300.0},
+        'Shard': {'Crystal': 1.0},
+      };
+      for (final scratch in [false, true]) {
+        final result = calculate(
+          root: 'JIN',
+          chain: chain,
+          scratch: scratch,
+          inventory: {},
+          market: {'JIN': 10000, 'Essence': 10, 'Shard': 4, 'Crystal': 3},
+        )!;
+        final gap = result
+            .supplyGaps(
+              stockFor: (n) => n == 'Essence' ? 128 : 300,
+              isNpc: (_) => false,
+            )
+            .single;
+        expect(
+          (gap.name, gap.quantity, gap.stock, gap.missing),
+          ('Essence', 350, 128, 222),
+        );
+        expect(result.purchases[scratch ? 'Crystal' : 'Shard'], 300);
+        expect(result.stops.last.gain, scratch ? 3600 : 3300);
+        expect(result.maxBuyPrices['Essence'], scratch ? 20 : 19);
+        final unresolved = result.supplyGaps(
+          stockFor: (n) => n == 'Crystal' ? null : 350,
+          isNpc: (_) => false,
+        );
+        expect(unresolved.map((e) => e.name), scratch ? ['Crystal'] : isEmpty);
+      }
+    },
+  );
   test('a vendor price buys supplies but does not become a buyback price', () {
     final result = calculate(scratch: false, unsellable: {'Water'})!;
     expect(result.sellIngredients, 16);

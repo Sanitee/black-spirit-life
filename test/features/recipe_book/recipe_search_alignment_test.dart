@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:bdo_craft_planner_flutter/features/planner/planner_contracts.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book.dart';
+import 'package:bdo_craft_planner_flutter/visual/components/studio_finish.dart';
 import 'package:bdo_craft_planner_flutter/visual/visual.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -85,8 +86,12 @@ void main() {
           final ingredient = tester.getRect(
             find.byKey(RecipeBookKeys.r05SearchByIngredient),
           );
-          final searchHeading = tester.getRect(find.text('SEARCH RECIPES'));
-          final scopeHeading = tester.getRect(find.text('SEARCH BY'));
+          final searchHeading = studioTrial
+              ? search
+              : tester.getRect(find.text('SEARCH RECIPES'));
+          final scopeHeading = studioTrial
+              ? recipe
+              : tester.getRect(find.text('SEARCH BY'));
           expect(recipe.top, closeTo(ingredient.top, .1));
           expect(recipe.bottom, closeTo(ingredient.bottom, .1));
           expect(recipe.height, closeTo(search.height, .1));
@@ -94,23 +99,37 @@ void main() {
             expect(search.top, closeTo(recipe.top, .1));
             expect(search.bottom, closeTo(recipe.bottom, .1));
             expect(searchHeading.top, closeTo(scopeHeading.top, .1));
-            expect(recipe.left - search.right, closeTo(14, .1));
+            expect(
+              recipe.left - search.right,
+              closeTo(studioTrial ? 12 : 14, .1),
+            );
           } else {
             expect(scopeHeading.top, greaterThan(search.bottom));
             expect(recipe.left, closeTo(search.left, .1));
           }
           expect(ingredient.right, lessThanOrEqualTo(sizeScale.$1));
-          final input = tester.widget<AppTextField>(
-            find.byKey(RecipeBookKeys.r03Search),
+          String? searchHint() => tester
+              .widget<TextField>(
+                find.descendant(
+                  of: find.byKey(RecipeBookKeys.r03Search),
+                  matching: find.byType(TextField),
+                ),
+              )
+              .decoration
+              ?.hintText;
+          expect(searchHint(), studioTrial ? 'Find a recipe' : book.searchHint);
+          expect(
+            find.text('SEARCH RECIPES'),
+            studioTrial ? findsNothing : findsOneWidget,
           );
-          expect(input.hintText, book.searchHint);
-          expect(find.text('SEARCH RECIPES'), findsOneWidget);
-          expect(find.text('SEARCH BY'), findsOneWidget);
+          expect(
+            find.text('SEARCH BY'),
+            studioTrial ? findsNothing : findsOneWidget,
+          );
           for (final label in [
             'Recipe name',
             'Ingredient',
-            'SEARCH RECIPES',
-            'SEARCH BY',
+            if (!studioTrial) ...['SEARCH RECIPES', 'SEARCH BY'],
           ]) {
             expect(
               tester
@@ -129,7 +148,9 @@ void main() {
               .expandToInclude(ingredient)
               .inflate(8);
           await tester.runAsync(() async {
-            final image = await (root.debugLayer! as OffsetLayer).toImage(bounds);
+            final image = await (root.debugLayer! as OffsetLayer).toImage(
+              bounds,
+            );
             final bytes = await image.toByteData(
               format: ui.ImageByteFormat.png,
             );
@@ -144,10 +165,8 @@ void main() {
           await tester.pumpAndSettle();
           expect(book.searchByIngredient, isTrue);
           expect(
-            tester
-                .widget<AppTextField>(find.byKey(RecipeBookKeys.r03Search))
-                .hintText,
-            book.searchHint,
+            searchHint(),
+            studioTrial ? 'Find an ingredient' : book.searchHint,
           );
           await tester.enterText(find.byKey(RecipeBookKeys.r03Search), 'Wild');
           await tester.pumpAndSettle();

@@ -5,10 +5,81 @@ import 'package:bdo_craft_planner_flutter/data/catalog/bundled_catalog_parser.da
 import 'package:bdo_craft_planner_flutter/domain/models/catalog_models.dart';
 import 'package:bdo_craft_planner_flutter/domain/models/craft_mode.dart';
 import 'package:bdo_craft_planner_flutter/domain/planner/planner_models.dart';
+import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_listing_identity.dart';
 import 'package:bdo_craft_planner_flutter/features/recipe_book/recipe_book_usage.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('only identical visible single recipes share a table across modes', () {
+    const source = 'Common Input';
+    final shared = _consumer('Conversion', CraftMode.processing);
+    final varied = _recipe(
+      'Variants',
+      mode: CraftMode.processing,
+      ingredients: [_ingredient(source)],
+      variants: [
+        _variant(
+          id: 'a',
+          label: 'First',
+          routeId: 'a',
+          mode: CraftMode.processing,
+          ingredients: [_ingredient(source)],
+        ),
+        _variant(
+          id: 'b',
+          label: 'Second',
+          routeId: 'b',
+          mode: CraftMode.processing,
+          ingredients: [_ingredient('Another')],
+        ),
+      ],
+    );
+    final index = RecipeBookUsageIndex.build(
+      rules: PlannerRules(),
+      recipesByMode: {
+        for (final mode in [CraftMode.cooking, CraftMode.processing])
+          mode: {
+            'Conversion': shared,
+            'Hidden': _consumer('Hidden', CraftMode.processing),
+            'Other method': _consumer('Other method', mode),
+            'Variants': varied,
+            'Different quantity': _recipe(
+              'Different quantity',
+              mode: CraftMode.processing,
+              ingredients: [
+                _ingredient(
+                  source,
+                  quantity: mode == CraftMode.cooking ? 1 : 2,
+                ),
+              ],
+            ),
+          },
+      },
+      hiddenNamesByMode: const {
+        CraftMode.processing: {'hidden'},
+      },
+    );
+    for (final current in [CraftMode.cooking, CraftMode.processing]) {
+      final original = index.snapshotFor(source, currentMode: current);
+      final result = original.groupCopies(recipeBookListingIdentity);
+      expect(original.recipeCount, 10);
+      expect(result.recipeCount, 9);
+      expect(result.modeCounts, {
+        CraftMode.cooking: 5,
+        CraftMode.processing: 5,
+      });
+      final primary = result.entries.singleWhere(
+        (entry) => entry.name == 'Conversion',
+      );
+      expect(primary.mode, current);
+      final alternate = result.alternates[primary]!.single;
+      expect(alternate.mode, isNot(current));
+      expect(alternate.sharedTable, same(primary));
+      expect(result.alternates, hasLength(1));
+      expect(result.entries.where((e) => e.hidden).single.name, 'Hidden');
+    }
+  });
+
   test(
     'indexes required ingredients and selectable options but not ratio-only names',
     () {

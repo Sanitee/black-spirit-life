@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../foundations/theme_spec.dart';
+import '../foundations/ticker_visibility.dart';
 
 /// Brief feedback for an externally changed amount, confined to its text paint.
 /// Mounting, editing, selection and list scrolling never start this animation.
@@ -21,7 +22,7 @@ class AppNumberFade extends StatefulWidget {
 }
 
 class _AppNumberFadeState extends State<AppNumberFade>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, TickerVisibility {
   late final AnimationController _fade = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 180),
@@ -41,6 +42,9 @@ class _AppNumberFadeState extends State<AppNumberFade>
     _focus.addListener(_focusChanged);
   }
 
+  @override
+  void onTickersDisabled() => _finish();
+
   void _finish() {
     if (_fade.value != 1) _fade.value = 1;
   }
@@ -50,6 +54,7 @@ class _AppNumberFadeState extends State<AppNumberFade>
     if (next == _lastText) return;
     _lastText = next;
     if (!_motionEnabled ||
+        !tickersEnabled ||
         _focus.hasFocus ||
         next.trim().isEmpty ||
         (_listPosition?.isScrollingNotifier.value ?? false)) {
@@ -73,7 +78,6 @@ class _AppNumberFadeState extends State<AppNumberFade>
   void didChangeDependencies() {
     super.didChangeDependencies();
     _motionEnabled =
-        TickerMode.valuesOf(context).enabled &&
         !MediaQuery.disableAnimationsOf(context) &&
         !MediaQuery.accessibleNavigationOf(context) &&
         context.visualTheme.motion.interactionDuration != Duration.zero;

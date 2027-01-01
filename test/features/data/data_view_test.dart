@@ -808,6 +808,87 @@ void main() {
     await controller.dispose();
   });
 
+  testWidgets('Setup preview is a separate, developer-only action', (
+    tester,
+  ) async {
+    final controller = _controller();
+    var setups = 0;
+    var updates = 0;
+    await _pump(
+      tester,
+      controller,
+      size: const Size(927, 712),
+      onTestSetup: () => setups++,
+      onTestUpdate: () => updates++,
+    );
+    final setup = find.byKey(const ValueKey('data-test-setup'));
+    expect(setup, findsNothing);
+    await _unlockEditorSettings(tester);
+    expect(find.text('Show setup on startup'), findsNothing);
+    expect(find.text('Test setup'), findsOneWidget);
+    await _centerDataTarget(tester, setup);
+    await tester.tap(setup);
+    await tester.pumpAndSettle();
+    expect(setups, 1);
+    expect(updates, 0);
+    expect(find.byKey(const ValueKey('data-test-update')), findsOneWidget);
+
+    await _pump(tester, controller, onTestUpdate: () => updates++);
+    expect(find.text('Test setup'), findsNothing);
+    expect(find.text('Test update'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await controller.dispose();
+  });
+
+  testWidgets('Failstacks has its own responsive panel and session range', (
+    tester,
+  ) async {
+    final controller = _controller();
+    final session = DataSessionController();
+    addTearDown(session.dispose);
+    final card = find.byKey(const ValueKey('data-failstacks-card'));
+    final mastery = find.byKey(const ValueKey('data-craft-output-card'));
+    final market = find.byKey(const ValueKey('data-market-sale-card'));
+    final open = find.byKey(const ValueKey('profile-failstacks'));
+    var calls = 0;
+    await _pump(tester, controller, sessionController: session);
+    expect(card, findsNothing);
+    for (final (width, scale) in [
+      (1320.0, 1.0),
+      (927.0, 1.0),
+      (900.0, 1.5),
+      (600.0, 2.0),
+    ]) {
+      await _pump(
+        tester,
+        controller,
+        sessionController: session,
+        spec: WaterThemes.koiRain,
+        size: Size(width, 800),
+        textScale: scale,
+        onFailstacks: () => calls++,
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.descendant(of: card, matching: open), findsOneWidget);
+      expect(find.descendant(of: mastery, matching: open), findsNothing);
+      final rect = tester.getRect(card);
+      final above = scale == 1 ? market : mastery;
+      expect(rect.left, tester.getRect(above).left);
+      expect(rect.top, closeTo(tester.getRect(above).bottom + 14, 1));
+      expect(rect.contains(tester.getCenter(open)), isTrue);
+      if (calls == 0) {
+        expect(find.text('Devouring'), findsOneWidget);
+        await tester.tap(open);
+        expect(calls, 1);
+        session.setFailstackRange(291, 302);
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('+291 → +302'), findsOneWidget);
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    await controller.dispose();
+  });
+
   testWidgets('market-sale settings are compact, live, and persisted', (
     tester,
   ) async {
@@ -1648,6 +1729,8 @@ Future<void> _pump(
   ThemeSpec spec = RetainedThemeRegistry.standard,
   bool showDeveloperBackup = false,
   VoidCallback? onTestUpdate,
+  VoidCallback? onTestSetup,
+  VoidCallback? onFailstacks,
   String personalDataPath = r'C:\Test personal data',
   Future<void> Function(String destinationPath)? onMovePersonalData,
   NativeFolderService folderService = const NativeFolderService(),
@@ -1670,6 +1753,8 @@ Future<void> _pump(
             sessionController: sessionController,
             showDeveloperBackup: showDeveloperBackup,
             onTestUpdate: onTestUpdate,
+            onTestSetup: onTestSetup,
+            onFailstacks: onFailstacks,
             personalDataPath: personalDataPath,
             onMovePersonalData: onMovePersonalData,
             folderService: folderService,

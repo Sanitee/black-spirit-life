@@ -17,6 +17,7 @@ class ResourceMapFieldDesk extends StatelessWidget {
   const ResourceMapFieldDesk({
     required this.navigation,
     this.title = 'Resource Map',
+    this.compactHeader = false,
     this.onHome,
     this.controls,
     this.tools,
@@ -39,11 +40,13 @@ class ResourceMapFieldDesk extends StatelessWidget {
   final Widget? tools;
   final Widget? headerOrnament;
   final String title;
+  final bool compactHeader;
   final VoidCallback? onHome;
 
   @override
   Widget build(BuildContext context) {
     final chrome = context.mapChrome;
+    final heading = resourceMapNavLettering(chrome.ink, 30);
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -56,10 +59,18 @@ class ResourceMapFieldDesk extends StatelessWidget {
             canRequestFocus: onHome != null,
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: Text(
-                title,
-                style: resourceMapNavLettering(chrome.ink, 30),
-              ),
+              child:
+                  compactHeader &&
+                      MediaQuery.textScalerOf(context).scale(30) > 48
+                  ? FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        title.replaceFirst(' ', '\n'),
+                        semanticsLabel: title,
+                        style: heading,
+                      ),
+                    )
+                  : Text(title, style: heading),
             ),
           ),
         ),
@@ -106,7 +117,13 @@ class ResourceMapFieldDesk extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           header,
-                          SizedBox(height: short ? 18 : 45),
+                          SizedBox(
+                            height: compactHeader
+                                ? 12
+                                : short
+                                ? 18
+                                : 45,
+                          ),
                           navigation,
                         ],
                       ),

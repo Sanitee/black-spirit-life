@@ -542,6 +542,41 @@ void main() {
             expect(c.plan, same(plan));
             expect(find.text('In plan'), findsNothing);
             expect(find.text('Corn Farming'), findsNothing);
+            await tapVisible(corn);
+            await tapVisible(crop);
+            await tapVisible(
+              find.byKey(ValueKey('worker-source-count-${grain.id}/null')),
+            );
+            await tapVisible(list);
+            final farms = c.sourcePreview(grain.id, null)!.sites;
+            expect(farms, hasLength(15));
+            for (final farm in farms) {
+              final item = farm.outputs.singleWhere((o) => o.isPrimary).name;
+              final label = switch (farm.id) {
+                '171' => 'Corn · West',
+                '172' => 'Corn · East',
+                _ => item,
+              };
+              final row = siteButton(farm);
+              expect(
+                find.descendant(of: row, matching: find.text(farm.siteName)),
+                findsOneWidget,
+              );
+              expect(
+                find.descendant(of: row, matching: find.text(label)),
+                findsOneWidget,
+              );
+              final icon = find.descendant(
+                of: row,
+                matching: find.byType(ModeItemIcon),
+              );
+              expect(tester.widget<ModeItemIcon>(icon).name, item);
+            }
+            await tapVisible(find.text('Corn · West'));
+            expect(focusedNode, '171');
+            await tapVisible(find.text('Corn · East'));
+            expect(focusedNode, '172');
+            expect(c.plan, same(plan));
             expect(tester.takeException(), isNull);
           }
           final output = Platform.environment['BSL_RECIPE_WORKERS_CAPTURE_DIR'];

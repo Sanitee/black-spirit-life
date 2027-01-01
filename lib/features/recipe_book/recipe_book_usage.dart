@@ -1,4 +1,5 @@
 import '../../domain/catalog/temporarily_archived_items.dart';
+import '../../domain/gukbap_lab.dart';
 import '../../domain/models/catalog_models.dart';
 import '../../domain/models/craft_mode.dart';
 import '../../domain/planner/ingredient_quality.dart';
@@ -79,6 +80,7 @@ final class RecipeBookUseEntry {
     required this.recipe,
     required this.hidden,
     required Iterable<RecipeBookUseRoute> routes,
+    this.sharedTable,
   }) : routes = List<RecipeBookUseRoute>.unmodifiable(routes);
 
   final CraftMode mode;
@@ -86,6 +88,7 @@ final class RecipeBookUseEntry {
   final Recipe recipe;
   final bool hidden;
   final List<RecipeBookUseRoute> routes;
+  final RecipeBookUseEntry? sharedTable;
 
   Set<RecipeBookUseKind> get kinds => Set<RecipeBookUseKind>.unmodifiable(
     routes.expand((route) => route.matches).map((match) => match.kind),
@@ -112,18 +115,78 @@ final class RecipeBookUseSnapshot {
   RecipeBookUseSnapshot({
     required this.itemName,
     required Iterable<RecipeBookUseEntry> entries,
+    this.alternates = const {},
   }) : entries = List<RecipeBookUseEntry>.unmodifiable(entries);
 
   final String itemName;
   final List<RecipeBookUseEntry> entries;
+  final Map<RecipeBookUseEntry, List<RecipeBookUseEntry>> alternates;
+
+  /// One ingredient table for identical formulas. Keep both target actions,
+  /// including both batch sizes of the same Special Gukbap conversion.
+  RecipeBookUseSnapshot groupCopies(String Function(Recipe) identity) {
+    final names = <String>{};
+    final repeated = <String>{
+      for (final entry in entries)
+        if (!names.add(entry.name)) entry.name,
+    };
+    if (repeated.isEmpty) return this;
+    final first = <String, RecipeBookUseEntry>{};
+    final copies = <RecipeBookUseEntry, List<RecipeBookUseEntry>>{};
+    final distinct = <RecipeBookUseEntry>[];
+    for (final entry in entries) {
+      if (repeated.contains(entry.name) &&
+          !entry.hidden &&
+          ((!entry.recipe.hasRecipeVariants && entry.routes.length == 1) ||
+              (GukbapLab.enabled &&
+                  GukbapLab.find(entry.name)?.special == true))) {
+        final primary = first.putIfAbsent(identity(entry.recipe), () => entry);
+        if (primary != entry &&
+            primary.routes.length == entry.routes.length &&
+            entry.routes.every(
+              (route) => primary.routes.any(
+                (r) =>
+                    r.variantId == route.variantId &&
+                    r.batchMultiplier == route.batchMultiplier,
+              ),
+            )) {
+          (copies[primary] ??= []).add(
+            RecipeBookUseEntry(
+              mode: entry.mode,
+              name: entry.name,
+              recipe: entry.recipe,
+              hidden: entry.hidden,
+              routes: entry.routes,
+              sharedTable: primary,
+            ),
+          );
+          continue;
+        }
+      }
+      distinct.add(entry);
+    }
+    if (copies.isEmpty) return this;
+    return RecipeBookUseSnapshot(
+      itemName: itemName,
+      entries: distinct,
+      alternates: Map.unmodifiable({
+        for (final e in copies.entries)
+          e.key: List<RecipeBookUseEntry>.unmodifiable(e.value),
+      }),
+    );
+  }
 
   int get recipeCount => entries.length;
 
-  Map<CraftMode, int> get modeCounts => Map<CraftMode, int>.unmodifiable({
-    for (final mode in CraftMode.values)
-      if (entries.any((entry) => entry.mode == mode))
-        mode: entries.where((entry) => entry.mode == mode).length,
-  });
+  Map<CraftMode, int> get modeCounts {
+    final counts = <CraftMode, int>{};
+    for (final entry in entries.followedBy(
+      alternates.values.expand((e) => e),
+    )) {
+      counts[entry.mode] = (counts[entry.mode] ?? 0) + 1;
+    }
+    return Map.unmodifiable(counts);
+  }
 }
 
 /// Reverse recipe graph used by the Recipe Book's compact "Used In" panel.

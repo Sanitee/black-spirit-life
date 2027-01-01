@@ -8,6 +8,8 @@ import '../../domain/planner/planner_models.dart';
 import '../../shared/overlays/anchored_popover.dart';
 import '../../visual/components/sculpted_panel.dart';
 import '../../visual/visual.dart';
+import 'inventory_count_badge.dart';
+import 'missing_count_badge.dart';
 import 'recipe_switch_controls.dart';
 import 'shared_silver_amount.dart';
 import 'source_availability_badges.dart';
@@ -447,35 +449,30 @@ class _RecipeRouteCostDetails extends StatelessWidget {
                                 : null,
                           ),
                         ),
-                        if (option.ownedQuantity > 0)
-                          Text(
-                            'Already owned: ${formatQuantity(option.ownedQuantity)}',
-                            style: style,
-                          ),
                         const SizedBox(height: 6),
-                        if (option.missingQuantity == 0)
-                          Text('No purchase needed', style: style)
-                        else if (option.unitPrice == null)
-                          Text(
-                            'Buy ${formatQuantity(option.missingQuantity)} — price not checked',
-                            style: style,
-                          )
-                        else
-                          Wrap(
-                            spacing: 5,
-                            runSpacing: 3,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Buy ${formatQuantity(option.missingQuantity)} ×',
-                                style: style,
-                              ),
-                              SharedSilverAmount(
-                                value: option.unitPrice,
-                                style: style,
-                              ),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 3,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            if (option.ownedQuantity > 0)
+                              InventoryCountBadge(owned: option.ownedQuantity),
+                            if (option.missingQuantity == 0)
+                              Text('No purchase needed', style: style)
+                            else ...[
+                              BuyCountBadge(quantity: option.missingQuantity),
+                              if (option.unitPrice == null)
+                                Text('Price not checked', style: style)
+                              else ...[
+                                Text('×', style: style),
+                                SharedSilverAmount(
+                                  value: option.unitPrice,
+                                  style: style,
+                                ),
+                              ],
                             ],
-                          ),
+                          ],
+                        ),
                         const SizedBox(height: 3),
                         Wrap(
                           spacing: 5,

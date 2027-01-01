@@ -153,7 +153,7 @@ void main() {
         await scroll('browse', 'calm-market-scroll');
         await tap(find.widgetWithText(TextButton, 'Treasure crafts'));
         await tester.pumpAndSettle();
-        expect(find.text('204 recipes · Most craftable first'), findsOneWidget);
+        expect(find.text('243 recipes · Most craftable first'), findsOneWidget);
         await scroll('treasure', 'treasure-scroll');
         binding.reportData!['archiveItems'] = archive.keys.toSet().length;
         binding.reportData!['marketRequests'] = transport.requests;
